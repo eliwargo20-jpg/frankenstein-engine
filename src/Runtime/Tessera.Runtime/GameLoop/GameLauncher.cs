@@ -149,6 +149,10 @@ public static class GameLauncher
         var animationIssues = new IssueList();
         Animation.AnimationModule.RegisterRuntimeServices(services, project.RootPath, animationIssues);
         LogIssues("animation", animationIssues);
+
+        var scriptIssues = new IssueList();
+        services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues));
+        LogIssues("script", scriptIssues);
         return services;
     }
 

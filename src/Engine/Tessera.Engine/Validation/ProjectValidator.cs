@@ -68,6 +68,11 @@ public static class ProjectValidator
         Animation.AnimationLibrary.ValidateProject(project, issues);
         issues.CurrentFile = null;
 
+        // VisualScripts/*.blocks.json: semantic checks (blocks, types, variables, functions). File-level problems were
+        // reported by the document indexer.
+        VisualScripting.VisualScriptLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
         return new ValidationReport
         {
             ProjectPath = project.RootPath,

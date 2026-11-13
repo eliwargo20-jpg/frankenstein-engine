@@ -1,0 +1,139 @@
+namespace Tessera.VisualScripting;
+
+/// <summary>Scratch-style block shapes.</summary>
+public enum BlockShape
+{
+    /// <summary>Event entry point at the top of a script (rounded top, no notch above).</summary>
+    Hat,
+    /// <summary>A statement that snaps above and below.</summary>
+    Stack,
+    /// <summary>A statement that wraps one or more nested stacks (if, repeat, forever).</summary>
+    CBlock,
+    /// <summary>A statement that ends a stack (nothing snaps below), e.g. "stop this script".</summary>
+    Cap,
+    /// <summary>A rounded value block (number, text, object).</summary>
+    Reporter,
+    /// <summary>A pointed true/false block.</summary>
+    Boolean,
+}
+
+/// <summary>How an input slot is edited.</summary>
+public enum InputKind
+{
+    /// <summary>A value slot: literal or a nested reporter/boolean block.</summary>
+    Value,
+    /// <summary>A variable name chosen from the script's variables (not an expression).</summary>
+    Variable,
+    /// <summary>One of a fixed list of options (key names, directions...); may also take a nested block.</summary>
+    Dropdown,
+}
+
+/// <summary>One input slot of a block.</summary>
+/// <param name="Name">JSON key in "inputs" and placeholder name in the label, e.g. {steps}.</param>
+/// <param name="Type">Expected value type; nested blocks are type-checked against it.</param>
+/// <param name="Default">Value used when the input is missing.</param>
+/// <param name="Kind">How the slot is edited.</param>
+/// <param name="Options">Allowed values for dropdowns (case-insensitive), or null.</param>
+public sealed record BlockInput(string Name, BlockType Type, BlockValue Default, InputKind Kind = InputKind.Value, IReadOnlyList<string>? Options = null);
+
+/// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>
+public enum BlockControl
+{
+    None,
+    If, IfElse, Repeat, RepeatUntil, Forever, Wait, WaitUntil, Stop,
+    GetVariable, SetVariable, ChangeVariable,
+    CallFunction, Return, GetParameter,
+}
+
+/// <summary>Events that start scripts (hat blocks).</summary>
+public enum HatEvent
+{
+    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy,
+}
+
+/// <summary>
+/// Definition of one block: identity, shape, label, typed inputs, nested branches, the C# it generates and how it runs.
+/// Definitions are data, so built-in, custom (user function) and code-backed blocks share one model.
+/// </summary>
+public sealed class BlockDefinition
+{
+    public BlockDefinition(string id, string category, BlockShape shape, string label)
+    {
+        Id = id;
+        Category = category;
+        Shape = shape;
+        Label = label;
+    }
+
+    /// <summary>Stable id used in .blocks.json files, e.g. "movement.moveBy".</summary>
+    public string Id { get; }
+    /// <summary>Palette category, e.g. "Movement" (see <see cref="BlockCategories"/>).</summary>
+    public string Category { get; }
+    public BlockShape Shape { get; }
+    /// <summary>Display text with input placeholders, e.g. "move by x {dx} y {dy}".</summary>
+    public string Label { get; }
+    public IReadOnlyList<BlockInput> Inputs { get; init; } = [];
+    /// <summary>Names of nested stacks for C-blocks, e.g. ["then"] or ["then", "else"].</summary>
+    public IReadOnlyList<string> Branches { get; init; } = [];
+    /// <summary>Type produced by reporter/boolean blocks.</summary>
+    public BlockType ReturnType { get; init; } = BlockType.None;
+    /// <summary>Tooltip / documentation.</summary>
+    public string Description { get; init; } = "";
+    /// <summary>C# emitted by the code view, with {input} placeholders (statements end with ';').</summary>
+    public string Code { get; init; } = "";
+    public BlockControl Control { get; init; }
+    public HatEvent Event { get; init; }
+    /// <summary>Implementation of reporter/boolean blocks.</summary>
+    public Func<BlockContext, BlockValue[], BlockValue>? Evaluate { get; init; }
+    /// <summary>Implementation of simple statements.</summary>
+    public Action<BlockContext, BlockValue[]>? Execute { get; init; }
+
+    public bool IsStatement => Shape is BlockShape.Stack or BlockShape.CBlock or BlockShape.Cap;
+    public bool IsExpression => Shape is BlockShape.Reporter or BlockShape.Boolean;
+
+    public BlockInput? FindInput(string name) => Inputs.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.Ordinal));
+
+    public override string ToString() => Id;
+}
+
+/// <summary>Palette categories with their colors (one hue per category, readable white text on all of them).</summary>
+public static class BlockCategories
+{
+    public const string Events = "Events";
+    public const string Logic = "Logic";
+    public const string Movement = "Movement";
+    public const string Transform = "Transform";
+    public const string Variables = "Variables";
+    public const string Mathematics = "Mathematics";
+    public const string Physics = "Physics";
+    public const string Input = "Input";
+    public const string Graphics2D = "2D Graphics";
+    public const string Animation = "Animation";
+    public const string Scene = "Scene Management";
+    public const string Functions = "Functions";
+    public const string Debug = "Debug";
+
+    /// <summary>Category order in the palette.</summary>
+    public static readonly IReadOnlyList<string> Order =
+        [Events, Logic, Movement, Transform, Physics, Input, Graphics2D, Animation, Variables, Mathematics, Scene, Functions, Debug];
+
+    private static readonly Dictionary<string, string> Colors = new()
+    {
+        [Events] = "#D69A2D",
+        [Logic] = "#E0A93A",
+        [Movement] = "#4A86E0",
+        [Transform] = "#3D6FC2",
+        [Physics] = "#25A396",
+        [Input] = "#3BA8CF",
+        [Graphics2D] = "#8E63D9",
+        [Animation] = "#B05FCE",
+        [Variables] = "#E0773A",
+        [Mathematics] = "#4AAE5F",
+        [Scene] = "#CF5468",
+        [Functions] = "#D9547C",
+        [Debug] = "#7D8696",
+    };
+
+    /// <summary>"#RRGGBB" color of a category (grey for unknown/plugin categories).</summary>
+    public static string ColorOf(string category) => Colors.GetValueOrDefault(category, "#7D8696");
+}

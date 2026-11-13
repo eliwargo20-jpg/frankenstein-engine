@@ -41,6 +41,13 @@ The game renders through the first active camera with `primary: true` (else the 
 | `backgroundColor` | color | `"#1E2430"` | Screen clear color |
 | `primary` | boolean | `true` | |
 
+## VisualScript (Scripting)
+Runs a block script on this object. An object may have several.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `script` | block script id or `null` | `null` | The `id` inside a `VisualScripts/*.blocks.json` file; see [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md) |
+
 ## Planned components
 Rigidbody2D, Collider2D, Animator, AudioSource, ParticleEmitter (Phase 2); VisualScript (Phase 3); Script (Phase 4);
 MeshRenderer, Rigidbody3D, Collider3D, Light (Phase 5). Using them now gives error `TS1204`.

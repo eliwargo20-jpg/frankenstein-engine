@@ -324,6 +324,12 @@ public class Phase2IntegrationTests
         AnimationTestData.WriteSheet(root); // Assets/player.png: 64x32, 16x16 cells = 8 frames, id tex-player
         File.WriteAllText(Path.Combine(root, "Animations", "run.anim.json"), AnimationTestData.Clip("player-run", "tex-player", "[4, 5, 6, 7]"));
         File.WriteAllText(Path.Combine(root, "Animations", "idle.anim.json"), AnimationTestData.Clip("player-idle", "tex-player", "[0, 1]"));
+        // A block script for the coin (Phase 3), so the every-component scene also covers VisualScript.
+        File.WriteAllText(Path.Combine(root, "VisualScripts", "coin.blocks.json"), """
+            { "formatVersion": 1, "id": "coin-spin", "name": "Coin Spin",
+              "scripts": [ { "id": "spin", "event": { "block": "events.whenGameStarts" },
+                "body": [ { "block": "logic.forever", "branches": { "body": [ { "block": "transform.rotateBy", "inputs": { "degrees": 3 } } ] } } ] } ] }
+            """);
     }
 
     [Fact]
@@ -559,7 +565,8 @@ public class Phase2IntegrationTests
               { "type": "ParticleEmitter2D", "id": "coin.fx", "texture": "tex-player", "frame": 3, "playOnStart": true, "loop": true, "duration": 2,
                 "emissionRate": 8, "burst": 4, "maxParticles": 64, "lifetimeMin": 0.5, "lifetimeMax": 1, "speedMin": 0.5, "speedMax": 1.5,
                 "direction": 90, "spread": 60, "gravity": [0, -2], "startSize": 0.15, "endSize": 0.02, "startColor": "#FFE080",
-                "endColor": "#FFE08000", "worldSpace": true, "seed": 7, "layer": 1, "order": 3 } ] },
+                "endColor": "#FFE08000", "worldSpace": true, "seed": 7, "layer": 1, "order": 3 },
+              { "type": "VisualScript", "id": "coin.script", "script": "coin-spin" } ] },
             { "id": "drone", "name": "Drone", "components": [
               { "type": "Transform", "id": "drone.t", "position": [-20, 6, 0] },
               { "type": "SpriteRenderer", "id": "drone.s", "size": [0.6, 0.6] },

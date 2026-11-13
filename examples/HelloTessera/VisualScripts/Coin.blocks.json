@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "id": "coin",
+  "name": "Coin",
+  "description": "Spins, and is collected when the player touches it. Counts coins in a scene variable.",
+  "variables": [
+    { "name": "coins collected", "scope": "scene", "default": 0 }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "spin",
+      "position": [40, 40],
+      "event": { "block": "events.whenGameStarts" },
+      "body": [
+        { "block": "logic.forever", "branches": { "body": [
+          { "block": "transform.rotateBy", "inputs": { "degrees": 4 } }
+        ] } }
+      ]
+    },
+    {
+      "id": "collect",
+      "position": [40, 200],
+      "event": { "block": "events.whenTriggerEnter", "inputs": { "tag": "Player" } },
+      "body": [
+        { "block": "variables.change", "inputs": { "variable": "coins collected", "amount": 1 } },
+        { "block": "debug.log", "inputs": { "text": { "block": "math.join", "inputs": { "a": "Coins: ", "b": { "var": "coins collected" } } } } },
+        { "block": "scene.destroySelf" }
+      ]
+    }
+  ]
+}

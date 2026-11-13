@@ -18,7 +18,7 @@ public sealed class ParsedArgs
 
     /// <summary>Options that take a value; everything else starting with -- is a boolean flag.</summary>
     private static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt" };
+        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category" };
 
     public static ParsedArgs Parse(IEnumerable<string> args)
     {
@@ -75,6 +75,8 @@ public static class CommandLine
           import <file> [--project <dir>] [--folder <sub>] [--json]
                                                   Copy a file into Assets/ and create its .meta (prints the asset id)
           components [--json]                     List component types and their properties
+          blocks [--json] [--category <name>]     List visual-script blocks (ids, inputs, types, shapes)
+          code <project> --script <id>            Show the C# generated from a block script
           version                                 Print the engine version
           help                                    Show this help
 
@@ -106,6 +108,8 @@ public static class CommandLine
                 "build" => BuildCommand.Run(parsed, output),
                 "import" => ImportCommand.Run(parsed, output),
                 "components" => ComponentsCommand.Run(parsed, output),
+                "blocks" => BlocksCommand.Run(parsed, output),
+                "code" => CodeCommand.Run(parsed, output),
                 "version" or "--version" => Print(output, EngineInfo.Version),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run 'tessera help'."),
             };

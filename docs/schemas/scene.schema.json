@@ -53,7 +53,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -63,6 +63,7 @@
         { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
         { "if": { "properties": { "type": { "const": "CircleCollider2D" } } }, "then": { "$ref": "#/$defs/CircleCollider2D" } },
+        { "if": { "properties": { "type": { "const": "VisualScript" } } }, "then": { "$ref": "#/$defs/VisualScript" } },
         { "if": { "properties": { "type": { "const": "SpriteAnimator" } } }, "then": { "$ref": "#/$defs/SpriteAnimator" } },
         { "if": { "properties": { "type": { "const": "Tilemap" } } }, "then": { "$ref": "#/$defs/Tilemap" } },
         { "if": { "properties": { "type": { "const": "ParticleEmitter2D" } } }, "then": { "$ref": "#/$defs/ParticleEmitter2D" } },
@@ -72,6 +73,16 @@
         { "if": { "properties": { "type": { "const": "Parallax2D" } } }, "then": { "$ref": "#/$defs/Parallax2D" } },
         { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } }
       ]
+    },
+
+    "VisualScript": {
+      "description": "Runs a block script (VisualScripts/*.blocks.json) on this object. An object may have several.",
+      "properties": {
+        "type": {}, "id": {},
+        "script": { "$ref": "#/$defs/idOrNull", "default": null, "description": "The \"id\" of a .blocks.json file in VisualScripts/." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
     },
 
     "Rigidbody2D": {

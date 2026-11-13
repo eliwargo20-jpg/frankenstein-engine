@@ -40,13 +40,22 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Independent code review of the Phase 2 subsystems | ✅ | 26 findings from 3 reviewers; all fixed or answered, with regression tests in `ReviewFixesTests` and `FreshProcessTests` |
 | Capsule colliders, simulated rotation, texture atlases, play-mode live inspection | ⬜ | deferred |
 
-## Phase 3: Block programming (Scratch-style only, no node graphs)
-- Block definition model and IR (`VisualScripts/*.blocks.json`), see ARCHITECTURE.md.
-- Categories: Events, Movement, Transform, Variables, Logic, Math, Physics, Combat, Animation, Audio, Input, 2D, 3D, UI, Scene.
-- Block editor: palette with categories and search, snapping, nesting, C-blocks, reporters, booleans, custom blocks with params/returns/locals, comments, collapsible stacks, copy/paste, multi-select, zoom/pan, undo, error highlighting, virtualized canvas.
-- `VisualScript` component; reusable script assets attachable to many objects.
-- Compiled execution with coroutines; validator for block types and slots.
-- Acceptance: the 14 checks in the spec (drag, snap, nest, variables, conditions, loops, functions, save/reopen, runtime execution, error display, generated code, C#↔blocks calls, AI-authored scripts).
+## Phase 3: Block programming (Scratch-style only, no node graphs): engine and editor done; editor drag/drop not yet clicked through
+
+| Item | Status | Verified by |
+|---|---|---|
+| Block definition model, 90+ built-in blocks, category colors, code templates | ✅ | `VisualScriptingIntegrationTests`, `tessera blocks` |
+| Block-script documents (`VisualScripts/*.blocks.json`), schema, deterministic save | ✅ | `VisualScriptingValidationTests`, `docs/schemas/blocks.schema.json` |
+| Compiler + validation (unknown blocks, shapes, types, variables, functions, waits in instant blocks), TS18xx codes | ✅ | `VisualScriptingValidationTests`, `tessera validate` |
+| Compiled coroutine runtime: variables (object/scene/global), conditions, loops, waits, custom blocks with params/returns/locals, recursion and runaway guards | ✅ | `VisualScriptingExecutionTests` |
+| Events: game start, key, action, collision, touch, messages, copies | ✅ | `VisualScriptingExecutionTests`; `examples/HelloTessera` coin pickup + enemy patrol in a real window |
+| `VisualScript` component; one script on many objects | ✅ | tests, example |
+| Generated C# view (`tessera code`) | ✅ | `CodeView_ShowsReadableCSharp` |
+| Block editor workspace: palette with categories and search, canvas rendering (hats, stacks, C-blocks, reporters, booleans, define headers), off-screen stacks skipped, live error highlighting + problems list | ✅ | `TesseraEditor --render-blocks` snapshots of the example scripts and a broken script |
+| Block editing: drag from palette, drag stacks/blocks, snap under blocks and into C-block slots and input slots, inline value editing, dropdown/variable pickers, delete/duplicate, comments, collapse, zoom/pan, per-script undo/redo, make variable / make block, attach to object, save | 🟡 | builds; not yet clicked through by hand (see KNOWN_ISSUES) |
+| Code workspace shows the generated C# of the open block script (read-only) | ✅ | editor |
+| C# ↔ blocks calls (code-backed blocks, visual functions callable from C#) | ⬜ | Phase 4 (needs C# scripting) |
+| Audio, 3D, UI and combat block categories | ⬜ | with those engine systems |
 
 ## Phase 4: Code integration
 - Code workspace (AvaloniaEdit), Roslyn compilation with diagnostics in Problems.

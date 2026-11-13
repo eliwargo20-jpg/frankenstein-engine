@@ -128,6 +128,7 @@ public sealed class ComponentRegistry
         r.Register<Particles.ParticleEmitter2D>();
         Animation.AnimationModule.Initialize(r); // SpriteAnimator + AssetDatabase document indexer for Animations/*.anim.json
         Gameplay.GameplayComponents.RegisterAll(r);
+        VisualScripting.VisualScriptingModule.Initialize(r); // VisualScript + document indexer for VisualScripts/*.blocks.json
         return r;
     }
 

@@ -1,0 +1,672 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Tessera.Core;
+using Tessera.Debugging;
+using Tessera.Editor.ProjectManager;
+using Tessera.EntityComponentSystem;
+using Tessera.Validation;
+using Tessera.VisualScripting;
+using AvCanvas = Avalonia.Controls.Canvas;
+using Color = Avalonia.Media.Color;
+
+namespace Tessera.Editor.VisualScriptEditor;
+
+/// <summary>
+/// The Visual Scripts workspace: script picker, block palette with search, the block canvas, variables and custom blocks,
+/// per-script undo/redo, live validation with problems mapped onto blocks, and saving to VisualScripts/*.blocks.json.
+/// </summary>
+public sealed class BlockWorkspace : UserControl
+{
+    private sealed class OpenScript
+    {
+        public required BlockScriptDocument Doc;
+        public readonly UndoStack Undo = new() { Capacity = 300 };
+        public bool Dirty;
+        public string Saved = "";
+    }
+
+    private readonly List<OpenScript> _scripts = new();
+    private OpenScript? _current;
+    private EditorSession? _session;
+    private string? _before;
+    private bool _suppressCombo;
+    private List<(ValidationIssue Issue, BlockNode? Node)> _problems = new();
+
+    private readonly ComboBox _scriptBox = new() { MinWidth = 200, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { Watermark = "Search blocks…", Margin = new Thickness(8, 8, 8, 4) };
+    private readonly BlockPalette _palette = new();
+    private readonly ScrollViewer _paletteScroll;
+    private readonly TextBlock _help = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(8, 4), MinHeight = 46 };
+    private readonly ListBox _problemList = new() { MaxHeight = 110, FontSize = 12 };
+    private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray, Margin = new Thickness(10, 0) };
+    private readonly TextBox _fieldEditor = new() { IsVisible = false, FontSize = 12, Padding = new Thickness(4, 1), MinHeight = 0, MinWidth = 40 };
+    private readonly AvCanvas _overlay = new();
+    private LInput? _editing;
+    private readonly Button _attach, _save;
+
+    public BlockCanvas Canvas { get; } = new();
+
+    /// <summary>Raised when dirty state, the open script or its content changes.</summary>
+    public event Action? StateChanged;
+    /// <summary>Raised after scripts were written to disk (the asset database was refreshed).</summary>
+    public event Action? Saved;
+
+    public BlockWorkspace()
+    {
+        // ---------- toolbar
+        var newBtn = ToolButton("New Script", "Create a new block script in VisualScripts/");
+        newBtn.Click += async (_, _) => await NewScriptAsync();
+        var rename = ToolButton("Rename", "Rename the open script (its id and file stay the same)");
+        rename.Click += async (_, _) => await RenameAsync();
+        _attach = ToolButton("Attach to Selected Object", "Adds a VisualScript component running this script to the object selected in the hierarchy");
+        _attach.Click += (_, _) => AttachToSelected();
+        _save = ToolButton("Save Scripts", "Save all changed block scripts (Ctrl+S saves the scene and scripts)");
+        _save.Click += (_, _) => SaveAll();
+        var comment = ToolButton("Add Comment", "Add a note to the canvas");
+        comment.Click += async (_, _) => await AddCommentAsync(null, Canvas.FreeSpot());
+        var cleanUp = ToolButton("Clean Up", "Line the scripts up in a column");
+        cleanUp.Click += (_, _) => CleanUp();
+        var resetView = ToolButton("100%", "Reset zoom and scroll");
+        resetView.Click += (_, _) => Canvas.ResetView();
+        _scriptBox.SelectionChanged += (_, _) =>
+        {
+            if (_suppressCombo) return;
+            if (_scriptBox.SelectedIndex >= 0 && _scriptBox.SelectedIndex < _scripts.Count) Open(_scripts[_scriptBox.SelectedIndex]);
+        };
+        var toolbar = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(8, 6),
+            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _status },
+        };
+
+        // ---------- palette
+        var makeVar = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
+        makeVar.Click += async (_, _) => await MakeVariableAsync();
+        var makeBlock = ToolButton("Make a Block", "Create a custom block with parameters and an optional result");
+        makeBlock.Click += async (_, _) => await MakeBlockAsync();
+        var categories = new WrapPanel { Margin = new Thickness(6, 0, 6, 4) };
+        foreach (var c in BlockCategories.Order)
+        {
+            var b = new Button
+            {
+                Content = c,
+                FontSize = 11,
+                Padding = new Thickness(6, 2),
+                Margin = new Thickness(2),
+                Background = new SolidColorBrush(BlockLayout.ColorOf(c)),
+                Foreground = Brushes.White,
+            };
+            b.Click += (_, _) => { _search.Text = ""; _paletteScroll!.Offset = new Vector(0, _palette.OffsetOf(c)); };
+            categories.Children.Add(b);
+        }
+        _paletteScroll = new ScrollViewer { Content = _palette, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _search.TextChanged += (_, _) => _palette.SetFilter(_search.Text ?? "");
+        _palette.HelpChanged += h => _help.Text = h ?? "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
+        _palette.DragStarted += (template, e) => Canvas.StartPaletteDrag(template, e);
+        _help.Text = "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
+        var paletteDock = new DockPanel { Width = 290, Background = new SolidColorBrush(Color.Parse("#1B1E25")) };
+        var top = new StackPanel
+        {
+            Children =
+            {
+                _search,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 8, 4), Children = { makeVar, makeBlock } },
+                categories,
+            },
+        };
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_help, Dock.Bottom);
+        paletteDock.Children.Add(top);
+        paletteDock.Children.Add(_help);
+        paletteDock.Children.Add(_paletteScroll);
+
+        // ---------- canvas + overlay + problems
+        _overlay.Children.Add(_fieldEditor);
+        _fieldEditor.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { CommitField(); e.Handled = true; }
+            else if (e.Key == Key.Escape) { CancelField(); e.Handled = true; }
+        };
+        _fieldEditor.LostFocus += (_, _) => CommitField();
+        var canvasHost = new Panel { Children = { Canvas, _overlay } };
+        _problemList.SelectionChanged += (_, _) =>
+        {
+            if (_problemList.SelectedIndex is var i && i >= 0 && i < _problems.Count && _problems[i].Node is { } n) Canvas.Reveal(n);
+        };
+        var problemsHeader = new TextBlock { Text = "Problems in this script", Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
+        var problemsPanel = new DockPanel { Background = new SolidColorBrush(Color.Parse("#14161B")) };
+        DockPanel.SetDock(problemsHeader, Dock.Top);
+        problemsPanel.Children.Add(problemsHeader);
+        problemsPanel.Children.Add(_problemList);
+        var center = new DockPanel();
+        DockPanel.SetDock(problemsPanel, Dock.Bottom);
+        center.Children.Add(problemsPanel);
+        center.Children.Add(canvasHost);
+
+        var body = new DockPanel();
+        DockPanel.SetDock(paletteDock, Dock.Left);
+        body.Children.Add(paletteDock);
+        body.Children.Add(center);
+        var root = new DockPanel { Background = new SolidColorBrush(Color.Parse("#121419")) };
+        DockPanel.SetDock(toolbar, Dock.Top);
+        root.Children.Add(toolbar);
+        root.Children.Add(body);
+        Content = root;
+
+        // ---------- canvas wiring
+        Canvas.BeforeChange = () => _before ??= _current?.Doc.Serialize();
+        Canvas.AfterChange = Changed;
+        Canvas.EditFieldRequested += BeginFieldEdit;
+        Canvas.ChoiceRequested += ShowChoices;
+        Canvas.ContextRequested += ShowContextMenu;
+        Canvas.SelectionChanged += l => _help.Text = l?.Definition?.Description is { Length: > 0 } d ? d : _help.Text;
+        UpdateState();
+    }
+
+    private static Button ToolButton(string text, string tip)
+    {
+        var b = new Button { Content = text, Padding = new Thickness(8, 3), FontSize = 12 };
+        ToolTip.SetTip(b, tip);
+        return b;
+    }
+
+    // ================================================================================================ session / files
+
+    public bool IsDirty => _scripts.Any(s => s.Dirty);
+    public BlockScriptDocument? Current => _current?.Doc;
+    public bool CanUndo => _current?.Undo.CanUndo == true;
+    public bool CanRedo => _current?.Undo.CanRedo == true;
+
+    public void Attach(EditorSession? session)
+    {
+        _session = session;
+        _scripts.Clear();
+        _current = null;
+        if (session is not null)
+        {
+            var issues = new IssueList();
+            var lib = VisualScriptLibrary.Load(session.Project.RootPath, issues);
+            foreach (var doc in lib.All.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+                _scripts.Add(new OpenScript { Doc = doc, Saved = doc.Serialize() });
+            foreach (var i in issues.Items.Where(i => i.Severity == IssueSeverity.Error)) Log.Warn("blocks", i.ToString());
+        }
+        RefreshCombo();
+        Open(_scripts.FirstOrDefault());
+    }
+
+    private void RefreshCombo()
+    {
+        _suppressCombo = true;
+        _scriptBox.ItemsSource = _scripts.Select(s => (s.Dirty ? "● " : "") + s.Doc.Name + "   " + s.Doc.RelativePath).ToList();
+        _scriptBox.SelectedIndex = _current is null ? -1 : _scripts.IndexOf(_current);
+        _suppressCombo = false;
+    }
+
+    private void Open(OpenScript? script)
+    {
+        CancelField();
+        _current = script;
+        _before = null;
+        Canvas.SetDocument(script?.Doc);
+        _palette.SetDocument(script?.Doc);
+        RefreshCombo();
+        Revalidate();
+        UpdateState();
+    }
+
+    public IEnumerable<string> ScriptIds => _scripts.Select(s => s.Doc.Id);
+    public string StatusText => _status.Text ?? "";
+
+    /// <summary>Opens a script by id. Returns false if there is none.</summary>
+    public bool OpenScriptById(string id)
+    {
+        var s = _scripts.FirstOrDefault(s => s.Doc.Id == id);
+        if (s is null) return false;
+        Open(s);
+        return true;
+    }
+
+    /// <summary>Opens the script used by an object's first VisualScript component, if any.</summary>
+    public void ShowScriptOf(GameObject? obj)
+    {
+        var id = obj?.GetComponents<VisualScript>().FirstOrDefault()?.Script.Id;
+        if (id is null) return;
+        var s = _scripts.FirstOrDefault(s => s.Doc.Id == id);
+        if (s is not null && s != _current) Open(s);
+    }
+
+    /// <summary>Saves every changed script. Returns false if any write failed.</summary>
+    public bool SaveAll()
+    {
+        if (_session is null) return true;
+        CommitField();
+        bool ok = true, wrote = false;
+        foreach (var s in _scripts.Where(s => s.Dirty))
+        {
+            try
+            {
+                var path = _session.Project.FullPath(s.Doc.RelativePath!);
+                var text = s.Doc.Serialize();
+                SafeFile.WriteAllText(path, text, _session.Project.BackupPath);
+                s.Saved = text;
+                s.Dirty = false;
+                wrote = true;
+                Log.Info("blocks", $"Saved {s.Doc.RelativePath}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            {
+                ok = false;
+                Log.Error("blocks", $"Could not save {s.Doc.RelativePath}: {ex.Message}. The script stays open with its changes.");
+            }
+        }
+        if (wrote)
+        {
+            _session.Project.Assets.Refresh(new IssueList(), createMissingMeta: false);
+            Saved?.Invoke();
+        }
+        RefreshCombo();
+        UpdateState();
+        return ok;
+    }
+
+    public void DiscardChanges()
+    {
+        foreach (var s in _scripts.Where(s => s.Dirty).ToList())
+        {
+            var doc = BlockScriptDocument.Deserialize(s.Saved, new IssueList());
+            if (doc is null) continue;
+            doc.RelativePath = s.Doc.RelativePath;
+            s.Doc = doc;
+            s.Dirty = false;
+        }
+        Open(_current);
+    }
+
+    private async Task NewScriptAsync()
+    {
+        if (_session is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var name = await MainWindow.Dialogs.Prompt(owner, "New block script", "Script name", "Player Controls");
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        var fileBase = new string(name.Where(c => char.IsLetterOrDigit(c) || c is '_' or '-').ToArray());
+        if (fileBase.Length == 0) fileBase = "Script";
+        var rel = $"{BlockScriptDocument.Folder}/{fileBase}{BlockScriptDocument.FileExtension}";
+        for (int n = 2; _scripts.Any(s => string.Equals(s.Doc.RelativePath, rel, StringComparison.OrdinalIgnoreCase)) || File.Exists(_session.Project.FullPath(rel)); n++)
+            rel = $"{BlockScriptDocument.Folder}/{fileBase}{n}{BlockScriptDocument.FileExtension}";
+        var id = string.Join('-', name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => new string(w.Where(char.IsLetterOrDigit).ToArray())).Where(w => w.Length > 0));
+        if (id.Length == 0) id = "script";
+        var baseId = id;
+        for (int n = 2; _scripts.Any(s => s.Doc.Id == id) || _session.Project.Assets.Assets.Any(a => a.Id == id); n++) id = $"{baseId}-{n}";
+
+        var doc = new BlockScriptDocument { Id = id, Name = name, RelativePath = rel };
+        doc.Scripts.Add(new BlockStack { Event = new BlockNode("events.whenGameStarts"), Position = new System.Numerics.Vector2(40, 40) });
+        var script = new OpenScript { Doc = doc, Dirty = true };
+        _scripts.Add(script);
+        Open(script);
+        SaveAll();
+        Log.Info("blocks", $"Created block script '{name}' ({rel}, id '{id}'). Select an object and press 'Attach to Selected Object' to run it.");
+    }
+
+    private async Task RenameAsync()
+    {
+        if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var name = (await MainWindow.Dialogs.Prompt(owner, "Rename script", "Script name", _current.Doc.Name))?.Trim();
+        if (string.IsNullOrEmpty(name) || name == _current.Doc.Name) return;
+        Edit("Rename script", () => _current.Doc.Name = name);
+    }
+
+    private void AttachToSelected()
+    {
+        if (_session?.Selected is not { } obj || _current is null)
+        {
+            Log.Warn("blocks", "Select an object in the hierarchy (Scene workspace) first, then press 'Attach to Selected Object'.");
+            return;
+        }
+        if (_current.Dirty) SaveAll();
+        var id = _current.Doc.Id;
+        if (obj.GetComponents<VisualScript>().Any(v => v.Script.Id == id))
+        {
+            Log.Info("blocks", $"'{obj.Name}' already runs '{_current.Doc.Name}'.");
+            return;
+        }
+        _session.Execute($"Attach script {_current.Doc.Name}", () => obj.AddComponent(new VisualScript { Script = new AssetRef(id) }), structural: true);
+        Log.Info("blocks", $"'{obj.Name}' now runs block script '{_current.Doc.Name}'. Save the scene to keep it.");
+    }
+
+    // ================================================================================================ editing
+
+    /// <summary>Runs an edit of the open document with undo support.</summary>
+    private void Edit(string description, Action edit)
+    {
+        if (_current is null) return;
+        _before ??= _current.Doc.Serialize();
+        edit();
+        Changed(description);
+    }
+
+    private void Changed(string description)
+    {
+        if (_current is null) { _before = null; return; }
+        var after = _current.Doc.Serialize();
+        if (_before is not null && _before != after)
+        {
+            _current.Undo.Push(new UndoStep(description, _before, after, null), null);
+            _current.Dirty = after != _current.Saved;
+            RefreshCombo();
+        }
+        _before = null;
+        Canvas.Relayout();
+        _palette.SetDocument(_current.Doc);
+        Revalidate();
+        UpdateState();
+    }
+
+    public void Undo() => Restore(_current?.Undo.Undo(), before: true);
+    public void Redo() => Restore(_current?.Undo.Redo(), before: false);
+
+    private void Restore(UndoStep? step, bool before)
+    {
+        if (step is null || _current is null) return;
+        var doc = BlockScriptDocument.Deserialize(before ? step.Before : step.After, new IssueList());
+        if (doc is null) return;
+        doc.RelativePath = _current.Doc.RelativePath;
+        _current.Doc = doc;
+        _current.Dirty = doc.Serialize() != _current.Saved;
+        Canvas.SetDocument(doc);
+        _palette.SetDocument(doc);
+        RefreshCombo();
+        Revalidate();
+        UpdateState();
+        Log.Info("blocks", $"{(before ? "Undo" : "Redo")} {step.Description}");
+    }
+
+    public void DeleteSelected() => Canvas.DeleteSelected();
+    public void DuplicateSelected() => Canvas.DuplicateSelected();
+
+    private void Revalidate()
+    {
+        _problems = new();
+        var map = new Dictionary<BlockNode, string>();
+        if (_current is not null)
+        {
+            var doc = _current.Doc;
+            doc.AssignPaths();
+            var byPath = doc.AllNodes().Where(n => n.Path.Length > 0).GroupBy(n => n.Path).ToDictionary(g => g.Key, g => g.First());
+            var compiled = BlockCompiler.Compile(doc, new IssueList());
+            foreach (var issue in compiled.Issues)
+            {
+                var node = NodeFor(issue.JsonPath, byPath);
+                _problems.Add((issue, node));
+                if (node is not null && issue.Severity == IssueSeverity.Error) map.TryAdd(node, issue.Message);
+            }
+        }
+        Canvas.SetErrors(map);
+        _problemList.ItemsSource = _problems.Count == 0
+            ? new List<string> { "No problems found." }
+            : _problems.Select(p => $"{(p.Issue.Severity == IssueSeverity.Error ? "✖" : "⚠")} {p.Issue.Code}  {p.Issue.Message}{(p.Issue.Hint is { } h ? "  — " + h : "")}").ToList();
+    }
+
+    private static BlockNode? NodeFor(string? path, Dictionary<string, BlockNode> byPath)
+    {
+        // The deepest block whose path is a prefix of the issue path ("scripts[0].body[2].inputs.x" -> block "scripts[0].body[2]").
+        for (var p = path; !string.IsNullOrEmpty(p);)
+        {
+            if (byPath.TryGetValue(p, out var n)) return n;
+            int cut = Math.Max(p.LastIndexOf('.'), p.LastIndexOf('['));
+            p = cut > 0 ? p[..cut] : null;
+        }
+        return null;
+    }
+
+    private void UpdateState()
+    {
+        bool has = _current is not null;
+        _attach.IsEnabled = has && _session?.Selected is not null;
+        _save.IsEnabled = IsDirty;
+        int errors = _problems.Count(p => p.Issue.Severity == IssueSeverity.Error), warnings = _problems.Count - errors;
+        _status.Text = !has ? (_session is null ? "" : "No block scripts yet: press New Script.")
+            : $"{_current!.Doc.AllNodes().Count()} blocks · {errors} error(s) · {warnings} warning(s){(_current.Dirty ? " · unsaved" : "")}";
+        StateChanged?.Invoke();
+    }
+
+    public void RefreshSelectionState() => UpdateState();
+
+    // ================================================================================================ fields
+
+    private void BeginFieldEdit(LInput field, Rect rect)
+    {
+        CancelField();
+        _editing = field;
+        _fieldEditor.Text = field.Text;
+        _fieldEditor.Width = Math.Max(rect.Width + 30, 60);
+        _fieldEditor.Height = Math.Max(rect.Height, 22);
+        AvCanvas.SetLeft(_fieldEditor, rect.X);
+        AvCanvas.SetTop(_fieldEditor, rect.Y);
+        _fieldEditor.IsVisible = true;
+        Dispatcher.UIThread.Post(() => { _fieldEditor.Focus(); _fieldEditor.SelectAll(); });
+    }
+
+    private void CommitField()
+    {
+        if (_editing is not { } field) return;
+        _editing = null;
+        _fieldEditor.IsVisible = false;
+        var text = _fieldEditor.Text ?? "";
+        if (text != field.Text) Canvas.SetField(field, text);
+        Canvas.Focus();
+    }
+
+    private void CancelField()
+    {
+        _editing = null;
+        _fieldEditor.IsVisible = false;
+    }
+
+    private void ShowChoices(LInput field, IReadOnlyList<string> options, Point screen)
+    {
+        var list = new ListBox { ItemsSource = options, MaxHeight = 320, MinWidth = 160, FontSize = 12 };
+        var flyout = new Flyout { Content = list, Placement = PlacementMode.Pointer };
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list.SelectedItem is string s) { flyout.Hide(); Canvas.SetField(field, s); }
+        };
+        if (field.IsVariable && options.Count == 0)
+        {
+            Log.Info("blocks", "This script has no variables yet: press 'Make a Variable' in the palette.");
+            return;
+        }
+        flyout.ShowAt(Canvas, true);
+    }
+
+    // ================================================================================================ context menu
+
+    private void ShowContextMenu(LNode? node, LStack? stack, Point world, Point screen)
+    {
+        if (_current is null) return;
+        var menu = new MenuFlyout();
+        void Add(string header, Action action, bool enabled = true)
+        {
+            var mi = new MenuItem { Header = header, IsEnabled = enabled };
+            mi.Click += (_, _) => action();
+            menu.Items.Add(mi);
+        }
+        if (node is not null)
+        {
+            bool isHeader = stack?.Header == node;
+            Add("Duplicate  (Ctrl+D)", Canvas.DuplicateSelected);
+            Add(isHeader ? "Delete script  (Del)" : "Delete block  (Del)", Canvas.DeleteSelected);
+            if (node.Node is { } n)
+                Add(string.IsNullOrEmpty(n.Comment) ? "Add comment…" : "Edit comment…", () => _ = EditBlockCommentAsync(n));
+            if (isHeader && stack is not null)
+            {
+                bool collapsed = stack.Script?.Collapsed == true || stack.Function?.Collapsed == true;
+                Add(collapsed ? "Expand" : "Collapse", () => Edit(collapsed ? "Expand script" : "Collapse script", () =>
+                {
+                    if (stack.Script is { } s) s.Collapsed = !collapsed;
+                    if (stack.Function is { } f) f.Collapsed = !collapsed;
+                }));
+                if (stack.Function is { } fn)
+                {
+                    Add("Edit custom block…", () => _ = EditBlockAsync(fn));
+                    Add(fn.Instant ? "Run with screen refresh" : "Run without screen refresh (instant)",
+                        () => Edit("Toggle instant", () => fn.Instant = !fn.Instant));
+                }
+            }
+            if (node.Definition?.Description is { Length: > 0 } d) Add("Help: " + (d.Length > 60 ? d[..60] + "…" : d), () => _help.Text = d);
+        }
+        else
+        {
+            Add("Add comment here…", () => _ = AddCommentAsync(null, world));
+            Add("Clean up blocks", CleanUp);
+            Add("Reset zoom", Canvas.ResetView);
+        }
+        menu.ShowAt(Canvas, true);
+    }
+
+    private async Task EditBlockCommentAsync(BlockNode node)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var text = await MainWindow.Dialogs.Prompt(owner, "Block comment", "Comment (empty removes it)", node.Comment ?? "");
+        if (text is null) return;
+        Edit("Edit comment", () => node.Comment = string.IsNullOrWhiteSpace(text) ? null : text.Trim());
+    }
+
+    private async Task AddCommentAsync(BlockNode? _, Point at)
+    {
+        if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var text = await MainWindow.Dialogs.Prompt(owner, "Comment", "Note text", "");
+        if (string.IsNullOrWhiteSpace(text)) return;
+        Edit("Add comment", () => _current.Doc.Comments.Add(new BlockComment { Text = text.Trim(), Position = new System.Numerics.Vector2((float)at.X, (float)at.Y) }));
+    }
+
+    private void CleanUp()
+    {
+        if (_current is null) return;
+        Edit("Clean up", () =>
+        {
+            double y = 40;
+            foreach (var s in Canvas.Stacks.ToList())
+            {
+                var p = new System.Numerics.Vector2(40, (float)(y + (s.Header?.Shape == BlockShape.Hat ? BlockLayout.HatBump : 0)));
+                if (s.Script is { } script) script.Position = p;
+                if (s.Function is { } f) f.Position = p;
+                y += s.Bounds.Height + 50;
+            }
+        });
+    }
+
+    // ================================================================================================ variables & custom blocks
+
+    private async Task MakeVariableAsync()
+    {
+        if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var name = (await MainWindow.Dialogs.Prompt(owner, "New variable", "Variable name", "score"))?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        if (_current.Doc.Variables.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            await MainWindow.Dialogs.Ask(owner, "New variable", $"A variable named '{name}' already exists in this script.", "OK");
+            return;
+        }
+        var scope = await MainWindow.Dialogs.Ask(owner, "Variable scope",
+            $"Who shares '{name}'?\n\nThis object: each object running the script has its own copy.\nScene: shared by every script in the scene (reset when the scene loads).\nGame: shared by the whole game.",
+            "This object", "Scene", "Game", "Cancel");
+        if (scope is null or "Cancel") return;
+        var v = new BlockVariable
+        {
+            Name = name,
+            Scope = scope switch { "Scene" => VariableScope.Scene, "Game" => VariableScope.Global, _ => VariableScope.Object },
+            Default = BlockValue.Number(0),
+        };
+        Edit($"Make variable {name}", () => _current.Doc.Variables.Add(v));
+        _search.Text = "";
+        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(BlockCategories.Variables));
+    }
+
+    private async Task MakeBlockAsync()
+    {
+        if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var fn = new BlockFunction { Name = "my block" };
+        if (!await EditFunctionDialogAsync(owner, fn, isNew: true)) return;
+        var at = Canvas.FreeSpot();
+        fn.Position = new System.Numerics.Vector2((float)at.X, (float)at.Y + (float)BlockLayout.HatBump);
+        Edit($"Make block {fn.Name}", () => _current.Doc.Functions.Add(fn));
+        _search.Text = "";
+        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(BlockCategories.Functions));
+    }
+
+    private async Task EditBlockAsync(BlockFunction fn)
+    {
+        if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var copy = new BlockFunction { Name = fn.Name, Returns = fn.Returns, Instant = fn.Instant };
+        copy.Parameters.AddRange(fn.Parameters);
+        var oldName = fn.Name;
+        if (!await EditFunctionDialogAsync(owner, copy, isNew: false)) return;
+        Edit($"Edit block {copy.Name}", () =>
+        {
+            fn.Name = copy.Name;
+            fn.Returns = copy.Returns;
+            fn.Parameters.Clear();
+            fn.Parameters.AddRange(copy.Parameters);
+            if (!string.Equals(oldName, copy.Name, StringComparison.Ordinal))
+                foreach (var n in _current.Doc.AllNodes().Where(n => string.Equals(n.Function, oldName, StringComparison.OrdinalIgnoreCase))) n.Function = copy.Name;
+        });
+    }
+
+    /// <summary>Asks for a custom block's name, parameters ("speed:number, name:text") and result type.</summary>
+    private async Task<bool> EditFunctionDialogAsync(Window owner, BlockFunction fn, bool isNew)
+    {
+        var name = (await MainWindow.Dialogs.Prompt(owner, isNew ? "Make a block" : "Edit block", "Block name (the words shown on the block)", fn.Name))?.Trim();
+        if (string.IsNullOrEmpty(name)) return false;
+        if (_current!.Doc.Functions.Any(f => f != fn && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) && (isNew || !string.Equals(f.Name, fn.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            await MainWindow.Dialogs.Ask(owner, "Make a block", $"A custom block named '{name}' already exists.", "OK");
+            return false;
+        }
+        var current = string.Join(", ", fn.Parameters.Select(p => $"{p.Name}:{p.Type.ToString().ToLowerInvariant()}"));
+        var paramText = await MainWindow.Dialogs.Prompt(owner, "Parameters",
+            "Inputs, comma separated, each 'name:type' (type = number, text, boolean, object or any). Leave empty for none.", current);
+        if (paramText is null) return false;
+        var parameters = new List<BlockParameter>();
+        foreach (var part in paramText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var bits = part.Split(':', 2, StringSplitOptions.TrimEntries);
+            var type = bits.Length < 2 ? BlockType.Any : bits[1].ToLowerInvariant() switch
+            {
+                "number" or "num" => BlockType.Number,
+                "text" or "string" => BlockType.Text,
+                "boolean" or "bool" => BlockType.Boolean,
+                "object" => BlockType.Object,
+                _ => BlockType.Any,
+            };
+            if (bits[0].Length > 0 && !parameters.Any(p => string.Equals(p.Name, bits[0], StringComparison.OrdinalIgnoreCase)))
+                parameters.Add(new BlockParameter(bits[0], type));
+        }
+        var result = await MainWindow.Dialogs.Ask(owner, "Result", $"Does '{name}' report a value (like a reporter block)?", "No result", "Number", "Text", "Boolean");
+        if (result is null) return false;
+        fn.Name = name;
+        fn.Parameters.Clear();
+        fn.Parameters.AddRange(parameters);
+        fn.Returns = result switch { "Number" => BlockType.Number, "Text" => BlockType.Text, "Boolean" => BlockType.Boolean, _ => BlockType.None };
+        return true;
+    }
+
+    // ================================================================================================ code view
+
+    /// <summary>Read-only C# generated from the open script (the Code workspace shows it).</summary>
+    public string GeneratedCode()
+    {
+        if (_current is null) return "// No block script is open. Create one in the Visual Scripts workspace.";
+        try { return BlockCodeGenerator.Generate(_current.Doc); }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
+        {
+            return $"// Could not generate code: {ex.Message}";
+        }
+    }
+}

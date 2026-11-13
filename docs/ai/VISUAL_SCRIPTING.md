@@ -1,0 +1,122 @@
+# Block scripting (Scratch-style)
+
+Game logic without C#: block scripts live in `VisualScripts/<Name>.blocks.json` and run on objects through the
+`VisualScript` component. Schema: [../schemas/blocks.schema.json](../schemas/blocks.schema.json). The full, live block
+list (ids, inputs, types, defaults, dropdown options) is `tessera blocks --json`.
+
+## Attach a script
+
+```json
+{ "type": "VisualScript", "id": "player.script", "script": "player-controls" }
+```
+
+`script` is the `id` inside the `.blocks.json` file. An object can have several `VisualScript` components, and one script
+can run on many objects (each object gets its own `object` variables).
+
+## File shape
+
+```json
+{
+  "formatVersion": 1,
+  "id": "player-controls",
+  "name": "Player Controls",
+  "variables": [
+    { "name": "health", "default": 100 },
+    { "name": "score", "scope": "scene", "default": 0 }
+  ],
+  "functions": [
+    { "name": "Take Damage", "params": [ { "name": "amount", "type": "number" } ],
+      "body": [ { "block": "variables.change", "inputs": { "variable": "health", "amount": { "block": "math.multiply", "inputs": { "a": { "param": "amount" }, "b": -1 } } } } ] }
+  ],
+  "scripts": [
+    { "id": "start", "position": [40, 40],
+      "event": { "block": "events.whenGameStarts" },
+      "body": [
+        { "block": "logic.forever", "branches": { "body": [
+          { "block": "logic.if", "inputs": { "condition": { "block": "input.keyHeld", "inputs": { "key": "Right" } } },
+            "branches": { "then": [ { "block": "movement.changeX", "inputs": { "dx": 0.1 } } ] } }
+        ] } }
+      ] }
+  ]
+}
+```
+
+- **Scripts** are independent stacks: one `event` hat plus a `body` of statements, run top to bottom.
+- **Blocks** are `{ "block": "<id>", "inputs": { ... }, "branches": { ... } }`. C-blocks (`logic.if`, `logic.repeat`,
+  `logic.forever`...) hold nested stacks in `branches` (`then`, `else`, `body`).
+- **Input values** are one of:
+  - a literal: `10`, `"hello"`, `true`
+  - a variable: `{ "var": "health" }`
+  - a custom-block parameter: `{ "param": "amount" }`
+  - a nested value block: `{ "block": "math.add", "inputs": { "a": 1, "b": 2 } }`
+
+  Missing inputs use the block's default.
+- **Variables** (`scope`):
+  - `object` (default): one value per object.
+  - `scene`: shared by all scripts in the scene.
+  - `global`: shared by the whole game.
+
+  Names ignore case.
+- **Custom blocks** (`functions`) take typed `params`.
+  - Call one as a step with `{ "block": "functions.call", "function": "Take Damage", "inputs": { "amount": 5 } }`, or as a value when it has `"returns": "number" | "text" | "boolean" | "any"`.
+  - `functions.return` ends it. `locals` are variables private to one call.
+- **Comments**: `"comments": [{ "text": "...", "position": [x, y], "attachedTo": "<script id>" }]`, or a `"comment"` on any block.
+- `position` and `collapsed` only affect the editor canvas.
+
+## How scripts run
+
+- **Waiting:** `logic.wait` and `logic.waitUntil` pause only this script; the game keeps running.
+- **Loops:** `logic.repeat`, `logic.repeatUntil` and `logic.forever` take **one frame per repeat**, like Scratch. A `forever` loop that moves an object animates it smoothly.
+- **Instant custom blocks:** custom blocks marked `"instant": true`, and every custom block that returns a value, run instantly: their loops don't wait between repeats. In exchange they cannot contain `wait` or `forever`, or call a custom block that waits (error TS1810).
+- **Runaway protection:** a script that runs more than 200,000 blocks in one frame without waiting, or recurses more than 256 levels deep, is stopped with an error. The game keeps running.
+- **Errors:** a runtime error stops only that script. The console shows the object, the script and the block's JSON path.
+- **Re-triggering:** a script started by an event doesn't start a second copy while it is still running, except "when I receive" scripts, which restart.
+
+## Events (hat blocks)
+
+| Block | Starts when |
+|---|---|
+| `events.whenGameStarts` | the scene starts playing |
+| `events.whenKeyPressed` (`key`) | the key is pressed (key names as in [INPUT.md](INPUT.md)) |
+| `events.whenActionPressed` (`action`) | an input action from `Settings/input.json` is pressed |
+| `events.whenCollision` (`tag`) | this object's solid collider starts touching an object with that tag (empty = any) |
+| `events.whenTriggerEnter` (`tag`) | a trigger overlap with an object with that tag starts (pickups, hazards) |
+| `events.whenMessage` (`message`) | any script runs `events.broadcast` with that message (case-insensitive) |
+| `events.whenCreatedAsCopy` | in a copy made by `scene.spawnCopy` (copies don't run "when game starts") |
+
+`events.otherName` and `events.otherTag` report the object that caused a collision or touch event.
+
+## Block categories
+
+Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics,
+Animation, Variables, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+(custom blocks) and Debug (print). Run `tessera blocks` to list them all. Audio, 3D, UI and combat blocks arrive with
+those engine systems.
+
+Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
+
+## Check and view
+
+```
+tessera validate <project>                     # all script errors with file, JSON path and hint (TS18xx)
+tessera code <project> --script <id>           # the C# the blocks correspond to (read-only view)
+tessera run <project> --frames 120 --input "Right@0-60" --screenshot shot.png
+```
+
+The code view is generated from blocks and never the other way round: C# is not converted back into blocks.
+
+## Validation codes
+
+TS1801 unknown block · TS1802 block in the wrong kind of slot · TS1803 type mismatch · TS1804 unknown input ·
+TS1805 unknown variable · TS1806 unknown custom block · TS1807 unknown parameter · TS1808 duplicate name ·
+TS1809 return/parameter outside a custom block · TS1810 waiting inside an instant custom block · TS1811 script without an event ·
+TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large / too deep · TS1815 misnamed file ·
+TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
+TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing.
+
+Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
+block).
+
+## Editor
+
+The Visual Scripts workspace edits these files: drag blocks from the palette, snap them under other blocks or into C-block slots, drop value blocks into inputs, and drop anything on the palette to delete it. Blocks with errors are outlined in red and listed under the canvas. To see a script as the editor shows it: `TesseraEditor --render-blocks <project> --script <id> --out file.png`.

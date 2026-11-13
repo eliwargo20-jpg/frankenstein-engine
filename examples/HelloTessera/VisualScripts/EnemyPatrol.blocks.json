@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "id": "enemy-patrol",
+  "name": "Enemy Patrol",
+  "description": "Walks back and forth, facing the way it walks.",
+  "variables": [
+    { "name": "speed", "default": 0.04 }
+  ],
+  "functions": [
+    {
+      "name": "walk",
+      "params": [ { "name": "direction", "type": "number" } ],
+      "returns": "none",
+      "position": [360, 40],
+      "body": [
+        { "block": "graphics.faceLeft", "inputs": { "direction": { "block": "logic.equals", "inputs": { "a": { "param": "direction" }, "b": -1 } } } },
+        { "block": "logic.repeat", "inputs": { "times": 90 }, "branches": { "body": [
+          { "block": "movement.changeX", "inputs": { "dx": { "block": "math.multiply", "inputs": { "a": { "var": "speed" }, "b": { "param": "direction" } } } } }
+        ] } }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "patrol",
+      "position": [40, 40],
+      "event": { "block": "events.whenGameStarts" },
+      "body": [
+        { "block": "logic.forever", "branches": { "body": [
+          { "block": "functions.call", "function": "walk", "inputs": { "direction": -1 } },
+          { "block": "logic.wait", "inputs": { "seconds": 0.5 } },
+          { "block": "functions.call", "function": "walk", "inputs": { "direction": 1 } },
+          { "block": "logic.wait", "inputs": { "seconds": 0.5 } }
+        ] } }
+      ]
+    }
+  ]
+}

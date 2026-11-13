@@ -7,10 +7,16 @@
 - **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. There are no capsule colliders.
 - **No audio.**
 
+## Phase 3 status
+- **Block editor interactions not yet clicked through.** Rendering, palette, error highlighting and the problems list were checked with `--render-blocks` snapshots. Dragging, snapping, inline editing, menus, undo and saving build but have not been exercised by hand.
+- **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
+- **Dropdown for long lists** (key names) is a plain scrolling list without search.
+- **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
+
 ## By design
-- **No custom gameplay logic yet.** Games are built from the built-in components. Block scripts and C# scripts arrive in Phases 3–4.
+- **No C# gameplay scripts yet.** Gameplay logic comes from built-in components and block scripts. C# scripts arrive in Phase 4.
 - **3D:** the 2D/3D toggle stores the scene's dimension. The 3D viewport and renderer are Phase 5; 3D scenes show the XY plane.
-- **Visual Scripts / Code / Animation / UI / Materials tabs** show what is planned and in which phase. They don't contain placeholder editors.
+- **Animation / UI / Materials tabs** show what is planned and in which phase. They don't contain placeholder editors.
 
 ## Limitations
 - **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 8.

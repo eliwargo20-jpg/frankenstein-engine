@@ -12,6 +12,8 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 | `tessera build <project> [--output <dir>]` | Validate, then package `Builds/<Name>/<Name>.exe` plus `game/` data. Only replaces folders that are previous Tessera builds. |
 | `tessera import <file> [--project <dir>] [--folder <sub>] [--type <T>] [--json]` | Copy a file into `Assets/[sub]/`, create its `.meta`, print the asset id. Never overwrites existing files. |
 | `tessera components [--json]` | Component types, properties, types, defaults, ranges and descriptions from the live registry. |
+| `tessera blocks [--json] [--category <name>]` | Block catalog: ids, shapes, labels, typed inputs with defaults and options, branches, result types. |
+| `tessera code <project> --script <id>` | The C# a block script corresponds to (read-only view). |
 | `tessera version` | Engine version. |
 
 Advanced `run` options used by the editor: `--scene-file <file>` (play a scene file instead of the startup scene),
@@ -19,3 +21,11 @@ Advanced `run` options used by the editor: `--scene-file <file>` (play a scene f
 
 While a game runs, it prints `[info] stats: ...` lines every 5 seconds (fps, frame times, managed heap, sprites,
 draw calls). F3 prints them on demand.
+
+## Editor snapshot of a block script
+
+```
+TesseraEditor --render-blocks <project> --script <script-id> --out blocks.png
+```
+
+Opens the Visual Scripts workspace for one script, renders it (palette, canvas, error highlights, problems list) to a PNG and exits (exit code 0, or 1 when the project or script id is unknown). Use it to check how a script you wrote looks to a person. Needs a desktop session; it briefly shows a window.

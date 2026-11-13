@@ -1,0 +1,638 @@
+using System.Numerics;
+using Tessera.Animation;
+using Tessera.Debugging;
+using Tessera.EntityComponentSystem;
+using Tessera.Input;
+using Tessera.Physics2D;
+using Tessera.SceneManagement;
+
+namespace Tessera.VisualScripting;
+
+// =====================================================================================================================
+// Execution context
+// =====================================================================================================================
+
+/// <summary>
+/// What a running block sees: the object it belongs to, engine services, and helpers shared by all block
+/// implementations. One context per <see cref="VisualScript"/> component instance.
+/// </summary>
+public sealed class BlockContext
+{
+    private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
+    private Random? _random;
+
+    internal BlockContext(VisualScript component, CompiledBlockScript program)
+    {
+        Component = component;
+        Program = program;
+        ObjectVars = new BlockValue[program.ObjectVariables.Count];
+        for (int i = 0; i < ObjectVars.Length; i++) ObjectVars[i] = program.ObjectVariables[i].Default;
+    }
+
+    public VisualScript Component { get; }
+    internal CompiledBlockScript Program { get; }
+    internal BlockValue[] ObjectVars { get; }
+    internal ScriptThread? Thread { get; set; }
+    /// <summary>Statements executed by the current thread this frame (runaway-loop guard).</summary>
+    internal int Steps;
+
+    public GameObject Self => Component.GameObject!;
+    public Scene Scene => Self.Scene!;
+    public GameServices? Game => Component.Game;
+    public IInput Input => Game?.Input ?? NullInput.Instance;
+    /// <summary>The object that started the current script by a collision or touch, if any.</summary>
+    public GameObject? EventOther => Thread?.EventOther;
+
+    public EntityComponentSystem.Transform? Transform => Self.Transform;
+    public Rigidbody2D? Body => Self.GetComponent<Rigidbody2D>();
+    public SpriteRenderer? Sprite => Self.GetComponent<SpriteRenderer>();
+    public IAnimationPlayer? Animator
+    {
+        get
+        {
+            foreach (var c in Self.Components) if (c is IAnimationPlayer p) return p;
+            WarnOnce("animator", $"'{Self.Name}' has no SpriteAnimator, so animation blocks do nothing.");
+            return null;
+        }
+    }
+
+    /// <summary>+1 when the sprite faces right, -1 when it is flipped (faces left).</summary>
+    public float Facing => Sprite?.FlipX == true ? -1f : 1f;
+
+    /// <summary>World position of this object (x, y).</summary>
+    public Vector2 Position => WorldPositionOf(Self);
+
+    public Vector2 WorldPositionOf(GameObject o)
+    {
+        if (o.Scene is not { } s) return Vector2.Zero;
+        var m = s.GetWorldMatrix(o);
+        return new Vector2(m.M41, m.M42);
+    }
+
+    /// <summary>Moves this object by a world-space offset (converted to local space when it has a parent).</summary>
+    public void MoveBy(float dx, float dy)
+    {
+        if (Transform is not { } t || !float.IsFinite(dx) || !float.IsFinite(dy)) return;
+        var delta = new Vector3(dx, dy, 0);
+        if (Scene.Find(Self.ParentId) is { } parent && Matrix4x4.Invert(Scene.GetWorldMatrix(parent), out var inv))
+            delta = Vector3.TransformNormal(delta, inv);
+        t.Position += delta;
+    }
+
+    /// <summary>Places this object at a world position.</summary>
+    public void SetPosition(float x, float y)
+    {
+        var p = Position;
+        MoveBy(x - p.X, y - p.Y);
+    }
+
+    public Rigidbody2D? RequireBody()
+    {
+        var rb = Body;
+        if (rb is null) WarnOnce("body", $"'{Self.Name}' has no Rigidbody2D, so physics blocks do nothing. Add a Rigidbody2D and a collider.");
+        return rb;
+    }
+
+    public Vector2 MouseWorld => Game is { } g ? g.ScreenToWorld(Scene, Input.MousePosition) : Vector2.Zero;
+
+    /// <summary>The object a value refers to: an object value, or an object found by id, then by name.</summary>
+    public GameObject? Resolve(BlockValue v)
+    {
+        if (v.AsObject() is { } o) return o.Scene is null ? null : o;
+        var key = v.AsText();
+        if (key.Length == 0) return null;
+        var found = Scene.Find(key) ?? Scene.FindByName(key);
+        if (found is null) WarnOnce("find:" + key, $"No object named or with id '{key}' in the scene.");
+        return found;
+    }
+
+    /// <summary>Uniform random number; whole numbers when both ends are whole. Seeded per object so scripted runs repeat.</summary>
+    public double RandomBetween(double a, double b)
+    {
+        _random ??= new Random(StableSeed(Self.Id + "/" + Component.Id));
+        if (a > b) (a, b) = (b, a);
+        if (a == Math.Floor(a) && b == Math.Floor(b) && b - a < int.MaxValue)
+            return a + _random.Next(0, (int)(b - a) + 1);
+        return a + _random.NextDouble() * (b - a);
+    }
+
+    private static int StableSeed(string s)
+    {
+        unchecked
+        {
+            int h = 17;
+            foreach (var ch in s) h = h * 31 + ch;
+            return h;
+        }
+    }
+
+    public void Broadcast(string message) => BlockMessageBus.For(Game).Broadcast(message);
+
+    public bool IsTouching(string tag) => Component.IsTouching(tag);
+
+    public void SpawnCopy(GameObject template, Vector2 position) => Component.SpawnCopy(template, position);
+
+    public void DestroySelf()
+    {
+        Thread?.Stop();
+        Scene.Remove(Self.Id);
+    }
+
+    /// <summary>Logs a warning once per key per object, so a block running every frame doesn't flood the console.</summary>
+    public void WarnOnce(string key, string message)
+    {
+        if (_warned.Add(key)) Log.Warn("script", $"{Self.Name}: {message}");
+    }
+
+    // ---- variables -------------------------------------------------------------------------------------------
+
+    internal Dictionary<string, BlockValue> Shared(VariableScope scope) => SharedVariables.For(Game).Get(scope);
+}
+
+/// <summary>Scene- and game-wide variable storage, shared by all block scripts (one per playing game).</summary>
+public sealed class SharedVariables
+{
+    private readonly Dictionary<string, BlockValue> _scene = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, BlockValue> _global = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SharedVariables Fallback = new();
+
+    internal Dictionary<string, BlockValue> Get(VariableScope scope) => scope == VariableScope.Global ? _global : _scene;
+
+    /// <summary>Reads a scene or global variable (for tests, debugging and C# interop).</summary>
+    public BlockValue Read(string name, VariableScope scope = VariableScope.Scene) => Get(scope).GetValueOrDefault(name, BlockValue.Zero);
+
+    internal static SharedVariables For(GameServices? game)
+    {
+        if (game is null) return Fallback;
+        var s = game.Get<SharedVariables>();
+        if (s is null) { s = new SharedVariables(); game.Register(s); }
+        return s;
+    }
+}
+
+/// <summary>Delivers broadcast messages to every running block script.</summary>
+public sealed class BlockMessageBus
+{
+    private readonly List<VisualScript> _listeners = new();
+    private static readonly BlockMessageBus Fallback = new();
+
+    internal void Subscribe(VisualScript s) { if (!_listeners.Contains(s)) _listeners.Add(s); }
+    internal void Unsubscribe(VisualScript s) => _listeners.Remove(s);
+
+    /// <summary>Starts every "when I receive" script for <paramref name="message"/> (case-insensitive).</summary>
+    public void Broadcast(string message)
+    {
+        foreach (var l in _listeners.ToArray()) l.OnMessage(message);
+    }
+
+    internal static BlockMessageBus For(GameServices? game)
+    {
+        if (game is null) return Fallback;
+        var b = game.Get<BlockMessageBus>();
+        if (b is null) { b = new BlockMessageBus(); game.Register(b); }
+        return b;
+    }
+}
+
+// =====================================================================================================================
+// Coroutine threads
+// =====================================================================================================================
+
+internal sealed class NextFrameSignal { public static readonly NextFrameSignal Instance = new(); }
+internal sealed class WaitSecondsSignal(double seconds) { public readonly double Seconds = seconds; }
+internal sealed class WaitUntilSignal(CExpr condition) { public readonly CExpr Condition = condition; }
+
+/// <summary>Thrown when a script runs too many blocks in one frame without waiting (runaway loop or recursion).</summary>
+internal sealed class BlockBudgetException(string message) : Exception(message);
+
+/// <summary>A block raised an exception; carries the block's JSON path for the error message.</summary>
+internal sealed class BlockRuntimeException(string path, Exception inner) : Exception(inner.Message, inner)
+{
+    public string Path { get; } = path;
+}
+
+/// <summary>A call frame of a custom block: parameter + local variable slots and the return state.</summary>
+internal sealed class Frame(int slots)
+{
+    public readonly BlockValue[] Slots = new BlockValue[slots];
+    public BlockValue ReturnValue = BlockValue.Zero;
+    public bool Returning;
+}
+
+/// <summary>One running script stack (Scratch "thread"): a stack of nested iterators plus its wait state.</summary>
+internal sealed class ScriptThread
+{
+    private readonly Stack<IEnumerator<object?>> _stack = new();
+    private double _waitRemaining;
+    private CExpr? _waitUntil;
+
+    public ScriptThread(CompiledStack script, IEnumerator<object?> body, GameObject? other)
+    {
+        Script = script;
+        EventOther = other;
+        _stack.Push(body);
+    }
+
+    public CompiledStack Script { get; }
+    public GameObject? EventOther { get; }
+    public readonly Stack<Frame> Frames = new();
+    public bool Stopped { get; private set; }
+    public bool Done => Stopped || _stack.Count == 0;
+
+    public void Stop() => Stopped = true;
+
+    /// <summary>Runs the thread until it waits, yields a frame, or ends. Returns false when it has finished.</summary>
+    public bool Step(BlockContext ctx, double dt)
+    {
+        if (Done) return false;
+        if (_waitRemaining > 0)
+        {
+            _waitRemaining -= dt;
+            if (_waitRemaining > 0) return true;
+        }
+        ctx.Thread = this;
+        ctx.Steps = 0;
+        try
+        {
+            if (_waitUntil is { } cond)
+            {
+                if (!cond.Eval(ctx).AsBool()) return true;
+                _waitUntil = null;
+            }
+            while (_stack.Count > 0 && !Stopped)
+            {
+                var top = _stack.Peek();
+                if (!top.MoveNext())
+                {
+                    _stack.Pop();
+                    continue;
+                }
+                switch (top.Current)
+                {
+                    case IEnumerator<object?> nested: _stack.Push(nested); continue;
+                    case WaitSecondsSignal w: _waitRemaining = w.Seconds; return true;
+                    case WaitUntilSignal u:
+                        if (u.Condition.Eval(ctx).AsBool()) continue;
+                        _waitUntil = u.Condition;
+                        return true;
+                    case NextFrameSignal: return true;
+                }
+            }
+        }
+        catch (BlockBudgetException ex)
+        {
+            Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {Script.Path}): {ex.Message} The script was stopped.");
+            Stopped = true;
+        }
+        catch (BlockRuntimeException ex)
+        {
+            Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {ex.Path}): {ex.Message}. The script was stopped.");
+            Stopped = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {Script.Path}): {ex.Message}. The script was stopped.");
+            Stopped = true;
+        }
+        finally { ctx.Thread = null; }
+        return !Done;
+    }
+}
+
+// =====================================================================================================================
+// Compiled nodes
+// =====================================================================================================================
+
+/// <summary>A compiled value block.</summary>
+internal abstract class CExpr
+{
+    public abstract BlockValue Eval(BlockContext c);
+}
+
+/// <summary>A compiled statement. Statements that can't wait run directly (<see cref="Exec"/>) without iterator overhead.</summary>
+internal abstract class CStmt
+{
+    /// <summary>True when the statement can pause the script (wait, loops outside instant functions, calls that can wait).</summary>
+    public bool CanYield;
+    public string Path = "";
+
+    public abstract void Exec(BlockContext c);
+
+    public virtual IEnumerator<object?> Run(BlockContext c)
+    {
+        Exec(c);
+        yield break;
+    }
+
+    /// <summary>True when the current thread was stopped or the current custom block is returning.</summary>
+    protected static bool Unwinding(BlockContext c) =>
+        c.Thread is { } t && (t.Stopped || (t.Frames.Count > 0 && t.Frames.Peek().Returning));
+
+    protected void Count(BlockContext c)
+    {
+        if (++c.Steps > BlockLimits.MaxStepsPerFrame)
+            throw new BlockBudgetException($"More than {BlockLimits.MaxStepsPerFrame} blocks ran in one frame without waiting (endless loop or recursion?).");
+    }
+}
+
+/// <summary>Runtime limits.</summary>
+public static class BlockLimits
+{
+    /// <summary>Blocks one script may run in a single frame before it is stopped as a runaway loop.</summary>
+    public const int MaxStepsPerFrame = 200_000;
+    /// <summary>Maximum custom-block call depth (recursion).</summary>
+    public const int MaxCallDepth = 256;
+}
+
+internal sealed class CLiteral(BlockValue value) : CExpr
+{
+    public readonly BlockValue Value = value;
+    public override BlockValue Eval(BlockContext c) => Value;
+}
+
+internal sealed class CCall(BlockDefinition def, CExpr[] args, string path) : CExpr
+{
+    public override BlockValue Eval(BlockContext c)
+    {
+        // A fresh array per call: custom blocks can re-enter the same node through recursion.
+        var values = args.Length == 0 ? [] : new BlockValue[args.Length];
+        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        try { return def.Evaluate!(c, values); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(path, ex); }
+    }
+}
+
+internal sealed class CSimple(BlockDefinition def, CExpr[] args) : CStmt
+{
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        var values = args.Length == 0 ? [] : new BlockValue[args.Length];
+        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        try { def.Execute!(c, values); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+    }
+}
+
+internal sealed class CSeq : CStmt
+{
+    public readonly CStmt[] Items;
+    public CSeq(CStmt[] items) { Items = items; CanYield = items.Any(i => i.CanYield); }
+
+    public override void Exec(BlockContext c)
+    {
+        foreach (var s in Items)
+        {
+            s.Exec(c);
+            if (Unwinding(c)) return;
+        }
+    }
+
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        foreach (var s in Items)
+        {
+            if (s.CanYield) yield return s.Run(c);
+            else s.Exec(c);
+            if (Unwinding(c)) yield break;
+        }
+    }
+}
+
+internal sealed class CIf : CStmt
+{
+    private readonly CExpr _cond;
+    private readonly CSeq _then;
+    private readonly CSeq? _else;
+
+    public CIf(CExpr cond, CSeq then, CSeq? @else)
+    {
+        _cond = cond; _then = then; _else = @else;
+        CanYield = then.CanYield || (@else?.CanYield ?? false);
+    }
+
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        if (_cond.Eval(c).AsBool()) _then.Exec(c);
+        else _else?.Exec(c);
+    }
+
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        var branch = _cond.Eval(c).AsBool() ? _then : _else;
+        if (branch is null) yield break;
+        if (branch.CanYield) yield return branch.Run(c);
+        else branch.Exec(c);
+    }
+}
+
+/// <summary>repeat / repeat until / forever. Outside instant functions every repeat waits one frame (like Scratch).</summary>
+internal sealed class CLoop : CStmt
+{
+    public enum Kind { Times, Until, Forever }
+    private readonly Kind _kind;
+    private readonly CExpr? _arg;
+    private readonly CSeq _body;
+    private readonly bool _yieldEachRepeat;
+
+    public CLoop(Kind kind, CExpr? arg, CSeq body, bool instant)
+    {
+        _kind = kind; _arg = arg; _body = body;
+        _yieldEachRepeat = !instant;
+        CanYield = _yieldEachRepeat || body.CanYield;
+    }
+
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        if (_kind == Kind.Times)
+        {
+            var n = Math.Round(_arg!.Eval(c).AsNumber());
+            for (double i = 0; i < n; i++)
+            {
+                Count(c);
+                _body.Exec(c);
+                if (Unwinding(c)) return;
+            }
+        }
+        else
+        {
+            while (_kind == Kind.Forever || !_arg!.Eval(c).AsBool())
+            {
+                Count(c);
+                _body.Exec(c);
+                if (Unwinding(c)) return;
+            }
+        }
+    }
+
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        double n = _kind == Kind.Times ? Math.Round(_arg!.Eval(c).AsNumber()) : double.PositiveInfinity;
+        for (double i = 0; i < n; i++)
+        {
+            if (_kind == Kind.Until && _arg!.Eval(c).AsBool()) yield break;
+            Count(c);
+            if (_body.CanYield) yield return _body.Run(c);
+            else _body.Exec(c);
+            if (Unwinding(c)) yield break;
+            if (_yieldEachRepeat) yield return NextFrameSignal.Instance;
+        }
+    }
+}
+
+internal sealed class CWait(CExpr seconds) : CStmt
+{
+    public override void Exec(BlockContext c) { } // never reached: CanYield is true
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        var s = seconds.Eval(c).AsNumber();
+        yield return s > 0 ? new WaitSecondsSignal(s) : NextFrameSignal.Instance;
+    }
+}
+
+internal sealed class CWaitUntil(CExpr condition) : CStmt
+{
+    public override void Exec(BlockContext c) { }
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        yield return new WaitUntilSignal(condition);
+    }
+}
+
+internal sealed class CStop : CStmt
+{
+    public override void Exec(BlockContext c) => c.Thread?.Stop();
+}
+
+// ---- variables ------------------------------------------------------------------------------------------------
+
+/// <summary>Where a compiled variable reference points.</summary>
+internal readonly record struct VarRef(VariableScope Scope, int Slot, string Name, bool IsLocal)
+{
+    public BlockValue Get(BlockContext c)
+    {
+        if (IsLocal) return c.Thread is { } t && t.Frames.Count > 0 ? t.Frames.Peek().Slots[Slot] : BlockValue.Zero;
+        if (Scope == VariableScope.Object) return c.ObjectVars[Slot];
+        return c.Shared(Scope).GetValueOrDefault(Name, c.Program.SharedDefaults.GetValueOrDefault(Name, BlockValue.Zero));
+    }
+
+    public void Set(BlockContext c, BlockValue v)
+    {
+        if (IsLocal) { if (c.Thread is { } t && t.Frames.Count > 0) t.Frames.Peek().Slots[Slot] = v; return; }
+        if (Scope == VariableScope.Object) { c.ObjectVars[Slot] = v; return; }
+        c.Shared(Scope)[Name] = v;
+    }
+}
+
+internal sealed class CGetVar(VarRef v) : CExpr
+{
+    public override BlockValue Eval(BlockContext c) => v.Get(c);
+}
+
+internal sealed class CSetVar(VarRef v, CExpr value, bool change) : CStmt
+{
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        var x = value.Eval(c);
+        v.Set(c, change ? BlockValue.Number(v.Get(c).AsNumber() + x.AsNumber()) : x);
+    }
+}
+
+internal sealed class CGetParam(int slot) : CExpr
+{
+    public override BlockValue Eval(BlockContext c) =>
+        c.Thread is { } t && t.Frames.Count > 0 ? t.Frames.Peek().Slots[slot] : BlockValue.Zero;
+}
+
+// ---- custom blocks (functions) -----------------------------------------------------------------------------------
+
+/// <summary>A compiled custom block. Bodies are filled in after all functions are declared (so they can call each other).</summary>
+internal sealed class CompiledFunction(BlockFunction source, int slots, bool instant)
+{
+    public readonly BlockFunction Source = source;
+    public readonly int Slots = slots;
+    public readonly bool Instant = instant;
+    public BlockValue[] LocalDefaults = [];
+    public CSeq Body = new([]);
+}
+
+internal sealed class CInvoke
+{
+    private readonly CompiledFunction _fn;
+    private readonly CExpr[] _args;
+
+    public CInvoke(CompiledFunction fn, CExpr[] args) { _fn = fn; _args = args; }
+
+    public Frame Enter(BlockContext c)
+    {
+        var t = c.Thread ?? throw new InvalidOperationException("Custom blocks need a running script.");
+        if (t.Frames.Count >= BlockLimits.MaxCallDepth)
+            throw new BlockBudgetException($"Custom blocks called each other more than {BlockLimits.MaxCallDepth} levels deep (endless recursion?).");
+        var f = new Frame(_fn.Slots);
+        for (int i = 0; i < _args.Length; i++) f.Slots[i] = _args[i].Eval(c); // evaluated in the caller's frame
+        for (int i = 0; i < _fn.LocalDefaults.Length; i++) f.Slots[_args.Length + i] = _fn.LocalDefaults[i];
+        t.Frames.Push(f);
+        return f;
+    }
+
+    public void Exit(BlockContext c) { if (c.Thread is { } t && t.Frames.Count > 0) t.Frames.Pop(); }
+
+    public CompiledFunction Function => _fn;
+}
+
+internal sealed class CCallStmt : CStmt
+{
+    private readonly CInvoke _invoke;
+    public CCallStmt(CInvoke invoke) { _invoke = invoke; CanYield = !invoke.Function.Instant; }
+
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        _invoke.Enter(c);
+        try { _invoke.Function.Body.Exec(c); }
+        finally { _invoke.Exit(c); }
+    }
+
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        _invoke.Enter(c);
+        try
+        {
+            var body = _invoke.Function.Body;
+            if (body.CanYield) yield return body.Run(c);
+            else body.Exec(c);
+        }
+        finally { _invoke.Exit(c); }
+    }
+}
+
+internal sealed class CCallExpr(CInvoke invoke) : CExpr
+{
+    public override BlockValue Eval(BlockContext c)
+    {
+        var f = invoke.Enter(c);
+        try
+        {
+            invoke.Function.Body.Exec(c); // value-returning custom blocks are always instant
+            return f.ReturnValue;
+        }
+        finally { invoke.Exit(c); }
+    }
+}
+
+internal sealed class CReturn(CExpr? value) : CStmt
+{
+    public override void Exec(BlockContext c)
+    {
+        if (c.Thread is not { } t || t.Frames.Count == 0) return;
+        var f = t.Frames.Peek();
+        if (value is not null) f.ReturnValue = value.Eval(c);
+        f.Returning = true;
+    }
+}

@@ -67,7 +67,7 @@ Missing folders are only warnings. `tessera new` creates them for you.
 Apply the hint at that file and path, then validate again. All codes are listed in [docs/ai/VALIDATION_CODES.md](docs/ai/VALIDATION_CODES.md).
 
 ## What is not available yet (don't generate it)
-- Block scripts (`VisualScripts/*.blocks.json`) and C# scripts are Phase 3/4. Files there are ignored today.
+- C# scripts are Phase 4. Use block scripts for custom logic (see below).
 - There is no audio yet.
 - 3D meshes are Phase 5.
 
@@ -90,6 +90,12 @@ The same project, input script and frame count always produce the same picture. 
 [PHYSICS2D.md](docs/ai/PHYSICS2D.md), [GAMEPLAY_COMPONENTS.md](docs/ai/GAMEPLAY_COMPONENTS.md),
 [ANIMATION.md](docs/ai/ANIMATION.md), [TILEMAPS_AND_PARTICLES.md](docs/ai/TILEMAPS_AND_PARTICLES.md).
 `examples/HelloTessera` is a complete playable scene.
+
+## Custom logic with block scripts (Phase 3)
+For behaviour the built-in components don't cover (pickups, patrols, counters, doors, spawning), write a block script in
+`VisualScripts/<Name>.blocks.json` and attach it with `{ "type": "VisualScript", "script": "<script id>" }`. Blocks are
+Scratch-style statements with nested value blocks. See [docs/ai/VISUAL_SCRIPTING.md](docs/ai/VISUAL_SCRIPTING.md); `tessera blocks --json`
+lists every block, and `tessera code <project> --script <id>` shows the equivalent C#.
 
 ## Reference
 - [docs/ai/PROJECT_FORMAT.md](docs/ai/PROJECT_FORMAT.md): every file and field

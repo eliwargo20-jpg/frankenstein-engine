@@ -12,6 +12,7 @@ using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.Debugger;
 using Tessera.Editor.ProjectManager;
+using Tessera.Editor.VisualScriptEditor;
 using Tessera.EntityComponentSystem;
 using Tessera.Projects;
 using Tessera.Runtime.BuildSystem;
@@ -27,6 +28,12 @@ public partial class MainWindow : Window
     private readonly PlayController _play = new();
     private readonly DispatcherTimer _autosave = new();
     private EditorSession? _session;
+    private readonly BlockWorkspace _blocks = new();
+    private readonly TextBox _codeView = new()
+    {
+        IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"), FontSize = 13,
+        Background = new SolidColorBrush(Color.Parse("#121419")), BorderThickness = new Thickness(0),
+    };
     private bool _closingConfirmed;
 
     public MainWindow() : this(null) { }
@@ -79,8 +86,8 @@ public partial class MainWindow : Window
         BtnPlay.Foreground = new SolidColorBrush(Color.Parse("#6BD88A"));
 
         BtnSave.Click += (_, _) => Save();
-        BtnUndo.Click += (_, _) => _session?.Undo();
-        BtnRedo.Click += (_, _) => _session?.Redo();
+        BtnUndo.Click += (_, _) => UndoActive();
+        BtnRedo.Click += (_, _) => RedoActive();
         BtnPlay.Click += (_, _) => Play();
         BtnPause.Click += (_, _) => _play.TogglePause();
         BtnStop.Click += async (_, _) => await _play.StopAsync();
@@ -96,6 +103,9 @@ public partial class MainWindow : Window
         {
             BtnBlocks.IsChecked = Workspaces.SelectedItem == TabBlocks;
             BtnCode.IsChecked = Workspaces.SelectedItem == TabCode;
+            if (Workspaces.SelectedItem == TabCode) _codeView.Text = _blocks.GeneratedCode();
+            if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
+            UpdateState();
         };
     }
 
@@ -111,8 +121,8 @@ public partial class MainWindow : Window
         MenuClose.Click += async (_, _) => await CloseProjectAsync();
         MenuExit.Click += (_, _) => Close();
 
-        MenuUndo.Click += (_, _) => _session?.Undo();
-        MenuRedo.Click += (_, _) => _session?.Redo();
+        MenuUndo.Click += (_, _) => UndoActive();
+        MenuRedo.Click += (_, _) => RedoActive();
         MenuDuplicate.Click += (_, _) => { if (_session?.Selected is { } s) _session.Duplicate(s); };
         MenuDelete.Click += (_, _) => { if (_session?.Selected is { } s) _session.Delete(s); };
         MenuRename.Click += (_, _) => Inspector.FocusName();
@@ -183,11 +193,19 @@ public partial class MainWindow : Window
 
     private void SetupWorkspaces()
     {
-        TabBlocks.Content = PlannedWorkspace("Visual Scripts", "Phase 3",
-            "Scratch-style block programming: drag color-coded blocks from a categorized palette, snap them into stacks, nest them in C-shaped loop and condition blocks, and create custom blocks with parameters and return values.\n\n" +
-            "Blocks will be stored as a block-tree IR in VisualScripts/*.blocks.json, attached to objects through a VisualScript component, executed by the runtime, and shown as readable generated C# in the Code workspace. There is no node graph.");
-        TabCode.Content = PlannedWorkspace("Code", "Phase 4",
-            "C# scripts in Scripts/*.cs edited with syntax highlighting, compiled with Roslyn, attached to objects as components, and callable from blocks (and vice versa). Scripts from outside sources are treated as untrusted and only compiled/run after you allow it.");
+        TabBlocks.Content = _blocks;
+        var codeHeader = new TextBlock
+        {
+            Text = "Generated C# for the open block script (read-only). Blocks are the source of truth; editing C# scripts arrives in Phase 4.",
+            Margin = new Thickness(10, 6), Classes = { "muted" }, TextWrapping = TextWrapping.Wrap,
+        };
+        var codePanel = new DockPanel { Background = new SolidColorBrush(Color.Parse("#121419")) };
+        DockPanel.SetDock(codeHeader, Dock.Top);
+        codePanel.Children.Add(codeHeader);
+        codePanel.Children.Add(_codeView);
+        TabCode.Content = codePanel;
+        _blocks.StateChanged += () => { if (Workspaces.SelectedItem == TabCode) _codeView.Text = _blocks.GeneratedCode(); UpdateState(); };
+        _blocks.Saved += () => Inspector.Rebuild();
         TabAnimation.Content = PlannedWorkspace("Animation", "Phase 6", "Sprite-sheet and property animation with a timeline, keyframes and an Animator component.");
         TabUi.Content = PlannedWorkspace("UI", "Phase 6", "Layout editor for in-game UI: text, buttons, health and progress bars, stored in UI/*.ui.json.");
         TabMaterials.Content = PlannedWorkspace("Materials", "Phase 5", "Materials for 3D meshes (color, textures, lighting properties), stored in Materials/*.material.json.");
@@ -336,7 +354,16 @@ public partial class MainWindow : Window
     {
         if (_session is not null) _session.StateChanged -= UpdateState;
         _session = session;
-        if (session is not null) session.StateChanged += UpdateState;
+        if (session is not null)
+        {
+            session.StateChanged += UpdateState;
+            session.SelectionChanged += obj =>
+            {
+                _blocks.RefreshSelectionState();
+                if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(obj);
+            };
+        }
+        _blocks.Attach(session);
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
@@ -358,16 +385,18 @@ public partial class MainWindow : Window
     /// <summary>Asks to save unsaved changes. Returns false if the user cancelled.</summary>
     private async Task<bool> ConfirmDiscardAsync()
     {
-        if (_session is null || !_session.IsDirty) return true;
-        var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to scene '{_session.Scene.Name}'?", "Save", "Don't Save", "Cancel");
-        if (answer == "Save") { Save(); return !_session.IsDirty; }
-        if (answer == "Don't Save") { _session.DiscardRecovery(); return true; }
+        if (_session is null || (!_session.IsDirty && !_blocks.IsDirty)) return true;
+        var what = _session.IsDirty && _blocks.IsDirty ? $"scene '{_session.Scene.Name}' and block scripts" : _session.IsDirty ? $"scene '{_session.Scene.Name}'" : "block scripts";
+        var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
+        if (answer == "Save") { Save(); return !_session.IsDirty && !_blocks.IsDirty; }
+        if (answer == "Don't Save") { _session.DiscardRecovery(); _blocks.DiscardChanges(); return true; }
         return false;
     }
 
     private void Save()
     {
         if (_session is null) return;
+        _blocks.SaveAll();
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -466,6 +495,11 @@ public partial class MainWindow : Window
         try
         {
             Bottom.ShowConsole();
+            if (_blocks.IsDirty)
+            {
+                Log.Info("play", "Saving changed block scripts first (the game runs the saved files).");
+                _blocks.SaveAll();
+            }
             Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
             _play.Play(_session, debugPhysics: _settings.ShowAllColliders);
         }
@@ -536,6 +570,18 @@ public partial class MainWindow : Window
             _ => false,
         };
         if (e.Handled || inText || _session is null) return;
+        if (Workspaces.SelectedItem == TabBlocks)
+        {
+            _ = (e.Key, ctrl, shift) switch
+            {
+                (Key.Z, true, false) => Handle(_blocks.Undo),
+                (Key.Y, true, false) or (Key.Z, true, true) => Handle(_blocks.Redo),
+                (Key.D, true, false) => Handle(_blocks.DuplicateSelected),
+                (Key.Delete, false, false) or (Key.Back, false, false) => Handle(_blocks.DeleteSelected),
+                _ => false,
+            };
+            return;
+        }
         _ = (e.Key, ctrl, shift) switch
         {
             (Key.Z, true, false) => Handle(_session.Undo),
@@ -556,7 +602,7 @@ public partial class MainWindow : Window
         var has = _session is not null;
         Welcome.IsVisible = !has;
         EditorRoot.IsVisible = has;
-        var dirty = _session?.IsDirty == true;
+        var dirty = _session?.IsDirty == true || _blocks.IsDirty;
         Title = has ? $"{_session!.Project.Name} - {_session.Scene.Name}{(dirty ? " *" : "")} - Tessera Engine" : "Tessera Engine";
 
         foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnBlocks, BtnCode, BtnValidate, BtnBuild, BtnPlay })
@@ -566,10 +612,11 @@ public partial class MainWindow : Window
             m.IsEnabled = has;
         if (!has) { PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
 
-        BtnUndo.IsEnabled = MenuUndo.IsEnabled = _session!.CanUndo;
-        BtnRedo.IsEnabled = MenuRedo.IsEnabled = _session.CanRedo;
-        ToolTip.SetTip(BtnUndo, _session.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
-        ToolTip.SetTip(BtnRedo, _session.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
+        bool blocksActive = Workspaces.SelectedItem == TabBlocks;
+        BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : _session!.CanUndo;
+        BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : _session!.CanRedo;
+        ToolTip.SetTip(BtnUndo, !blocksActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
+        ToolTip.SetTip(BtnRedo, !blocksActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
         BtnSave.Opacity = dirty ? 1 : 0.6;
 
         var is2D = _session.Scene.Dimension == SceneDimension.TwoD;
@@ -598,9 +645,19 @@ public partial class MainWindow : Window
 
     private void SetStatus(string text) => StatusText.Text = text;
 
+    private void UndoActive()
+    {
+        if (Workspaces.SelectedItem == TabBlocks) _blocks.Undo(); else _session?.Undo();
+    }
+
+    private void RedoActive()
+    {
+        if (Workspaces.SelectedItem == TabBlocks) _blocks.Redo(); else _session?.Redo();
+    }
+
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_closingConfirmed && _session?.IsDirty == true)
+        if (!_closingConfirmed && (_session?.IsDirty == true || _blocks.IsDirty))
         {
             e.Cancel = true;
             if (await ConfirmDiscardAsync())

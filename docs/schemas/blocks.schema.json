@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/blocks.schema.json",
+  "title": "Tessera block script (VisualScripts/*.blocks.json)",
+  "description": "A Scratch-style block script: variables, custom blocks (functions) and scripts. Each script is an event hat followed by a stack of statements; statement inputs nest value blocks. Block ids, inputs and types come from 'tessera blocks --json'; 'tessera validate' checks everything this schema can't (types, variables, functions).",
+  "type": "object",
+  "required": ["formatVersion", "id", "scripts"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$", "description": "Referenced by VisualScript.script." },
+    "name": { "type": "string", "description": "Display name; also the class name in the generated C# view." },
+    "description": { "type": "string" },
+    "variables": { "type": "array", "items": { "$ref": "#/$defs/variable" } },
+    "functions": { "type": "array", "items": { "$ref": "#/$defs/function" } },
+    "scripts": { "type": "array", "items": { "$ref": "#/$defs/script" } },
+    "comments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" }, "text": { "type": "string" },
+          "position": { "$ref": "#/$defs/position" }, "attachedTo": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+
+  "$defs": {
+    "position": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Canvas position in pixels (editor layout only)." },
+    "type": { "enum": ["number", "text", "boolean", "any"] },
+    "literal": { "type": ["number", "string", "boolean"] },
+    "variable": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "scope": { "enum": ["object", "scene", "global"], "default": "object", "description": "object = one per object running the script; scene = shared by all scripts in the scene; global = shared by the whole game." },
+        "default": { "$ref": "#/$defs/literal", "default": 0 }
+      },
+      "additionalProperties": false
+    },
+    "function": {
+      "type": "object",
+      "required": ["name"],
+      "description": "A custom block. Call it with { \"block\": \"functions.call\", \"function\": \"<name>\", \"inputs\": { \"<param>\": value } }.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "params": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "type": { "$ref": "#/$defs/type" } }, "additionalProperties": false } },
+        "returns": { "enum": ["none", "number", "text", "boolean", "any"], "default": "none", "description": "Value-returning custom blocks run instantly (no wait/forever)." },
+        "locals": { "type": "array", "items": { "$ref": "#/$defs/variable" } },
+        "instant": { "type": "boolean", "default": false, "description": "Run without waiting a frame per loop repeat (Scratch's 'run without screen refresh')." },
+        "body": { "$ref": "#/$defs/stack" },
+        "position": { "$ref": "#/$defs/position" },
+        "collapsed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "script": {
+      "type": "object",
+      "required": ["event"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+        "event": { "$ref": "#/$defs/block", "description": "An events.when... hat block." },
+        "body": { "$ref": "#/$defs/stack" },
+        "position": { "$ref": "#/$defs/position" },
+        "collapsed": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "stack": { "type": "array", "items": { "$ref": "#/$defs/block" } },
+    "value": {
+      "description": "An input: a literal, a variable {\"var\": name}, a custom-block parameter {\"param\": name}, or a nested value block.",
+      "oneOf": [
+        { "$ref": "#/$defs/literal" },
+        { "type": "object", "required": ["var"], "properties": { "var": { "type": "string" } }, "additionalProperties": false },
+        { "type": "object", "required": ["param"], "properties": { "param": { "type": "string" } }, "additionalProperties": false },
+        { "$ref": "#/$defs/block" }
+      ]
+    },
+    "block": {
+      "type": "object",
+      "required": ["block"],
+      "properties": {
+        "block": { "type": "string", "description": "Block id, e.g. \"movement.moveBy\" (see 'tessera blocks')." },
+        "inputs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+        "branches": { "type": "object", "additionalProperties": { "$ref": "#/$defs/stack" }, "description": "Nested stacks of C-blocks: \"then\", \"else\", \"body\"." },
+        "function": { "type": "string", "description": "Custom block name (functions.call)." },
+        "parameter": { "type": "string", "description": "Parameter name (functions.parameter)." },
+        "comment": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

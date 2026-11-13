@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased: Phase 3, block programming
+
+### Added
+- **Scratch-style block scripts** in `VisualScripts/*.blocks.json`: scripts start from event hats and hold statement stacks with nested value blocks. There are no node graphs.
+- **Built-in blocks:** more than 80, in Events, Logic, Movement, Transform, Physics, Input, 2D Graphics, Animation, Variables, Mathematics, Scene Management, Functions and Debug.
+- **Custom blocks** (functions) with typed parameters, return values, local variables and an "instant" mode.
+- **Variables** with object, scene or global scope.
+- **Compiler and validator:** 21 new codes (TS1801-TS1821), each with a JSON path and a fix hint.
+- **Coroutine runtime:**
+  - waits pause only their own script
+  - loops take one frame per repeat, like Scratch
+  - runaway-loop and recursion guards
+  - a runtime error stops only that script
+- **`VisualScript` component:** several per object, and one script can run on many objects.
+- **Event hats:** game start, key, input action, collision, trigger touch, broadcast message and "start as a copy" (from `spawn a copy of`).
+- **Generated C# view:** `tessera code` shows the C# a script corresponds to, and `tessera blocks` lists the block catalog.
+- **Docs:** `docs/ai/VISUAL_SCRIPTING.md` and `docs/schemas/blocks.schema.json`.
+- **`examples/HelloTessera`:** coin pickup and enemy patrol written as block scripts.
+- **Visual Scripts workspace in the editor:**
+  - categorized block palette with search and per-block help; variables and custom blocks of the open script appear in it
+  - canvas with drag, snap and nest (statements take the blocks below them along, like Scratch), value blocks drop into input slots, drop on the palette to delete
+  - inline value editing, dropdowns, variable pickers, comments, collapse, Clean Up, zoom (Ctrl+wheel) and pan
+  - per-script undo/redo, Make a Variable (object/scene/game scope), Make a Block (parameters and result type)
+  - live validation: blocks with errors are outlined in red and listed with their code and fix
+  - New Script, Rename, Attach to Selected Object; scripts save with Ctrl+S (atomic writes with backups) and before Play
+- **Code workspace** shows the generated C# of the open block script (read-only).
+- **`TesseraEditor --render-blocks <project> --script <id> --out file.png`** renders a script's workspace to an image without driving the UI.
+
+### Changed
+- A stack without an event hat ("loose stack") now loads and is reported as warning TS1811 instead of an error, so the editor can keep unattached blocks.
+
 ## Unreleased: Phase 2, 2D game development
 
 ### Added

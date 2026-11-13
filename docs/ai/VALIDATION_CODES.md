@@ -132,3 +132,28 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1712 | MovingPlatform2D never moves |
 | TS1713 | Several movement components on one object |
 | TS1714 | Animation clips set but no animation player on the object |
+
+### Block scripts (`VisualScripts/*.blocks.json`): [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md)
+| Code | Meaning |
+|---|---|
+| TS1801 | Unknown block id (hint suggests the closest) |
+| TS1802 | Block in the wrong kind of slot (value as a step, step in an input, hat inside a stack) |
+| TS1803 | Input type mismatch (error for true/false slots, warning for number slots) |
+| TS1804 | Unknown input name |
+| TS1805 | Unknown variable |
+| TS1806 | Unknown custom block |
+| TS1807 | Unknown parameter |
+| TS1808 | Duplicate variable, custom block, parameter or script id |
+| TS1809 | `return` or a parameter used outside a custom block |
+| TS1810 | Waiting inside an instant (or value-returning) custom block |
+| TS1811 | Script without an event hat |
+| TS1812 | Unknown branch of a C-block |
+| TS1813 | Invalid dropdown value (e.g. key name) |
+| TS1814 | File exceeds limits (blocks, nesting, scripts, text) |
+| TS1815 | `.json` in VisualScripts/ not named `*.blocks.json` (warning) |
+| TS1816 | Unreachable blocks after stop/return/delete (warning) |
+| TS1817 | Event input is a block instead of a plain value |
+| TS1818 | Invalid name |
+| TS1819 | Two script files use the same id |
+| TS1820 | Script file too large or unreadable |
+| TS1821 | Custom block used as a value but returns nothing |

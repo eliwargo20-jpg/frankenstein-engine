@@ -11,6 +11,8 @@ public enum AssetType
     Any, Texture, Audio, Model, Font, Other,
     /// <summary>Sprite animation clip document (Animations/*.anim.json). Indexed by the animation system, no .meta file.</summary>
     AnimationClip,
+    /// <summary>Block script document (VisualScripts/*.blocks.json). Indexed by the visual scripting system, no .meta file.</summary>
+    VisualScript,
 }
 
 /// <summary>Texture sampling filter.</summary>
@@ -73,10 +75,10 @@ public sealed class AssetMeta
         var type = Json.ReadString(root, "type", "", issues, required: true);
         if (type is not null)
         {
-            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip) && Enum.IsDefined(t)) meta.Type = t;
-            else if (string.Equals(type, nameof(AssetType.AnimationClip), StringComparison.OrdinalIgnoreCase))
-                issues.Error(IssueCodes.InvalidValue, "\"AnimationClip\" is not a valid .meta asset type.", "type",
-                    "Animation clips are Animations/*.anim.json documents and need no .meta; use Texture, Audio, Model, Font or Other here.");
+            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip or AssetType.VisualScript) && Enum.IsDefined(t)) meta.Type = t;
+            else if (string.Equals(type, nameof(AssetType.AnimationClip), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.VisualScript), StringComparison.OrdinalIgnoreCase))
+                issues.Error(IssueCodes.InvalidValue, $"\"{type}\" is not a valid .meta asset type.", "type",
+                    "Animation clips (Animations/*.anim.json) and block scripts (VisualScripts/*.blocks.json) are documents and need no .meta; use Texture, Audio, Model, Font or Other here.");
             else issues.Error(IssueCodes.InvalidValue, $"Unknown asset type \"{type}\".", "type", "Use Texture, Audio, Model, Font or Other.");
         }
         var filter = Json.ReadString(root, "filter", "", issues, required: false);
@@ -167,6 +169,7 @@ public sealed class AssetDatabase
     static AssetDatabase()
     {
         Indexers.Add(Animation.AnimationLibrary.Indexer);
+        Indexers.Add(VisualScripting.VisualScriptLibrary.Indexer);
     }
 
     /// <summary>Registers a document indexer (idempotent per delegate).</summary>
