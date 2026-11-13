@@ -57,10 +57,18 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | C# ↔ blocks calls (code-backed blocks, visual functions callable from C#) | ⬜ | Phase 4 (needs C# scripting) |
 | Audio, 3D, UI and combat block categories | ⬜ | with those engine systems |
 
-## Phase 4: Code integration
-- Code workspace (AvaloniaEdit), Roslyn compilation with diagnostics in Problems.
-- C# script components, `[Block]` code-backed blocks, visual functions callable from C#.
-- Generated C# view of block scripts. Untrusted-script consent flow.
+## Phase 4: C# scripting: done; Code workspace checked through snapshots, not clicked through
+
+| Item | Status | Verified by |
+|---|---|---|
+| Roslyn compilation of `Scripts/**/*.cs` with automatic usings; errors as TS1901/TS1902 with file, line and column; `tessera compile`, `tessera validate` | ✅ | `CSharpScriptingTests`, CLI run on `examples/ScriptedTessera` |
+| Trust model: scripts compile anywhere but run only in trusted projects (`tessera trust`, `--trust-scripts`, editor prompt); editor-created projects trusted | ✅ | `UntrustedProject_DoesNotRun…`, `Launcher_RequiresTrust…`, CLI |
+| Script components: registered from the compiled assembly, saved/loaded like built-ins, inspector support; unloaded scripts keep their data (TS1907 placeholders) | ✅ | tests; `examples/ScriptedTessera` coins bob in a real window |
+| `[Block]` C# methods as blocks ("C# Blocks" category, generated C# calls them); missing C# blocks are warnings | ✅ | `BlockMethods_BecomeBlocks…`; real window log "Coin 1 of 3 (message from C#)" |
+| C# calls block scripts: `VisualScript.Call`, `GetVariable`/`SetVariable`, `Broadcast` | ✅ | `CSharp_CanCallCustomBlocks…` |
+| Builds precompile scripts into `game/GameScripts.dll`; the built game loads it | ✅ | `Build_PrecompilesScripts` |
+| Editor Code workspace: file list, C# highlighting, live diagnostics with squiggles, jump to error, templates, Save & Apply hot reload, trust banner, generated C# of blocks | 🟡 | `TesseraEditor --render-code` snapshots; typing, Save & Apply and the open-project prompt not clicked through by hand |
+| Debugger for C# (breakpoints), code completion | ⬜ | Phase 7 |
 
 ## Phase 5: 3D
 - 3D renderer (forward, PBR-lite), perspective/orthographic cameras, materials, textures.

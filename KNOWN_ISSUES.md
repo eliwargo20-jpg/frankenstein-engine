@@ -7,6 +7,14 @@
 - **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. There are no capsule colliders.
 - **No audio.**
 
+## Phase 4 status
+- **Code workspace not clicked through.** Highlighting, error underlines, compiler messages and the trust banner were checked with `--render-code` snapshots. Typing, Save & Apply, New Script and the trust prompt shown when opening a project build but have not been exercised by hand.
+- **No code completion or C# debugger** (breakpoints, stepping). Errors show while you type; completion and debugging are Phase 7.
+- **Trust is all or nothing per project folder.** Moving a project to another folder asks again. There is no sandbox: trusted scripts can do anything Tessera can.
+- **Unloading old script versions:** each Save & Apply loads a new assembly. Old ones are released when nothing references them, so memory can grow a little in a long session.
+- **Built games include the Roslyn compiler DLLs** (about 15 MB), although they run precompiled scripts.
+- **C# blocks cannot wait** (no coroutines) and accept only number, text, boolean and object inputs.
+
 ## Phase 3 status
 - **Block editor interactions not yet clicked through.** Rendering, palette, error highlighting and the problems list were checked with `--render-blocks` snapshots. Dragging, snapping, inline editing, menus, undo and saving build but have not been exercised by hand.
 - **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
@@ -14,7 +22,6 @@
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
-- **No C# gameplay scripts yet.** Gameplay logic comes from built-in components and block scripts. C# scripts arrive in Phase 4.
 - **3D:** the 2D/3D toggle stores the scene's dimension. The 3D viewport and renderer are Phase 5; 3D scenes show the XY plane.
 - **Animation / UI / Materials tabs** show what is planned and in which phase. They don't contain placeholder editors.
 

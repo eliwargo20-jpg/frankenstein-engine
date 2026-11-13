@@ -14,9 +14,11 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.1.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\Tessera.Engine\Tessera.Engine.csproj" />
     <ProjectReference Include="..\..\Runtime\Tessera.Runtime\Tessera.Runtime.csproj" />
+    <ProjectReference Include="..\..\Scripting\Tessera.Scripting\Tessera.Scripting.csproj" />
   </ItemGroup>
 </Project>

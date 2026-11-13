@@ -160,6 +160,16 @@ public sealed class GameProject
     public IReadOnlyList<SceneInfo> Scenes => _scenes;
     public string Name => Settings.Name;
 
+    private HashSet<string>? _scriptComponents;
+
+    /// <summary>
+    /// Component names declared by the project's C# scripts (found by text search, nothing is compiled). Scenes keep such
+    /// components even when the scripts are not loaded. Call <see cref="RefreshScriptDeclarations"/> after editing scripts.
+    /// </summary>
+    public IReadOnlySet<string> ScriptComponentNames => _scriptComponents ??= Scripting.ScriptDeclarations.ComponentNames(RootPath);
+
+    public void RefreshScriptDeclarations() => _scriptComponents = null;
+
     /// <summary>Folder for engine-managed data (backups, autosave). Excluded from git by the project template.</summary>
     public string InternalPath => Path.Combine(RootPath, EngineInfo.InternalFolder);
     public string BackupPath => Path.Combine(InternalPath, "backups");
@@ -218,7 +228,7 @@ public sealed class GameProject
         issues.CurrentFile = relativePath;
         try
         {
-            return new SceneSerializer().Deserialize(SafeFile.ReadAllTextLimited(FullPath(relativePath)), issues);
+            return new SceneSerializer(null, ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(FullPath(relativePath)), issues);
         }
         catch (IOException ex)
         {

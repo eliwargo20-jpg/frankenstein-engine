@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: Phase 4, C# scripting
+
+### Added
+- **C# scripts** in `Scripts/**/*.cs`, compiled with Roslyn (new `Tessera.Scripting` project). Common namespaces are imported automatically. Compiler errors and warnings are TS1901/TS1902 with file, line and column.
+- **Trust model:** scripts always compile, but run only in trusted projects. Use `tessera trust <project>`, `tessera run --trust-scripts`, or the prompt the editor shows when opening a project. Trust is stored per user. Projects created in the editor are trusted.
+- **Script components:** classes with `[ComponentInfo]` become components (inspector, scene files, Add Component). When scripts are not loaded, their components are kept as placeholders (TS1907), so no data is lost.
+- **C# blocks:** public static `[Block("label {param}")]` methods appear in the "C# Blocks" palette category, and the generated C# calls them. A missing C# block is a warning, not an error.
+- **C# → blocks:** `VisualScript.Call(customBlock, args)`, `SetVariable`, `Broadcast`.
+- **Builds** precompile scripts into `game/GameScripts.dll`.
+- **Editor Code workspace:** script list, dark C# highlighting (AvaloniaEdit), live error underlines, jump to error, New Script templates, Save & Apply (F7) hot reload without reopening, trust banner, and the generated C# of the open block script.
+- **CLI:** `tessera compile`, `tessera trust`, `run --trust-scripts`, `blocks --project`.
+- **Editor snapshots:** `TesseraEditor --render-code`.
+- **Example and docs:** `examples/ScriptedTessera` and `docs/ai/CSHARP_SCRIPTING.md`.
+
 ## Unreleased: Phase 3, block programming
 
 ### Added

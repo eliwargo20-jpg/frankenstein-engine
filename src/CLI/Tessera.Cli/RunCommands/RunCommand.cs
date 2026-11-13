@@ -35,6 +35,7 @@ public static class RunCommand
             ScreenshotPath = a.Get("screenshot"),
             InputScript = input,
             DebugPhysics = a.Flag("debug-physics"),
+            TrustScripts = a.Flag("trust-scripts"),
             FixedDeltaTime = fixedDt,
         }, output);
     }

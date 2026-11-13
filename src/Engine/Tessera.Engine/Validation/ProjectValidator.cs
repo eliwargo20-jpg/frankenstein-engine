@@ -28,6 +28,12 @@ public sealed class ValidationReport
 /// </summary>
 public static class ProjectValidator
 {
+    /// <summary>
+    /// Extra project checks registered by modules outside the core engine (e.g. C# script compilation). They must not run
+    /// project code.
+    /// </summary>
+    public static readonly List<Action<GameProject, IssueList>> Extensions = new();
+
     public static ValidationReport Validate(string projectPath, ComponentRegistry? registry = null)
     {
         var (project, issues) = ProjectLoader.Open(projectPath, createMissingMeta: false);
@@ -50,7 +56,7 @@ public static class ProjectValidator
                 project.Scenes.Count > 0 ? $"Available scene ids: {string.Join(", ", project.Scenes.Select(s => $"'{s.Id}' ({s.Name})"))}." : "Create a scene first.");
         issues.CurrentFile = null;
 
-        var serializer = new Serialization.SceneSerializer(registry);
+        var serializer = new Serialization.SceneSerializer(registry, project.ScriptComponentNames);
         foreach (var info in project.Scenes)
         {
             issues.CurrentFile = info.RelativePath;
@@ -66,6 +72,10 @@ public static class ProjectValidator
         // Animations/*.anim.json against the asset database. File-level problems of clip files were already reported by
         // the document indexer while the project was opened, so they are not repeated here.
         Animation.AnimationLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
+        // Extensions (C# script compilation from Tessera.Scripting) report their problems here too.
+        foreach (var extension in Extensions.ToArray()) extension(project, issues);
         issues.CurrentFile = null;
 
         // VisualScripts/*.blocks.json: semantic checks (blocks, types, variables, functions). File-level problems were

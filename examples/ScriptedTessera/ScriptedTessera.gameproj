@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "id": "scripted-tessera",
+  "name": "ScriptedTessera",
+  "description": "HelloTessera with C# scripts: a script component (Bob) and C# methods used as blocks.",
+  "engineVersion": "0.1.0",
+  "startupScene": "level-1",
+  "window": {
+    "title": "Scripted Tessera",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  }
+}

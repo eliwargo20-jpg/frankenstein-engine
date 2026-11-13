@@ -27,7 +27,7 @@ public abstract class Component
     public GameObject? GameObject { get; internal set; }
 
     /// <summary>Registered type name (as used in JSON "type").</summary>
-    public string TypeName => ComponentRegistry.Default.GetDescriptor(GetType())?.Name ?? GetType().Name;
+    public string TypeName => this is Scripting.MissingComponent m ? m.OriginalType : ComponentRegistry.Default.GetDescriptor(GetType())?.Name ?? GetType().Name;
 
     /// <summary>
     /// Runtime services (input, time, physics, assets) while the game is playing; null in the editor.

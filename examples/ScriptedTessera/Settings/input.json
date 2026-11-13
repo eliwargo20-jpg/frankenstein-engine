@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "actions": {
+    "Dash": {
+      "keys": ["LeftShift", "K"],
+      "mouseButtons": [],
+      "gamepadButtons": ["B"]
+    },
+    "Fire": {
+      "keys": ["J", "X"],
+      "mouseButtons": ["Left"],
+      "gamepadButtons": ["X"]
+    },
+    "Interact": {
+      "keys": ["E"],
+      "mouseButtons": [],
+      "gamepadButtons": ["Y"]
+    },
+    "Jump": {
+      "keys": ["Space", "Z"],
+      "mouseButtons": [],
+      "gamepadButtons": ["A"]
+    },
+    "Pause": {
+      "keys": ["Escape", "P"],
+      "mouseButtons": [],
+      "gamepadButtons": ["Start"]
+    }
+  },
+  "axes": {
+    "MoveX": {
+      "negativeKeys": ["A", "Left"],
+      "positiveKeys": ["D", "Right"],
+      "gamepadAxis": "LeftX",
+      "deadZone": 0.2,
+      "invert": false
+    },
+    "MoveY": {
+      "negativeKeys": ["S", "Down"],
+      "positiveKeys": ["W", "Up"],
+      "gamepadAxis": "LeftY",
+      "deadZone": 0.2,
+      "invert": false
+    }
+  }
+}

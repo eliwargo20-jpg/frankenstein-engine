@@ -62,7 +62,7 @@ public static class CommandLine
           validate <project> [--json]             Check every project file; exit code 1 if there are errors
           inspect <project> [--json]              Summarize scenes, objects, components and assets
           run <project> [--scene <id>] [--frames <n>] [--screenshot <file.png>] [--input "<script>"]
-                        [--debug-physics] [--fixed-dt <seconds> | --realtime]
+                        [--debug-physics] [--fixed-dt <seconds> | --realtime] [--trust-scripts]
                                                   Validate and run the game in a window. --frames quits after n
                                                   frames; --screenshot saves the last frame as PNG and quits
                                                   (after 30 frames unless --frames is given); --input plays
@@ -70,12 +70,18 @@ public static class CommandLine
                                                   --debug-physics draws collider outlines (F2 toggles them).
                                                   Runs with --frames, --screenshot or --input simulate one physics
                                                   fixedTimestep per frame, so results are reproducible;
-                                                  --fixed-dt sets another step, --realtime uses the real clock
+                                                  --fixed-dt sets another step, --realtime uses the real clock.
+                                                  C# scripts only run in trusted projects; --trust-scripts
+                                                  runs them this once (they have full access to your computer)
+          compile <project> [--json]              Compile Scripts/*.cs (never runs them) and list errors
+          trust <project> [--revoke]              Allow (or stop) running this project's C# scripts
           build <project> [--output <dir>]        Validate and package a runnable game into Builds/<Name>
           import <file> [--project <dir>] [--folder <sub>] [--json]
                                                   Copy a file into Assets/ and create its .meta (prints the asset id)
           components [--json]                     List component types and their properties
-          blocks [--json] [--category <name>]     List visual-script blocks (ids, inputs, types, shapes)
+          blocks [--json] [--category <name>] [--project <dir>]
+                                                  List visual-script blocks (ids, inputs, types, shapes);
+                                                  with --project, also the C# blocks of a trusted project
           code <project> --script <id>            Show the C# generated from a block script
           version                                 Print the engine version
           help                                    Show this help
@@ -97,6 +103,7 @@ public static class CommandLine
         try { parsed = ParsedArgs.Parse(args.Skip(1)); }
         catch (UsageException ex) { error.WriteLine($"error: {ex.Message}"); return ExitCodes.Usage; }
 
+        Scripting.ScriptingModule.Initialize();
         try
         {
             return args[0].ToLowerInvariant() switch
@@ -110,6 +117,8 @@ public static class CommandLine
                 "components" => ComponentsCommand.Run(parsed, output),
                 "blocks" => BlocksCommand.Run(parsed, output),
                 "code" => CodeCommand.Run(parsed, output),
+                "compile" => ScriptCommands.Compile(parsed, output),
+                "trust" => ScriptCommands.Trust(parsed, output),
                 "version" or "--version" => Print(output, EngineInfo.Version),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run 'tessera help'."),
             };

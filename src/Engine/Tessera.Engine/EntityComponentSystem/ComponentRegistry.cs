@@ -179,6 +179,21 @@ public sealed class ComponentRegistry
         return desc;
     }
 
+    /// <summary>Removes the types matching <paramref name="predicate"/> (used when C# scripts are recompiled). Returns the count.</summary>
+    public int Unregister(Func<Type, bool> predicate)
+    {
+        lock (_lock)
+        {
+            var remove = _byType.Keys.Where(predicate).ToList();
+            foreach (var t in remove)
+            {
+                _byName.Remove(_byType[t].Name);
+                _byType.Remove(t);
+            }
+            return remove.Count;
+        }
+    }
+
     public ComponentDescriptor? Get(string name)
     {
         lock (_lock) return _byName.GetValueOrDefault(name);

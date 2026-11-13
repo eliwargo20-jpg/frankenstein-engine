@@ -17,8 +17,16 @@ public sealed class SceneSerializer
     private static readonly string[] ObjectKeys = ["id", "name", "active", "tag", "parent", "components"];
 
     private readonly ComponentRegistry _registry;
+    private readonly IReadOnlySet<string>? _scriptComponents;
 
-    public SceneSerializer(ComponentRegistry? registry = null) => _registry = registry ?? ComponentRegistry.Default;
+    /// <param name="registry">Component types (default: <see cref="ComponentRegistry.Default"/>).</param>
+    /// <param name="scriptComponents">Component names declared by the project's C# scripts. Unknown components with these names
+    /// are kept as <see cref="Scripting.MissingComponent"/> with a warning instead of an error.</param>
+    public SceneSerializer(ComponentRegistry? registry = null, IReadOnlySet<string>? scriptComponents = null)
+    {
+        _registry = registry ?? ComponentRegistry.Default;
+        _scriptComponents = scriptComponents;
+    }
 
     // ---------------------------------------------------------------------------------------------------- writing
 
@@ -58,6 +66,13 @@ public sealed class SceneSerializer
 
     public JsonObject ComponentToJson(Component c)
     {
+        if (c is Scripting.MissingComponent missing)
+        {
+            var raw = (JsonObject)missing.Data.DeepClone();
+            raw["type"] = missing.OriginalType;
+            raw["id"] = c.Id;
+            return raw;
+        }
         var desc = _registry.GetDescriptor(c.GetType())
                    ?? throw new InvalidOperationException($"Component type {c.GetType().FullName} is not registered.");
         var json = new JsonObject { ["type"] = desc.Name, ["id"] = c.Id };
@@ -170,8 +185,8 @@ public sealed class SceneSerializer
             }
             var comp = ReadComponent(cj, cpath, issues, label);
             if (comp is null) continue;
-            var desc = _registry.GetDescriptor(comp.GetType())!;
-            if (!desc.AllowMultiple && !seenTypes.Add(comp.GetType()))
+            var desc = _registry.GetDescriptor(comp.GetType());
+            if (desc is not null && !desc.AllowMultiple && !seenTypes.Add(comp.GetType()))
             {
                 issues.Error(IssueCodes.DuplicateComponent, $"Object {label} has more than one {desc.Name}; only one is allowed.", cpath,
                     "Remove the extra component.");
@@ -203,9 +218,17 @@ public sealed class SceneSerializer
             var known = _registry.All.Select(d => d.Name).ToList();
             var guess = known.MinBy(k => Json.Distance(k, typeName));
             var hint = guess is not null && Json.Distance(guess, typeName) <= 3 ? $"Did you mean \"{guess}\"? " : "";
-            issues.Error(IssueCodes.UnknownComponent, $"Unknown component type \"{typeName}\" on object {objLabel}.", $"{path}.type",
-                $"{hint}Available components: {string.Join(", ", known)}.");
-            return null;
+            if (_scriptComponents?.Contains(typeName) == true)
+                issues.Warning(Scripting.ScriptIssueCodes.ComponentNotLoaded,
+                    $"Component \"{typeName}\" on object {objLabel} comes from the project's C# scripts, which are not loaded. It is kept unchanged but does nothing.",
+                    $"{path}.type", "Compile the scripts (fix TS1901 errors) and trust the project to run them.");
+            else
+                issues.Error(IssueCodes.UnknownComponent, $"Unknown component type \"{typeName}\" on object {objLabel}.", $"{path}.type",
+                    $"{hint}Available components: {string.Join(", ", known)}. Components from C# scripts need [ComponentInfo(\"{typeName}\")] on a class in Scripts/.");
+            // Keep the data so saving the scene never loses it.
+            var missing = new Scripting.MissingComponent(typeName, (JsonObject)cj.DeepClone());
+            if (cj.ContainsKey("id")) missing.Id = Json.ReadId(cj, "id", path, issues, required: false) ?? missing.Id;
+            return missing;
         }
 
         var comp = desc.Create();
@@ -255,7 +278,7 @@ public sealed class SceneSerializer
         foreach (var o in scene.Objects)
         foreach (var c in o.Components)
         {
-            var desc = _registry.GetDescriptor(c.GetType())!;
+            if (_registry.GetDescriptor(c.GetType()) is not { } desc) continue;
             foreach (var p in desc.Properties.Where(p => p.Kind == PropertyKind.Entity))
             {
                 var r = (EntityRef)p.GetValue(c)!;

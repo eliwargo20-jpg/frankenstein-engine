@@ -163,7 +163,7 @@ public sealed class InspectorPanel : UserControl
         var stack = new StackPanel { Spacing = 4 };
 
         var header = new DockPanel();
-        var title = new TextBlock { Text = desc?.Name ?? comp.GetType().Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = desc?.Name ?? comp.TypeName, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(title, desc?.Description);
         if (desc is { Required: false })
         {
@@ -177,6 +177,17 @@ public sealed class InspectorPanel : UserControl
         stack.Children.Add(header);
         AddSetupWarnings(stack, obj, comp);
 
+        if (comp is Scripting.MissingComponent)
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = "C# component that is not loaded (the scripts don't compile or the project isn't trusted). Its settings are kept unchanged.",
+                TextWrapping = TextWrapping.Wrap, Foreground = WarningBrush, FontSize = 11,
+            });
+            var removeMissing = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 2) };
+            removeMissing.Click += (_, _) => s.Execute($"Remove {comp.TypeName}", () => obj.RemoveComponent(comp), structural: true);
+            stack.Children.Add(removeMissing);
+        }
         if (desc is not null)
         {
             var grid = Grid2();

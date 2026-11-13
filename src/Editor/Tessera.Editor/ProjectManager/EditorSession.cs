@@ -22,13 +22,14 @@ public enum ChangeSource
 /// </summary>
 public sealed class EditorSession
 {
-    private readonly SceneSerializer _serializer = new();
+    private readonly SceneSerializer _serializer;
     private readonly UndoStack _undo = new();
     private string _savedSnapshot = "";
 
     public EditorSession(GameProject project, Scene scene)
     {
         Project = project;
+        _serializer = new SceneSerializer(null, project.ScriptComponentNames);
         Scene = scene;
         Recovery = new RecoveryStore(project);
         _savedSnapshot = _serializer.Serialize(scene);
@@ -174,6 +175,24 @@ public sealed class EditorSession
         SelectionChanged?.Invoke(Selected);
         ObjectChanged?.Invoke(Selected, ChangeSource.Other);
         _editVersion++; // invalidates the IsDirty cache
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Re-reads the scene from its own JSON after C# scripts were (re)loaded, so script components use the current types
+    /// (or become placeholders when scripts were unloaded). Not an undo step: the data does not change.
+    /// </summary>
+    public void ReloadTypes()
+    {
+        var selectedId = Selected?.Id;
+        var issues = new IssueList();
+        var reloaded = new SceneSerializer(null, Project.ScriptComponentNames).Deserialize(_serializer.Serialize(Scene), issues);
+        if (reloaded is null) return;
+        Scene = reloaded;
+        Selected = selectedId is null ? null : Scene.Find(selectedId);
+        SceneStructureChanged?.Invoke();
+        SelectionChanged?.Invoke(Selected);
+        _editVersion++;
         StateChanged?.Invoke();
     }
 

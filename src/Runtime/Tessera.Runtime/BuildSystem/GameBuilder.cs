@@ -17,6 +17,9 @@ public sealed record BuildResult(bool Success, string? OutputDirectory, string? 
 public static class GameBuilder
 {
     /// <summary>Project folders that are copied into a build. Builds/ and .tessera/ are never copied.</summary>
+    /// <summary>File name of a build's precompiled C# scripts, inside the build's game folder.</summary>
+    public const string ScriptsAssemblyName = "GameScripts.dll";
+
     private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Settings"];
 
     /// <param name="projectPath">Project folder or .gameproj.</param>
@@ -26,6 +29,7 @@ public static class GameBuilder
     /// <param name="log">Progress output.</param>
     public static BuildResult Build(string projectPath, string engineDirectory, string hostExecutableName, string? outputDirectory, TextWriter log)
     {
+        Scripting.ScriptingModule.Initialize();
         var report = ProjectValidator.Validate(projectPath);
         if (!report.IsValid)
         {
@@ -77,6 +81,19 @@ public static class GameBuilder
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest, overwrite: true);
             }
+        }
+
+        // C# scripts are compiled now, so the game starts without compiling. (Validation above already stopped on errors.)
+        var compilation = Scripting.ScriptCompiler.Compile(project.RootPath);
+        if (compilation.HasScripts)
+        {
+            if (!compilation.Success)
+            {
+                log.WriteLine("Build stopped: the C# scripts do not compile.");
+                return new BuildResult(false, null, null, report.Issues.Concat(compilation.Issues).ToList());
+            }
+            File.WriteAllBytes(Path.Combine(gameDir, ScriptsAssemblyName), compilation.Image!);
+            log.WriteLine($"Compiled {compilation.Files.Count} C# script file(s) into game/{ScriptsAssemblyName}");
         }
 
         File.WriteAllText(Path.Combine(output, GameLoop.GameLauncher.ManifestFileName), Json.Format(new JsonObject

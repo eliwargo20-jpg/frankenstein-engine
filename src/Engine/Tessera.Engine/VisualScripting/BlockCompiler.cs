@@ -34,6 +34,7 @@ public sealed class CompiledBlockScript
 
     internal readonly List<CompiledStack> StackList = new();
     internal readonly List<BlockVariable> ObjectVariables = new();
+    internal readonly Dictionary<string, CompiledFunction> Functions = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<string, BlockValue> SharedDefaults = new(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -88,6 +89,7 @@ public static class BlockCompiler
                 _out.StackList.Add(new CompiledStack(s.Id, hat.Value.Event, hat.Value.Arg, s.Path, body));
             }
 
+            foreach (var (name, fn) in _functions) _out.Functions[name] = fn;
             _out.Issues = issues.Items.Skip(_issueStart).ToList();
             issues.CurrentFile = savedFile;
             return _out;
@@ -343,8 +345,18 @@ public static class BlockCompiler
             issues.Error(VisualScriptIssueCodes.WaitInInstant, $"This custom block runs instantly (it is \"instant\" or returns a value), but {why}.", path,
                 "Remove the waiting block, or make the custom block non-instant (no \"instant\", \"returns\": \"none\").");
 
+        private static bool IsCodeBlock(BlockNode node) => node.Block.StartsWith(CodeBlocks.IdPrefix, StringComparison.Ordinal);
+
         private void UnknownBlock(BlockNode node, string path)
         {
+            if (IsCodeBlock(node))
+            {
+                // C# blocks exist only while the project's scripts are loaded (validation never runs scripts), so a missing
+                // one is a warning; the block is skipped.
+                issues.Warning(VisualScriptIssueCodes.UnknownBlock, $"C# block \"{node.Block}\" is not available, so it is skipped.", Path(path, "block"),
+                    "Load the project's C# scripts (they must compile and the project must be trusted), or check the [Block] method still exists.");
+                return;
+            }
             var sug = lib.Suggest(node.Block);
             issues.Error(VisualScriptIssueCodes.UnknownBlock, $"Unknown block \"{node.Block}\".", Path(path, "block"),
                 sug is not null ? $"Did you mean \"{sug}\"? Run 'tessera blocks' for the full list." : "Run 'tessera blocks' for the list of block ids.");
@@ -430,7 +442,11 @@ public static class BlockCompiler
         private (CExpr? Expr, BlockType Type) CompileExpression(BlockNode node, Scope scope)
         {
             var def = lib.Get(node.Block);
-            if (def is null) { UnknownBlock(node, node.Path); return (null, BlockType.Any); }
+            if (def is null)
+            {
+                UnknownBlock(node, node.Path);
+                return IsCodeBlock(node) ? (new CLiteral(BlockValue.Zero), BlockType.Any) : (null, BlockType.Any);
+            }
             switch (def.Control)
             {
                 case BlockControl.GetVariable:

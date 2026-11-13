@@ -6,9 +6,9 @@ An original 2D/3D game engine for Windows (Linux/macOS planned) with:
 - an OpenGL runtime (Silk.NET),
 - a documented, Git-friendly JSON project format (`.gameproj`, `*.scene.json`, `.meta`),
 - a CLI that AI coding agents can use to create, validate, inspect, run and build games without the editor,
-- and (planned) Scratch-style **block** programming and C# scripting that share one engine API.
+- Scratch-style **block** programming and C# scripting that share one engine API (C# blocks, blocks callable from C#).
 
-**Status: Phase 1 (Foundation) complete.** See [ROADMAP.md](ROADMAP.md) for what exists and what's next,
+**Status: Phases 1-4 done (foundation, 2D games, block programming, C# scripting).** See [ROADMAP.md](ROADMAP.md) for what exists and what's next,
 and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
 
 ## Build and run
@@ -55,12 +55,13 @@ Tessera.sln
 src/
   Engine/Tessera.Engine/      Core, ECS, scenes, serialization, assets, projects, validation (no graphics deps)
   Engine/Tessera.Rendering/   OpenGL renderer (2D sprite batcher; 3D in Phase 5)
+  Scripting/Tessera.Scripting/  C# scripts: Roslyn compiler, script loading, trust list
   Runtime/Tessera.Runtime/    Game window, game loop, scene runner, build system
   Editor/Tessera.Editor/      Avalonia desktop editor
   CLI/Tessera.Cli/            `tessera` command line tool
 tests/Tessera.Engine.Tests/   Unit + integration tests (xUnit)
 docs/                         Schemas and AI reference docs
-examples/HelloTessera/        Hand-written example project
+examples/                     Hand-written example projects (HelloTessera, ScriptedTessera, PlatformerDemo)
 ```
 
 ## Documentation

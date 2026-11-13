@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\Tessera.Engine\Tessera.Engine.csproj" />
     <ProjectReference Include="..\..\Runtime\Tessera.Runtime\Tessera.Runtime.csproj" />
+    <ProjectReference Include="..\..\Scripting\Tessera.Scripting\Tessera.Scripting.csproj" />
   </ItemGroup>
 </Project>

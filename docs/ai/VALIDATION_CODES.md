@@ -157,3 +157,18 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1819 | Two script files use the same id |
 | TS1820 | Script file too large or unreadable |
 | TS1821 | Custom block used as a value but returns nothing |
+
+## C# scripts (TS19xx)
+
+The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).
+
+| Code | Meaning / fix |
+|---|---|
+| TS1901 | C# compiler error. The message starts with the C# code (`CS0103: ...`) |
+| TS1902 | C# compiler warning |
+| TS1903 | The project has C# scripts but is not trusted, so they do not run. Use `tessera trust <project>` or `--trust-scripts` |
+| TS1904 | Compiled scripts could not be loaded, or a script file could not be read |
+| TS1905 | A `[Block]` method has an unsupported signature (not public static, unsupported parameter or return type, label/parameter mismatch) |
+| TS1906 | A script component cannot be registered (missing `[ComponentInfo]`, name already used, unsupported `[Property]` type) |
+| TS1907 | A scene uses a component from C# scripts that are not loaded. It is kept unchanged (warning) |
+| TS1908 | Too many or too large script files (2000 files, 1 MB each) |

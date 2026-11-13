@@ -13,6 +13,14 @@ public static class BlocksCommand
     public static int Run(ParsedArgs a, TextWriter output)
     {
         var category = a.Get("category");
+        if (a.Get("project") is { } projectPath)
+        {
+            var (project, _) = ProjectLoader.Open(projectPath);
+            if (project is null) throw new UsageException($"'{projectPath}' is not a Tessera project.");
+            var issues = new IssueList();
+            if (!Scripting.ScriptHost.CompileAndLoad(project.RootPath, trusted: false, issues))
+                foreach (var i in issues.Items.Where(i => i.Severity == IssueSeverity.Error)) output.WriteLine(i.ToString());
+        }
         var blocks = BlockLibrary.Default.All
             .Where(b => category is null || string.Equals(b.Category, category, StringComparison.OrdinalIgnoreCase))
             .OrderBy(b => BlockCategories.Order.ToList().IndexOf(b.Category) is var i && i < 0 ? int.MaxValue : i)

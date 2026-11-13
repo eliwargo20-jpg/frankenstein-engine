@@ -29,7 +29,7 @@ public sealed class PlayController
     public event Action<int>? Exited;
 
     /// <summary>Starts the game. <paramref name="debugPhysics"/> passes --debug-physics so collider outlines are drawn from the first frame.</summary>
-    public void Play(EditorSession session, bool debugPhysics = false)
+    public void Play(EditorSession session, bool debugPhysics = false, bool trustScripts = false)
     {
         if (State != PlayState.Stopped) return;
         var playDir = Path.Combine(session.Project.InternalPath, "play");
@@ -52,6 +52,7 @@ public sealed class PlayController
         foreach (var a in new[] { "--run-game", session.Project.RootPath, "--scene-file", sceneFile, "--control-stdin" })
             psi.ArgumentList.Add(a);
         if (debugPhysics) psi.ArgumentList.Add("--debug-physics");
+        if (trustScripts) psi.ArgumentList.Add("--trust-scripts");
 
         _stopRequested = false;
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };

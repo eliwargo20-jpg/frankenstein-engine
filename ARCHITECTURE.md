@@ -129,7 +129,35 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 
 ---
 
-## Planned: block programming and code integration (Phases 3–4)
+## C# scripting (Phase 4)
+
+`Tessera.Scripting` (references the engine and Roslyn) compiles `Scripts/**/*.cs` into one in-memory assembly. The
+pieces:
+
+- **`ScriptCompiler`**
+  - compiles against the .NET runtime and Tessera.Engine, with automatic global usings
+  - reports Roslyn diagnostics as TS1901/TS1902 issues
+  - caches the last result by source hash
+- **`ScriptHost`** loads the assembly into a collectible `AssemblyLoadContext`; engine types come from the default
+  context, so script types derive from the real `Component`. It then registers:
+  - script components in `ComponentRegistry.Default`
+  - `[Block]` methods, as `BlockDefinition`s built by `CodeBlocks`, in `BlockLibrary.Default`
+
+  Unloading unregisters both, so the editor can reload scripts while it is open (`EditorSession.ReloadTypes`
+  re-reads the scene with the new types).
+- **`ScriptTrust`** is the per-user list of projects whose scripts may run. Compiling and validating never need trust;
+  loading does, because loading runs project code.
+- **`ScriptingModule.Initialize`** adds compilation to `ProjectValidator.Extensions`.
+
+The core engine has no Roslyn dependency. `ScriptDeclarations` finds `[ComponentInfo("X")]` names by text search, so
+`SceneSerializer` can keep unknown script components as `MissingComponent` placeholders, holding their raw JSON with
+warning TS1907, instead of dropping them.
+
+Runtime and builds:
+- `GameLauncher.Prepare` compiles and loads scripts (trusted or `--trust-scripts`) before reading scenes.
+- `GameBuilder` writes `game/GameScripts.dll`, and a packaged game loads that instead of compiling.
+
+## Block programming (Phase 3; the original plan below)
 
 The visual programming system is **entirely block-based** (Scratch-style). There is no node-graph or wire-based mode.
 

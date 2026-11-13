@@ -16,6 +16,7 @@ internal static class Program
         if (args.Length >= 2 && args[0] == "--run-game") return RunGame(args);
 
         NativeLibraries.PreloadIfPathTooLong();
+        Scripting.ScriptingModule.Initialize();
         App.Snapshot = VisualScriptEditor.BlockSnapshot.Parse(args);
         var projectToOpen = App.Snapshot is not null ? null : args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
         App.StartupProject = projectToOpen;
@@ -43,6 +44,7 @@ internal static class Program
             StdinControl = args.Contains("--control-stdin"),
             InputScript = inputScript,
             DebugPhysics = args.Contains("--debug-physics"),
+            TrustScripts = args.Contains("--trust-scripts"),
         }, Console.Out);
     }
 }

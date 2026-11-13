@@ -438,6 +438,15 @@ public sealed class BlockWorkspace : UserControl
 
     public void RefreshSelectionState() => UpdateState();
 
+    /// <summary>Rebuilds palette and validation after the block catalog changed (C# blocks reloaded).</summary>
+    public void RefreshBlocks()
+    {
+        _palette.Rebuild();
+        Canvas.Relayout();
+        Revalidate();
+        UpdateState();
+    }
+
     // ================================================================================================ fields
 
     private void BeginFieldEdit(LInput field, Rect rect)

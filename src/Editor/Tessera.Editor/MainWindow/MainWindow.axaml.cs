@@ -10,6 +10,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Tessera.Core;
 using Tessera.Debugging;
+using Tessera.Editor.CodeEditor;
 using Tessera.Editor.Debugger;
 using Tessera.Editor.ProjectManager;
 using Tessera.Editor.VisualScriptEditor;
@@ -29,11 +30,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _autosave = new();
     private EditorSession? _session;
     private readonly BlockWorkspace _blocks = new();
-    private readonly TextBox _codeView = new()
-    {
-        IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"), FontSize = 13,
-        Background = new SolidColorBrush(Color.Parse("#121419")), BorderThickness = new Thickness(0),
-    };
+    private readonly CodeWorkspace _code = new();
     private bool _closingConfirmed;
 
     public MainWindow() : this(null) { }
@@ -103,7 +100,7 @@ public partial class MainWindow : Window
         {
             BtnBlocks.IsChecked = Workspaces.SelectedItem == TabBlocks;
             BtnCode.IsChecked = Workspaces.SelectedItem == TabCode;
-            if (Workspaces.SelectedItem == TabCode) _codeView.Text = _blocks.GeneratedCode();
+            if (Workspaces.SelectedItem == TabCode) _code.RefreshGenerated();
             if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
             UpdateState();
         };
@@ -194,17 +191,16 @@ public partial class MainWindow : Window
     private void SetupWorkspaces()
     {
         TabBlocks.Content = _blocks;
-        var codeHeader = new TextBlock
+        TabCode.Content = _code;
+        _code.GeneratedCode = _blocks.GeneratedCode;
+        _code.StateChanged += UpdateState;
+        _code.ScriptsReloaded += () =>
         {
-            Text = "Generated C# for the open block script (read-only). Blocks are the source of truth; editing C# scripts arrives in Phase 4.",
-            Margin = new Thickness(10, 6), Classes = { "muted" }, TextWrapping = TextWrapping.Wrap,
+            _session?.ReloadTypes();
+            Inspector.Rebuild();
+            _blocks.RefreshBlocks();
         };
-        var codePanel = new DockPanel { Background = new SolidColorBrush(Color.Parse("#121419")) };
-        DockPanel.SetDock(codeHeader, Dock.Top);
-        codePanel.Children.Add(codeHeader);
-        codePanel.Children.Add(_codeView);
-        TabCode.Content = codePanel;
-        _blocks.StateChanged += () => { if (Workspaces.SelectedItem == TabCode) _codeView.Text = _blocks.GeneratedCode(); UpdateState(); };
+        _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
         TabAnimation.Content = PlannedWorkspace("Animation", "Phase 6", "Sprite-sheet and property animation with a timeline, keyframes and an Animator component.");
         TabUi.Content = PlannedWorkspace("UI", "Phase 6", "Layout editor for in-game UI: text, buttons, health and progress bars, stored in UI/*.ui.json.");
@@ -286,7 +282,37 @@ public partial class MainWindow : Window
         var project = await Dialogs.NewProject(this, defaultLocation);
         if (project is null) return;
         Log.Info("editor", $"Created project {project.Name} at {project.RootPath}");
+        Scripting.ScriptTrust.Trust(project.RootPath); // you made it here, so its future C# scripts may run
         await OpenProjectAsync(project.ProjectFilePath, skipConfirm: true);
+    }
+
+    /// <summary>
+    /// Compiles the project's C# scripts and loads them if the project is trusted. For an untrusted project with scripts,
+    /// asks first; declining opens the project without running them (their components are kept as placeholders).
+    /// </summary>
+    private async Task LoadScriptsAsync(GameProject project)
+    {
+        Scripting.ScriptHost.Unload();
+        var files = Scripting.ScriptDeclarations.Files(project.RootPath);
+        if (files.Count == 0) return;
+        if (!Scripting.ScriptTrust.IsTrusted(project.RootPath))
+        {
+            var answer = await Dialogs.Ask(this, "C# scripts in this project",
+                $"'{project.Name}' contains {files.Count} C# script file(s) (Scripts/).\n\n{Scripting.ScriptTrust.Explanation}\n\n" +
+                "Trust this project and run its scripts? If you don't, the project opens normally, but C# components and C# blocks do nothing until you trust it (Code workspace).",
+                "Trust and Run Scripts", "Open Without Running Scripts");
+            if (answer != "Trust and Run Scripts")
+            {
+                Log.Info("code", "Opened without running C# scripts. Trust the project in the Code workspace to run them.");
+                return;
+            }
+            Scripting.ScriptTrust.Trust(project.RootPath);
+        }
+        var issues = new IssueList();
+        var ok = Scripting.ScriptHost.CompileAndLoad(project.RootPath, trusted: true, issues);
+        foreach (var i in issues.Items.Where(i => i.Severity != IssueSeverity.Info))
+            Log.Write(i.Severity == IssueSeverity.Error ? LogLevel.Error : LogLevel.Warning, "code", i.ToString());
+        if (!ok) Log.Error("code", "The C# scripts don't compile, so they are not loaded. Fix the errors in the Code workspace and press Save & Apply.");
     }
 
     private async Task BrowseOpenProjectAsync()
@@ -311,6 +337,8 @@ public partial class MainWindow : Window
             await Dialogs.Ask(this, "Cannot open project", string.Join("\n", issues.Items.Where(i => i.Severity == IssueSeverity.Error).Select(i => i.ToString())), "OK");
             return;
         }
+
+        await LoadScriptsAsync(project);
 
         var sceneId = project.FindScene(project.Settings.StartupScene) is not null ? project.Settings.StartupScene : project.Scenes.FirstOrDefault()?.Id;
         Scene? scene = null;
@@ -364,6 +392,7 @@ public partial class MainWindow : Window
             };
         }
         _blocks.Attach(session);
+        _code.Attach(session);
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
@@ -385,10 +414,14 @@ public partial class MainWindow : Window
     /// <summary>Asks to save unsaved changes. Returns false if the user cancelled.</summary>
     private async Task<bool> ConfirmDiscardAsync()
     {
-        if (_session is null || (!_session.IsDirty && !_blocks.IsDirty)) return true;
-        var what = _session.IsDirty && _blocks.IsDirty ? $"scene '{_session.Scene.Name}' and block scripts" : _session.IsDirty ? $"scene '{_session.Scene.Name}'" : "block scripts";
+        if (_session is null || (!_session.IsDirty && !_blocks.IsDirty && !_code.IsDirty)) return true;
+        var parts = new List<string>();
+        if (_session.IsDirty) parts.Add($"scene '{_session.Scene.Name}'");
+        if (_blocks.IsDirty) parts.Add("block scripts");
+        if (_code.IsDirty) parts.Add("C# scripts");
+        var what = string.Join(" and ", parts);
         var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
-        if (answer == "Save") { Save(); return !_session.IsDirty && !_blocks.IsDirty; }
+        if (answer == "Save") { Save(); return !_session.IsDirty && !_blocks.IsDirty && !_code.IsDirty; }
         if (answer == "Don't Save") { _session.DiscardRecovery(); _blocks.DiscardChanges(); return true; }
         return false;
     }
@@ -397,6 +430,7 @@ public partial class MainWindow : Window
     {
         if (_session is null) return;
         _blocks.SaveAll();
+        _code.SaveAll(apply: false);
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -501,7 +535,8 @@ public partial class MainWindow : Window
                 _blocks.SaveAll();
             }
             Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
-            _play.Play(_session, debugPhysics: _settings.ShowAllColliders);
+            if (_code.IsDirty) _code.SaveAll(apply: false);
+            _play.Play(_session, debugPhysics: _settings.ShowAllColliders, trustScripts: Scripting.ScriptHost.Current is not null);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -570,6 +605,7 @@ public partial class MainWindow : Window
             _ => false,
         };
         if (e.Handled || inText || _session is null) return;
+        if (Workspaces.SelectedItem == TabCode) return; // the code editor handles its own undo, delete and shortcuts
         if (Workspaces.SelectedItem == TabBlocks)
         {
             _ = (e.Key, ctrl, shift) switch
@@ -602,7 +638,7 @@ public partial class MainWindow : Window
         var has = _session is not null;
         Welcome.IsVisible = !has;
         EditorRoot.IsVisible = has;
-        var dirty = _session?.IsDirty == true || _blocks.IsDirty;
+        var dirty = _session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty;
         Title = has ? $"{_session!.Project.Name} - {_session.Scene.Name}{(dirty ? " *" : "")} - Tessera Engine" : "Tessera Engine";
 
         foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnBlocks, BtnCode, BtnValidate, BtnBuild, BtnPlay })
@@ -657,7 +693,7 @@ public partial class MainWindow : Window
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_closingConfirmed && (_session?.IsDirty == true || _blocks.IsDirty))
+        if (!_closingConfirmed && (_session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty))
         {
             e.Cancel = true;
             if (await ConfirmDiscardAsync())

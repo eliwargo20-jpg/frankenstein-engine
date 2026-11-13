@@ -41,6 +41,72 @@ public sealed class VisualScript : Component
         return SharedVariables.For(Game).Read(name);
     }
 
+    /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown.</summary>
+    public bool SetVariable(string name, BlockValue value)
+    {
+        if (_program is null || _context is null) return false;
+        for (int i = 0; i < _program.ObjectVariables.Count; i++)
+            if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase)) { _context.ObjectVars[i] = value; return true; }
+        var shared = SharedVariables.For(Game);
+        foreach (var scope in new[] { VariableScope.Scene, VariableScope.Global })
+        {
+            var vars = shared.Get(scope);
+            if (vars.ContainsKey(name)) { vars[name] = value; return true; }
+        }
+        return false;
+    }
+
+    /// <summary>Sends a message to every block script in the scene ("when I receive").</summary>
+    public void Broadcast(string message) => BlockMessageBus.For(Game).Broadcast(message);
+
+    /// <summary>
+    /// Runs a custom block of this script from C#. Arguments are converted like block inputs (numbers, strings, bools,
+    /// GameObjects). A custom block that reports a value runs to completion immediately and its result is returned. Any
+    /// other custom block starts like a script stack (it may wait across frames) and <see cref="BlockValue.Zero"/> is returned.
+    /// Returns null when the script is not running or has no custom block with that name.
+    /// </summary>
+    public BlockValue? Call(string customBlock, params object?[] args)
+    {
+        if (_program is null || _context is null || GameObject is null) return null;
+        if (!_program.Functions.TryGetValue(customBlock, out var fn))
+        {
+            Log.Warn("script", $"'{GameObject.Name}': block script '{_program.Document.Name}' has no custom block '{customBlock}'.");
+            return null;
+        }
+        var exprs = new CExpr[fn.Source.Parameters.Count];
+        for (int i = 0; i < exprs.Length; i++) exprs[i] = new CLiteral(i < args.Length ? ToValue(args[i]) : BlockValue.Zero);
+        var invoke = new CInvoke(fn, exprs);
+        var stack = new CompiledStack($"call:{fn.Source.Name}", HatEvent.None, "", fn.Source.Path, new CSeq([new CCallStmt(invoke)]));
+        if (fn.Source.Returns != BlockType.None)
+        {
+            var saved = _context.Thread;
+            var thread = new ScriptThread(stack, Enumerable.Empty<object?>().GetEnumerator(), null);
+            _context.Thread = thread;
+            var savedSteps = _context.Steps;
+            _context.Steps = 0;
+            try { return new CCallExpr(invoke).Eval(_context); }
+            catch (Exception ex)
+            {
+                Log.Error("script", $"{GameObject.Name} ({_program.Document.Name}): custom block '{fn.Source.Name}' called from C# failed: {ex.Message}");
+                return BlockValue.Zero;
+            }
+            finally { _context.Thread = saved; _context.Steps = savedSteps; }
+        }
+        _threads.Add(new ScriptThread(stack, stack.Body.Run(_context), null));
+        return BlockValue.Zero;
+    }
+
+    private static BlockValue ToValue(object? o) => o switch
+    {
+        null => BlockValue.Zero,
+        BlockValue v => v,
+        bool b => BlockValue.Boolean(b),
+        string s => BlockValue.Text(s),
+        GameObject g => BlockValue.Object(g),
+        IConvertible c when o is not char => BlockValue.Number(Convert.ToDouble(c, System.Globalization.CultureInfo.InvariantCulture)),
+        _ => BlockValue.Text(o.ToString()),
+    };
+
     public override void OnStart()
     {
         if (Game is not { } game || GameObject is null) return;
@@ -55,6 +121,8 @@ public sealed class VisualScript : Component
             _program = null;
             return;
         }
+        foreach (var i in _program.Issues.Where(i => i.Code == VisualScriptIssueCodes.UnknownBlock && i.Severity == Validation.IssueSeverity.Warning))
+            Log.Warn("script", i.ToString());
         _context = new BlockContext(this, _program);
         BlockMessageBus.For(game).Subscribe(this);
         _subscribed = true;

@@ -53,6 +53,17 @@ public sealed class BlockLibrary
         }
     }
 
+    /// <summary>Removes the definitions matching <paramref name="predicate"/> (used when C# blocks are reloaded). Returns the count.</summary>
+    public int Unregister(Func<BlockDefinition, bool> predicate)
+    {
+        lock (_lock)
+        {
+            var remove = _all.Where(predicate).ToList();
+            foreach (var d in remove) { _all.Remove(d); _byId.Remove(d.Id); }
+            return remove.Count;
+        }
+    }
+
     /// <summary>Closest registered id (for "did you mean" hints), or null when nothing is close.</summary>
     public string? Suggest(string id)
     {

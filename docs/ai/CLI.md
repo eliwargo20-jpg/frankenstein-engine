@@ -29,3 +29,24 @@ TesseraEditor --render-blocks <project> --script <script-id> --out blocks.png
 ```
 
 Opens the Visual Scripts workspace for one script, renders it (palette, canvas, error highlights, problems list) to a PNG and exits (exit code 0, or 1 when the project or script id is unknown). Use it to check how a script you wrote looks to a person. Needs a desktop session; it briefly shows a window.
+
+## C# scripts
+
+```
+tessera compile <project> [--json]
+tessera trust <project> [--revoke]
+tessera run <project> --trust-scripts ...
+tessera blocks --project <project>
+TesseraEditor --render-code <project> --file Scripts/Name.cs --out code.png
+```
+
+- `compile` compiles `Scripts/**/*.cs` and prints the errors. It never runs project code. Exit code 1 means there are
+  compile errors. The `--json` output has `success`, `files`, `components`, `trusted` and `issues` (`severity`, `code`,
+  `file`, `line`, `column`, `message`, `hint`).
+- `trust` lets this project's C# scripts run for the current user; `--revoke` takes that back. C# scripts have full
+  access to the computer, so only trust code you wrote or reviewed.
+- `run --trust-scripts` runs the scripts once without adding the project to the trusted list. Without trust, `run` stops
+  with TS1903 when the project has scripts.
+- `blocks --project` adds the project's `[Block]` methods (category "C# Blocks") when the project is trusted.
+
+See [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md).

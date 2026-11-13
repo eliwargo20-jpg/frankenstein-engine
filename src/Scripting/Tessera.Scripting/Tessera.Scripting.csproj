@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Tessera.Scripting</RootNamespace>
+    <Description>C# scripting: compiles a project's Scripts/*.cs with Roslyn, loads them into a reloadable context, registers script components and [Block] methods, and keeps the per-user list of trusted projects.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Engine\Tessera.Engine\Tessera.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tessera.Engine.Tests" />
+  </ItemGroup>
+</Project>

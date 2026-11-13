@@ -1,0 +1,87 @@
+{
+  "formatVersion": 1,
+  "id": "coin",
+  "name": "Coin",
+  "description": "Spins, and is collected when the player touches it. Uses C# blocks from Scripts/CoinRules.cs.",
+  "variables": [
+    {
+      "name": "coins collected",
+      "scope": "scene",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "spin",
+      "position": [
+        40,
+        40
+      ],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "transform.rotateBy",
+                "inputs": {
+                  "degrees": 4
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "collect",
+      "position": [
+        40,
+        200
+      ],
+      "event": {
+        "block": "events.whenTriggerEnter",
+        "inputs": {
+          "tag": "Player"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "coins collected",
+            "amount": 1
+          }
+        },
+        {
+          "block": "debug.log",
+          "inputs": {
+            "text": {
+              "block": "code.CoinRules.Message",
+              "inputs": {
+                "coins": {
+                  "var": "coins collected"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "code.CoinRules.Celebrate",
+          "inputs": {
+            "coins": {
+              "var": "coins collected"
+            }
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

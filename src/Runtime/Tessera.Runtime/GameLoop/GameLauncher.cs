@@ -28,6 +28,10 @@ public sealed class LaunchOptions
     public string? InputScript { get; init; }
     /// <summary>Start with the 2D physics debug overlay (collider outlines) visible; F2 toggles it at run time.</summary>
     public bool DebugPhysics { get; init; }
+    /// <summary>Run the project's C# scripts even if the project is not in the user's trusted list (<c>--trust-scripts</c>).</summary>
+    public bool TrustScripts { get; init; }
+    /// <summary>A built game's precompiled scripts (GameScripts.dll); when set, scripts are loaded from it instead of compiled.</summary>
+    public string? PrecompiledScripts { get; init; }
     /// <summary>
     /// Seconds of game time simulated per rendered frame, instead of the measured wall-clock time. 0 = automatic:
     /// real time for normal play, and the project's physics fixedTimestep whenever the run is bounded or scripted
@@ -72,9 +76,25 @@ public static class GameLauncher
     /// </summary>
     public static PreparedGame? Prepare(LaunchOptions options, IssueList issues)
     {
-        var report = ProjectValidator.Validate(options.ProjectPath);
+        Scripting.ScriptingModule.Initialize();
+        // C# scripts first: scenes can only be read with the script component types registered.
+        var (preOpen, _) = ProjectLoader.Open(options.ProjectPath);
+        if (preOpen is not null)
+        {
+            if (options.PrecompiledScripts is { } dll)
+            {
+                if (File.Exists(dll)) Scripting.ScriptHost.Load(File.ReadAllBytes(dll), null, "precompiled", issues);
+            }
+            else Scripting.ScriptHost.CompileAndLoad(preOpen.RootPath, options.TrustScripts, issues);
+        }
+        ValidationReport report;
+        // A built game runs its precompiled scripts; compiling the copied sources again would only slow the start.
+        Scripting.ScriptingModule.SkipValidationCompile = options.PrecompiledScripts is not null;
+        try { report = ProjectValidator.Validate(options.ProjectPath); }
+        finally { Scripting.ScriptingModule.SkipValidationCompile = false; }
         // When playing an unsaved editor scene, errors in the on-disk copy of that same scene are irrelevant.
-        var relevant = report.Issues.ToList();
+        // Compiler results were already reported above.
+        var relevant = report.Issues.Where(i => i.Code is not (Scripting.ScriptIssueCodes.CompileError or Scripting.ScriptIssueCodes.CompileWarning)).ToList();
         issues.AddRange(relevant.Where(i => i.Severity != IssueSeverity.Error));
         var errors = relevant.Where(i => i.Severity == IssueSeverity.Error).ToList();
 
@@ -85,7 +105,7 @@ public static class GameLauncher
         if (options.SceneFile is not null)
         {
             var sceneIssues = new IssueList { CurrentFile = Path.GetFileName(options.SceneFile) };
-            scene = new Serialization.SceneSerializer().Deserialize(SafeFile.ReadAllTextLimited(options.SceneFile), sceneIssues);
+            scene = new Serialization.SceneSerializer(null, project.ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(options.SceneFile), sceneIssues);
             if (scene is not null)
             {
                 ProjectValidator.ValidateSceneContent(scene, Path.GetFileName(options.SceneFile), project.Assets, sceneIssues);
@@ -203,6 +223,12 @@ public static class GameLauncher
         if (!File.Exists(manifest)) return null;
         var gameDir = BuildSystem.GameBuilder.ReadManifestGameFolder(manifest);
         if (gameDir is null) return ExitCodes.Usage;
-        return Run(new LaunchOptions { ProjectPath = gameDir, StatsIntervalSeconds = 0 }, Console.Out);
+        var scripts = Path.Combine(gameDir, BuildSystem.GameBuilder.ScriptsAssemblyName);
+        return Run(new LaunchOptions
+        {
+            ProjectPath = gameDir,
+            StatsIntervalSeconds = 0,
+            PrecompiledScripts = File.Exists(scripts) ? scripts : null,
+        }, Console.Out);
     }
 }

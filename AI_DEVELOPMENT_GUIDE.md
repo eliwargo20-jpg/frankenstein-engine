@@ -67,7 +67,6 @@ Missing folders are only warnings. `tessera new` creates them for you.
 Apply the hint at that file and path, then validate again. All codes are listed in [docs/ai/VALIDATION_CODES.md](docs/ai/VALIDATION_CODES.md).
 
 ## What is not available yet (don't generate it)
-- C# scripts are Phase 4. Use block scripts for custom logic (see below).
 - There is no audio yet.
 - 3D meshes are Phase 5.
 
@@ -96,6 +95,16 @@ For behaviour the built-in components don't cover (pickups, patrols, counters, d
 `VisualScripts/<Name>.blocks.json` and attach it with `{ "type": "VisualScript", "script": "<script id>" }`. Blocks are
 Scratch-style statements with nested value blocks. See [docs/ai/VISUAL_SCRIPTING.md](docs/ai/VISUAL_SCRIPTING.md); `tessera blocks --json`
 lists every block, and `tessera code <project> --script <id>` shows the equivalent C#.
+
+## C# scripts (Phase 4)
+When blocks are not enough, write C# in `Scripts/<Name>.cs`:
+- components: a class with `[ComponentInfo("Name")]` deriving from `Component`
+- blocks: public static methods with `[Block("label {param}")]`
+
+Check them with `tessera compile <project> --json`. It never runs code; errors come with file, line and column. Scripts
+**run only in trusted projects**: pass `--trust-scripts` to `tessera run` (or run `tessera trust <project>` once). Only do
+that for code you wrote or reviewed. Details: [docs/ai/CSHARP_SCRIPTING.md](docs/ai/CSHARP_SCRIPTING.md); example:
+`examples/ScriptedTessera`.
 
 ## Reference
 - [docs/ai/PROJECT_FORMAT.md](docs/ai/PROJECT_FORMAT.md): every file and field
