@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "id": "glow-seed-spin",
+  "name": "Glow Seed Spin",
+  "texture": "tex-glow-seed",
+  "frames": [0, 1, 2, 3],
+  "fps": 8,
+  "loop": true
+}

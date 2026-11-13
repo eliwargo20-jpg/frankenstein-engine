@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "id": "wick-jump",
+  "name": "Wick Jump",
+  "texture": "tex-wick",
+  "frames": [8],
+  "fps": 1,
+  "loop": true
+}

@@ -1,0 +1,75 @@
+using System.Numerics;
+
+namespace Tessera.Input;
+
+/// <summary>Keyboard keys. Names are used verbatim in Settings/input.json bindings (e.g. "Space", "A", "Left").</summary>
+public enum Key
+{
+    Unknown = 0,
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    D0, D1, D2, D3, D4, D5, D6, D7, D8, D9,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    Space, Enter, Escape, Tab, Backspace, Delete, Insert, Home, End, PageUp, PageDown,
+    Left, Right, Up, Down,
+    LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt,
+    Minus, Equal, LeftBracket, RightBracket, Semicolon, Apostrophe, Comma, Period, Slash, Backslash, GraveAccent,
+    Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad5, Keypad6, Keypad7, Keypad8, Keypad9,
+}
+
+/// <summary>Mouse buttons.</summary>
+public enum MouseButton { Left, Right, Middle }
+
+/// <summary>Gamepad buttons (Xbox layout names).</summary>
+public enum GamepadButton { A, B, X, Y, LeftBumper, RightBumper, Back, Start, LeftStick, RightStick, DPadUp, DPadDown, DPadLeft, DPadRight }
+
+/// <summary>Gamepad analog axes. Values are -1..1 (triggers 0..1). Stick Y is positive UP.</summary>
+public enum GamepadAxis { LeftX, LeftY, RightX, RightY, LeftTrigger, RightTrigger }
+
+/// <summary>
+/// Read-only input for game code. Raw device queries plus named actions ("Jump") and axes ("MoveX") defined in
+/// Settings/input.json. "Pressed"/"Released" are true only during the frame the change happened.
+/// </summary>
+public interface IInput
+{
+    bool IsKeyDown(Key key);
+    bool WasKeyPressed(Key key);
+    bool WasKeyReleased(Key key);
+
+    bool IsMouseDown(MouseButton button);
+    bool WasMousePressed(MouseButton button);
+    bool WasMouseReleased(MouseButton button);
+    /// <summary>Mouse position in window pixels, origin top-left.</summary>
+    Vector2 MousePosition { get; }
+    /// <summary>Scroll wheel movement this frame (positive = up).</summary>
+    float MouseScroll { get; }
+
+    bool IsGamepadButtonDown(GamepadButton button, int gamepad = 0);
+    float GetGamepadAxis(GamepadAxis axis, int gamepad = 0);
+
+    /// <summary>True while any binding of the named action is held. Unknown actions return false.</summary>
+    bool IsActionDown(string action);
+    bool WasActionPressed(string action);
+    bool WasActionReleased(string action);
+    /// <summary>Value of a named axis in -1..1. Unknown axes return 0.</summary>
+    float GetAxis(string axis);
+}
+
+/// <summary>Input that reports nothing pressed (edit mode, headless runs).</summary>
+public sealed class NullInput : IInput
+{
+    public static readonly NullInput Instance = new();
+    public bool IsKeyDown(Key key) => false;
+    public bool WasKeyPressed(Key key) => false;
+    public bool WasKeyReleased(Key key) => false;
+    public bool IsMouseDown(MouseButton button) => false;
+    public bool WasMousePressed(MouseButton button) => false;
+    public bool WasMouseReleased(MouseButton button) => false;
+    public Vector2 MousePosition => Vector2.Zero;
+    public float MouseScroll => 0;
+    public bool IsGamepadButtonDown(GamepadButton button, int gamepad = 0) => false;
+    public float GetGamepadAxis(GamepadAxis axis, int gamepad = 0) => 0;
+    public bool IsActionDown(string action) => false;
+    public bool WasActionPressed(string action) => false;
+    public bool WasActionReleased(string action) => false;
+    public float GetAxis(string axis) => 0;
+}

@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "id": "tex-hills",
+  "type": "Texture",
+  "filter": "Point",
+  "pixelsPerUnit": 16
+}

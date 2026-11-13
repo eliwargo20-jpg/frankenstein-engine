@@ -1,0 +1,113 @@
+using System.Text.Json.Nodes;
+using Tessera.Core;
+using Tessera.Projects;
+using Tessera.Serialization;
+using Tessera.Validation;
+
+namespace Tessera.Runtime.BuildSystem;
+
+/// <summary>Result of a build.</summary>
+public sealed record BuildResult(bool Success, string? OutputDirectory, string? Executable, IReadOnlyList<ValidationIssue> Issues);
+
+/// <summary>
+/// Packages a project into a runnable folder: the engine binaries (with the host executable renamed to the game's
+/// name), the project data under "game/", and a manifest that makes the executable start the game.
+/// Phase 1 builds are framework-dependent (require the .NET 8 runtime); self-contained single-file builds are Phase 8.
+/// </summary>
+public static class GameBuilder
+{
+    /// <summary>Project folders that are copied into a build. Builds/ and .tessera/ are never copied.</summary>
+    private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Settings"];
+
+    /// <param name="projectPath">Project folder or .gameproj.</param>
+    /// <param name="engineDirectory">Folder containing the host executable and engine DLLs (usually AppContext.BaseDirectory).</param>
+    /// <param name="hostExecutableName">File name of the host executable in <paramref name="engineDirectory"/>.</param>
+    /// <param name="outputDirectory">Target folder; defaults to "&lt;project&gt;/Builds/&lt;Name&gt;".</param>
+    /// <param name="log">Progress output.</param>
+    public static BuildResult Build(string projectPath, string engineDirectory, string hostExecutableName, string? outputDirectory, TextWriter log)
+    {
+        var report = ProjectValidator.Validate(projectPath);
+        if (!report.IsValid)
+        {
+            log.WriteLine($"Build stopped: the project has {report.ErrorCount} error(s).");
+            return new BuildResult(false, null, null, report.Issues);
+        }
+        var (project, _) = ProjectLoader.Open(projectPath);
+        var name = GameProject.SafeFileName(project!.Name).Replace(' ', '_');
+        var output = Path.GetFullPath(outputDirectory ?? Path.Combine(project.RootPath, "Builds", name));
+
+        // Never delete arbitrary folders: only replace a previous build we created (identified by its manifest).
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+        {
+            if (!File.Exists(Path.Combine(output, Game.GameLauncherManifest)))
+            {
+                log.WriteLine($"Build stopped: '{output}' exists and is not a previous Tessera build. Choose an empty output folder.");
+                return new BuildResult(false, null, null, report.Issues);
+            }
+            Directory.Delete(output, recursive: true);
+        }
+        Directory.CreateDirectory(output);
+
+        log.WriteLine($"Copying engine from {engineDirectory}");
+        var hostBase = Path.GetFileNameWithoutExtension(hostExecutableName);
+        foreach (var file in Directory.EnumerateFiles(engineDirectory, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(engineDirectory, file);
+            if (rel.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) continue;
+            if (rel.Equals(GameLoop.GameLauncher.ManifestFileName, StringComparison.OrdinalIgnoreCase)) continue;
+            var dest = Path.Combine(output, rel);
+            if (rel.Equals(hostExecutableName, StringComparison.OrdinalIgnoreCase))
+                dest = Path.Combine(output, name + Path.GetExtension(hostExecutableName));
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(file, dest, overwrite: true);
+        }
+
+        log.WriteLine("Copying project data");
+        var gameDir = Path.Combine(output, "game");
+        Directory.CreateDirectory(gameDir);
+        File.Copy(project.ProjectFilePath, Path.Combine(gameDir, Path.GetFileName(project.ProjectFilePath)));
+        foreach (var folder in GameProject.StandardFolders) Directory.CreateDirectory(Path.Combine(gameDir, folder));
+        foreach (var folder in DataFolders)
+        {
+            var src = Path.Combine(project.RootPath, folder);
+            if (!Directory.Exists(src)) continue;
+            foreach (var file in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+            {
+                var dest = Path.Combine(gameDir, Path.GetRelativePath(project.RootPath, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(file, dest, overwrite: true);
+            }
+        }
+
+        File.WriteAllText(Path.Combine(output, GameLoop.GameLauncher.ManifestFileName), Json.Format(new JsonObject
+        {
+            ["formatVersion"] = EngineInfo.FormatVersion,
+            ["name"] = project.Name,
+            ["engineVersion"] = EngineInfo.Version,
+            ["host"] = hostBase,
+            ["game"] = "game",
+            ["builtUtc"] = DateTime.UtcNow.ToString("O"),
+        }));
+        var exe = Path.Combine(output, name + Path.GetExtension(hostExecutableName));
+        log.WriteLine($"Build complete: {exe}");
+        return new BuildResult(true, output, exe, report.Issues);
+    }
+
+    /// <summary>Reads a build manifest and returns the absolute game data folder, or null if invalid.</summary>
+    public static string? ReadManifestGameFolder(string manifestPath)
+    {
+        var issues = new IssueList();
+        var root = Json.ParseObject(File.ReadAllText(manifestPath), issues);
+        var rel = root?["game"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        if (rel is null) { Console.Error.WriteLine($"Invalid {GameLoop.GameLauncher.ManifestFileName}."); return null; }
+        var dir = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
+        var full = ProjectPaths.ResolveInside(dir, rel);
+        if (full is null) Console.Error.WriteLine($"{GameLoop.GameLauncher.ManifestFileName}: 'game' must be a folder inside the build.");
+        return full;
+    }
+
+    private static class Game
+    {
+        public const string GameLauncherManifest = GameLoop.GameLauncher.ManifestFileName;
+    }
+}

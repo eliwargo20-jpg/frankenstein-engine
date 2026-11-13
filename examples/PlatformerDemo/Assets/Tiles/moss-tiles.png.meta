@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "id": "tex-moss-tiles",
+  "type": "Texture",
+  "filter": "Point",
+  "pixelsPerUnit": 16,
+  "slice": { "width": 16, "height": 16, "margin": 1, "spacing": 2 }
+}

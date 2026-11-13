@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "id": "platformer-demo",
+  "name": "PlatformerDemo",
+  "description": "Ember Hollow: a small original platformer built only from project files and built-in components (no scripts).",
+  "engineVersion": "0.1.0",
+  "startupScene": "ember-hollow",
+  "window": {
+    "title": "Ember Hollow - Tessera platformer demo",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  },
+  "physics": {
+    "_note": "Stronger gravity than the default [0, -20] gives a snappier jump: height = jumpVelocity^2 / (2 * 30).",
+    "gravity": [0, -30],
+    "fixedTimestep": 0.016667
+  }
+}

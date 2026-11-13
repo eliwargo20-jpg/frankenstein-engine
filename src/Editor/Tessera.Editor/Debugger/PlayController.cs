@@ -1,0 +1,117 @@
+using System.Diagnostics;
+using Tessera.Core;
+using Tessera.Debugging;
+using Tessera.Editor.ProjectManager;
+
+namespace Tessera.Editor.Debugger;
+
+/// <summary>Play mode state.</summary>
+public enum PlayState { Stopped, Starting, Playing, Paused }
+
+/// <summary>
+/// Runs the game in a separate process (this executable with --run-game) so a crashing game never takes the editor
+/// down and editor and runtime stay decoupled. The current in-memory scene (including unsaved edits) is written to
+/// ".tessera/play/" and passed to the runtime; the real scene file is not touched. Pause/resume/stop are sent as lines
+/// on the child's standard input; its output is forwarded to the editor console.
+/// </summary>
+public sealed class PlayController
+{
+    private Process? _process;
+    private bool _stopRequested;
+
+    public PlayState State { get; private set; } = PlayState.Stopped;
+
+    /// <summary>Raised on any state change (from any thread).</summary>
+    public event Action<PlayState>? StateChanged;
+    /// <summary>One line of runtime output (from any thread).</summary>
+    public event Action<string, bool>? Output;
+    /// <summary>The game process exited with this code (from any thread).</summary>
+    public event Action<int>? Exited;
+
+    /// <summary>Starts the game. <paramref name="debugPhysics"/> passes --debug-physics so collider outlines are drawn from the first frame.</summary>
+    public void Play(EditorSession session, bool debugPhysics = false)
+    {
+        if (State != PlayState.Stopped) return;
+        var playDir = Path.Combine(session.Project.InternalPath, "play");
+        var sceneFile = Path.Combine(playDir, session.Scene.Id + EngineInfo.SceneExtension);
+        SafeFile.WriteAllText(sceneFile, session.SerializeScene());
+
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the editor executable.");
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            WorkingDirectory = session.Project.RootPath,
+        };
+        // A host started via 'dotnet TesseraEditor.dll' must pass the dll path first.
+        if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "TesseraEditor.dll"));
+        foreach (var a in new[] { "--run-game", session.Project.RootPath, "--scene-file", sceneFile, "--control-stdin" })
+            psi.ArgumentList.Add(a);
+        if (debugPhysics) psi.ArgumentList.Add("--debug-physics");
+
+        _stopRequested = false;
+        var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        p.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is null) return;
+            if (e.Data == "[ready]") { SetState(PlayState.Playing); return; }
+            Output?.Invoke(e.Data, e.Data.StartsWith("[error]") || e.Data.StartsWith("error "));
+        };
+        p.ErrorDataReceived += (_, e) => { if (e.Data is not null) Output?.Invoke(e.Data, true); };
+        p.Exited += (_, _) =>
+        {
+            var code = SafeExitCode(p);
+            _process = null;
+            SetState(PlayState.Stopped);
+            Exited?.Invoke(code);
+        };
+        SetState(PlayState.Starting);
+        p.Start();
+        p.BeginOutputReadLine();
+        p.BeginErrorReadLine();
+        _process = p;
+        Log.Info("play", $"Started game process {p.Id}.");
+    }
+
+    public void TogglePause()
+    {
+        if (State == PlayState.Playing) { Send("pause"); SetState(PlayState.Paused); }
+        else if (State == PlayState.Paused) { Send("resume"); SetState(PlayState.Playing); }
+    }
+
+    /// <summary>Asks the game to stop, killing it if it does not exit within 3 seconds.</summary>
+    public async Task StopAsync()
+    {
+        var p = _process;
+        if (p is null || _stopRequested) return;
+        _stopRequested = true;
+        Send("stop");
+        var exited = await Task.Run(() => p.WaitForExit(3000));
+        if (!exited)
+        {
+            try { p.Kill(entireProcessTree: true); Log.Warn("play", "Game did not stop in time and was terminated."); }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    private void Send(string command)
+    {
+        try { _process?.StandardInput.WriteLine(command); _process?.StandardInput.Flush(); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
+    }
+
+    private void SetState(PlayState s)
+    {
+        State = s;
+        StateChanged?.Invoke(s);
+    }
+
+    private static int SafeExitCode(Process p)
+    {
+        try { return p.ExitCode; } catch (InvalidOperationException) { return -1; }
+    }
+}

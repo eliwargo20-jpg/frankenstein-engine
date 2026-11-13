@@ -1,0 +1,158 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:se="using:Tessera.Editor.SceneEditor"
+        xmlns:h="using:Tessera.Editor.Hierarchy"
+        xmlns:i="using:Tessera.Editor.Inspector"
+        xmlns:d="using:Tessera.Editor.Debugger"
+        x:Class="Tessera.Editor.MainWindow.MainWindow"
+        Title="Tessera Engine"
+        Width="1440" Height="880" MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <!-- Main menu -->
+    <Menu DockPanel.Dock="Top" Background="{StaticResource TsPanel}" FontSize="13">
+      <MenuItem Header="_File">
+        <MenuItem x:Name="MenuNew" Header="_New Project…" InputGesture="Ctrl+Shift+N" />
+        <MenuItem x:Name="MenuOpen" Header="_Open Project…" InputGesture="Ctrl+O" />
+        <MenuItem x:Name="MenuRecent" Header="Open _Recent" />
+        <Separator />
+        <MenuItem x:Name="MenuSave" Header="_Save Scene" InputGesture="Ctrl+S" />
+        <MenuItem x:Name="MenuNewScene" Header="New Scene…" />
+        <MenuItem x:Name="MenuOpenScene" Header="Open Scene" />
+        <Separator />
+        <MenuItem x:Name="MenuShowFolder" Header="Show Project Folder" />
+        <MenuItem x:Name="MenuClose" Header="_Close Project" />
+        <MenuItem x:Name="MenuExit" Header="E_xit" InputGesture="Alt+F4" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem x:Name="MenuUndo" Header="_Undo" InputGesture="Ctrl+Z" />
+        <MenuItem x:Name="MenuRedo" Header="_Redo" InputGesture="Ctrl+Y" />
+        <Separator />
+        <MenuItem x:Name="MenuDuplicate" Header="_Duplicate" InputGesture="Ctrl+D" />
+        <MenuItem x:Name="MenuDelete" Header="De_lete" InputGesture="Delete" />
+        <MenuItem x:Name="MenuRename" Header="Re_name" InputGesture="F2" />
+        <Separator />
+        <MenuItem x:Name="MenuCreateEmpty" Header="Create Empty Object" InputGesture="Ctrl+Shift+E" />
+        <MenuItem x:Name="MenuCreateSprite" Header="Create Sprite" InputGesture="Ctrl+Shift+S" />
+        <MenuItem x:Name="MenuCreate" Header="_Create" />
+      </MenuItem>
+      <MenuItem Header="_View">
+        <MenuItem x:Name="MenuToggleLeft" Header="Hierarchy Panel" ToggleType="CheckBox" />
+        <MenuItem x:Name="MenuToggleRight" Header="Inspector Panel" ToggleType="CheckBox" />
+        <MenuItem x:Name="MenuToggleBottom" Header="Bottom Panel" ToggleType="CheckBox" />
+        <Separator />
+        <MenuItem x:Name="MenuFrame" Header="Frame Selection" InputGesture="F" />
+        <MenuItem x:Name="MenuResetView" Header="Reset View" InputGesture="Home" />
+        <MenuItem x:Name="MenuResetLayout" Header="Reset Layout" />
+        <Separator />
+        <MenuItem x:Name="MenuShowColliders" Header="Show All _Colliders" ToggleType="CheckBox" />
+      </MenuItem>
+      <MenuItem Header="_Project">
+        <MenuItem x:Name="MenuSettings" Header="Project _Settings…" />
+        <MenuItem x:Name="MenuInputMap" Header="Input _Map…" />
+        <MenuItem x:Name="MenuValidate" Header="_Validate Project" InputGesture="Ctrl+Shift+V" />
+        <MenuItem x:Name="MenuImport" Header="_Import Asset…" />
+      </MenuItem>
+      <MenuItem Header="_Game">
+        <MenuItem x:Name="MenuPlay" Header="_Play" InputGesture="F5" />
+        <MenuItem x:Name="MenuPause" Header="P_ause / Resume" InputGesture="F6" />
+        <MenuItem x:Name="MenuStop" Header="_Stop" InputGesture="Shift+F5" />
+        <MenuItem x:Name="MenuRestart" Header="_Restart" InputGesture="Ctrl+Shift+F5" />
+      </MenuItem>
+      <MenuItem Header="_Build">
+        <MenuItem x:Name="MenuBuild" Header="_Build Game" InputGesture="Ctrl+B" />
+        <MenuItem x:Name="MenuOpenBuilds" Header="Open Builds Folder" />
+      </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem x:Name="MenuDocs" Header="Documentation Folder" />
+        <MenuItem x:Name="MenuAbout" Header="About Tessera" />
+      </MenuItem>
+    </Menu>
+
+    <!-- Toolbar -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource TsPanel}" BorderBrush="{StaticResource TsBorder}" BorderThickness="0,1,0,1" Padding="6,4">
+      <Grid ColumnDefinitions="Auto,*,Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button x:Name="BtnSave" Classes="tool" ToolTip.Tip="Save scene (Ctrl+S)" />
+          <Button x:Name="BtnUndo" Classes="tool" ToolTip.Tip="Undo (Ctrl+Z)" />
+          <Button x:Name="BtnRedo" Classes="tool" ToolTip.Tip="Redo (Ctrl+Y)" />
+          <Border Width="1" Background="{StaticResource TsBorder}" Margin="8,4" />
+          <ToggleButton x:Name="Btn2D" Content="2D" Padding="10,4" ToolTip.Tip="2D workspace: edit the scene in 2D" />
+          <ToggleButton x:Name="Btn3D" Content="3D" Padding="10,4" ToolTip.Tip="3D workspace (3D rendering arrives in Phase 5)" />
+          <Border Width="1" Background="{StaticResource TsBorder}" Margin="8,4" />
+          <ToggleButton x:Name="BtnBlocks" Content="Blocks" Padding="10,4" ToolTip.Tip="Open the block programming workspace" />
+          <ToggleButton x:Name="BtnCode" Content="Code" Padding="10,4" ToolTip.Tip="Open the C# code workspace" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+          <Button x:Name="BtnPlay" Classes="tool" ToolTip.Tip="Play (F5): run the current scene, including unsaved changes" />
+          <Button x:Name="BtnPause" Classes="tool" ToolTip.Tip="Pause / resume (F6)" />
+          <Button x:Name="BtnStop" Classes="tool" ToolTip.Tip="Stop (Shift+F5)" />
+          <Button x:Name="BtnRestart" Classes="tool" ToolTip.Tip="Restart (Ctrl+Shift+F5)" />
+        </StackPanel>
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Name="PlayStatus" VerticalAlignment="Center" Classes="muted" FontSize="12" Margin="0,0,8,0" />
+          <Button x:Name="BtnValidate" Classes="tool" ToolTip.Tip="Validate project (Ctrl+Shift+V)" />
+          <Button x:Name="BtnBuild" Content="Build" ToolTip.Tip="Build a runnable game into Builds/ (Ctrl+B)" Padding="10,4" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Status bar -->
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource TsPanel}" BorderBrush="{StaticResource TsBorder}" BorderThickness="0,1,0,0" Padding="10,3">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="StatusText" FontSize="12" Classes="muted" />
+        <TextBlock x:Name="StatusRight" Grid.Column="1" FontSize="12" Classes="muted" />
+      </Grid>
+    </Border>
+
+    <Panel>
+      <!-- Editor layout -->
+      <Grid x:Name="EditorRoot" RowDefinitions="*,4,200">
+        <Grid x:Name="MainColumns" ColumnDefinitions="260,4,*,4,320">
+          <Border Classes="panel" BorderThickness="0,0,1,0" x:Name="LeftPanel">
+            <h:HierarchyPanel x:Name="Hierarchy" />
+          </Border>
+          <GridSplitter Grid.Column="1" x:Name="LeftSplitter" ResizeDirection="Columns" />
+          <TabControl Grid.Column="2" x:Name="Workspaces" Classes="workspace" Padding="0" Background="{StaticResource TsBg}">
+            <TabItem Header="Scene" x:Name="TabScene">
+              <Panel>
+                <se:SceneViewport x:Name="Viewport" />
+                <se:TilePalette x:Name="Palette" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" />
+              </Panel>
+            </TabItem>
+            <TabItem Header="Visual Scripts" x:Name="TabBlocks" />
+            <TabItem Header="Code" x:Name="TabCode" />
+            <TabItem Header="Animation" x:Name="TabAnimation" />
+            <TabItem Header="UI" x:Name="TabUi" />
+            <TabItem Header="Materials" x:Name="TabMaterials" />
+          </TabControl>
+          <GridSplitter Grid.Column="3" x:Name="RightSplitter" ResizeDirection="Columns" />
+          <Border Grid.Column="4" Classes="panel" BorderThickness="1,0,0,0" x:Name="RightPanel">
+            <i:InspectorPanel x:Name="Inspector" />
+          </Border>
+        </Grid>
+        <GridSplitter Grid.Row="1" x:Name="BottomSplitter" ResizeDirection="Rows" />
+        <Border Grid.Row="2" Classes="panel" BorderThickness="0,1,0,0" x:Name="BottomBorder">
+          <d:BottomPanel x:Name="Bottom" />
+        </Border>
+      </Grid>
+
+      <!-- Welcome / project manager (shown when no project is open) -->
+      <Border x:Name="Welcome" Background="{StaticResource TsBg}">
+        <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="*,Auto,*">
+          <StackPanel Grid.Column="1" Grid.Row="1" Width="560" Spacing="14">
+            <TextBlock Text="Tessera Engine" FontSize="30" FontWeight="SemiBold" />
+            <TextBlock x:Name="WelcomeVersion" Classes="muted" />
+            <TextBlock Text="Build 2D and 3D games with blocks, C#, or both." Classes="muted" />
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+              <Button x:Name="WelcomeNew" Content="New Project" Classes="accent" Padding="16,8" />
+              <Button x:Name="WelcomeOpen" Content="Open Project…" Padding="16,8" />
+            </StackPanel>
+            <TextBlock Text="RECENT PROJECTS" Classes="panelTitle" Margin="0,18,0,0" />
+            <StackPanel x:Name="RecentList" Spacing="4" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Panel>
+  </DockPanel>
+</Window>

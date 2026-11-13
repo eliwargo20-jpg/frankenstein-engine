@@ -1,0 +1,46 @@
+# Components (v0.1.0)
+
+The live, authoritative list (including plugin components) comes from `tessera components --json`.
+In scene files a component is `{ "type": "<Name>", "id": "<optional unique id>", ...properties }`. Omitted
+properties take the defaults below.
+
+## Transform (Core, required: exactly one per object)
+Position, rotation (Euler degrees) and scale relative to the parent object. 2D uses x/y position and z rotation.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `position` | `[x, y, z]` | `[0, 0, 0]` | World units; +x right, +y up |
+| `rotation` | `[x, y, z]` | `[0, 0, 0]` | Degrees; 2D rotation is z (counter-clockwise) |
+| `scale` | `[x, y, z]` | `[1, 1, 1]` | |
+
+## SpriteRenderer (2D)
+Draws a sprite, or a solid rectangle when `sprite` is null.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `sprite` | Texture asset id or `null` | `null` | Id from the image's `.meta` |
+| `color` | `"#RRGGBB[AA]"` | `"#FFFFFF"` | Multiplied with the texture |
+| `size` | `[w, h]` | `[1, 1]` | World units before scale |
+| `pivot` | `[x, y]` | `[0.5, 0.5]` | (0,0) bottom-left, (1,1) top-right |
+| `layer` | integer | `0` | Higher draws on top |
+| `order` | integer | `0` | Order within layer |
+| `flipX` / `flipY` | boolean | `false` | Mirror |
+| `visible` | boolean | `true` | |
+
+Draw order: `layer`, then `order`, then position in the scene's `objects` list.
+
+## Camera (Rendering)
+The game renders through the first active camera with `primary: true` (else the first active camera).
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `projection` | `"Orthographic"` \| `"Perspective"` | `"Orthographic"` | Perspective rendering arrives in Phase 5 |
+| `orthographicSize` | number ≥ 0.01 | `5` | Half the visible height in world units |
+| `fieldOfView` | number 1–179 | `60` | Perspective only |
+| `nearClip` / `farClip` | number | `0.1` / `1000` | |
+| `backgroundColor` | color | `"#1E2430"` | Screen clear color |
+| `primary` | boolean | `true` | |
+
+## Planned components
+Rigidbody2D, Collider2D, Animator, AudioSource, ParticleEmitter (Phase 2); VisualScript (Phase 3); Script (Phase 4);
+MeshRenderer, Rigidbody3D, Collider3D, Light (Phase 5). Using them now gives error `TS1204`.

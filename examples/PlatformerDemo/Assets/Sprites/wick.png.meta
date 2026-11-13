@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "id": "tex-wick",
+  "type": "Texture",
+  "filter": "Point",
+  "pixelsPerUnit": 16,
+  "slice": { "width": 24, "height": 24 }
+}

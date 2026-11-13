@@ -1,0 +1,134 @@
+# Validation codes
+
+Codes are stable: a code never changes meaning, and new checks get new codes. Each issue also has `file`, `path`
+(JSON location), `message` and `hint`.
+
+| Code | Severity | Meaning | Typical fix |
+|---|---|---|---|
+| TS1001 | error | Invalid JSON (line/column in message) | Fix syntax |
+| TS1002 | error | File unreadable or too large | Check permissions/size |
+| TS1003 | error | Required field missing | Add the field |
+| TS1004 | error | Wrong value type | Use the type named in the message |
+| TS1005 | error | Unknown field (typo protection) | Use the suggested name, or prefix with `_` |
+| TS1006 | error | Invalid id syntax | Use `^[A-Za-z0-9_.-]{1,64}$` |
+| TS1007 | error | File written by a newer engine | Upgrade the engine |
+| TS1008 | warning | `formatVersion` missing (assumed current) | Add `"formatVersion": 1` |
+| TS1009 | error | Invalid enum/value | Use an allowed value |
+| TS1010 | error | The same property name appears twice in one JSON object | Remove one of the duplicate entries |
+| TS1101 | error | Project not found | Pass a folder containing one `.gameproj` |
+| TS1102 | error | Several `.gameproj` files in one folder | Keep exactly one |
+| TS1103 | error | `startupScene` missing or not a scene id | Use an id from the hint |
+| TS1104 | error | Project has no scenes | Add `Scenes/<Name>.scene.json` |
+| TS1201 | error | Duplicate scene id | Make scene ids unique |
+| TS1202 | error | Duplicate object id in scene | Make object ids unique |
+| TS1203 | error | Duplicate component id in scene | Make ids unique or omit them |
+| TS1204 | error | Unknown component type | Use a type from `tessera components` |
+| TS1205 | error | Object has no Transform | Add a Transform component |
+| TS1206 | error | Component that allows one instance appears twice | Remove the duplicate |
+| TS1207 | error | `parent` refers to a missing object | Use an existing id or `null` |
+| TS1208 | error | Parent cycle | Set one `parent` to `null` |
+| TS1209 | error | Object reference points outside the scene | Use an id from this scene |
+| TS1210 | error | Number outside allowed range | Use a value in range |
+| TS1211 | warning | `.json` in Scenes/ not named `*.scene.json` (ignored) | Rename it |
+| TS1301 | error | Reference to a missing asset id | Import the asset or use an existing id |
+| TS1302 | error/warning | Asset type doesn't match (reference or extension) | Reference the right kind of asset |
+| TS1303 | error | `.meta` without its asset file (missing asset) | Restore the file or delete the `.meta` |
+| TS1304 | warning | Asset file without `.meta` (cannot be referenced) | `tessera import` or create the `.meta` |
+| TS1305 | error | Duplicate asset id | Give one asset a new id |
+| TS1306 | warning | Asset file type is not supported | Use a supported format or remove the file |
+| TS1401 | warning | Standard folder missing | Create the folder |
+| TS1402 | error | (reserved) Path escapes the project folder. Today such paths are rejected with an error message by `import`. | Use a relative path inside the project |
+
+## Phase 2 codes
+
+Each subsystem doc has the details. Every issue still carries `file`, `path` and `hint`.
+
+### Input (`Settings/input.json`, `--input` scripts): [INPUT.md](INPUT.md)
+| Code | Severity | Meaning |
+|---|---|---|
+| TS1501 | error | Unknown key name (the hint suggests the closest) |
+| TS1502 | error | Unknown mouse button (Left, Right, Middle) |
+| TS1503 | error | Unknown gamepad button |
+| TS1504 | error | Unknown gamepad axis |
+| TS1505 | error | Invalid action or axis name |
+| TS1506 | error | Two actions/axes differ only in letter case |
+| TS1507 | warning | The same binding appears twice in one list |
+| TS1508 | warning | An axis uses the same key as negative and positive |
+| TS1509 | error | `deadZone` is not in 0..0.95 |
+| TS1510 | warning | An action or axis has no bindings |
+| TS1511 | error | Too many actions/axes or bindings |
+| TS1512 | error | `Settings/input.json` is too large or unreadable (defaults used) |
+| TS1513 | error | Invalid `--input` simulation script |
+
+### 2D physics: [PHYSICS2D.md](PHYSICS2D.md)
+| Code | Severity | Meaning |
+|---|---|---|
+| TS1551 | warning | Rigidbody2D without a collider |
+| TS1552 | error | Box collider size is zero, negative or not finite |
+| TS1553 | warning | Collider on an object with zero scale |
+| TS1554 | warning | Moving rigidbody nested under another moving rigidbody |
+| TS1555 | info | Collider without its own body under a moving body (moves with it) |
+| TS1556 | info | Collider on a rotated object (rotation is ignored) |
+| TS1557 | warning | Extremely large or far-away collider |
+| TS1558 | error | Non-finite physics value |
+| TS1559 | info | `continuous` on a non-dynamic body has no effect |
+| TS1560 | warning | Dynamic body starts inside static geometry |
+
+### Animation clips (`Animations/*.anim.json`): [ANIMATION.md](ANIMATION.md)
+| Code | Severity | Meaning |
+|---|---|---|
+| TS1601 | error | `fps` not in (0, 240] |
+| TS1602 | error | `frames` missing or empty |
+| TS1603 | error | A frame index is not a whole number >= 0 |
+| TS1604 | error | `durations` length differs from `frames` |
+| TS1605 | error | A duration is not in (0, 60] seconds |
+| TS1606 | error | Duplicate clip id |
+| TS1607 | error | Clip texture id does not exist |
+| TS1608 | error | Clip texture is not a Texture |
+| TS1609 | error | Clip texture has no `slice` in its .meta |
+| TS1610 | error | Frame index beyond the texture's frame count |
+| TS1611 | warning | Texture size unreadable; frames not checked |
+| TS1612 | warning | `.json` in Animations/ not named `*.anim.json` (ignored) |
+| TS1613 | error | Clip file too large or unreadable |
+| TS1614 | error | Too many frames in one clip |
+| TS1615 | warning | Too many clip files (rest ignored) |
+| TS1616 | warning | SpriteAnimator without a SpriteRenderer |
+| TS1617 | error | Clip `formatVersion` newer than supported or malformed |
+
+### Tilemaps and particles: [TILEMAPS_AND_PARTICLES.md](TILEMAPS_AND_PARTICLES.md)
+| Code | Severity | Meaning |
+|---|---|---|
+| TS1651 | error | `columns` smaller than 1 |
+| TS1652 | warning | `tiles` length not a multiple of `columns` |
+| TS1653 | error | Tile value smaller than -1 |
+| TS1654 | error | `cellSize` not positive and finite |
+| TS1655 | error | Map larger than the allowed maximum |
+| TS1656 | error | Tileset has no `slice` in its .meta |
+| TS1657 | warning | `solidTiles` contains a negative value |
+| TS1658 | warning | Solid tilemap is rotated (colliders ignore rotation) |
+| TS1659 | error | Tile index beyond the tileset's frame count |
+| TS1660 | warning | Texture size unreadable; tile indices not checked |
+| TS1671 | warning | Particle min/max pair inverted |
+| TS1672 | warning | Emitter can never emit |
+| TS1673 | warning | `burst` larger than `maxParticles` |
+| TS1674 | warning | Particle `frame` set but texture not sliced |
+| TS1675 | error | Particle `frame` beyond the texture's frame count |
+| TS1676 | warning | Steady-state particle count exceeds `maxParticles` |
+
+### Gameplay components: [GAMEPLAY_COMPONENTS.md](GAMEPLAY_COMPONENTS.md)
+| Code | Meaning |
+|---|---|
+| TS1701 | PlatformerController2D without a Rigidbody2D |
+| TS1702 | PlatformerController2D without a collider |
+| TS1703 | PlatformerController2D body is not Dynamic |
+| TS1704 | TopDownController2D body has gravity |
+| TS1705 | CameraFollow2D has no target |
+| TS1706 | CameraFollow2D is not on a Camera object |
+| TS1707 | CameraFollow2D bounds are invalid |
+| TS1708 | CameraFollow2D target is itself or its child |
+| TS1709 | Parallax2D camera missing or invalid |
+| TS1710 | Parallax2D layer is a child of its camera |
+| TS1711 | MovingPlatform2D body is not Kinematic |
+| TS1712 | MovingPlatform2D never moves |
+| TS1713 | Several movement components on one object |
+| TS1714 | Animation clips set but no animation player on the object |

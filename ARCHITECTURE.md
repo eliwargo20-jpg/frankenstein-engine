@@ -1,0 +1,180 @@
+# Architecture
+
+Tessera is split into independent assemblies with one-way dependencies. The editor never contains engine logic, and
+the runtime never references the editor.
+
+```
+                 ┌──────────────────────┐
+                 │   Tessera.Engine     │  core types, ECS, scenes, serialization,
+                 │   (no graphics deps) │  assets, projects, validation, plugins
+                 └─────────┬────────────┘
+             ┌─────────────┼──────────────────────┐
+             ▼             │                      │
+   ┌──────────────────┐    │                      │
+   │ Tessera.Rendering│    │                      │
+   │ (Silk.NET OpenGL)│    │                      │
+   └────────┬─────────┘    │                      │
+            ▼              ▼                      │
+   ┌───────────────────────────────┐              │
+   │ Tessera.Runtime               │              │
+   │ window, game loop, scene      │              │
+   │ runner, build system          │              │
+   └───────┬───────────────┬───────┘              │
+           ▼               ▼                      ▼
+  ┌────────────────┐  ┌─────────────────────────────┐
+  │ Tessera.Cli    │  │ Tessera.Editor (Avalonia)   │
+  │ `tessera`      │  │ runs the game as a child    │
+  └────────────────┘  │ process (`--run-game`)      │
+                      └─────────────────────────────┘
+```
+
+| Assembly | Folders (spec module names) | Depends on |
+|---|---|---|
+| Tessera.Engine | Core, EntityComponentSystem, SceneManagement, Serialization, AssetManagement, Projects, Validation, Debugging, Extensibility | BCL only |
+| Tessera.Rendering | Rendering, Rendering2D (Rendering3D in Phase 5) | Engine, Silk.NET.OpenGL, StbImageSharp, StbImageWriteSharp |
+| Tessera.Runtime | GameLoop, SceneRuntime, GameWindow, BuildSystem | Engine, Rendering, Silk.NET.Windowing/Input |
+| Tessera.Cli | ProjectCommands, Validation, BuildCommands, RunCommands | Engine, Runtime |
+| Tessera.Editor | MainWindow, SceneEditor, Hierarchy, Inspector, ProjectManager, Debugger | Engine, Runtime, Avalonia |
+
+Planned modules (Physics2D/3D, Audio, Input, Animation, UI, Scripting, VisualScripting, Rendering3D) are added as new
+folders or assemblies in their phases; see [ROADMAP.md](ROADMAP.md).
+
+---
+
+## Subsystems (Phase 1)
+
+Each subsystem lists purpose, integration, dependencies, data, API and tests, per the development discipline in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Core (`Tessera.Core`)
+- **Purpose:** shared primitives: `Color`, `Ids`, `AssetRef`, `EntityRef`, `SafeFile`, `ProjectPaths`, `EngineInfo`.
+- **Integration:** used by every other module.
+- **Data:** ids are strings matching `^[A-Za-z0-9_.-]{1,64}$`: GUID hex from the editor, readable ids allowed for hand-written/AI files.
+- **API:** `SafeFile.WriteAllText(path, content, backupDir)` writes atomically (temp file + flush + `File.Replace`) and keeps rolling backups. `ProjectPaths.ResolveInside` rejects paths that escape the project.
+- **Tests:** `ProjectTests.SafeFile_*`, `ProjectTests.ProjectPaths_RejectEscapes`.
+
+### Entity–component system (`Tessera.EntityComponentSystem`)
+- **Purpose:** `GameObject` (entity) holds `Component`s; components hold serialized data and optional lifecycle behaviour (`OnStart/OnUpdate/OnDestroy`).
+- **Design:** a classic entity–component model (like Unity/Godot nodes), not archetype ECS. It suits editors and visual scripting. A data-oriented storage layer can be added under it later without changing the file format.
+- **Registry:** `ComponentRegistry` reflects `[ComponentInfo]`/`[Property]` metadata once. Serialization, validation, the inspector, `tessera components` and documentation all read the same metadata. Custom and plugin components therefore get JSON support, validation and an inspector with no extra code.
+- **Property kinds:** Float, Int, Bool, String, Vector2, Vector3, Color, Asset (id), Entity (id), Enum.
+- **Built-ins (Phase 1):** `Transform` (required, exactly one), `SpriteRenderer`, `Camera`.
+- **Tests:** `ComponentRegistryTests`.
+
+### Scenes (`Tessera.SceneManagement`)
+- **Data:** `Scene` = id, name, dimension (2D/3D), ordered flat list of objects with `parent` ids. A flat list keeps diffs small and is easy for AI agents to edit, because nesting depth never changes when objects are re-parented.
+- **API:** `CreateObject`, `Add`, `Remove` (removes descendants), `SetParent` (cycle-checked), `GetChildren`, `GetWorldMatrix`, `IsActiveInHierarchy`. `CameraMath` gives projection, sprite corners and draw order. Editor and runtime share it, so the scene view matches the game.
+
+### Serialization (`Tessera.Serialization`)
+- **Purpose:** read/write JSON for scenes, project settings and asset meta.
+- **Rules:**
+  - Loading never throws on bad data. Every problem becomes a `ValidationIssue` with a JSON path, and as much data as possible is still loaded.
+  - Unknown keys are errors with "did you mean" hints.
+  - Keys starting with `_` are comments.
+  - Comments and trailing commas are accepted.
+  - Output is deterministic: stable key order, vectors on one line, LF endings, trailing newline.
+- **Versioning:** every document has `formatVersion`. `FormatMigrations` upgrades older documents step by step before reading and rejects newer ones.
+- **Security:** files over 64 MB and nesting deeper than 64 levels are rejected. Ids are pattern-checked. Asset paths can't escape the project.
+
+### Assets (`Tessera.AssetManagement`)
+- **Data:** every file under `Assets/` has a sidecar `<file>.meta` holding its stable `id`, `type` and import settings. References use the id, so moving or renaming a file together with its `.meta` keeps them valid.
+- **API:** `AssetDatabase.Refresh(issues, createMissingMeta)`, `Import(file, subfolder)`, `Get(id)`. Importers are a registry (`RegisterImporter`) that plugins can extend.
+- **Detection:**
+  - missing files (orphan meta)
+  - files without meta
+  - duplicate ids
+  - type mismatches
+  - references to missing assets
+- **Caching:** the runtime `TextureCache` loads each texture once and remembers failures. The editor caches bitmaps.
+
+### Projects (`Tessera.Projects`)
+- `ProjectCreator.Create` makes the standard layout and a starter scene, and cleans up if it fails part-way.
+- `ProjectLoader.Open` accepts a folder or a `.gameproj` file.
+- `GameProject.SaveScene` / `SaveSettings` write atomically with backups to `.tessera/backups/`.
+- `RecoveryStore` handles autosave and crash recovery in `.tessera/autosave/`.
+
+### Validation (`Tessera.Validation`)
+- `ProjectValidator.Validate(path)` uses the same loaders as the runtime and never writes to disk.
+- Issues carry a stable code (`TS1xxx`), file, JSON path, message and fix hint. The full list is in [docs/ai/VALIDATION_CODES.md](docs/ai/VALIDATION_CODES.md).
+
+### Rendering (`Tessera.Rendering`)
+- `SpriteBatch` transforms quads on the CPU into a dynamic VBO (4096 quads per batch) and issues one draw call per texture change.
+- `SceneRenderer2D` sorts sprites by layer, order, then hierarchy order, and draws through the primary camera.
+- `FrameCapture` saves a PNG for automated visual checks (`tessera run --screenshot`).
+- OpenGL 3.3 core profile.
+
+### Runtime (`Tessera.Runtime`)
+- `GameLauncher.Prepare` validates the whole project before a window opens, so agents get errors and not a crash.
+- `GameWindowHost` (Silk.NET/GLFW) runs the loop:
+  - update and render
+  - `SceneRunner` calls component lifecycle methods
+  - pause/resume/stop commands on stdin
+  - frame-time and memory stats (`FrameStats`)
+- `NativeLibraries` works around Windows' 260-character path limit for native DLLs.
+- `GameBuilder` packages engine and game data into a folder with a renamed host exe and a `game.manifest.json`.
+
+### Editor (`Tessera.Editor`)
+- **`EditorSession`:** active scene, selection, dirty tracking. All edits go through `Execute(description, action)`, which records a before/after snapshot. Undo and redo are always consistent, and rapid edits (typing, dragging) merge into one step.
+- **`PlayController`:** launches the editor exe with `--run-game --scene-file <temp> --control-stdin`. The game runs in its own process, so a crash can't take the editor down, and unsaved edits can be played without touching scene files.
+- **Panels:**
+  - Hierarchy: tree, search, create menu, context menu, drag-and-drop re-parent.
+  - Inspector: generated from registry metadata, with a color picker, asset and entity dropdowns.
+  - Scene viewport: grid, sprites, camera frame, move gizmo, pan and zoom.
+  - Bottom panel: Console, Problems, Assets, Build Output.
+- **Safety:**
+  - autosave every 60 s to `.tessera/autosave/`
+  - recovery prompt on open
+  - unsaved-changes prompts
+  - unhandled UI exceptions are logged and trigger an autosave instead of crashing
+
+---
+
+## Planned: block programming and code integration (Phases 3–4)
+
+The visual programming system is **entirely block-based** (Scratch-style). There is no node-graph or wire-based mode.
+
+### Block-script IR
+
+Each visual script is a JSON file `VisualScripts/<Name>.blocks.json` holding a tree, not a graph:
+
+```jsonc
+{
+  "formatVersion": 1,
+  "id": "player-controls",
+  "name": "Player Controls",
+  "variables": [ { "id": "health", "name": "Health", "type": "number", "scope": "object", "default": 100 } ],
+  "functions": [
+    { "id": "sword-attack", "name": "Perform Sword Attack",
+      "params": [ { "name": "damage", "type": "number" } ], "returns": "none",
+      "body": [ /* statements */ ] }
+  ],
+  "scripts": [              // independent stacks; each starts with a hat block
+    { "id": "s1", "position": [40, 60], "collapsed": false,
+      "hat": { "block": "events.onGameStart" },
+      "body": [
+        { "block": "variables.set", "inputs": { "variable": { "var": "health" }, "value": { "number": 100 } } },
+        { "block": "logic.if",
+          "inputs": { "condition": { "block": "input.keyPressed", "inputs": { "key": { "text": "Space" } } } },
+          "branches": { "then": [ { "block": "movement.jump", "inputs": { "force": { "number": 8 } } } ] } }
+      ] }
+  ],
+  "comments": [ { "id": "c1", "text": "Startup", "attachedTo": "s1", "position": [40, 20] } ]
+}
+```
+
+- **Shapes:**
+  - hat: event entry point
+  - stack: statement
+  - C-block: `branches` with named statement lists
+  - boolean and reporter: expressions nested in `inputs`
+  - function definition: in `functions`
+- **Typing:** each block definition declares input types (number, text, boolean, object, vector, any). The validator checks types and slot compatibility, so a reporter can't go into a statement slot and a boolean slot can't take a number.
+- **Block definitions** are data: id, category, color, shape, inputs, C# API binding, tooltip, generated-code template. Built-in blocks, custom blocks (user functions) and **code-backed blocks** (C# methods marked `[Block]`) all use the same definition model.
+- **Execution:** the IR is compiled into an expression tree or delegate tree once per script load, not interpreted per block per frame. Loops and `wait` run as resumable coroutines owned by `SceneRunner`. Visual scripts then cost about the same as equivalent C# that calls the same APIs.
+- **Code view:** IR → readable C# (e.g. `void OnGameStart() { Health = 100; ... }`). C# is never auto-converted back to blocks. Unsupported code stays a code-backed component.
+- **Interop:** C# can call visual functions through generated partial classes, and blocks can call `[Block]`-annotated C# methods. Both sides use the same engine API surface.
+- **Editor:** a virtualized canvas that only builds visuals for blocks in view, with block search, zoom/pan, multi-select, copy/paste, undo (via `EditorSession`), collapsible stacks, comments, and error highlighting from the validator.
+
+### C# scripting (Phase 4)
+Roslyn compiles `Scripts/*.cs` in a separate process or `AssemblyLoadContext`. Scripts are untrusted input: a project
+that contains scripts asks for explicit user consent before compiling or running them the first time.

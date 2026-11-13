@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# Game build outputs inside projects
+**/Builds/*/
+**/.tessera/

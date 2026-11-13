@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/animation.schema.json",
+  "title": "Tessera sprite animation clip (Animations/<Name>.anim.json)",
+  "description": "An ordered list of sprite-sheet frame indices of one sliced texture, played by a SpriteAnimator. Files must live under Animations/ (subfolders allowed), end with .anim.json and be at most 1 MiB. Referenced by id from SpriteAnimator.clip and IAnimationPlayer.Play(id).",
+  "type": "object",
+  "required": ["formatVersion", "id", "texture", "frames"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1, "description": "Clip format version. Missing = 1 (warning TS1008); newer versions are rejected (TS1617)." },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$", "description": "Stable clip id, unique across all clips and assets (TS1606/TS1305)." },
+    "name": { "type": "string", "description": "Display name. Defaults to the id." },
+    "texture": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$", "description": "Asset id of a Texture whose .meta has a \"slice\" object (sprite sheet). TS1607 missing, TS1608 not a texture, TS1609 not sliced." },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": { "type": "integer", "minimum": 0 },
+      "description": "Sprite-sheet cell indices in playback order (may repeat). Cells are numbered row-major from the top-left starting at 0. Every index must be smaller than the sheet's frame count (TS1610)."
+    },
+    "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 240, "default": 12, "description": "Frames per second when \"durations\" is absent (TS1601)." },
+    "loop": { "type": "boolean", "default": true, "description": "true: wrap to the first frame. false: hold the last frame and raise SpriteAnimator.Finished once." },
+    "durations": {
+      "type": "array",
+      "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+      "description": "Optional per-frame durations in seconds, one per entry of \"frames\" (TS1604/TS1605). Overrides \"fps\"."
+    }
+  },
+  "patternProperties": { "^_": { "description": "Custom notes; ignored by the engine." } },
+  "additionalProperties": false,
+  "examples": [
+    { "formatVersion": 1, "id": "player-run", "name": "Player Run", "texture": "tex-player", "frames": [8, 9, 10, 11], "fps": 12, "loop": true },
+    { "formatVersion": 1, "id": "player-hurt", "texture": "tex-player", "frames": [16, 17, 16], "loop": false, "durations": [0.05, 0.2, 0.1] }
+  ]
+}

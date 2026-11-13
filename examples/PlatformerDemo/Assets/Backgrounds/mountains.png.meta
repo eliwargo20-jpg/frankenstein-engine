@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "id": "tex-mountains",
+  "type": "Texture",
+  "filter": "Point",
+  "pixelsPerUnit": 16
+}

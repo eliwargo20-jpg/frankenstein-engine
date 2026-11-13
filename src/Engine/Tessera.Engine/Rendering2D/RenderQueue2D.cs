@@ -1,0 +1,140 @@
+using System.Numerics;
+using Tessera.AssetManagement;
+using Tessera.Core;
+using Tessera.EntityComponentSystem;
+using Tessera.SceneManagement;
+
+namespace Tessera.Rendering2D;
+
+/// <summary>Source region of a texture in pixels (origin top-left).</summary>
+public readonly record struct PixelRect(int X, int Y, int Width, int Height);
+
+/// <summary>
+/// One textured quad to draw. Corners are world-space in order bottom-left, bottom-right, top-right, top-left.
+/// The texture region is either the whole texture (<see cref="Frame"/> = -1, <see cref="Source"/> = null), a sprite-sheet
+/// frame index (resolved with <see cref="SpriteSheet"/> once the texture size is known), or an explicit pixel rect.
+/// </summary>
+public struct SpriteDraw
+{
+    public string? TextureId;
+    public int Frame;
+    public PixelRect? Source;
+    public Vector2 C0, C1, C2, C3;
+    public Color Color;
+    public bool FlipX, FlipY;
+    public int Layer, Order;
+    /// <summary>Insertion order, used as the final sort key (stable hierarchy order).</summary>
+    public int Sequence;
+    /// <summary>Object that produced the quad (for editor picking); may be null for effects.</summary>
+    public GameObject? Owner;
+}
+
+/// <summary>A debug line (collider outlines, raycasts) drawn on top of sprites.</summary>
+public readonly record struct DebugLine(Vector2 A, Vector2 B, Color Color, float Width = 0.04f);
+
+/// <summary>Implemented by components that draw 2D quads (SpriteRenderer, Tilemap, ParticleEmitter2D, …).</summary>
+public interface ISpriteSource2D
+{
+    /// <summary>Adds this component's quads to the queue. Called once per frame for active objects.</summary>
+    void CollectSprites(Scene scene, GameObject owner, RenderQueue2D queue);
+}
+
+/// <summary>
+/// Per-frame list of 2D draws, filled by <see cref="ISpriteSource2D"/> components and consumed by the OpenGL renderer and
+/// the editor viewport. Reused between frames to avoid allocations.
+/// </summary>
+public sealed class RenderQueue2D
+{
+    private readonly List<SpriteDraw> _sprites = new(256);
+    private readonly List<DebugLine> _lines = new();
+    private int _sequence;
+
+    public IReadOnlyList<SpriteDraw> Sprites => _sprites;
+    public IReadOnlyList<DebugLine> Lines => _lines;
+
+    /// <summary>Asset database used by sources to resolve sprite-sheet metadata (may be null in tests).</summary>
+    public AssetDatabase? Assets { get; set; }
+
+    public void Clear()
+    {
+        _sprites.Clear();
+        _lines.Clear();
+        _sequence = 0;
+    }
+
+    public void Add(SpriteDraw draw)
+    {
+        draw.Sequence = _sequence++;
+        _sprites.Add(draw);
+    }
+
+    /// <summary>Adds a quad for a rectangle of <paramref name="size"/> with <paramref name="pivot"/>, transformed by <paramref name="world"/>.</summary>
+    public void AddQuad(Matrix4x4 world, Vector2 size, Vector2 pivot, string? textureId, int frame, Color color,
+        int layer, int order, GameObject? owner, bool flipX = false, bool flipY = false, PixelRect? source = null)
+    {
+        Span<Vector2> c = stackalloc Vector2[4];
+        CameraMath.SpriteCorners(world, size, pivot, c);
+        Add(new SpriteDraw
+        {
+            TextureId = textureId, Frame = frame, Source = source, C0 = c[0], C1 = c[1], C2 = c[2], C3 = c[3],
+            Color = color, FlipX = flipX, FlipY = flipY, Layer = layer, Order = order, Owner = owner,
+        });
+    }
+
+    public void AddLine(Vector2 a, Vector2 b, Color color, float width = 0.04f) => _lines.Add(new DebugLine(a, b, color, width));
+
+    /// <summary>Sorts sprites by layer, then order, then insertion sequence.</summary>
+    public void Sort() => _sprites.Sort(static (a, b) =>
+        a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence));
+
+    /// <summary>Clears the queue, collects every active <see cref="ISpriteSource2D"/> in hierarchy order, and sorts.</summary>
+    public void Build(Scene scene)
+    {
+        Clear();
+        foreach (var o in scene.Objects)
+        {
+            if (!scene.IsActiveInHierarchy(o)) continue;
+            foreach (var c in o.Components)
+                if (c is ISpriteSource2D src) src.CollectSprites(scene, o, this);
+        }
+        Sort();
+    }
+}
+
+/// <summary>Grid sprite-sheet math shared by the runtime renderer, editor and validation.</summary>
+public static class SpriteSheet
+{
+    /// <summary>Number of columns/rows of frames in a sliced texture of the given pixel size.</summary>
+    public static (int Columns, int Rows) GridSize(AssetMeta meta, int textureWidth, int textureHeight)
+    {
+        if (!meta.IsSpriteSheet) return (1, 1);
+        int Count(int total, int cell) => Math.Max(0, (total - 2 * meta.SliceMargin + meta.SliceSpacing) / (cell + meta.SliceSpacing));
+        return (Count(textureWidth, meta.SliceWidth), Count(textureHeight, meta.SliceHeight));
+    }
+
+    /// <summary>Total frames in a sliced texture.</summary>
+    public static int FrameCount(AssetMeta meta, int textureWidth, int textureHeight)
+    {
+        var (c, r) = GridSize(meta, textureWidth, textureHeight);
+        return (int)Math.Min((long)c * r, int.MaxValue); // 65535x65535 one-pixel cells would overflow int
+    }
+
+    /// <summary>
+    /// Pixel rect of frame <paramref name="index"/> (row-major from the top-left). Returns the whole texture when the
+    /// meta is not a sprite sheet, the index is negative, or the index is out of range.
+    /// </summary>
+    public static PixelRect GetFrameRect(AssetMeta? meta, int textureWidth, int textureHeight, int index)
+    {
+        var whole = new PixelRect(0, 0, textureWidth, textureHeight);
+        if (meta is null || !meta.IsSpriteSheet || index < 0) return whole;
+        var (cols, rows) = GridSize(meta, textureWidth, textureHeight);
+        if (cols == 0 || index >= (long)cols * rows) return whole;
+        int cx = index % cols, cy = index / cols;
+        return new PixelRect(meta.SliceMargin + cx * (meta.SliceWidth + meta.SliceSpacing),
+            meta.SliceMargin + cy * (meta.SliceHeight + meta.SliceSpacing), meta.SliceWidth, meta.SliceHeight);
+    }
+
+    /// <summary>Resolves the pixel source of a draw for a texture of the given size.</summary>
+    public static PixelRect Resolve(in SpriteDraw d, AssetMeta? meta, int textureWidth, int textureHeight) =>
+        d.Source ?? GetFrameRect(meta, textureWidth, textureHeight, d.Frame);
+}

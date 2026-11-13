@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/project.schema.json",
+  "title": "Tessera project file (<Name>.gameproj)",
+  "description": "Project settings. Exactly one .gameproj file lives in the project root.",
+  "type": "object",
+  "required": ["formatVersion", "id", "name"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$", "description": "Stable project id." },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "default": "" },
+    "engineVersion": { "type": "string", "description": "Engine version that last saved the project (informational)." },
+    "startupScene": {
+      "anyOf": [{ "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" }, { "type": "null" }],
+      "description": "Id of the scene loaded when the game starts (the scene file's \"id\", not its file name). Required for run/build."
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Defaults to the project name." },
+        "width": { "type": "integer", "minimum": 64, "maximum": 16384, "default": 1280 },
+        "height": { "type": "integer", "minimum": 64, "maximum": 16384, "default": 720 },
+        "vsync": { "type": "boolean", "default": true },
+        "resizable": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+    "physics": {
+      "type": "object",
+      "properties": {
+        "gravity": { "type": "array", "items": { "type": "number", "minimum": -1000000, "maximum": 1000000 }, "minItems": 2, "maxItems": 2, "default": [0, -20], "description": "World gravity in units/s²." },
+        "fixedTimestep": { "type": "number", "minimum": 0.001, "maximum": 0.1, "default": 0.016667, "description": "Physics step in seconds." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false
+}

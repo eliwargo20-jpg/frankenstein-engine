@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "id": "hello-tessera",
+  "name": "HelloTessera",
+  "description": "Example project written entirely by hand (no editor), the way an AI agent would create it.",
+  "engineVersion": "0.1.0",
+  "startupScene": "level-1",
+  "window": {
+    "title": "Hello Tessera",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  }
+}

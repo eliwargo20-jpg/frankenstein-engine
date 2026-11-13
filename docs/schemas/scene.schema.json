@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/scene.schema.json",
+  "title": "Tessera scene (*.scene.json)",
+  "description": "A scene: an ordered list of game objects. Hierarchy is expressed with 'parent' ids. The engine's validator ('tessera validate') is the source of truth; this schema mirrors it for editors and AI agents. Keys starting with '_' are ignored (use them for notes).",
+  "type": "object",
+  "required": ["formatVersion", "id", "name", "objects"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1, "description": "On-disk format version. Older versions are migrated automatically; newer ones are rejected." },
+    "id": { "$ref": "#/$defs/id", "description": "Stable scene id, referenced by the project's startupScene." },
+    "name": { "type": "string", "minLength": 1 },
+    "dimension": { "enum": ["2D", "3D"], "default": "2D", "description": "Editing mode. Both kinds may contain any component." },
+    "objects": { "type": "array", "items": { "$ref": "#/$defs/gameObject" } }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+      "description": "Stable identifier: 1-64 letters, digits, '_', '-', '.'. Readable ids like \"player\" are fine; the editor generates 32-char hex GUIDs."
+    },
+    "idOrNull": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "vector2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "vector3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "color": { "type": "string", "pattern": "^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", "description": "\"#RRGGBB\" or \"#RRGGBBAA\"." },
+
+    "gameObject": {
+      "type": "object",
+      "required": ["id", "components"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Unique within the scene." },
+        "name": { "type": "string", "default": "GameObject" },
+        "active": { "type": "boolean", "default": true, "description": "Inactive objects and their children are not updated or drawn." },
+        "tag": { "type": "string", "default": "" },
+        "parent": { "$ref": "#/$defs/idOrNull", "description": "Id of the parent object in the same scene, or null for a root object. Cycles are errors." },
+        "components": {
+          "type": "array",
+          "description": "Must contain exactly one Transform. Each non-multiple component type may appear once.",
+          "items": { "$ref": "#/$defs/component" },
+          "contains": { "type": "object", "properties": { "type": { "const": "Transform" } } },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "component": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "Transform" } } }, "then": { "$ref": "#/$defs/Transform" } },
+        { "if": { "properties": { "type": { "const": "SpriteRenderer" } } }, "then": { "$ref": "#/$defs/SpriteRenderer" } },
+        { "if": { "properties": { "type": { "const": "Camera" } } }, "then": { "$ref": "#/$defs/Camera" } },
+        { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
+        { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
+        { "if": { "properties": { "type": { "const": "CircleCollider2D" } } }, "then": { "$ref": "#/$defs/CircleCollider2D" } },
+        { "if": { "properties": { "type": { "const": "SpriteAnimator" } } }, "then": { "$ref": "#/$defs/SpriteAnimator" } },
+        { "if": { "properties": { "type": { "const": "Tilemap" } } }, "then": { "$ref": "#/$defs/Tilemap" } },
+        { "if": { "properties": { "type": { "const": "ParticleEmitter2D" } } }, "then": { "$ref": "#/$defs/ParticleEmitter2D" } },
+        { "if": { "properties": { "type": { "const": "PlatformerController2D" } } }, "then": { "$ref": "#/$defs/PlatformerController2D" } },
+        { "if": { "properties": { "type": { "const": "TopDownController2D" } } }, "then": { "$ref": "#/$defs/TopDownController2D" } },
+        { "if": { "properties": { "type": { "const": "CameraFollow2D" } } }, "then": { "$ref": "#/$defs/CameraFollow2D" } },
+        { "if": { "properties": { "type": { "const": "Parallax2D" } } }, "then": { "$ref": "#/$defs/Parallax2D" } },
+        { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } }
+      ]
+    },
+
+    "Rigidbody2D": {
+      "description": "Simulates the object with 2D physics. Needs a collider on the same object. Rotation is not simulated.",
+      "properties": {
+        "type": {}, "id": {},
+        "bodyType": { "enum": ["Dynamic", "Kinematic", "Static"], "default": "Dynamic" },
+        "mass": { "type": "number", "minimum": 0.0001, "default": 1 },
+        "gravityScale": { "type": "number", "default": 1, "description": "0 for top-down games." },
+        "linearDamping": { "type": "number", "minimum": 0, "default": 0 },
+        "velocity": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "continuous": { "type": "boolean", "default": false }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "BoxCollider2D": {
+      "description": "Axis-aligned box collision shape (scaled by the object's scale; rotation ignored).",
+      "properties": {
+        "type": {}, "id": {},
+        "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "default": [1, 1], "description": "Width and height, both > 0 (TS1552 otherwise)." },
+        "offset": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CircleCollider2D": {
+      "description": "Circle collision shape (radius scaled by the larger x/y scale).",
+      "properties": {
+        "type": {}, "id": {},
+        "radius": { "type": "number", "minimum": 0.0001, "default": 0.5 },
+        "offset": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "SpriteAnimator": {
+      "description": "Plays a sprite animation clip (Animations/*.anim.json) on the SpriteRenderer of the same object. Gameplay code switches clips with Play(id). See docs/ai/ANIMATION.md.",
+      "properties": {
+        "type": {}, "id": {},
+        "clip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id (the \"id\" of an Animations/*.anim.json file)." },
+        "playOnStart": { "type": "boolean", "default": true, "description": "Start playing 'clip' when the scene starts." },
+        "speed": { "type": "number", "minimum": 0, "default": 1, "description": "Playback speed multiplier (0 = paused, 2 = double speed)." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Tilemap": {
+      "description": "Grid of tiles from a sliced sprite sheet. 'tiles' is row-major with the FIRST ROW AT THE TOP; -1 = empty, 0+ = sprite-sheet frame. The object's position is the map's top-left corner; cell (c, r) spans x [c*w, (c+1)*w], y [-(r+1)*h, -r*h]. Solid tiles generate merged axis-aligned static colliders (rotation ignored). Recommended max 256x256 cells per tilemap; hard limits 4096 columns / 1048576 cells. See docs/ai/TILEMAPS_AND_PARTICLES.md.",
+      "properties": {
+        "type": {}, "id": {},
+        "tileset": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Texture asset id; its .meta needs 'slice'. Null draws solid squares." },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4096, "default": 16, "description": "Map width in cells." },
+        "cellSize": { "$ref": "#/$defs/vector2", "default": [1, 1], "description": "Cell size in local units (both > 0)." },
+        "tiles": { "type": "array", "items": { "type": "integer", "minimum": -1 }, "maxItems": 1048576, "default": [], "description": "Row-major tile indices, first row = top. -1 = empty. Length should be columns x rows." },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "layer": { "type": "integer", "default": 0 },
+        "order": { "type": "integer", "default": 0 },
+        "solid": { "type": "boolean", "default": true, "description": "Generate static colliders." },
+        "solidTiles": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "default": [], "description": "Solid tile indices; empty = every non-empty tile is solid." },
+        "isTrigger": { "type": "boolean", "default": false },
+        "collisionLayer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "visible": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "ParticleEmitter2D": {
+      "description": "Emits pooled 2D particles. Burst at the start of each cycle plus emissionRate per second for 'duration' seconds; loops if 'loop'. Size and color (incl. alpha) interpolate from start to end over each particle's lifetime. Simulated only while the game runs. See docs/ai/TILEMAPS_AND_PARTICLES.md.",
+      "properties": {
+        "type": {}, "id": {},
+        "texture": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Texture asset id; null draws solid squares." },
+        "frame": { "type": "integer", "minimum": -1, "default": -1 },
+        "playOnStart": { "type": "boolean", "default": true },
+        "loop": { "type": "boolean", "default": true },
+        "duration": { "type": "number", "minimum": 0.01, "maximum": 3600, "default": 5 },
+        "emissionRate": { "type": "number", "minimum": 0, "maximum": 100000, "default": 10, "description": "Particles per second." },
+        "burst": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0 },
+        "maxParticles": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 100, "description": "Pool size." },
+        "lifetimeMin": { "type": "number", "minimum": 0.001, "default": 1 },
+        "lifetimeMax": { "type": "number", "minimum": 0.001, "default": 1.5 },
+        "speedMin": { "type": "number", "minimum": 0, "default": 1 },
+        "speedMax": { "type": "number", "minimum": 0, "default": 2 },
+        "direction": { "type": "number", "default": 90, "description": "Degrees: 0 = right, 90 = up." },
+        "spread": { "type": "number", "minimum": 0, "maximum": 360, "default": 30, "description": "Total cone width in degrees." },
+        "gravity": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "startSize": { "type": "number", "minimum": 0, "default": 0.2 },
+        "endSize": { "type": "number", "minimum": 0, "default": 0.05 },
+        "startColor": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "endColor": { "$ref": "#/$defs/color", "default": "#FFFFFF00" },
+        "worldSpace": { "type": "boolean", "default": true, "description": "true: particles stay where emitted; false: they move with the object." },
+        "seed": { "type": "integer", "default": 0, "description": "0 = random each run; other values are deterministic." },
+        "layer": { "type": "integer", "default": 0 },
+        "order": { "type": "integer", "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "PlatformerController2D": {
+      "description": "Side-view player movement: run, jump with coyote time and jump buffering, variable jump height, air jumps, max fall speed, sprite flip and idle/run/jump/fall clips. Needs a Dynamic Rigidbody2D and a collider on the same object. See docs/ai/GAMEPLAY_COMPONENTS.md.",
+      "properties": {
+        "type": {}, "id": {},
+        "moveAxis": { "type": "string", "default": "MoveX", "description": "Axis name from Settings/input.json." },
+        "jumpAction": { "type": "string", "default": "Jump", "description": "Action name from Settings/input.json." },
+        "moveSpeed": { "type": "number", "minimum": 0, "default": 6 },
+        "acceleration": { "type": "number", "minimum": 0, "default": 60 },
+        "deceleration": { "type": "number", "minimum": 0, "default": 70 },
+        "airControl": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.65 },
+        "jumpVelocity": { "type": "number", "minimum": 0, "default": 12 },
+        "jumpCutMultiplier": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
+        "coyoteTime": { "type": "number", "minimum": 0, "maximum": 2, "default": 0.1 },
+        "jumpBufferTime": { "type": "number", "minimum": 0, "maximum": 2, "default": 0.12 },
+        "maxFallSpeed": { "type": "number", "minimum": 0, "default": 20 },
+        "airJumps": { "type": "integer", "minimum": 0, "maximum": 100, "default": 0 },
+        "flipSprite": { "type": "boolean", "default": true },
+        "idleClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." },
+        "runClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." },
+        "jumpClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." },
+        "fallClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "TopDownController2D": {
+      "description": "Top-down 8-direction movement. Uses the Rigidbody2D on the same object if present (gravityScale 0), otherwise moves the Transform.",
+      "properties": {
+        "type": {}, "id": {},
+        "moveXAxis": { "type": "string", "default": "MoveX" },
+        "moveYAxis": { "type": "string", "default": "MoveY" },
+        "speed": { "type": "number", "minimum": 0, "default": 5 },
+        "acceleration": { "type": "number", "minimum": 0, "default": 40, "description": "0 = instant." },
+        "normalizeDiagonal": { "type": "boolean", "default": true },
+        "flipSprite": { "type": "boolean", "default": true },
+        "idleClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." },
+        "walkClip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Animation clip id." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CameraFollow2D": {
+      "description": "Put on a Camera object. Follows 'target' with offset, smoothing, dead zone, look-ahead and optional level bounds that keep the whole view inside boundsMin..boundsMax.",
+      "properties": {
+        "type": {}, "id": {},
+        "target": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the object to follow." },
+        "offset": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "smoothTime": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.15 },
+        "deadZone": { "$ref": "#/$defs/vector2", "default": [0, 0], "description": "Half-size of the dead-zone box." },
+        "lookAhead": { "type": "number", "minimum": 0, "default": 0 },
+        "useBounds": { "type": "boolean", "default": false },
+        "boundsMin": { "$ref": "#/$defs/vector2", "default": [-20, -10] },
+        "boundsMax": { "$ref": "#/$defs/vector2", "default": [20, 10] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Parallax2D": {
+      "description": "Moves a background layer with a fraction of the camera's movement. scrollFactor 1 = world object, 0 = fixed to camera. repeatWidth > 0 wraps horizontally.",
+      "properties": {
+        "type": {}, "id": {},
+        "scrollFactor": { "$ref": "#/$defs/vector2", "default": [0.5, 0.5] },
+        "camera": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Camera object id; null = main camera." },
+        "repeatWidth": { "type": "number", "minimum": 0, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "MovingPlatform2D": {
+      "description": "Moves between the start position and start + travel at 'speed', pausing at each end. Add a Kinematic Rigidbody2D + collider so physics carries riders.",
+      "properties": {
+        "type": {}, "id": {},
+        "travel": { "$ref": "#/$defs/vector2", "default": [4, 0] },
+        "speed": { "type": "number", "minimum": 0, "default": 2 },
+        "pauseTime": { "type": "number", "minimum": 0, "maximum": 3600, "default": 0.5 },
+        "pingPong": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Transform": {
+      "description": "Position, rotation (Euler degrees) and scale relative to the parent. 2D uses x/y position and z rotation.",
+      "properties": {
+        "type": {}, "id": {},
+        "position": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "rotation": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "scale": { "$ref": "#/$defs/vector3", "default": [1, 1, 1] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "SpriteRenderer": {
+      "description": "Draws a 2D sprite; with no sprite asset it draws a solid rectangle in 'color'. Sorted by layer, then order.",
+      "properties": {
+        "type": {}, "id": {},
+        "sprite": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Texture asset id (from the image's .meta file)." },
+        "frame": { "type": "integer", "minimum": -1, "default": -1, "description": "Sprite-sheet frame (row-major from top-left; texture .meta needs 'slice'). -1 = whole texture." },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "size": { "$ref": "#/$defs/vector2", "default": [1, 1], "description": "World units before scale." },
+        "pivot": { "$ref": "#/$defs/vector2", "default": [0.5, 0.5], "description": "(0,0) bottom-left .. (1,1) top-right." },
+        "layer": { "type": "integer", "default": 0 },
+        "order": { "type": "integer", "default": 0 },
+        "flipX": { "type": "boolean", "default": false },
+        "flipY": { "type": "boolean", "default": false },
+        "visible": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Camera": {
+      "description": "Renders the scene. The game uses the first active camera with primary=true.",
+      "properties": {
+        "type": {}, "id": {},
+        "projection": { "enum": ["Orthographic", "Perspective"], "default": "Orthographic", "description": "Case-insensitive." },
+        "orthographicSize": { "type": "number", "minimum": 0.01, "default": 5, "description": "Half the visible height in world units." },
+        "fieldOfView": { "type": "number", "minimum": 1, "maximum": 179, "default": 60 },
+        "nearClip": { "type": "number", "minimum": 0.0001, "default": 0.1 },
+        "farClip": { "type": "number", "minimum": 0.001, "default": 1000 },
+        "backgroundColor": { "$ref": "#/$defs/color", "default": "#1E2430" },
+        "primary": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    }
+  }
+}

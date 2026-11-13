@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "id": "wick-fall",
+  "name": "Wick Fall",
+  "texture": "tex-wick",
+  "frames": [9],
+  "fps": 1,
+  "loop": true
+}

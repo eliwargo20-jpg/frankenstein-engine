@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "id": "wick-run",
+  "name": "Wick Run",
+  "texture": "tex-wick",
+  "frames": [2, 3, 4, 5, 6, 7],
+  "fps": 12,
+  "loop": true
+}

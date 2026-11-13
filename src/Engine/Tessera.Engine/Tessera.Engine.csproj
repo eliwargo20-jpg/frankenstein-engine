@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Tessera</RootNamespace>
+    <Description>Core engine: entities, components, scenes, project format, serialization, assets and validation. No graphics or windowing dependencies.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tessera.Engine.Tests" />
+  </ItemGroup>
+</Project>

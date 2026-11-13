@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/input.schema.json",
+  "title": "Tessera input settings (Settings/input.json)",
+  "description": "Named input actions (digital) and axes (analog, -1..1). Optional: a project without this file uses the default map (MoveX, MoveY, Jump, Fire, Dash, Interact, Pause). The engine accepts names case-insensitively; this schema lists the canonical spelling written by the engine.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1, "description": "File format version. Missing = 1 (warning TS1008)." },
+    "actions": {
+      "type": "object",
+      "description": "Action name -> bindings. Names are case-insensitive, 1-64 chars of letters, digits, '_', '-', '.'. Read with Game.Input.IsActionDown/WasActionPressed/WasActionReleased(\"Name\").",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+      "maxProperties": 256,
+      "additionalProperties": { "$ref": "#/$defs/action" }
+    },
+    "axes": {
+      "type": "object",
+      "description": "Axis name -> bindings. Read with Game.Input.GetAxis(\"Name\") (-1..1).",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+      "maxProperties": 256,
+      "additionalProperties": { "$ref": "#/$defs/axis" }
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "$defs": {
+    "action": {
+      "type": "object",
+      "description": "The action is held while any binding is held.",
+      "properties": {
+        "keys": { "type": "array", "items": { "$ref": "#/$defs/key" }, "maxItems": 32, "uniqueItems": true, "default": [] },
+        "mouseButtons": { "type": "array", "items": { "$ref": "#/$defs/mouseButton" }, "maxItems": 32, "uniqueItems": true, "default": [] },
+        "gamepadButtons": { "type": "array", "items": { "$ref": "#/$defs/gamepadButton" }, "maxItems": 32, "uniqueItems": true, "default": [] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+    "axis": {
+      "type": "object",
+      "description": "Keyboard gives -1/0/+1; the gamepad axis (dead zone removed and rescaled) is combined and the larger magnitude wins; invert negates the result.",
+      "properties": {
+        "negativeKeys": { "type": "array", "items": { "$ref": "#/$defs/key" }, "maxItems": 32, "uniqueItems": true, "default": [] },
+        "positiveKeys": { "type": "array", "items": { "$ref": "#/$defs/key" }, "maxItems": 32, "uniqueItems": true, "default": [] },
+        "gamepadAxis": {
+          "anyOf": [{ "$ref": "#/$defs/gamepadAxis" }, { "type": "null" }],
+          "default": null,
+          "description": "Gamepad axis (stick Y is positive UP; triggers are 0..1)."
+        },
+        "deadZone": { "type": "number", "minimum": 0, "maximum": 0.95, "default": 0.2, "description": "Gamepad values with a smaller magnitude are 0; the rest is rescaled to 0..1." },
+        "invert": { "type": "boolean", "default": false }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "string",
+      "enum": ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Space", "Enter", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "Left", "Right", "Up", "Down", "LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt", "Minus", "Equal", "LeftBracket", "RightBracket", "Semicolon", "Apostrophe", "Comma", "Period", "Slash", "Backslash", "GraveAccent", "Keypad0", "Keypad1", "Keypad2", "Keypad3", "Keypad4", "Keypad5", "Keypad6", "Keypad7", "Keypad8", "Keypad9"]
+    },
+    "mouseButton": { "type": "string", "enum": ["Left", "Right", "Middle"] },
+    "gamepadButton": {
+      "type": "string",
+      "description": "Xbox layout names (A = bottom face button).",
+      "enum": ["A", "B", "X", "Y", "LeftBumper", "RightBumper", "Back", "Start", "LeftStick", "RightStick", "DPadUp", "DPadDown", "DPadLeft", "DPadRight"]
+    },
+    "gamepadAxis": { "type": "string", "enum": ["LeftX", "LeftY", "RightX", "RightY", "LeftTrigger", "RightTrigger"] }
+  }
+}

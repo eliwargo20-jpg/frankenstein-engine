@@ -1,0 +1,31 @@
+namespace Tessera.Physics2D;
+
+/// <summary>
+/// Stable validation codes of the 2D physics system (range TS1551-TS1599), reported by
+/// <see cref="Physics2DValidation.Validate"/>. Codes never change meaning; new checks get new codes. Range checks that
+/// the component metadata already enforces while loading (mass, radius, friction, bounciness, layer, damping) use the
+/// shared code TS1210 and are not repeated here.
+/// </summary>
+public static class Physics2DIssueCodes
+{
+    /// <summary>warning: a Rigidbody2D has no BoxCollider2D/CircleCollider2D on the same object, so it never collides.</summary>
+    public const string RigidbodyWithoutCollider = "TS1551";
+    /// <summary>error: a BoxCollider2D "size" has a zero, negative or non-finite component.</summary>
+    public const string InvalidBoxSize = "TS1552";
+    /// <summary>warning: an object with a collider has a zero x or y world scale, so its collider is ignored.</summary>
+    public const string ZeroScaleCollider = "TS1553";
+    /// <summary>warning: a Dynamic/Kinematic Rigidbody2D is a descendant of another Dynamic/Kinematic Rigidbody2D.</summary>
+    public const string NestedRigidbody = "TS1554";
+    /// <summary>info: a collider without its own Rigidbody2D sits under a moving body; it acts as static geometry that follows the parent.</summary>
+    public const string ColliderUnderMovingBody = "TS1555";
+    /// <summary>info: a collider's object is rotated; 2D physics ignores rotation (boxes stay axis-aligned).</summary>
+    public const string RotationIgnored = "TS1556";
+    /// <summary>warning: a collider is extremely large (over 100000 units) or far from the origin, which hurts precision.</summary>
+    public const string HugeCollider = "TS1557";
+    /// <summary>error: a physics property (velocity, offset, gravityScale, …) is not a finite number.</summary>
+    public const string NonFiniteValue = "TS1558";
+    /// <summary>info: "continuous" is set on a body that is not Dynamic, where it has no effect.</summary>
+    public const string ContinuousHasNoEffect = "TS1559";
+    /// <summary>warning: a non-trigger collider on a dynamic body overlaps static geometry at the start of the scene.</summary>
+    public const string StartsOverlapping = "TS1560";
+}

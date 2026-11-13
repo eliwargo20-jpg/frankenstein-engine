@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera-engine.dev/schemas/asset-meta.schema.json",
+  "title": "Tessera asset metadata (<asset file>.meta)",
+  "description": "Sidecar file next to every asset under Assets/, e.g. Assets/hero.png.meta. Its id is the asset's stable identity; move or rename the asset together with its .meta file and references stay valid.",
+  "type": "object",
+  "required": ["formatVersion", "id", "type"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+    "type": { "enum": ["Texture", "Audio", "Model", "Font", "Other"], "description": "Should match the file extension (png/jpg/bmp/tga = Texture, wav/ogg/mp3/flac = Audio, gltf/glb/obj = Model, ttf/otf = Font). Animation clips are Animations/*.anim.json documents and have no .meta file." },
+    "filter": { "enum": ["Linear", "Point"], "default": "Linear", "description": "Texture only. Point = crisp pixel art." },
+    "pixelsPerUnit": { "type": "number", "exclusiveMinimum": 0, "default": 100, "description": "Texture only." },
+    "slice": {
+      "type": "object",
+      "description": "Texture only: slices the image into a grid of sprite-sheet frames, numbered row-major from the top-left starting at 0.",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "description": "Cell width in pixels." },
+        "height": { "type": "integer", "minimum": 1, "description": "Cell height in pixels." },
+        "margin": { "type": "integer", "minimum": 0, "default": 0, "description": "Pixels around the sheet before the first cell." },
+        "spacing": { "type": "integer", "minimum": 0, "default": 0, "description": "Pixels between cells." }
+      },
+      "additionalProperties": false
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false
+}

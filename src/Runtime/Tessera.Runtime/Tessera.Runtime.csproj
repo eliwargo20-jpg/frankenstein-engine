@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Tessera.Runtime</RootNamespace>
+    <Description>Game runtime: window, game loop, scene runtime and build system. Hosted by the CLI, the editor (as a child process) and standalone builds.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.Windowing" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.Input" Version="2.22.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Engine\Tessera.Engine\Tessera.Engine.csproj" />
+    <ProjectReference Include="..\..\Engine\Tessera.Rendering\Tessera.Rendering.csproj" />
+  </ItemGroup>
+</Project>

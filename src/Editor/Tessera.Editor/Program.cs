@@ -1,0 +1,47 @@
+using Avalonia;
+using Tessera.Runtime;
+using Tessera.Runtime.GameLoop;
+
+namespace Tessera.Editor;
+
+internal static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        // A renamed copy of this executable inside a game build runs the game directly.
+        if (GameLauncher.TryRunPackagedGame(args) is { } packaged) return packaged;
+
+        // Play mode: the editor re-launches itself as an isolated game process.
+        if (args.Length >= 2 && args[0] == "--run-game") return RunGame(args);
+
+        NativeLibraries.PreloadIfPathTooLong();
+        var projectToOpen = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        App.StartupProject = projectToOpen;
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .WithInterFont()
+            .LogToTrace();
+
+    private static int RunGame(string[] args)
+    {
+        string? sceneFile = null, inputScript = null;
+        for (int i = 2; i < args.Length - 1; i++)
+        {
+            if (args[i] == "--scene-file") sceneFile = args[i + 1];
+            else if (args[i] == "--input") inputScript = args[i + 1];
+        }
+        return GameLauncher.Run(new LaunchOptions
+        {
+            ProjectPath = args[1],
+            SceneFile = sceneFile,
+            StdinControl = args.Contains("--control-stdin"),
+            InputScript = inputScript,
+            DebugPhysics = args.Contains("--debug-physics"),
+        }, Console.Out);
+    }
+}

@@ -1,0 +1,92 @@
+using Silk.NET.OpenGL;
+using StbImageSharp;
+using Tessera.AssetManagement;
+using Tessera.Debugging;
+
+namespace Tessera.Rendering.Rendering2D;
+
+/// <summary>A GPU texture.</summary>
+public sealed unsafe class Texture2D : IDisposable
+{
+    private readonly GL _gl;
+    private uint _handle;
+
+    private Texture2D(GL gl, int width, int height, byte* rgba, TextureFilter filter)
+    {
+        _gl = gl;
+        Width = width;
+        Height = height;
+        _handle = gl.GenTexture();
+        gl.BindTexture(TextureTarget.Texture2D, _handle);
+        gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
+        gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
+        var f = filter == TextureFilter.Point ? (int)GLEnum.Nearest : (int)GLEnum.Linear;
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, f);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, f);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.ClampToEdge);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.ClampToEdge);
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+
+    public static Texture2D CreateSolid(GL gl, byte r, byte g, byte b, byte a)
+    {
+        var px = stackalloc byte[] { r, g, b, a };
+        return new Texture2D(gl, 1, 1, px, TextureFilter.Point);
+    }
+
+    /// <summary>Decodes an image file (PNG, JPG, BMP, TGA) and uploads it.</summary>
+    public static Texture2D FromFile(GL gl, string path, TextureFilter filter)
+    {
+        using var stream = File.OpenRead(path);
+        var img = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+        fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, filter);
+    }
+
+    public void Bind(int unit = 0)
+    {
+        _gl.ActiveTexture(TextureUnit.Texture0 + unit);
+        _gl.BindTexture(TextureTarget.Texture2D, _handle);
+    }
+
+    public void Dispose()
+    {
+        if (_handle == 0) return;
+        _gl.DeleteTexture(_handle);
+        _handle = 0;
+    }
+}
+
+/// <summary>
+/// Loads textures on first use and keeps them for the lifetime of the cache (asset caching). Failed loads are logged
+/// once and remembered so a broken asset does not stall every frame.
+/// </summary>
+public sealed class TextureCache(GL gl, AssetDatabase assets) : IDisposable
+{
+    private readonly Dictionary<string, Texture2D?> _cache = new(StringComparer.Ordinal);
+
+    public int LoadedCount => _cache.Count(kv => kv.Value is not null);
+
+    public Texture2D? Get(string? assetId)
+    {
+        if (string.IsNullOrEmpty(assetId)) return null;
+        if (_cache.TryGetValue(assetId, out var t)) return t;
+        var entry = assets.Get(assetId);
+        Texture2D? tex = null;
+        if (entry is null) Log.Warn("render", $"Texture asset '{assetId}' not found; drawing a solid quad instead.");
+        else
+        {
+            try { tex = Texture2D.FromFile(gl, entry.FullPath, entry.Meta.Filter); }
+            catch (Exception ex) { Log.Error("render", $"Failed to load texture '{entry.RelativePath}': {ex.Message}"); }
+        }
+        _cache[assetId] = tex;
+        return tex;
+    }
+
+    public void Dispose()
+    {
+        foreach (var t in _cache.Values) t?.Dispose();
+        _cache.Clear();
+    }
+}

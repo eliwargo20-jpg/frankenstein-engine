@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "id": "wick-idle",
+  "name": "Wick Idle",
+  "texture": "tex-wick",
+  "frames": [0, 1],
+  "fps": 2,
+  "loop": true
+}

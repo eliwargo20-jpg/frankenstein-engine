@@ -1,0 +1,366 @@
+{
+  "_about": "Ember Hollow: a hand-written platformer level that uses only built-in components. 1 unit = 1 tile = 16 pixels; the ground surface is y = 0 and the level spans x = 0 .. 64.",
+  "_play": "A/D or the arrow keys run, Space/Z/W/Up jumps (Settings/input.json). F2 shows the colliders. Automated check: tessera run . --frames 240 --input \"Right@20-110; Space@52-70\" --screenshot shot.png",
+  "_layers": "Sorting layers: -30 sky, -20 mountains, -10 hills, 0 world (order: 0 tiles, 1 rafts, 2 crates, 5 seeds, 10 player), 5 particles.",
+  "formatVersion": 1,
+  "id": "ember-hollow",
+  "name": "Ember Hollow",
+  "dimension": "2D",
+  "objects": [
+    {
+      "id": "main-camera",
+      "name": "Main Camera",
+      "_comment": "orthographicSize 5.625 shows 20 x 11.25 units in a 1280 x 720 window: exactly 4 screen pixels per art pixel. The bounds are the level rectangle; the view never leaves it.",
+      "components": [
+        { "type": "Transform", "id": "main-camera.transform", "position": [10, 2.625, 0] },
+        { "type": "Camera", "id": "main-camera.camera", "orthographicSize": 5.625, "backgroundColor": "#3B3F7A" },
+        { "type": "CameraFollow2D", "id": "main-camera.follow", "target": "player", "offset": [0, 1.875], "smoothTime": 0.2,
+          "deadZone": [0.75, 0.5], "lookAhead": 1.5, "useBounds": true, "boundsMin": [0, -4], "boundsMax": [64, 12] }
+      ]
+    },
+
+    {
+      "id": "sky",
+      "name": "Sky",
+      "_comment": "scrollFactor 0 = fixed to the camera: the sky keeps its authored offset from the camera's authored position [10, 2.625] (2.25 units higher, which lifts the sun above the mountains). 32 x 18 units is exactly twice the art's pixel size and larger than the 20 x 11.25 view, so wider windows are covered too.",
+      "components": [
+        { "type": "Transform", "id": "sky.transform", "position": [10, 4.875, 0] },
+        { "type": "SpriteRenderer", "id": "sky.sprite", "sprite": "tex-sky", "size": [32, 18], "layer": -30 },
+        { "type": "Parallax2D", "id": "sky.parallax", "scrollFactor": [0, 0], "camera": "main-camera" }
+      ]
+    },
+    {
+      "id": "mountains",
+      "name": "Mountains",
+      "_comment": "Far layer: follows 85% of the camera's horizontal movement, so it scrolls slowly. Three copies of the 16-unit-wide image (256 px at 16 px per unit) plus repeatWidth 16 make it endless: 48 units of content cover the view width + repeatWidth.",
+      "components": [
+        { "type": "Transform", "id": "mountains.transform", "position": [10, 0, 0] },
+        { "type": "Parallax2D", "id": "mountains.parallax", "scrollFactor": [0.15, 0.5], "camera": "main-camera", "repeatWidth": 16 }
+      ]
+    },
+    {
+      "id": "mountains-base", "name": "Mountains Base", "parent": "mountains",
+      "_comment": "Solid haze under the image, so the hollow never shows a gap below the mountains.",
+      "components": [
+        { "type": "Transform", "id": "mountains-base.transform", "position": [0, 0.05, 0] },
+        { "type": "SpriteRenderer", "id": "mountains-base.sprite", "size": [48, 8], "pivot": [0.5, 1], "color": "#5A5890", "layer": -20 }
+      ]
+    },
+    {
+      "id": "mountains-a", "name": "Mountains A", "parent": "mountains",
+      "components": [
+        { "type": "Transform", "id": "mountains-a.transform", "position": [-16, 0, 0] },
+        { "type": "SpriteRenderer", "id": "mountains-a.sprite", "sprite": "tex-mountains", "size": [16, 6], "pivot": [0.5, 0], "layer": -20, "order": 1 }
+      ]
+    },
+    {
+      "id": "mountains-b", "name": "Mountains B", "parent": "mountains",
+      "components": [
+        { "type": "Transform", "id": "mountains-b.transform", "position": [0, 0, 0] },
+        { "type": "SpriteRenderer", "id": "mountains-b.sprite", "sprite": "tex-mountains", "size": [16, 6], "pivot": [0.5, 0], "layer": -20, "order": 1 }
+      ]
+    },
+    {
+      "id": "mountains-c", "name": "Mountains C", "parent": "mountains",
+      "components": [
+        { "type": "Transform", "id": "mountains-c.transform", "position": [16, 0, 0] },
+        { "type": "SpriteRenderer", "id": "mountains-c.sprite", "sprite": "tex-mountains", "size": [16, 6], "pivot": [0.5, 0], "layer": -20, "order": 1 }
+      ]
+    },
+    {
+      "id": "hills",
+      "name": "Hills",
+      "_comment": "Near layer: follows 55% of the camera's horizontal movement, so it scrolls faster than the mountains but slower than the level.",
+      "components": [
+        { "type": "Transform", "id": "hills.transform", "position": [10, -0.5, 0] },
+        { "type": "Parallax2D", "id": "hills.parallax", "scrollFactor": [0.45, 0.8], "camera": "main-camera", "repeatWidth": 16 }
+      ]
+    },
+    {
+      "id": "hills-base", "name": "Hills Base", "parent": "hills",
+      "components": [
+        { "type": "Transform", "id": "hills-base.transform", "position": [0, 0.05, 0] },
+        { "type": "SpriteRenderer", "id": "hills-base.sprite", "size": [48, 8], "pivot": [0.5, 1], "color": "#1E4A52", "layer": -10 }
+      ]
+    },
+    {
+      "id": "hills-a", "name": "Hills A", "parent": "hills",
+      "components": [
+        { "type": "Transform", "id": "hills-a.transform", "position": [-16, 0, 0] },
+        { "type": "SpriteRenderer", "id": "hills-a.sprite", "sprite": "tex-hills", "size": [16, 4], "pivot": [0.5, 0], "layer": -10, "order": 1 }
+      ]
+    },
+    {
+      "id": "hills-b", "name": "Hills B", "parent": "hills",
+      "components": [
+        { "type": "Transform", "id": "hills-b.transform", "position": [0, 0, 0] },
+        { "type": "SpriteRenderer", "id": "hills-b.sprite", "sprite": "tex-hills", "size": [16, 4], "pivot": [0.5, 0], "layer": -10, "order": 1 }
+      ]
+    },
+    {
+      "id": "hills-c", "name": "Hills C", "parent": "hills",
+      "components": [
+        { "type": "Transform", "id": "hills-c.transform", "position": [16, 0, 0] },
+        { "type": "SpriteRenderer", "id": "hills-c.sprite", "sprite": "tex-hills", "size": [16, 4], "pivot": [0.5, 0], "layer": -10, "order": 1 }
+      ]
+    },
+
+    {
+      "id": "terrain",
+      "name": "Terrain",
+      "tag": "Solid",
+      "_comment": "64 x 12 tiles; the object's position is the map's top-left corner, so row 8 (the ground surface) has its top at y = 0. Frames 8-10 (tuft, flowers, mushrooms) are decoration and are left out of solidTiles. The rows below are generated from the ASCII map in tools/make-tiles.ps1.",
+      "components": [
+        { "type": "Transform", "id": "terrain.transform", "position": [0, 8, 0] },
+        { "type": "Tilemap", "id": "terrain.tilemap", "tileset": "tex-moss-tiles", "columns": 64, "cellSize": [1, 1],
+          "solid": true, "solidTiles": [0, 1, 2, 3, 4, 5, 6, 7, 11],
+          "tiles": [
+            -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+            -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+            -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+             2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 1,
+             3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 6, 5, 7,-1,-1,-1,-1,-1,-1,-1, 9,-1,-1, 8, 8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 3,
+             3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 8,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 1, 0, 0, 0, 0, 0, 2,-1,-1,-1,-1,-1,-1,-1,-1,-1, 3,
+             3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 8, 9,-1, 1, 0, 2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 6, 5, 7,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 3, 3, 3, 3, 3, 3, 3,-1,-1,-1,-1,-1,-1,-1,-1,-1, 3,
+             3,-1, 8,-1, 9,-1, 8,-1,-1, 9,-1, 1, 0, 0, 0, 3, 3, 3,-1, 8, 9,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 8,-1,-1,-1, 9, 8,-1,-1,-1,-1,-1,-1, 9,-1,-1, 3, 3, 3, 4, 3, 3, 3,-1, 9, 8,-1, 9,-1, 8, 9,-1, 3,
+             3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 2,-1,-1,-1,-1,-1,-1,-1,-1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3,
+             3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 4, 3,-1, 8,10,-1,-1,10, 8,-1, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3,
+             3, 3, 4, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3,
+            11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11
+] }
+      ]
+    },
+
+    {
+      "id": "raft",
+      "name": "Raft",
+      "tag": "Solid",
+      "_comment": "Ferries the player over the hollow (x = 22 .. 30). Kinematic body: physics carries whatever stands on it. Its top is level with the ground (y = 0).",
+      "components": [
+        { "type": "Transform", "id": "raft.transform", "position": [23.5, -0.25, 0] },
+        { "type": "SpriteRenderer", "id": "raft.sprite", "sprite": "tex-raft", "size": [3, 0.5], "order": 1 },
+        { "type": "Rigidbody2D", "id": "raft.body", "bodyType": "Kinematic", "gravityScale": 0 },
+        { "type": "BoxCollider2D", "id": "raft.collider", "size": [3, 0.5], "friction": 0.6 },
+        { "type": "MovingPlatform2D", "id": "raft.mover", "travel": [5, 0], "speed": 2, "pauseTime": 1.25, "pingPong": true }
+      ]
+    },
+    {
+      "id": "lift",
+      "name": "Lift",
+      "tag": "Solid",
+      "_comment": "Rises from y = 2 to y = 4.5 (center). Its lowest underside (1.75) is above the head of a player standing on the ground, so it can never squeeze anything.",
+      "components": [
+        { "type": "Transform", "id": "lift.transform", "position": [43.5, 2, 0] },
+        { "type": "SpriteRenderer", "id": "lift.sprite", "sprite": "tex-raft", "size": [3, 0.5], "color": "#C9D4FF", "order": 1 },
+        { "type": "Rigidbody2D", "id": "lift.body", "bodyType": "Kinematic", "gravityScale": 0 },
+        { "type": "BoxCollider2D", "id": "lift.collider", "size": [3, 0.5], "friction": 0.6 },
+        { "type": "MovingPlatform2D", "id": "lift.mover", "travel": [0, 2.5], "speed": 1.5, "pauseTime": 1, "pingPong": true }
+      ]
+    },
+
+    {
+      "id": "crate-1",
+      "name": "Crate 1",
+      "tag": "Pushable",
+      "_comment": "Dynamic body: walk into it to push it. It is heavier than the player (mass 1), so pushing slows the player down.",
+      "components": [
+        { "type": "Transform", "id": "crate-1.transform", "position": [8.5, 0.5, 0] },
+        { "type": "SpriteRenderer", "id": "crate-1.sprite", "sprite": "tex-crate", "size": [1, 1], "order": 2 },
+        { "type": "Rigidbody2D", "id": "crate-1.body", "bodyType": "Dynamic", "mass": 2 },
+        { "type": "BoxCollider2D", "id": "crate-1.collider", "size": [1, 1], "friction": 0.5 }
+      ]
+    },
+    {
+      "id": "crate-2",
+      "name": "Crate 2",
+      "tag": "Pushable",
+      "_comment": "Push it against the plateau (x = 47) and jump from it to reach the top without the lift.",
+      "components": [
+        { "type": "Transform", "id": "crate-2.transform", "position": [41, 0.5, 0] },
+        { "type": "SpriteRenderer", "id": "crate-2.sprite", "sprite": "tex-crate", "size": [1, 1], "order": 2 },
+        { "type": "Rigidbody2D", "id": "crate-2.body", "bodyType": "Dynamic", "mass": 2 },
+        { "type": "BoxCollider2D", "id": "crate-2.collider", "size": [1, 1], "friction": 0.5 }
+      ]
+    },
+
+    {
+      "id": "seeds",
+      "name": "Glow Seeds",
+      "_comment": "Empty parent that groups the pickups. Each seed is a trigger circle: it fires OnTriggerEnter2D on overlap and never blocks movement. Collecting them needs a script (Phase 3/4); until then they are scenery that reports overlaps.",
+      "components": [
+        { "type": "Transform", "id": "seeds.transform", "position": [0, 0, 0] }
+      ]
+    },
+    {
+      "id": "seed-01", "name": "Seed 01", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-01.transform", "position": [5.5, 1.2, 0] },
+        { "type": "SpriteRenderer", "id": "seed-01.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-01.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-01.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-02", "name": "Seed 02", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-02.transform", "position": [12.5, 2.6, 0] },
+        { "type": "SpriteRenderer", "id": "seed-02.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-02.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-02.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-03", "name": "Seed 03", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-03.transform", "position": [16.5, 3.4, 0] },
+        { "type": "SpriteRenderer", "id": "seed-03.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-03.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-03.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-04", "name": "Seed 04", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-04.transform", "position": [24, 1.4, 0] },
+        { "type": "SpriteRenderer", "id": "seed-04.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-04.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-04.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-05", "name": "Seed 05", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-05.transform", "position": [26, 1.4, 0] },
+        { "type": "SpriteRenderer", "id": "seed-05.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-05.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-05.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-06", "name": "Seed 06", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-06.transform", "position": [28, 1.4, 0] },
+        { "type": "SpriteRenderer", "id": "seed-06.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-06.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-06.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-07", "name": "Seed 07", "parent": "seeds", "tag": "Pickup",
+      "_comment": "Hidden down in the hollow, between the mushrooms.",
+      "components": [
+        { "type": "Transform", "id": "seed-07.transform", "position": [26, -1.4, 0] },
+        { "type": "SpriteRenderer", "id": "seed-07.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-07.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-07.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-08", "name": "Seed 08", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-08.transform", "position": [34.5, 3, 0] },
+        { "type": "SpriteRenderer", "id": "seed-08.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-08.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-08.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-09", "name": "Seed 09", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-09.transform", "position": [39.5, 5, 0] },
+        { "type": "SpriteRenderer", "id": "seed-09.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-09.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-09.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-10", "name": "Seed 10", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-10.transform", "position": [43.5, 6.2, 0] },
+        { "type": "SpriteRenderer", "id": "seed-10.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-10.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-10.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-11", "name": "Seed 11", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-11.transform", "position": [49.5, 4.2, 0] },
+        { "type": "SpriteRenderer", "id": "seed-11.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-11.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-11.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+    {
+      "id": "seed-12", "name": "Seed 12", "parent": "seeds", "tag": "Pickup",
+      "components": [
+        { "type": "Transform", "id": "seed-12.transform", "position": [59.5, 1.2, 0] },
+        { "type": "SpriteRenderer", "id": "seed-12.sprite", "sprite": "tex-glow-seed", "frame": 0, "size": [0.75, 0.75], "order": 5 },
+        { "type": "SpriteAnimator", "id": "seed-12.animator", "clip": "glow-seed-spin" },
+        { "type": "CircleCollider2D", "id": "seed-12.trigger", "radius": 0.3, "isTrigger": true }
+      ]
+    },
+
+    {
+      "id": "player",
+      "name": "Wick",
+      "tag": "Player",
+      "_comment": "The sprite is a 24 x 24 pixel cell (1.5 units) whose feet touch the cell's bottom edge. The collider (0.7 x 1.3) is narrower than a tile and its offset puts its bottom on the sprite's bottom: -0.1 - 1.3 / 2 = -0.75. Jump height = 13.5^2 / (2 * 30) = 3.04 units.",
+      "components": [
+        { "type": "Transform", "id": "player.transform", "position": [3, 0.75, 0] },
+        { "type": "SpriteRenderer", "id": "player.sprite", "sprite": "tex-wick", "frame": 0, "size": [1.5, 1.5], "order": 10 },
+        { "type": "SpriteAnimator", "id": "player.animator", "clip": "wick-idle" },
+        { "type": "Rigidbody2D", "id": "player.body", "bodyType": "Dynamic", "mass": 1 },
+        { "type": "BoxCollider2D", "id": "player.collider", "size": [0.7, 1.3], "offset": [0, -0.1], "friction": 0.2 },
+        { "type": "PlatformerController2D", "id": "player.controller", "moveSpeed": 6.5, "acceleration": 60, "deceleration": 70,
+          "airControl": 0.7, "jumpVelocity": 13.5, "jumpCutMultiplier": 0.5, "coyoteTime": 0.1, "jumpBufferTime": 0.12, "maxFallSpeed": 22,
+          "idleClip": "wick-idle", "runClip": "wick-run", "jumpClip": "wick-jump", "fallClip": "wick-fall" }
+      ]
+    },
+    {
+      "id": "player-embers",
+      "name": "Scarf Embers",
+      "parent": "player",
+      "_comment": "A child of the player: worldSpace particles stay where they were emitted, so running leaves a short trail of sparks.",
+      "components": [
+        { "type": "Transform", "id": "player-embers.transform", "position": [0, 0.05, 0] },
+        { "type": "ParticleEmitter2D", "id": "player-embers.emitter", "emissionRate": 9, "maxParticles": 12, "lifetimeMin": 0.4, "lifetimeMax": 0.8,
+          "speedMin": 0.2, "speedMax": 0.7, "direction": 90, "spread": 70, "gravity": [0, 0.6], "startSize": 0.11, "endSize": 0.03,
+          "startColor": "#FFB347", "endColor": "#F2542800", "worldSpace": true, "seed": 7, "layer": 5 }
+      ]
+    },
+
+    {
+      "id": "fireflies-meadow",
+      "name": "Fireflies (meadow)",
+      "_comment": "Ambience: slow particles in every direction (spread 360) with long lifetimes form a drifting cloud around the emitter.",
+      "components": [
+        { "type": "Transform", "id": "fireflies-meadow.transform", "position": [9, 3, 0] },
+        { "type": "ParticleEmitter2D", "id": "fireflies-meadow.emitter", "emissionRate": 5, "burst": 14, "duration": 6, "maxParticles": 50,
+          "lifetimeMin": 4, "lifetimeMax": 7, "speedMin": 0.3, "speedMax": 1.1, "direction": 90, "spread": 360, "gravity": [0, 0.05],
+          "startSize": 0.1, "endSize": 0.1, "startColor": "#F6FF9E", "endColor": "#B6FF7A00", "worldSpace": true, "seed": 11, "layer": 5 }
+      ]
+    },
+    {
+      "id": "spores-hollow",
+      "name": "Spores (hollow)",
+      "_comment": "Glowing spores rise out of the hollow from between the mushrooms.",
+      "components": [
+        { "type": "Transform", "id": "spores-hollow.transform", "position": [26, -1.9, 0] },
+        { "type": "ParticleEmitter2D", "id": "spores-hollow.emitter", "emissionRate": 7, "burst": 10, "duration": 5, "maxParticles": 50,
+          "lifetimeMin": 3, "lifetimeMax": 5, "speedMin": 0.5, "speedMax": 1.3, "direction": 90, "spread": 100, "gravity": [0, 0.15],
+          "startSize": 0.12, "endSize": 0.04, "startColor": "#B6FFF2", "endColor": "#39B8B000", "worldSpace": true, "seed": 23, "layer": 5 }
+      ]
+    },
+    {
+      "id": "fireflies-plateau",
+      "name": "Fireflies (plateau)",
+      "components": [
+        { "type": "Transform", "id": "fireflies-plateau.transform", "position": [52, 5.5, 0] },
+        { "type": "ParticleEmitter2D", "id": "fireflies-plateau.emitter", "emissionRate": 5, "burst": 14, "duration": 6, "maxParticles": 50,
+          "lifetimeMin": 4, "lifetimeMax": 7, "speedMin": 0.3, "speedMax": 1.1, "direction": 90, "spread": 360, "gravity": [0, 0.05],
+          "startSize": 0.1, "endSize": 0.1, "startColor": "#F6FF9E", "endColor": "#B6FF7A00", "worldSpace": true, "seed": 31, "layer": 5 }
+      ]
+    }
+  ]
+}

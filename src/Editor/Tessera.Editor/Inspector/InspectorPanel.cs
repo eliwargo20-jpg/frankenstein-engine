@@ -1,0 +1,460 @@
+using System.Globalization;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Tessera.AssetManagement;
+using Tessera.Core;
+using Tessera.Editor.MainWindow;
+using Tessera.Editor.ProjectManager;
+using Tessera.EntityComponentSystem;
+using Tessera.Gameplay;
+using Tessera.Physics2D;
+using AvColor = Avalonia.Media.Color;
+using TsColor = Tessera.Core.Color;
+
+namespace Tessera.Editor.Inspector;
+
+/// <summary>
+/// Shows and edits the selected object: name, active flag, tag, parent, and every component's properties. Editors are
+/// generated from <see cref="ComponentRegistry"/> metadata, so custom components get an inspector automatically.
+/// </summary>
+public sealed class InspectorPanel : UserControl
+{
+    private readonly StackPanel _content = new() { Spacing = 0 };
+    private EditorSession? _session;
+    private TextBox? _nameBox;
+
+    public InspectorPanel()
+    {
+        var title = new TextBlock { Text = "INSPECTOR", Classes = { "panelTitle" } };
+        var scroll = new ScrollViewer { Content = _content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var dock = new DockPanel();
+        DockPanel.SetDock(title, Dock.Top);
+        dock.Children.Add(title);
+        dock.Children.Add(scroll);
+        Content = dock;
+        Rebuild();
+    }
+
+    public void Attach(EditorSession? session)
+    {
+        if (_session is not null)
+        {
+            _session.SelectionChanged -= OnSelectionChanged;
+            _session.ObjectChanged -= OnObjectChanged;
+            _session.SceneStructureChanged -= Rebuild;
+        }
+        _session = session;
+        if (session is not null)
+        {
+            session.SelectionChanged += OnSelectionChanged;
+            session.ObjectChanged += OnObjectChanged;
+            session.SceneStructureChanged += Rebuild;
+        }
+        Rebuild();
+    }
+
+    /// <summary>Focuses and selects the name field (F2 / Rename).</summary>
+    public void FocusName()
+    {
+        _nameBox?.Focus();
+        _nameBox?.SelectAll();
+    }
+
+    private void OnSelectionChanged(GameObject? _) => Rebuild();
+
+    private void OnObjectChanged(GameObject? obj, ChangeSource source)
+    {
+        // Don't rebuild while the user types into the inspector itself (it would steal focus).
+        // Tile painting sends many small edits; the viewport asks for one refresh when the stroke ends.
+        if (source != ChangeSource.Inspector && source != ChangeSource.TilePaint) Rebuild();
+    }
+
+    public void Rebuild()
+    {
+        _content.Children.Clear();
+        _nameBox = null;
+        var obj = _session?.Selected;
+        if (_session is null || obj is null || obj.Scene is null)
+        {
+            _content.Children.Add(new TextBlock
+            {
+                Text = _session is null ? "Open a project to begin." : "Select an object in the Hierarchy or the Scene view to edit it.",
+                Classes = { "muted" }, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap,
+            });
+            return;
+        }
+
+        _content.Children.Add(BuildObjectHeader(obj));
+        foreach (var comp in obj.Components.ToList()) _content.Children.Add(BuildComponentCard(obj, comp));
+
+        var add = new Button { Content = "Add Component", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(8, 8, 8, 16) };
+        var menu = new MenuFlyout();
+        foreach (var group in ComponentRegistry.Default.All.GroupBy(d => d.Category))
+        {
+            var cat = new MenuItem { Header = group.Key };
+            foreach (var d in group)
+            {
+                var mi = new MenuItem { Header = d.Name, IsEnabled = d.AllowMultiple || obj.Components.All(c => c.GetType() != d.ClrType) };
+                ToolTip.SetTip(mi, d.Description);
+                mi.Click += (_, _) => _session.Execute($"Add {d.Name}", () => obj.AddComponent(d.Create()), structural: true);
+                cat.Items.Add(mi);
+            }
+            menu.Items.Add(cat);
+        }
+        add.Flyout = menu;
+        _content.Children.Add(add);
+    }
+
+    private Control BuildObjectHeader(GameObject obj)
+    {
+        var s = _session!;
+        var grid = Grid2();
+        int row = 0;
+
+        var active = new CheckBox { IsChecked = obj.Active, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(active, "Active: inactive objects and their children are not updated or drawn.");
+        active.IsCheckedChanged += (_, _) => s.Execute($"Toggle {obj.Name}", () => obj.Active = active.IsChecked == true, ChangeSource.Inspector);
+        _nameBox = new TextBox { Text = obj.Name, Classes = { "field" }, FontWeight = FontWeight.SemiBold };
+        Commit(_nameBox, text =>
+        {
+            var name = string.IsNullOrWhiteSpace(text) ? obj.Name : text.Trim();
+            s.Execute($"Rename {obj.Name}", () => obj.Name = name, ChangeSource.Inspector);
+        });
+        var nameRow = new DockPanel();
+        DockPanel.SetDock(active, Dock.Left);
+        nameRow.Children.Add(active);
+        nameRow.Children.Add(_nameBox);
+        AddRow(grid, row++, "Name", nameRow, "Object name (shown in the hierarchy).");
+
+        var tag = new TextBox { Text = obj.Tag, Classes = { "field" }, Watermark = "e.g. Player, Enemy" };
+        Commit(tag, text => s.Execute($"Tag {obj.Name}", () => obj.Tag = text.Trim(), ChangeSource.Inspector, "tag:" + obj.Id));
+        AddRow(grid, row++, "Tag", tag, "Free-form tag used to find groups of objects.");
+
+        // Parent: any object that is not this object or one of its descendants.
+        var candidates = s.Scene.Objects.Where(o => !s.Scene.IsSelfOrAncestor(obj.Id, o.Id)).ToList();
+        var parent = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+        parent.Items.Add("(none: root object)");
+        foreach (var c in candidates) parent.Items.Add(c.Name);
+        parent.SelectedIndex = obj.ParentId is null ? 0 : candidates.FindIndex(c => c.Id == obj.ParentId) + 1;
+        parent.SelectionChanged += (_, _) =>
+        {
+            var idx = parent.SelectedIndex;
+            var newParent = idx <= 0 ? null : candidates[idx - 1].Id;
+            if (newParent != obj.ParentId) s.SetParent(obj, newParent);
+        };
+        AddRow(grid, row++, "Parent", parent, "Child objects move, rotate and scale with their parent.");
+
+        var id = new SelectableTextBlock { Text = obj.Id, FontSize = 11, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
+        AddRow(grid, row, "Id", id, "Stable id used by references in project files. Never changes.");
+
+        return new Border { Classes = { "card" }, Child = grid };
+    }
+
+    private Control BuildComponentCard(GameObject obj, Component comp)
+    {
+        var s = _session!;
+        var desc = ComponentRegistry.Default.GetDescriptor(comp.GetType());
+        var card = new Border { Classes = { "card" } };
+        var stack = new StackPanel { Spacing = 4 };
+
+        var header = new DockPanel();
+        var title = new TextBlock { Text = desc?.Name ?? comp.GetType().Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(title, desc?.Description);
+        if (desc is { Required: false })
+        {
+            var remove = new Button { Classes = { "tool" }, Content = Icons.Make(Icons.Close, 12), Padding = new Thickness(4) };
+            ToolTip.SetTip(remove, $"Remove {desc.Name}");
+            remove.Click += (_, _) => s.Execute($"Remove {desc.Name}", () => obj.RemoveComponent(comp), structural: true);
+            DockPanel.SetDock(remove, Dock.Right);
+            header.Children.Add(remove);
+        }
+        header.Children.Add(title);
+        stack.Children.Add(header);
+        AddSetupWarnings(stack, obj, comp);
+
+        if (desc is not null)
+        {
+            var grid = Grid2();
+            int row = 0;
+            foreach (var p in desc.Properties)
+                AddRow(grid, row++, p.DisplayName, BuildEditor(obj, comp, p), p.Description);
+            stack.Children.Add(grid);
+        }
+        card.Child = stack;
+        return card;
+    }
+
+    private static readonly IBrush WarningBrush = new SolidColorBrush(AvColor.Parse("#E8C26A"));
+
+    /// <summary>
+    /// Warning lines (each with an "Add" button) for components that cannot work alone: a character controller without a
+    /// Rigidbody2D or a collider, and a Rigidbody2D without a collider. Mirrors the project validator's warnings.
+    /// </summary>
+    private void AddSetupWarnings(StackPanel stack, GameObject obj, Component comp)
+    {
+        var hasBody = obj.GetComponent<Rigidbody2D>() is not null;
+        var hasCollider = obj.GetComponent<Collider2D>() is not null;
+        switch (comp)
+        {
+            case PlatformerController2D:
+                if (!hasBody) stack.Children.Add(Warning("Needs a Rigidbody2D on this object: without one the character cannot move.", "Add Rigidbody2D",
+                    () => obj.AddComponent(new Rigidbody2D())));
+                if (!hasCollider) stack.Children.Add(Warning("Needs a collider: without one the character falls through the ground and is never grounded.", "Add BoxCollider2D",
+                    () => obj.AddComponent(NewBoxFor(obj))));
+                break;
+            case TopDownController2D:
+                if (!hasBody) stack.Children.Add(Warning("No Rigidbody2D: the character is moved directly and walks through walls.", "Add Rigidbody2D (no gravity)",
+                    () => obj.AddComponent(new Rigidbody2D { GravityScale = 0 })));
+                if (!hasCollider) stack.Children.Add(Warning("No collider: the character cannot touch walls or triggers.", "Add BoxCollider2D",
+                    () => obj.AddComponent(NewBoxFor(obj))));
+                break;
+            case Rigidbody2D:
+                if (!hasCollider) stack.Children.Add(Warning("No collider on this object: the body moves but passes through everything.", "Add BoxCollider2D",
+                    () => obj.AddComponent(NewBoxFor(obj))));
+                break;
+        }
+    }
+
+    /// <summary>A box collider sized like the object's sprite (1 x 1 without a sprite).</summary>
+    private static BoxCollider2D NewBoxFor(GameObject obj)
+    {
+        var box = new BoxCollider2D();
+        if (obj.GetComponent<SpriteRenderer>() is { } sprite && sprite.Size.X > 0 && sprite.Size.Y > 0
+            && float.IsFinite(sprite.Size.X) && float.IsFinite(sprite.Size.Y))
+        {
+            box.Size = sprite.Size;
+            box.Offset = new Vector2((0.5f - sprite.Pivot.X) * sprite.Size.X, (0.5f - sprite.Pivot.Y) * sprite.Size.Y);
+            if (!float.IsFinite(box.Offset.X) || !float.IsFinite(box.Offset.Y)) box.Offset = Vector2.Zero;
+        }
+        return box;
+    }
+
+    private Control Warning(string text, string buttonLabel, Action add)
+    {
+        var s = _session!;
+        var button = new Button { Content = "Add", FontSize = 11, Padding = new Thickness(8, 1), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        ToolTip.SetTip(button, buttonLabel);
+        button.Click += (_, _) => s.Execute(buttonLabel, add, structural: true);
+        var label = new TextBlock { Text = "⚠ " + text, Foreground = WarningBrush, FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+        DockPanel.SetDock(button, Dock.Right);
+        row.Children.Add(button);
+        row.Children.Add(label);
+        return row;
+    }
+
+    // ------------------------------------------------------------------------------------------------- editors
+
+    private Control BuildEditor(GameObject obj, Component comp, PropertyDescriptor p)
+    {
+        var s = _session!;
+        var key = $"{comp.Id}.{p.Name}";
+        void Set(object? value) => s.Execute($"Change {p.DisplayName}", () => p.SetValue(comp, value), ChangeSource.Inspector, key);
+        var value = p.GetValue(comp);
+
+        switch (p.Kind)
+        {
+            case PropertyKind.Float:
+            case PropertyKind.Int:
+            {
+                var tb = new TextBox { Text = FormatNumber(value), Classes = { "field" } };
+                Commit(tb, text =>
+                {
+                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || !double.IsFinite(d)) { tb.Text = FormatNumber(p.GetValue(comp)); return; }
+                    if (p.Min is { } min) d = Math.Max(d, min);
+                    if (p.Max is { } max) d = Math.Min(d, max);
+                    Set(p.Kind == PropertyKind.Int ? (int)Math.Round(d) : p.ClrType == typeof(double) ? d : (float)d);
+                    tb.Text = FormatNumber(p.GetValue(comp));
+                });
+                return tb;
+            }
+            case PropertyKind.Bool:
+            {
+                var cb = new CheckBox { IsChecked = (bool)value! };
+                cb.IsCheckedChanged += (_, _) => Set(cb.IsChecked == true);
+                return cb;
+            }
+            case PropertyKind.String:
+            {
+                var tb = new TextBox { Text = (string?)value ?? "", Classes = { "field" } };
+                Commit(tb, text => Set(text));
+                return tb;
+            }
+            case PropertyKind.Vector2:
+            {
+                var v = (Vector2)value!;
+                return VectorEditor([v.X, v.Y], vals => Set(new Vector2(vals[0], vals[1])));
+            }
+            case PropertyKind.Vector3:
+            {
+                var v = (Vector3)value!;
+                return VectorEditor([v.X, v.Y, v.Z], vals => Set(new Vector3(vals[0], vals[1], vals[2])));
+            }
+            case PropertyKind.Color:
+                return ColorEditor((TsColor)value!, c => Set(c));
+            case PropertyKind.Enum:
+            {
+                var combo = new ComboBox { ItemsSource = p.EnumNames, SelectedItem = value!.ToString(), HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is string n) Set(Enum.Parse(p.ClrType, n)); };
+                return combo;
+            }
+            case PropertyKind.Asset:
+            {
+                var current = (AssetRef)value!;
+                var assets = s.Project.Assets.Assets.Where(a => p.AssetType == AssetType.Any || a.Type == p.AssetType).OrderBy(a => a.RelativePath).ToList();
+                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                combo.Items.Add("(none)");
+                foreach (var a in assets) combo.Items.Add(a.RelativePath);
+                var missing = !current.IsEmpty && assets.All(a => a.Id != current.Id);
+                if (missing) combo.Items.Add($"(missing asset {current.Id})");
+                combo.SelectedIndex = current.IsEmpty ? 0 : missing ? combo.Items.Count - 1 : assets.FindIndex(a => a.Id == current.Id) + 1;
+                combo.SelectionChanged += (_, _) =>
+                {
+                    var i = combo.SelectedIndex;
+                    if (i == 0) Set(AssetRef.None);
+                    else if (i <= assets.Count) Set(new AssetRef(assets[i - 1].Id));
+                };
+                return combo;
+            }
+            case PropertyKind.Entity:
+            {
+                var current = (EntityRef)value!;
+                var objects = s.Scene.Objects.ToList();
+                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                combo.Items.Add("(none)");
+                foreach (var o in objects) combo.Items.Add(o.Name);
+                combo.SelectedIndex = current.IsEmpty ? 0 : objects.FindIndex(o => o.Id == current.Id) + 1;
+                combo.SelectionChanged += (_, _) => Set(combo.SelectedIndex <= 0 ? EntityRef.None : new EntityRef(objects[combo.SelectedIndex - 1].Id));
+                return combo;
+            }
+            case PropertyKind.IntList:
+            {
+                const int MaxInlineValues = 256;
+                if (((int[]?)value ?? []).Length > MaxInlineValues)
+                {
+                    // Large lists (e.g. Tilemap.tiles) would freeze the UI as one wrapping text box: show a summary instead.
+                    var list = (int[])value!;
+                    var summary = comp is Tilemaps.Tilemap tm
+                        ? $"{tm.Columns} x {tm.Rows} cells, {list.Count(v => v >= 0)} painted. Edit with the tile palette (select the object, paint in the Scene view)."
+                        : $"{list.Length} values. Too many to edit here; edit the scene file or use a dedicated tool.";
+                    return new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Classes = { "muted" }, FontSize = 12 };
+                }
+                string Format(object? v) => string.Join(", ", (int[]?)v ?? []);
+                var tb = new TextBox { Text = Format(value), Classes = { "field" }, TextWrapping = TextWrapping.Wrap, MaxHeight = 120, Watermark = "e.g. 0, 1, -1" };
+                ToolTip.SetTip(tb, "Comma- or space-separated whole numbers.");
+                Commit(tb, text =>
+                {
+                    var parts = text.Split([',', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                    var list = new int[parts.Length];
+                    for (int i = 0; i < parts.Length; i++)
+                        if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out list[i])) { tb.Text = Format(p.GetValue(comp)); return; }
+                    Set(list);
+                });
+                return tb;
+            }
+            default:
+                return new TextBlock { Text = value?.ToString() };
+        }
+    }
+
+    private static readonly string[] AxisLabels = ["X", "Y", "Z"];
+    private static readonly IBrush[] AxisBrushes =
+        [new SolidColorBrush(AvColor.Parse("#F0605E")), new SolidColorBrush(AvColor.Parse("#6BD88A")), new SolidColorBrush(AvColor.Parse("#5B9BF0"))];
+
+    private static Control VectorEditor(float[] values, Action<float[]> commit)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", values.Select(_ => "*"))) };
+        for (int i = 0; i < values.Length; i++)
+        {
+            var axis = i;
+            var tb = new TextBox
+            {
+                Text = FormatNumber(values[i]), Classes = { "field" }, Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0),
+                InnerLeftContent = new TextBlock { Text = AxisLabels[i], Foreground = AxisBrushes[i], FontSize = 10, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) },
+            };
+            Commit(tb, text =>
+            {
+                if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) || !float.IsFinite(f)) { tb.Text = FormatNumber(values[axis]); return; }
+                values[axis] = f;
+                commit((float[])values.Clone());
+            });
+            Grid.SetColumn(tb, i);
+            grid.Children.Add(tb);
+        }
+        return grid;
+    }
+
+    private static Control ColorEditor(TsColor color, Action<TsColor> commit)
+    {
+        static AvColor ToAv(TsColor c) => AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8);
+        var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(ToAv(color)), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+        var hex = new TextBox { Text = color.ToHex(), Classes = { "field" }, Margin = new Thickness(6, 0, 0, 0) };
+        var picker = new ColorView { Color = ToAv(color), IsAlphaVisible = true, IsColorPaletteVisible = false, Width = 300 };
+        var button = new Button { Content = swatch, Padding = new Thickness(0), Background = Brushes.Transparent, Flyout = new Flyout { Content = picker } };
+        ToolTip.SetTip(button, "Pick a color");
+        void Apply(TsColor c)
+        {
+            swatch.Background = new SolidColorBrush(ToAv(c));
+            hex.Text = c.ToHex();
+            commit(c);
+        }
+        picker.ColorChanged += (_, e) => Apply(TsColor.FromBytes(e.NewColor.R, e.NewColor.G, e.NewColor.B, e.NewColor.A));
+        Commit(hex, text =>
+        {
+            if (TsColor.TryParse(text, out var c)) { picker.Color = ToAv(c); Apply(c); }
+            else hex.Text = color.ToHex();
+        });
+        var dock = new DockPanel();
+        DockPanel.SetDock(button, Dock.Left);
+        dock.Children.Add(button);
+        dock.Children.Add(hex);
+        return dock;
+    }
+
+    // ------------------------------------------------------------------------------------------------- helpers
+
+    /// <summary>Commits a text box on Enter or when it loses focus; Escape reverts.</summary>
+    private static void Commit(TextBox tb, Action<string> commit)
+    {
+        var original = tb.Text ?? "";
+        tb.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { commit(tb.Text ?? ""); original = tb.Text ?? ""; e.Handled = true; }
+            else if (e.Key == Key.Escape) { tb.Text = original; e.Handled = true; }
+        };
+        tb.LostFocus += (_, _) =>
+        {
+            if ((tb.Text ?? "") == original) return;
+            commit(tb.Text ?? "");
+            original = tb.Text ?? "";
+        };
+    }
+
+    private static string FormatNumber(object? v) => v switch
+    {
+        float f => Math.Round(f, 4).ToString("0.####", CultureInfo.InvariantCulture),
+        double d => Math.Round(d, 4).ToString("0.####", CultureInfo.InvariantCulture),
+        int i => i.ToString(CultureInfo.InvariantCulture),
+        _ => v?.ToString() ?? "",
+    };
+
+    private static Grid Grid2() => new() { ColumnDefinitions = new ColumnDefinitions("92,*"), Margin = new Thickness(0, 2, 0, 0) };
+
+    private static void AddRow(Grid grid, int row, string label, Control editor, string? tip)
+    {
+        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = new SolidColorBrush(AvColor.Parse("#A9B0BC")), TextTrimming = TextTrimming.CharacterEllipsis };
+        if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(l, tip);
+        Grid.SetRow(l, row);
+        Grid.SetRow(editor, row);
+        Grid.SetColumn(editor, 1);
+        editor.Margin = new Thickness(editor.Margin.Left, 2, editor.Margin.Right, 2);
+        grid.Children.Add(l);
+        grid.Children.Add(editor);
+    }
+}

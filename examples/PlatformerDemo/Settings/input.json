@@ -1,0 +1,25 @@
+{
+  "_note": "MoveX and Jump drive the PlatformerController2D on the player. Pause is not used by a component yet.",
+  "formatVersion": 1,
+  "actions": {
+    "Jump": {
+      "keys": ["Space", "Z", "W", "Up"],
+      "mouseButtons": [],
+      "gamepadButtons": ["A"]
+    },
+    "Pause": {
+      "keys": ["Escape", "P"],
+      "mouseButtons": [],
+      "gamepadButtons": ["Start"]
+    }
+  },
+  "axes": {
+    "MoveX": {
+      "negativeKeys": ["A", "Left"],
+      "positiveKeys": ["D", "Right"],
+      "gamepadAxis": "LeftX",
+      "deadZone": 0.2,
+      "invert": false
+    }
+  }
+}
