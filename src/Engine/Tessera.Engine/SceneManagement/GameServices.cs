@@ -38,6 +38,8 @@ public sealed class GameServices
     public GameTime Time { get; } = new();
     /// <summary>2D physics world (set by the runtime at play time; null in the editor).</summary>
     public IPhysicsWorld2D? Physics2D { get; set; }
+    /// <summary>3D physics world (set by the runtime for 3D scenes; null otherwise).</summary>
+    public Physics3D.IPhysicsWorld3D? Physics3D { get; set; }
     public AssetDatabase? Assets { get; set; }
     /// <summary>Absolute project root (for loading documents such as animation clips).</summary>
     public string? ProjectRoot { get; set; }

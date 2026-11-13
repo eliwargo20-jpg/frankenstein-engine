@@ -13,6 +13,8 @@ public enum AssetType
     AnimationClip,
     /// <summary>Block script document (VisualScripts/*.blocks.json). Indexed by the visual scripting system, no .meta file.</summary>
     VisualScript,
+    /// <summary>Material document (Materials/*.material.json). Indexed by the 3D renderer, no .meta file.</summary>
+    Material,
 }
 
 /// <summary>Texture sampling filter.</summary>
@@ -75,8 +77,9 @@ public sealed class AssetMeta
         var type = Json.ReadString(root, "type", "", issues, required: true);
         if (type is not null)
         {
-            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip or AssetType.VisualScript) && Enum.IsDefined(t)) meta.Type = t;
-            else if (string.Equals(type, nameof(AssetType.AnimationClip), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.VisualScript), StringComparison.OrdinalIgnoreCase))
+            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip or AssetType.VisualScript or AssetType.Material) && Enum.IsDefined(t)) meta.Type = t;
+            else if (string.Equals(type, nameof(AssetType.AnimationClip), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.VisualScript), StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(type, nameof(AssetType.Material), StringComparison.OrdinalIgnoreCase))
                 issues.Error(IssueCodes.InvalidValue, $"\"{type}\" is not a valid .meta asset type.", "type",
                     "Animation clips (Animations/*.anim.json) and block scripts (VisualScripts/*.blocks.json) are documents and need no .meta; use Texture, Audio, Model, Font or Other here.");
             else issues.Error(IssueCodes.InvalidValue, $"Unknown asset type \"{type}\".", "type", "Use Texture, Audio, Model, Font or Other.");
@@ -136,7 +139,7 @@ public sealed class AssetDatabase
     [
         new(AssetType.Texture, [".png", ".jpg", ".jpeg", ".bmp", ".tga"], "Images used as sprites and textures"),
         new(AssetType.Audio, [".wav", ".ogg", ".mp3", ".flac"], "Sound effects and music (playback in a later phase)"),
-        new(AssetType.Model, [".gltf", ".glb", ".obj"], "3D models (rendering in Phase 5)"),
+        new(AssetType.Model, [".gltf", ".glb", ".obj"], "3D models (MeshRenderer.model)"),
         new(AssetType.Font, [".ttf", ".otf"], "Fonts for UI text (later phase)"),
     ];
 
@@ -170,6 +173,7 @@ public sealed class AssetDatabase
     {
         Indexers.Add(Animation.AnimationLibrary.Indexer);
         Indexers.Add(VisualScripting.VisualScriptLibrary.Indexer);
+        Indexers.Add(Rendering3D.MaterialLibrary.Indexer);
     }
 
     /// <summary>Registers a document indexer (idempotent per delegate).</summary>

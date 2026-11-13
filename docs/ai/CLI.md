@@ -50,3 +50,15 @@ TesseraEditor --render-code <project> --file Scripts/Name.cs --out code.png
 - `blocks --project` adds the project's `[Block]` methods (category "C# Blocks") when the project is trusted.
 
 See [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md).
+
+## Editor snapshots
+
+```
+TesseraEditor --render-scene <project> [--select "<object name or id>"] --out scene.png
+TesseraEditor --render-blocks <project> [--script <id>] --out blocks.png
+TesseraEditor --render-code <project> [--file Scripts/Name.cs] --out code.png
+```
+
+Draws one editor view of the project's startup scene to a PNG and exits. The 2D or 3D scene view shows the
+selection and its gizmo when `--select` is given. Use it to check how the editor shows what you wrote; `tessera run
+--screenshot` shows what the game shows.

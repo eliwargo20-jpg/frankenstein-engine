@@ -573,7 +573,19 @@ public class Phase2IntegrationTests
               { "type": "Rigidbody2D", "id": "drone.rb", "gravityScale": 0 },
               { "type": "CircleCollider2D", "id": "drone.col", "radius": 0.3 },
               { "type": "TopDownController2D", "id": "drone.ctl", "moveXAxis": "MoveX", "moveYAxis": "MoveY", "speed": 4, "acceleration": 30,
-                "normalizeDiagonal": true, "flipSprite": false, "idleClip": null, "walkClip": null } ] }
+                "normalizeDiagonal": true, "flipSprite": false, "idleClip": null, "walkClip": null } ] },
+            { "id": "box3d", "name": "Box 3D", "components": [
+              { "type": "Transform", "id": "box3d.t", "position": [40, 0, 0] },
+              { "type": "MeshRenderer", "id": "box3d.m", "shape": "Capsule", "model": null, "material": null, "color": "#80C0FF", "castShadows": false },
+              { "type": "Rigidbody3D", "id": "box3d.rb", "bodyType": "Kinematic", "mass": 2, "gravityScale": 0.5, "linearDamping": 0.1, "velocity": [0, 0, 0] },
+              { "type": "BoxCollider3D", "id": "box3d.col", "size": [1, 2, 1], "center": [0, 0, 0], "isTrigger": false, "layer": 4, "friction": 0.1, "bounciness": 0 },
+              { "type": "SphereCollider3D", "id": "box3d.sph", "radius": 0.4, "center": [0, 1, 0], "isTrigger": true },
+              { "type": "CharacterController3D", "id": "box3d.ctl", "moveSpeed": 4, "acceleration": 30, "jumpSpeed": 6, "turnSpeed": 360,
+                "cameraRelative": false, "horizontalAxis": "MoveX", "verticalAxis": "MoveY", "jumpAction": "Jump" } ] },
+            { "id": "sun3d", "name": "Sun 3D", "components": [
+              { "type": "Transform", "id": "sun3d.t", "position": [40, 5, 0], "rotation": [-45, 30, 0] },
+              { "type": "Light", "id": "sun3d.l", "lightType": "Spot", "color": "#FFEEDD", "intensity": 1.5, "range": 12, "spotAngle": 60, "castShadows": false },
+              { "type": "CameraFollow3D", "id": "sun3d.f", "target": "box3d", "offset": [0, 4, 8], "smoothing": 3, "lookAtTarget": true } ] }
           ]
         }
         """;

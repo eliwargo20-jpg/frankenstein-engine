@@ -53,7 +53,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -71,8 +71,118 @@
         { "if": { "properties": { "type": { "const": "TopDownController2D" } } }, "then": { "$ref": "#/$defs/TopDownController2D" } },
         { "if": { "properties": { "type": { "const": "CameraFollow2D" } } }, "then": { "$ref": "#/$defs/CameraFollow2D" } },
         { "if": { "properties": { "type": { "const": "Parallax2D" } } }, "then": { "$ref": "#/$defs/Parallax2D" } },
-        { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } }
+        { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } },
+        { "if": { "properties": { "type": { "const": "MeshRenderer" } } }, "then": { "$ref": "#/$defs/MeshRenderer" } },
+        { "if": { "properties": { "type": { "const": "Light" } } }, "then": { "$ref": "#/$defs/Light" } },
+        { "if": { "properties": { "type": { "const": "Rigidbody3D" } } }, "then": { "$ref": "#/$defs/Rigidbody3D" } },
+        { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
+        { "if": { "properties": { "type": { "const": "SphereCollider3D" } } }, "then": { "$ref": "#/$defs/SphereCollider3D" } },
+        { "if": { "properties": { "type": { "const": "CharacterController3D" } } }, "then": { "$ref": "#/$defs/CharacterController3D" } },
+        { "if": { "properties": { "type": { "const": "CameraFollow3D" } } }, "then": { "$ref": "#/$defs/CameraFollow3D" } }
       ]
+    },
+
+    "MeshRenderer": {
+      "description": "Draws a 3D mesh: a built-in shape, or a model (.gltf/.glb/.obj asset) with a material (Materials/*.material.json).",
+      "properties": {
+        "type": {}, "id": {},
+        "shape": { "enum": ["Cube", "Sphere", "Plane", "Cylinder", "Capsule", "Cone"], "default": "Cube" },
+        "model": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Model asset id; overrides shape." },
+        "material": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Material id." },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "castShadows": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Light": {
+      "description": "Lights 3D meshes. Directional and Spot lights shine along the object's local -Z (rotation x = -45 points 45 degrees down).",
+      "properties": {
+        "type": {}, "id": {},
+        "lightType": { "enum": ["Directional", "Point", "Spot", "Ambient"], "default": "Directional" },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "intensity": { "type": "number", "minimum": 0, "default": 1 },
+        "range": { "type": "number", "minimum": 0.01, "default": 10 },
+        "spotAngle": { "type": "number", "minimum": 1, "maximum": 179, "default": 45 },
+        "castShadows": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "Rigidbody3D": {
+      "description": "Simulates the object with 3D physics. Needs a 3D collider. Rotation is not simulated.",
+      "properties": {
+        "type": {}, "id": {},
+        "bodyType": { "enum": ["Dynamic", "Kinematic"], "default": "Dynamic" },
+        "mass": { "type": "number", "minimum": 0.0001, "default": 1 },
+        "gravityScale": { "type": "number", "default": 1 },
+        "linearDamping": { "type": "number", "minimum": 0, "default": 0 },
+        "velocity": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "BoxCollider3D": {
+      "description": "Axis-aligned box. Without a Rigidbody3D it is static.",
+      "properties": {
+        "type": {}, "id": {},
+        "size": { "$ref": "#/$defs/vector3", "default": [1, 1, 1] },
+        "center": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "SphereCollider3D": {
+      "description": "Sphere. Radius scaled by the largest scale axis. Without a Rigidbody3D it is static.",
+      "properties": {
+        "type": {}, "id": {},
+        "radius": { "type": "number", "minimum": 0.0001, "default": 0.5 },
+        "center": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CharacterController3D": {
+      "description": "Third-person walking (MoveX/MoveY, camera-relative) and jumping. Needs Rigidbody3D and a 3D collider.",
+      "properties": {
+        "type": {}, "id": {},
+        "moveSpeed": { "type": "number", "minimum": 0, "default": 5 },
+        "acceleration": { "type": "number", "minimum": 0, "default": 40 },
+        "jumpSpeed": { "type": "number", "minimum": 0, "default": 7 },
+        "turnSpeed": { "type": "number", "minimum": 0, "default": 720 },
+        "cameraRelative": { "type": "boolean", "default": true },
+        "horizontalAxis": { "type": "string", "default": "MoveX" },
+        "verticalAxis": { "type": "string", "default": "MoveY" },
+        "jumpAction": { "type": "string", "default": "Jump" }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CameraFollow3D": {
+      "description": "Follows a target from a world-space offset and looks at it. Put it on the camera.",
+      "properties": {
+        "type": {}, "id": {},
+        "target": { "$ref": "#/$defs/idOrNull", "default": null },
+        "offset": { "$ref": "#/$defs/vector3", "default": [0, 5, 9] },
+        "smoothing": { "type": "number", "minimum": 0, "default": 6 },
+        "lookAtTarget": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
     },
 
     "VisualScript": {

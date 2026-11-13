@@ -7,6 +7,7 @@ Start with [../../AI_DEVELOPMENT_GUIDE.md](../../AI_DEVELOPMENT_GUIDE.md).
 | [PROJECT_FORMAT.md](PROJECT_FORMAT.md) | Every file, field, id rule and limit |
 | [COMPONENTS.md](COMPONENTS.md) | Component definitions with types and defaults |
 | [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md) | Block scripts: file format, events, run semantics, validation codes |
+| [3D.md](3D.md) | 3D scenes: meshes, models, materials, lights, 3D physics, character controller |
 | [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md) | C# scripts: components, `[Block]` methods, calling blocks from C#, trust |
 | [CLI.md](CLI.md) | Commands, options, exit codes |
 | [VALIDATION_CODES.md](VALIDATION_CODES.md) | Every validation code and its fix |

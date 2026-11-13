@@ -117,6 +117,7 @@
             <TabItem Header="Scene" x:Name="TabScene">
               <Panel>
                 <se:SceneViewport x:Name="Viewport" />
+                <se:SceneViewport3D x:Name="Viewport3D" IsVisible="False" />
                 <se:TilePalette x:Name="Palette" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" />
               </Panel>
             </TabItem>

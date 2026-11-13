@@ -47,7 +47,7 @@ public partial class MainWindow : Window
 
         Hierarchy.RenameRequested += _ => Inspector.FocusName();
         Bottom.ValidateRequested += ValidateProject;
-        Bottom.AssetsChanged += () => { Viewport.ReloadTextures(); Palette.Reload(); Inspector.Rebuild(); };
+        Bottom.AssetsChanged += () => { Viewport.ReloadTextures(); Viewport3D.ReloadAssets(); Palette.Reload(); Inspector.Rebuild(); };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         _autosave.Interval = TimeSpan.FromSeconds(Math.Max(10, _settings.AutosaveSeconds));
@@ -137,8 +137,8 @@ public partial class MainWindow : Window
         MenuToggleLeft.Click += (_, _) => { _settings.ShowLeftPanel = !_settings.ShowLeftPanel; ApplyLayout(); };
         MenuToggleRight.Click += (_, _) => { _settings.ShowRightPanel = !_settings.ShowRightPanel; ApplyLayout(); };
         MenuToggleBottom.Click += (_, _) => { _settings.ShowBottomPanel = !_settings.ShowBottomPanel; ApplyLayout(); };
-        MenuFrame.Click += (_, _) => Viewport.FrameSelection();
-        MenuResetView.Click += (_, _) => Viewport.ResetView();
+        MenuFrame.Click += (_, _) => { if (Viewport3D.IsVisible) Viewport3D.FrameSelection(); else Viewport.FrameSelection(); };
+        MenuResetView.Click += (_, _) => { if (Viewport3D.IsVisible) Viewport3D.ResetView(); else Viewport.ResetView(); };
         MenuResetLayout.Click += (_, _) =>
         {
             _settings.LeftPanelWidth = 260; _settings.RightPanelWidth = 320; _settings.BottomPanelHeight = 200;
@@ -396,6 +396,7 @@ public partial class MainWindow : Window
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
+        Viewport3D.Attach(session);
         Palette.Attach(session, Viewport);
         Bottom.Attach(session);
         Workspaces.SelectedItem = TabScene;
@@ -658,8 +659,15 @@ public partial class MainWindow : Window
         var is2D = _session.Scene.Dimension == SceneDimension.TwoD;
         Btn2D.IsChecked = is2D;
         Btn3D.IsChecked = !is2D;
-        Viewport.Banner = is2D ? null : "3D scene: the 3D viewport arrives in Phase 5. Showing the XY plane.";
-        Viewport.InvalidateVisual();
+        Viewport.Banner = null;
+        if (Viewport.IsVisible != is2D)
+        {
+            Viewport.IsVisible = is2D;
+            Viewport3D.IsVisible = !is2D;
+            Palette.IsVisible = is2D;
+            if (!is2D) Viewport3D.ResetView();
+        }
+        if (is2D) Viewport.InvalidateVisual(); else Viewport3D.Invalidate();
 
         var state = _play.State;
         BtnPlay.IsEnabled = MenuPlay.IsEnabled = state == PlayState.Stopped;

@@ -38,6 +38,7 @@ public sealed class GameWindowHost : IDisposable
     private GL? _gl;
     private IInputContext? _input;
     private SceneRenderer2D? _renderer;
+    private Rendering.Rendering3D.SceneRenderer3D? _renderer3D;
     private string _baseTitle;
     private readonly Input.InputState _inputState = new();
     private readonly SilkInputAdapter _inputAdapter;
@@ -153,6 +154,8 @@ public sealed class GameWindowHost : IDisposable
         {
             if (_debugPhysics) Physics2D.PhysicsDebugDraw.AddColliders(scene, queue, _runner.Services.Physics2D);
         };
+        if (_game.Scene.Dimension == SceneManagement.SceneDimension.ThreeD)
+            _renderer3D = new Rendering.Rendering3D.SceneRenderer3D(_gl, _game.Project.Assets);
         if (_frameStep > 0)
             Log.Info("runtime", $"Deterministic run: each frame simulates {_frameStep.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)} s.");
         if (_inputAdapter.Script is { } simulated)
@@ -189,7 +192,11 @@ public sealed class GameWindowHost : IDisposable
     private void OnRender(double dt)
     {
         _stats.Record(dt);
-        _renderer!.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
+        if (_renderer3D is not null)
+            _renderer3D.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y,
+                Tessera.Rendering3D.MeshLibrary.For(_runner.Services), Tessera.Rendering3D.MaterialLibrary.For(_runner.Services));
+        else
+            _renderer!.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
         if (_options.StatsIntervalSeconds > 0 && _stats.ShouldReport(TimeSpan.FromSeconds(_options.StatsIntervalSeconds)))
             Log.Info("stats", $"{_stats} | {_renderer.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls");
         var maxFrames = _options.MaxFrames > 0 ? _options.MaxFrames : _options.ScreenshotPath is not null ? 30 : 0;
@@ -201,7 +208,9 @@ public sealed class GameWindowHost : IDisposable
                 Log.Info("runtime", $"Screenshot saved to {Path.GetFullPath(shot)}");
             }
             Log.Info("runtime", $"Simulated {_runner.UpdateCount} updates, {_runner.FixedStepCount} fixed steps, {_runner.GameTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s of game time.");
-            Log.Info("runtime", $"Rendered {_stats.FrameCount} frames ({_renderer.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
+            Log.Info("runtime", _renderer3D is not null
+                ? $"Rendered {_stats.FrameCount} frames ({_renderer3D.LastTriangles} triangles, {_renderer3D.LastDrawCalls} draw calls in last frame). Exiting (--frames)."
+                : $"Rendered {_stats.FrameCount} frames ({_renderer.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
             _window.Close();
         }
     }
@@ -213,6 +222,8 @@ public sealed class GameWindowHost : IDisposable
         _runner.Shutdown();
         _renderer?.Dispose();
         _renderer = null;
+        _renderer3D?.Dispose();
+        _renderer3D = null;
         _inputAdapter.Dispose();
         _input?.Dispose();
         Log.Info("runtime", "Game closed.");

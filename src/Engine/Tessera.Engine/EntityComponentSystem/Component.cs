@@ -61,6 +61,15 @@ public abstract class Component
     public virtual void OnTriggerStay2D(Physics2D.Collision2D other) { }
     /// <summary>Trigger overlap ended.</summary>
     public virtual void OnTriggerExit2D(Physics2D.Collision2D other) { }
+
+    /// <summary>Called when this object's solid 3D collider starts touching another one.</summary>
+    public virtual void OnCollisionEnter3D(Physics3D.Collision3D collision) { }
+    /// <summary>Called when a 3D collision contact ends.</summary>
+    public virtual void OnCollisionExit3D(Physics3D.Collision3D collision) { }
+    /// <summary>Called when a 3D trigger overlap starts (either collider is a trigger).</summary>
+    public virtual void OnTriggerEnter3D(Physics3D.Collision3D other) { }
+    /// <summary>Called when a 3D trigger overlap ends.</summary>
+    public virtual void OnTriggerExit3D(Physics3D.Collision3D other) { }
 }
 
 /// <summary>Declares a component type's serialized name and editor metadata.</summary>

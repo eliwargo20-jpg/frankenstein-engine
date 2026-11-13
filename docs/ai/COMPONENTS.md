@@ -48,6 +48,9 @@ Runs a block script on this object. An object may have several.
 |---|---|---|---|
 | `script` | block script id or `null` | `null` | The `id` inside a `VisualScripts/*.blocks.json` file; see [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md) |
 
+## 3D components
+`MeshRenderer`, `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CharacterController3D` and `CameraFollow3D` are
+described in [3D.md](3D.md). `tessera components --json` lists every property with its type and default.
+
 ## Planned components
-Rigidbody2D, Collider2D, Animator, AudioSource, ParticleEmitter (Phase 2); VisualScript (Phase 3); Script (Phase 4);
-MeshRenderer, Rigidbody3D, Collider3D, Light (Phase 5). Using them now gives error `TS1204`.
+AudioSource and audio listeners, UI elements, an animator for 3D skeletal animation. Using an unknown type gives error `TS1204`.

@@ -68,7 +68,7 @@ Apply the hint at that file and path, then validate again. All codes are listed 
 
 ## What is not available yet (don't generate it)
 - There is no audio yet.
-- 3D meshes are Phase 5.
+- Skeletal animation and audio.
 
 ## Making it playable (Phase 2)
 Games are playable without scripts by combining built-in components:
@@ -95,6 +95,16 @@ For behaviour the built-in components don't cover (pickups, patrols, counters, d
 `VisualScripts/<Name>.blocks.json` and attach it with `{ "type": "VisualScript", "script": "<script id>" }`. Blocks are
 Scratch-style statements with nested value blocks. See [docs/ai/VISUAL_SCRIPTING.md](docs/ai/VISUAL_SCRIPTING.md); `tessera blocks --json`
 lists every block, and `tessera code <project> --script <id>` shows the equivalent C#.
+
+## 3D scenes (Phase 5)
+Set `"dimension": "3D"` on the scene and give the camera `"projection": "Perspective"`. Then build the scene from:
+- `MeshRenderer` (built-in `shape`, or a `.gltf`/`.glb`/`.obj` `model`) with a `material` from `Materials/*.material.json`
+- `Light` (one Directional with `castShadows`, plus one Ambient)
+- `Rigidbody3D` with `BoxCollider3D`/`SphereCollider3D`
+- `CharacterController3D` + `CameraFollow3D` for a player
+
+Objects face their local -Z. `rotation: [-50, -30, 0]` aims a sun down and to the side. Full reference:
+[docs/ai/3D.md](docs/ai/3D.md); example: `examples/Hello3D`.
 
 ## C# scripts (Phase 4)
 When blocks are not enough, write C# in `Scripts/<Name>.cs`:

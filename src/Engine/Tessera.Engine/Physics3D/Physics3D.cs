@@ -1,0 +1,576 @@
+using System.Numerics;
+using Tessera.Core;
+using Tessera.Debugging;
+using Tessera.EntityComponentSystem;
+using Tessera.SceneManagement;
+
+namespace Tessera.Physics3D;
+
+/// <summary>How a 3D body moves.</summary>
+public enum BodyType3D
+{
+    /// <summary>Gravity, forces and collisions move it.</summary>
+    Dynamic,
+    /// <summary>Moves only by its velocity; pushes dynamic bodies but is not pushed.</summary>
+    Kinematic,
+}
+
+/// <summary>Makes an object part of the 3D physics simulation. Needs a BoxCollider3D or SphereCollider3D on the same object.</summary>
+[ComponentInfo("Rigidbody3D", Category = "Physics 3D",
+    Description = "Simulates the object with 3D physics (gravity, velocity, collisions). Needs a 3D collider on the same object. Rotation is not simulated.")]
+public sealed class Rigidbody3D : Component
+{
+    [Property("Dynamic (gravity + collisions) or Kinematic (moved by velocity only).")]
+    public BodyType3D BodyType { get; set; } = BodyType3D.Dynamic;
+
+    [Property("Mass in kilograms (heavier bodies push lighter ones more).", Min = 0.0001)]
+    public float Mass { get; set; } = 1f;
+
+    [Property("Multiplier for world gravity (the project's gravity y is 'down' in 3D).")]
+    public float GravityScale { get; set; } = 1f;
+
+    [Property("Fraction of velocity removed per second (0 = none).", Min = 0)]
+    public float LinearDamping { get; set; }
+
+    [Property("Initial velocity in units per second.")]
+    public Vector3 Velocity { get; set; }
+
+    /// <summary>True when the body rested on an upward-facing surface during the last step.</summary>
+    public bool IsGrounded { get; set; }
+    public Vector3 AccumulatedForce { get; private set; }
+    public void AddForce(Vector3 force) => AccumulatedForce += force;
+    public void AddImpulse(Vector3 impulse) => Velocity += impulse / MathF.Max(Mass, 0.0001f);
+    internal void ClearForces() => AccumulatedForce = Vector3.Zero;
+}
+
+/// <summary>Settings shared by 3D colliders.</summary>
+public abstract class Collider3D : Component
+{
+    [Property("Offset of the shape from the object's position, in local units.")]
+    public Vector3 Center { get; set; }
+
+    [Property("Triggers report overlaps (OnTriggerEnter3D) but don't block movement.")]
+    public bool IsTrigger { get; set; }
+
+    [Property("Collision layer 0-31 (for raycast layer masks).", Min = 0, Max = 31)]
+    public int Layer { get; set; }
+
+    [Property("Surface friction 0..1.", Min = 0, Max = 1)]
+    public float Friction { get; set; } = 0.4f;
+
+    [Property("Bounciness 0..1.", Min = 0, Max = 1)]
+    public float Bounciness { get; set; }
+}
+
+/// <summary>Axis-aligned box collider (scaled by the object's world scale; rotation is ignored).</summary>
+[ComponentInfo("BoxCollider3D", Category = "Physics 3D",
+    Description = "Axis-aligned box collision shape. Size is scaled by the object's scale; rotation is ignored. Without a Rigidbody3D it is a static wall/floor.")]
+public sealed class BoxCollider3D : Collider3D
+{
+    [Property("Box size in local units.")]
+    public Vector3 Size { get; set; } = Vector3.One;
+}
+
+/// <summary>Sphere collider (radius scaled by the object's largest world scale).</summary>
+[ComponentInfo("SphereCollider3D", Category = "Physics 3D",
+    Description = "Sphere collision shape. Radius is scaled by the object's largest scale. Without a Rigidbody3D it is static.")]
+public sealed class SphereCollider3D : Collider3D
+{
+    [Property("Radius in local units.", Min = 0.0001)]
+    public float Radius { get; set; } = 0.5f;
+}
+
+/// <summary>A collision or trigger contact passed to OnCollision*3D / OnTrigger*3D.</summary>
+public sealed class Collision3D
+{
+    public required GameObject Other { get; init; }
+    public required Collider3D OtherCollider { get; init; }
+    /// <summary>Normal pointing from the other object towards this one.</summary>
+    public Vector3 Normal { get; init; }
+    public bool IsTrigger { get; init; }
+}
+
+public readonly record struct RaycastHit3D(GameObject Object, Collider3D Collider, Vector3 Point, Vector3 Normal, float Distance);
+
+/// <summary>The 3D physics world of a playing scene.</summary>
+public interface IPhysicsWorld3D
+{
+    Vector3 Gravity { get; set; }
+    void Step(float fixedDeltaTime);
+    RaycastHit3D? Raycast(Vector3 origin, Vector3 direction, float maxDistance, int layerMask = -1, GameObject? ignore = null);
+    IReadOnlyList<GameObject> OverlapSphere(Vector3 center, float radius, int layerMask = -1, bool includeTriggers = false);
+}
+
+/// <summary>
+/// Simple, deterministic 3D physics: axis-aligned boxes and spheres, gravity, damping, sub-stepped movement for fast bodies,
+/// push-out collision resolution with friction and bounce, grounded detection, triggers and enter/exit callbacks. Bodies do
+/// not rotate. Colliders are discovered from the scene every step, so objects may be added or removed at any time.
+/// </summary>
+public sealed class PhysicsWorld3D : IPhysicsWorld3D
+{
+    private readonly Scene _scene;
+    private readonly List<Shape> _shapes = new();
+    private HashSet<(Collider3D, Collider3D)> _contacts = new();
+    private HashSet<(Collider3D, Collider3D)> _next = new();
+
+    public PhysicsWorld3D(Scene scene, Vector3 gravity)
+    {
+        _scene = scene;
+        Gravity = gravity;
+    }
+
+    public Vector3 Gravity { get; set; }
+    public int MaxSubSteps { get; set; } = 8;
+    public int ShapeCount => _shapes.Count;
+
+    private sealed class Shape
+    {
+        public required Collider3D Collider;
+        public required GameObject Object;
+        public Rigidbody3D? Body;
+        public bool IsSphere;
+        public Vector3 Center;      // world
+        public Vector3 HalfExtents; // world (boxes)
+        public float Radius;        // world (spheres)
+        public Vector3 Min => IsSphere ? Center - new Vector3(Radius) : Center - HalfExtents;
+        public Vector3 Max => IsSphere ? Center + new Vector3(Radius) : Center + HalfExtents;
+        public bool Moves => Body is { BodyType: BodyType3D.Dynamic };
+    }
+
+    private void Collect()
+    {
+        _shapes.Clear();
+        foreach (var o in _scene.Objects)
+        {
+            if (!_scene.IsActiveInHierarchy(o)) continue;
+            Rigidbody3D? body = null;
+            foreach (var c in o.Components) if (c is Rigidbody3D rb) { body = rb; break; }
+            foreach (var c in o.Components)
+            {
+                if (c is not Collider3D col) continue;
+                var s = new Shape { Collider = col, Object = o, Body = body };
+                Refresh(s);
+                _shapes.Add(s);
+            }
+        }
+    }
+
+    private void Refresh(Shape s)
+    {
+        var world = _scene.GetWorldMatrix(s.Object);
+        Matrix4x4.Decompose(world, out var scale, out _, out var translation);
+        scale = Vector3.Abs(scale);
+        s.Center = translation + s.Collider.Center * scale;
+        if (s.Collider is SphereCollider3D sp)
+        {
+            s.IsSphere = true;
+            s.Radius = MathF.Max(1e-4f, sp.Radius * MathF.Max(scale.X, MathF.Max(scale.Y, scale.Z)));
+        }
+        else if (s.Collider is BoxCollider3D box)
+            s.HalfExtents = Vector3.Max(Vector3.Abs(box.Size * scale) * 0.5f, new Vector3(1e-4f));
+    }
+
+    public void Step(float dt)
+    {
+        if (dt <= 0 || !float.IsFinite(dt)) return;
+        Collect();
+        // Integrate velocities.
+        foreach (var body in _shapes.Select(s => s.Body).Where(b => b is not null).Distinct())
+        {
+            body!.IsGrounded = false;
+            if (body.BodyType == BodyType3D.Dynamic)
+            {
+                var v = body.Velocity + (Gravity * body.GravityScale + body.AccumulatedForce / MathF.Max(body.Mass, 1e-4f)) * dt;
+                if (body.LinearDamping > 0) v *= MathF.Max(0, 1 - body.LinearDamping * dt);
+                body.Velocity = Finite(v);
+            }
+            body.ClearForces();
+        }
+
+        // Move kinematic bodies first, then dynamic bodies with collision resolution.
+        foreach (var group in _shapes.Where(s => s.Body is { BodyType: BodyType3D.Kinematic }).GroupBy(s => s.Object))
+            MoveObject(group.Key, group.First().Body!.Velocity * dt);
+
+        // Lowest bodies first, so a stack settles from the ground up.
+        foreach (var group in _shapes.Where(s => s.Moves).GroupBy(s => s.Object).OrderBy(g => g.Min(s => s.Min.Y)).ToList())
+        {
+            var body = group.First().Body!;
+            var delta = body.Velocity * dt;
+            float minSize = group.Min(s => s.IsSphere ? s.Radius : MathF.Min(s.HalfExtents.X, MathF.Min(s.HalfExtents.Y, s.HalfExtents.Z)));
+            int steps = Math.Clamp((int)MathF.Ceiling(delta.Length() / MathF.Max(minSize, 0.01f)), 1, MaxSubSteps);
+            for (int i = 0; i < steps; i++)
+            {
+                MoveObject(group.Key, delta / steps);
+                foreach (var s in group) Refresh(s);
+                Resolve(group.ToList(), body);
+            }
+        }
+
+        DetectContacts();
+    }
+
+    private void Resolve(List<Shape> mine, Rigidbody3D body)
+    {
+        for (int iteration = 0; iteration < 3; iteration++)
+        {
+            bool any = false;
+            foreach (var a in mine)
+            {
+                if (a.Collider.IsTrigger) continue;
+                foreach (var b in _shapes)
+                {
+                    if (b.Object == a.Object || b.Collider.IsTrigger) continue;
+                    if (!Overlaps(a.Min, a.Max, b.Min, b.Max)) continue;
+                    if (!Penetration(a, b, out var normal, out var depth) || depth <= 1e-6f) continue;
+                    any = true;
+                    // Against a static/kinematic shape this body moves fully. Between two dynamic bodies, the upper one
+                    // rests on the lower one (it takes the whole correction); side-by-side contacts split it by mass.
+                    float share = !b.Moves ? 1f : normal.Y > 0.5f ? 1f : normal.Y < -0.5f ? 0f : MassShare(body, b.Body!);
+                    MoveObject(a.Object, normal * depth * share);
+                    if (b.Moves && share < 1f)
+                    {
+                        MoveObject(b.Object, -normal * depth * (1 - share));
+                        foreach (var s in _shapes.Where(s => s.Object == b.Object)) Refresh(s);
+                        if (share == 0f)
+                        {
+                            // This body is under the other one: lift the other instead and let it inherit our upward speed.
+                            var ov = b.Body!.Velocity;
+                            if (ov.Y < body.Velocity.Y) b.Body.Velocity = new Vector3(ov.X, body.Velocity.Y, ov.Z);
+                            continue;
+                        }
+                    }
+                    foreach (var s in mine) Refresh(s);
+
+                    // Velocity response relative to the other body.
+                    var otherV = b.Body?.Velocity ?? Vector3.Zero;
+                    var rel = body.Velocity - otherV;
+                    float vn = Vector3.Dot(rel, normal);
+                    if (vn < 0)
+                    {
+                        float bounce = MathF.Max(a.Collider.Bounciness, b.Collider.Bounciness);
+                        if (MathF.Abs(vn) < 1f) bounce = 0; // resting contact: no jitter
+                        var tangent = rel - vn * normal;
+                        float friction = MathF.Sqrt(a.Collider.Friction * b.Collider.Friction);
+                        var newRel = tangent * MathF.Max(0, 1 - friction * 0.25f) - vn * bounce * normal;
+                        body.Velocity = Finite(otherV + newRel);
+                    }
+                    if (normal.Y > 0.6f) body.IsGrounded = true;
+                }
+            }
+            if (!any) break;
+        }
+    }
+
+    private static float MassShare(Rigidbody3D a, Rigidbody3D b)
+    {
+        float ma = MathF.Max(a.Mass, 1e-4f), mb = MathF.Max(b.Mass, 1e-4f);
+        return mb / (ma + mb);
+    }
+
+    /// <summary>Separation direction for <paramref name="a"/> (out of <paramref name="b"/>) and depth.</summary>
+    private static bool Penetration(Shape a, Shape b, out Vector3 normal, out float depth)
+    {
+        normal = Vector3.UnitY;
+        depth = 0;
+        if (a.IsSphere && b.IsSphere)
+        {
+            var d = a.Center - b.Center;
+            float dist = d.Length(), sum = a.Radius + b.Radius;
+            if (dist >= sum) return false;
+            normal = dist > 1e-6f ? d / dist : Vector3.UnitY;
+            depth = sum - dist;
+            return true;
+        }
+        if (a.IsSphere || b.IsSphere)
+        {
+            var sphere = a.IsSphere ? a : b;
+            var box = a.IsSphere ? b : a;
+            var closest = Vector3.Clamp(sphere.Center, box.Min, box.Max);
+            var d = sphere.Center - closest;
+            float dist = d.Length();
+            Vector3 n;
+            if (dist > 1e-6f)
+            {
+                if (dist >= sphere.Radius) return false;
+                n = d / dist;
+                depth = sphere.Radius - dist;
+            }
+            else
+            {
+                // Sphere center inside the box: push out along the axis of least penetration.
+                BoxBox(sphere.Center - new Vector3(sphere.Radius), sphere.Center + new Vector3(sphere.Radius), box.Min, box.Max, out n, out depth);
+            }
+            normal = a.IsSphere ? n : -n;
+            return true;
+        }
+        return BoxBox(a.Min, a.Max, b.Min, b.Max, out normal, out depth);
+    }
+
+    private static bool BoxBox(Vector3 aMin, Vector3 aMax, Vector3 bMin, Vector3 bMax, out Vector3 normal, out float depth)
+    {
+        normal = Vector3.UnitY; depth = 0;
+        float px = MathF.Min(aMax.X, bMax.X) - MathF.Max(aMin.X, bMin.X);
+        float py = MathF.Min(aMax.Y, bMax.Y) - MathF.Max(aMin.Y, bMin.Y);
+        float pz = MathF.Min(aMax.Z, bMax.Z) - MathF.Max(aMin.Z, bMin.Z);
+        if (px <= 0 || py <= 0 || pz <= 0) return false;
+        var ac = (aMin + aMax) * 0.5f; var bc = (bMin + bMax) * 0.5f;
+        if (py <= px && py <= pz) { normal = new Vector3(0, ac.Y >= bc.Y ? 1 : -1, 0); depth = py; }
+        else if (px <= pz) { normal = new Vector3(ac.X >= bc.X ? 1 : -1, 0, 0); depth = px; }
+        else { normal = new Vector3(0, 0, ac.Z >= bc.Z ? 1 : -1); depth = pz; }
+        return true;
+    }
+
+    private static bool Overlaps(Vector3 aMin, Vector3 aMax, Vector3 bMin, Vector3 bMax) =>
+        aMin.X < bMax.X && aMax.X > bMin.X && aMin.Y < bMax.Y && aMax.Y > bMin.Y && aMin.Z < bMax.Z && aMax.Z > bMin.Z;
+
+    private void MoveObject(GameObject o, Vector3 worldDelta)
+    {
+        if (o.Transform is not { } t || worldDelta == Vector3.Zero) return;
+        var local = worldDelta;
+        if (_scene.Find(o.ParentId) is { } parent && Matrix4x4.Invert(_scene.GetWorldMatrix(parent), out var inv))
+            local = Vector3.TransformNormal(worldDelta, inv);
+        t.Position = Finite(t.Position + local);
+    }
+
+    private static Vector3 Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) ? v : Vector3.Zero;
+
+    private void DetectContacts()
+    {
+        _next.Clear();
+        foreach (var s in _shapes) Refresh(s);
+        for (int i = 0; i < _shapes.Count; i++)
+        {
+            var a = _shapes[i];
+            for (int j = i + 1; j < _shapes.Count; j++)
+            {
+                var b = _shapes[j];
+                if (a.Object == b.Object || (a.Body is null && b.Body is null)) continue;
+                // Touching counts as contact: expand a little so resting objects keep their contact.
+                var pad = new Vector3(0.01f);
+                if (!Overlaps(a.Min - pad, a.Max + pad, b.Min, b.Max)) continue;
+                if ((a.IsSphere || b.IsSphere) && !Penetration(Grow(a, 0.01f), b, out _, out _)) continue;
+                _next.Add((a.Collider, b.Collider));
+            }
+        }
+        foreach (var pair in _next) if (!_contacts.Contains(pair)) Fire(pair, enter: true);
+        foreach (var pair in _contacts) if (!_next.Contains(pair)) Fire(pair, enter: false);
+        (_contacts, _next) = (_next, _contacts);
+    }
+
+    private static Shape Grow(Shape s, float by) => new()
+    {
+        Collider = s.Collider, Object = s.Object, Body = s.Body, IsSphere = s.IsSphere, Center = s.Center,
+        HalfExtents = s.HalfExtents + new Vector3(by), Radius = s.Radius + by,
+    };
+
+    private static void Fire((Collider3D A, Collider3D B) pair, bool enter)
+    {
+        var (a, b) = pair;
+        if (a.GameObject is null || b.GameObject is null) return;
+        bool trigger = a.IsTrigger || b.IsTrigger;
+        var ab = (a.GameObject.Transform?.Position ?? Vector3.Zero) - (b.GameObject.Transform?.Position ?? Vector3.Zero);
+        var n = ab.LengthSquared() > 1e-12f ? Vector3.Normalize(ab) : Vector3.UnitY;
+        var forA = new Collision3D { Other = b.GameObject, OtherCollider = b, Normal = n, IsTrigger = trigger };
+        var forB = new Collision3D { Other = a.GameObject, OtherCollider = a, Normal = -n, IsTrigger = trigger };
+        Notify(a.GameObject, forA, enter, trigger);
+        Notify(b.GameObject, forB, enter, trigger);
+    }
+
+    private static void Notify(GameObject o, Collision3D c, bool enter, bool trigger)
+    {
+        foreach (var comp in o.Components.ToArray())
+        {
+            try
+            {
+                if (trigger) { if (enter) comp.OnTriggerEnter3D(c); else comp.OnTriggerExit3D(c); }
+                else { if (enter) comp.OnCollisionEnter3D(c); else comp.OnCollisionExit3D(c); }
+            }
+            catch (Exception ex) { Log.Error("physics", $"{comp.TypeName} on '{o.Name}' threw in a 3D contact callback: {ex.Message}"); }
+        }
+    }
+
+    public RaycastHit3D? Raycast(Vector3 origin, Vector3 direction, float maxDistance, int layerMask = -1, GameObject? ignore = null)
+    {
+        if (direction.LengthSquared() < 1e-12f) return null;
+        var dir = Vector3.Normalize(direction);
+        if (_shapes.Count == 0) Collect();
+        RaycastHit3D? best = null;
+        foreach (var s in _shapes)
+        {
+            if (s.Collider.IsTrigger || s.Object == ignore || (layerMask & (1 << s.Collider.Layer)) == 0) continue;
+            Refresh(s);
+            float t; Vector3 n;
+            if (s.IsSphere)
+            {
+                var oc = origin - s.Center;
+                float b = Vector3.Dot(oc, dir), c = oc.LengthSquared() - s.Radius * s.Radius, disc = b * b - c;
+                if (disc < 0) continue;
+                t = -b - MathF.Sqrt(disc);
+                if (t < 0) t = -b + MathF.Sqrt(disc);
+                if (t < 0) continue;
+                n = Vector3.Normalize(origin + dir * t - s.Center);
+            }
+            else if (!RayBox(origin, dir, s.Min, s.Max, out t, out n)) continue;
+            if (t > maxDistance || (best is { } h && h.Distance <= t)) continue;
+            best = new RaycastHit3D(s.Object, s.Collider, origin + dir * t, n, t);
+        }
+        return best;
+    }
+
+    private static bool RayBox(Vector3 o, Vector3 d, Vector3 min, Vector3 max, out float t, out Vector3 normal)
+    {
+        float tmin = 0, tmax = float.MaxValue;
+        normal = Vector3.Zero; t = 0;
+        Vector3 nEnter = Vector3.Zero;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float oa = axis == 0 ? o.X : axis == 1 ? o.Y : o.Z, da = axis == 0 ? d.X : axis == 1 ? d.Y : d.Z;
+            float mn = axis == 0 ? min.X : axis == 1 ? min.Y : min.Z, mx = axis == 0 ? max.X : axis == 1 ? max.Y : max.Z;
+            if (MathF.Abs(da) < 1e-9f) { if (oa < mn || oa > mx) return false; continue; }
+            float t1 = (mn - oa) / da, t2 = (mx - oa) / da;
+            var axisN = axis == 0 ? Vector3.UnitX : axis == 1 ? Vector3.UnitY : Vector3.UnitZ;
+            var n1 = -axisN;
+            if (t1 > t2) { (t1, t2) = (t2, t1); n1 = axisN; }
+            if (t1 > tmin) { tmin = t1; nEnter = n1; }
+            tmax = MathF.Min(tmax, t2);
+            if (tmin > tmax) return false;
+        }
+        t = tmin;
+        normal = nEnter == Vector3.Zero ? -Vector3.Normalize(d) : nEnter;
+        return true;
+    }
+
+    public IReadOnlyList<GameObject> OverlapSphere(Vector3 center, float radius, int layerMask = -1, bool includeTriggers = false)
+    {
+        if (_shapes.Count == 0) Collect();
+        var probe = new Shape { Collider = null!, Object = null!, IsSphere = true, Center = center, Radius = radius };
+        var result = new List<GameObject>();
+        foreach (var s in _shapes)
+        {
+            if ((!includeTriggers && s.Collider.IsTrigger) || (layerMask & (1 << s.Collider.Layer)) == 0 || result.Contains(s.Object)) continue;
+            Refresh(s);
+            if (Penetration(probe, s, out _, out _)) result.Add(s.Object);
+        }
+        return result;
+    }
+}
+
+/// <summary>
+/// Third-person character movement for 3D: walks with the MoveX/MoveY axes (relative to the camera by default), turns
+/// to face where it walks and jumps with the Jump action. Needs a Rigidbody3D and a 3D collider.
+/// </summary>
+[ComponentInfo("CharacterController3D", Category = "Gameplay",
+    Description = "Walks with MoveX/MoveY (WASD/arrows, relative to the camera), turns to face the walking direction and jumps with Jump. Needs Rigidbody3D + a 3D collider.")]
+public sealed class CharacterController3D : Component
+{
+    [Property("Walking speed in units per second.", Min = 0)]
+    public float MoveSpeed { get; set; } = 5f;
+
+    [Property("How fast it reaches walking speed (units/s²).", Min = 0)]
+    public float Acceleration { get; set; } = 40f;
+
+    [Property("Upward speed when jumping.", Min = 0)]
+    public float JumpSpeed { get; set; } = 7f;
+
+    [Property("Turning speed in degrees per second (0 = never turn).", Min = 0)]
+    public float TurnSpeed { get; set; } = 720f;
+
+    [Property("Move relative to the main camera's view (W = away from the camera). Off = W moves towards -Z.")]
+    public bool CameraRelative { get; set; } = true;
+
+    [Property("Input axis for left/right.")]
+    public string HorizontalAxis { get; set; } = "MoveX";
+
+    [Property("Input axis for forward/back.")]
+    public string VerticalAxis { get; set; } = "MoveY";
+
+    [Property("Input action that jumps.")]
+    public string JumpAction { get; set; } = "Jump";
+
+    private bool _jumpQueued;
+
+    public override void OnUpdate(float deltaTime)
+    {
+        if (Game?.Input is { } input && !string.IsNullOrEmpty(JumpAction) && input.WasActionPressed(JumpAction)) _jumpQueued = true;
+    }
+
+    public override void OnFixedUpdate(float dt)
+    {
+        if (Game is not { } game || GameObject is not { } self) return;
+        var body = self.GetComponent<Rigidbody3D>();
+        if (body is null) return;
+        var input = game.Input;
+        var move = new Vector2(input.GetAxis(HorizontalAxis), input.GetAxis(VerticalAxis));
+        if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
+
+        Vector3 forward = -Vector3.UnitZ, right = Vector3.UnitX;
+        if (CameraRelative && self.Scene is { } scene && CameraMath.FindMainCamera(scene)?.GameObject is { } cam)
+        {
+            var w = scene.GetWorldMatrix(cam);
+            var f = Vector3.TransformNormal(-Vector3.UnitZ, w);
+            f.Y = 0;
+            if (f.LengthSquared() > 1e-6f)
+            {
+                forward = Vector3.Normalize(f);
+                right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
+            }
+        }
+        var wish = (right * move.X + forward * move.Y) * MoveSpeed;
+        var v = body.Velocity;
+        var horizontal = new Vector3(v.X, 0, v.Z);
+        var change = wish - horizontal;
+        float maxChange = Acceleration * dt;
+        if (change.Length() > maxChange) change = Vector3.Normalize(change) * maxChange;
+        v += change;
+        if (_jumpQueued && body.IsGrounded) v.Y = JumpSpeed;
+        _jumpQueued = false;
+        body.Velocity = v;
+
+        if (TurnSpeed > 0 && wish.LengthSquared() > 0.01f && self.Transform is { } t)
+        {
+            float target = MathF.Atan2(-wish.X, -wish.Z) * 180f / MathF.PI;
+            float current = t.Rotation.Y;
+            float delta = ((target - current) % 360 + 540) % 360 - 180;
+            float stepDeg = TurnSpeed * dt;
+            current += Math.Clamp(delta, -stepDeg, stepDeg);
+            t.Rotation = new Vector3(t.Rotation.X, current, t.Rotation.Z);
+        }
+    }
+}
+
+/// <summary>Keeps the camera behind and above a target object and looking at it (third-person camera).</summary>
+[ComponentInfo("CameraFollow3D", Category = "Gameplay",
+    Description = "Follows a target in 3D from a fixed offset (world space) and looks at it. Put it on the camera.")]
+public sealed class CameraFollow3D : Component
+{
+    [Property("The object to follow.")]
+    public EntityRef Target { get; set; }
+
+    [Property("Camera position relative to the target, in world units.")]
+    public Vector3 Offset { get; set; } = new(0, 5, 9);
+
+    [Property("How quickly the camera catches up (higher = snappier; 0 = instantly).", Min = 0)]
+    public float Smoothing { get; set; } = 6f;
+
+    [Property("Point the camera at the target.")]
+    public bool LookAtTarget { get; set; } = true;
+
+    public override void OnLateUpdate(float dt) => Follow(dt);
+    public override void OnStart() => Follow(0);
+
+    private void Follow(float dt)
+    {
+        if (GameObject?.Scene is not { } scene || GameObject.Transform is not { } t || Target.IsEmpty || scene.Find(Target.Id) is not { } target) return;
+        var targetPos = scene.GetWorldMatrix(target).Translation;
+        var desired = targetPos + Offset;
+        var k = Smoothing <= 0 || dt <= 0 ? 1f : 1f - MathF.Exp(-Smoothing * dt);
+        t.Position = Vector3.Lerp(t.Position, desired, k);
+        if (!LookAtTarget) return;
+        var dir = targetPos + new Vector3(0, 0.5f, 0) - t.Position;
+        if (dir.LengthSquared() < 1e-6f) return;
+        dir = Vector3.Normalize(dir);
+        float yaw = MathF.Atan2(-dir.X, -dir.Z) * 180f / MathF.PI;
+        float pitch = MathF.Asin(Math.Clamp(dir.Y, -1f, 1f)) * 180f / MathF.PI;
+        t.Rotation = new Vector3(pitch, yaw, 0);
+    }
+}

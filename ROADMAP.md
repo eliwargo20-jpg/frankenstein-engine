@@ -70,10 +70,23 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Editor Code workspace: file list, C# highlighting, live diagnostics with squiggles, jump to error, templates, Save & Apply hot reload, trust banner, generated C# of blocks | 🟡 | `TesseraEditor --render-code` snapshots; typing, Save & Apply and the open-project prompt not clicked through by hand |
 | Debugger for C# (breakpoints), code completion | ⬜ | Phase 7 |
 
-## Phase 5: 3D
-- 3D renderer (forward, PBR-lite), perspective/orthographic cameras, materials, textures.
-- Directional/point/spot lights with shadows. glTF/GLB and OBJ import. 3D physics, character controller.
-- Skeletal animation. 3D viewport with gizmos.
+## Phase 5: 3D: done except skeletal animation; editor 3D view checked through snapshots
+
+| Item | Status | Verified by |
+|---|---|---|
+| OpenGL forward renderer: PBR-lite (GGX + Schlick), base color textures with tiling, emissive, unlit, sRGB lighting, up to 8 lights | ✅ | `examples/Hello3D` screenshots in a real window |
+| Directional/point/spot/ambient lights; directional shadow map with PCF | ✅ | real window screenshots (shadows under every object) |
+| Perspective and orthographic cameras; `CameraFollow3D` | ✅ | real window, scripted input |
+| Built-in primitives (cube, sphere, plane, cylinder, capsule, cone) | ✅ | `MeshAndImportTests` (closed, outward-facing) |
+| Materials (`Materials/*.material.json`), indexed as assets, validated (TS2004-TS2006) | ✅ | `Materials_Validate_AndAreIndexedAsAssets` |
+| glTF 2.0 (.gltf with data URI / .bin, .glb) and OBJ (+MTL) import, node transforms, untrusted-file limits | ✅ | `Gltf_…`, `Obj_…`; Hello3D models |
+| 3D physics: boxes and spheres, stacking, friction, bounce, triggers, raycasts, overlap queries, 3D callbacks | ✅ | `Physics3DTests`, Hello3D crate stack |
+| `CharacterController3D` (camera-relative walking, turning, jumping) | ✅ | `CharacterController_WalksForward_AndJumps`, real window |
+| Editor 3D view: orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with undo | 🟡 | `TesseraEditor --render-scene` snapshots; orbit and gizmo dragging not clicked through by hand |
+| CPU renderer shared by editor and tests | ✅ | `SoftwareRenderer_DrawsLitCube…` |
+| Skeletal animation, glTF animations, embedded glTF textures | ⬜ | later (reported as TS2002 when a model has them) |
+| Rotation in physics (rotating bodies, oriented boxes), capsule/mesh colliders | ⬜ | later |
+| Rotate/scale gizmos, 3D block categories | ⬜ | Phase 6 |
 
 ## Phase 6: Advanced editor
 - Animation timeline, UI layout editor, particle editor, debugger (breakpoints in blocks/C#), asset dependency view.

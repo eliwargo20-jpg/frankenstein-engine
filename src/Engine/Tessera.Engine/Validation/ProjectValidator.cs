@@ -83,6 +83,10 @@ public static class ProjectValidator
         VisualScripting.VisualScriptLibrary.ValidateProject(project, issues);
         issues.CurrentFile = null;
 
+        // Materials/*.material.json: texture references.
+        Rendering3D.MaterialLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
         return new ValidationReport
         {
             ProjectPath = project.RootPath,

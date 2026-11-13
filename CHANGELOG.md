@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased: Phase 5, 3D
+
+### Added
+- **3D renderer** (OpenGL, forward):
+  - PBR-lite materials, textures with tiling, emissive and unlit
+  - up to 8 directional/point/spot lights plus ambient
+  - a directional shadow map with PCF
+  - default lights when a scene has none
+- **Components:** `MeshRenderer` (built-in shapes or models), `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CharacterController3D`, `CameraFollow3D`.
+- **Materials** in `Materials/*.material.json` (asset type `Material`, validation codes TS2004-TS2006).
+- **Model import:** glTF 2.0 (.gltf/.glb, embedded or neighbouring buffers, node transforms, per-primitive colors) and OBJ with MTL colors. Model files are treated as untrusted (size limits, no paths outside the model's folder).
+- **3D physics:** box and sphere colliders, stacking, friction, bounce, triggers, raycasts, sphere overlap, `OnCollision*3D`/`OnTrigger*3D` callbacks, sub-stepping for fast bodies.
+- **Editor 3D view:** software-rendered scene, orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with one undo step per drag.
+- **CPU renderer** (`SoftwareRenderer3D`): used by the editor view and the tests.
+- **`TesseraEditor --render-scene`** draws the editor's scene view to an image (2D or 3D, `--select` shows the gizmo).
+- **Example and docs:** `examples/Hello3D` and `docs/ai/3D.md`.
+
+### Changed
+- A component property may no longer be named `Type` or `Id`. They would collide with the `"type"`/`"id"` keys in scene files, so registration now fails with a clear message.
+
 ## Unreleased: Phase 4, C# scripting
 
 ### Added

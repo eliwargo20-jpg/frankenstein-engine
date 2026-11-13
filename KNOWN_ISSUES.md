@@ -7,6 +7,15 @@
 - **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. There are no capsule colliders.
 - **No audio.**
 
+## Phase 5 status
+- **Editor 3D view not clicked through.** Rendering, grid, markers, selection bounds and the gizmo were checked with `--render-scene` snapshots. Orbiting, picking and gizmo dragging build but have not been exercised by hand.
+- **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
+- **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
+- **3D physics is simple:** axis-aligned boxes and spheres, no rotation, and every pair of shapes is checked every step (fine for hundreds of colliders, not thousands). Fast, thin objects can still tunnel.
+- **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
+- **Only a move gizmo**, no rotate or scale gizmos (use the inspector). No 3D block categories yet.
+- **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
+
 ## Phase 4 status
 - **Code workspace not clicked through.** Highlighting, error underlines, compiler messages and the trust banner were checked with `--render-code` snapshots. Typing, Save & Apply, New Script and the trust prompt shown when opening a project build but have not been exercised by hand.
 - **No code completion or C# debugger** (breakpoints, stepping). Errors show while you type; completion and debugging are Phase 7.
@@ -22,8 +31,7 @@
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
-- **3D:** the 2D/3D toggle stores the scene's dimension. The 3D viewport and renderer are Phase 5; 3D scenes show the XY plane.
-- **Animation / UI / Materials tabs** show what is planned and in which phase. They don't contain placeholder editors.
+- **Animation / UI / Materials tabs** show what is planned (materials are edited as files for now; see docs/ai/3D.md) and in which phase. They don't contain placeholder editors.
 
 ## Limitations
 - **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 8.

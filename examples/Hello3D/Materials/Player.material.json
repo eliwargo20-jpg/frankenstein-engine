@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "id": "mat-player",
+  "name": "Player",
+  "baseColor": "#3E7BD6",
+  "texture": null,
+  "tiling": [
+    1,
+    1
+  ],
+  "metallic": 0,
+  "roughness": 0.35,
+  "emissive": "#000000",
+  "unlit": false
+}

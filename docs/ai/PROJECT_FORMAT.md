@@ -76,6 +76,9 @@ Schema: [../schemas/asset-meta.schema.json](../schemas/asset-meta.schema.json)
 | .ttf .otf | `Font` |
 | other | `Other` |
 
+Materials (`Materials/*.material.json`), animation clips and block scripts are documents: their id is inside the file
+and they have no `.meta`. See [3D.md](3D.md) for the material format.
+
 `filter`: `"Linear"` (smooth) or `"Point"` (crisp pixel art). Move or rename an asset together with its `.meta` and
 every reference stays valid. The editor creates missing `.meta` files when it opens a project. The validator only
 warns about them (it never writes).

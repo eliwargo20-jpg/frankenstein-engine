@@ -158,6 +158,17 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1820 | Script file too large or unreadable |
 | TS1821 | Custom block used as a value but returns nothing |
 
+## 3D models and materials (TS20xx)
+
+| Code | Meaning / fix |
+|---|---|
+| TS2001 | Model file unreadable or invalid (not glTF 2.0/OBJ, broken buffers, bad indices) |
+| TS2002 | Model feature not imported (skins, animations, textures inside the model, non-triangle primitives): warning |
+| TS2003 | Model too large (256 MB file, 4 million vertices) |
+| TS2004 | Invalid material file (bad color, `metallic`/`roughness` outside 0..1, bad `tiling`) |
+| TS2005 | Material `texture` does not exist or is not a texture |
+| TS2006 | Two material files use the same id |
+
 ## C# scripts (TS19xx)
 
 The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).

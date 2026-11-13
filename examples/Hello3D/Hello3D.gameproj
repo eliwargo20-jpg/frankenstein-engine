@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "id": "hello-3d",
+  "name": "Hello3D",
+  "description": "A small 3D scene written by hand: primitives, an OBJ and a glTF model, materials, lights with shadows, 3D physics and a third-person character.",
+  "engineVersion": "0.1.0",
+  "startupScene": "courtyard",
+  "window": {
+    "title": "Hello 3D",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  }
+}

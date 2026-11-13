@@ -170,6 +170,16 @@ public static class GameLauncher
         Animation.AnimationModule.RegisterRuntimeServices(services, project.RootPath, animationIssues);
         LogIssues("animation", animationIssues);
 
+        if (scene.Dimension == SceneManagement.SceneDimension.ThreeD)
+        {
+            var g = settings.Physics.Gravity;
+            services.Physics3D = new Physics3D.PhysicsWorld3D(scene, new System.Numerics.Vector3(g.X, g.Y, 0));
+        }
+        var materialIssues = new IssueList();
+        services.Register(Rendering3D.MaterialLibrary.Load(project.RootPath, materialIssues));
+        services.Register(new Rendering3D.MeshLibrary());
+        LogIssues("material", materialIssues);
+
         var scriptIssues = new IssueList();
         services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues));
         LogIssues("script", scriptIssues);

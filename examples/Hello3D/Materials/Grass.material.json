@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "id": "mat-grass",
+  "name": "Grass",
+  "baseColor": "#6E9A55",
+  "texture": null,
+  "tiling": [
+    1,
+    1
+  ],
+  "metallic": 0,
+  "roughness": 0.95,
+  "emissive": "#000000",
+  "unlit": false
+}

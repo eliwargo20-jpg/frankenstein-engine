@@ -28,6 +28,7 @@ public static class BlockSnapshot
         string? Value(string name) => Array.IndexOf(args, name) is var k && k >= 0 && k + 1 < args.Length ? args[k + 1] : null;
         if (Value("--render-blocks") is { } blocks) return new Options("blocks", blocks, Value("--out") ?? "blocks.png", Value("--script"));
         if (Value("--render-code") is { } code) return new Options("code", code, Value("--out") ?? "code.png", Value("--file"));
+        if (Value("--render-scene") is { } sceneProject) return new Options("scene", sceneProject, Value("--out") ?? "scene.png", Value("--select"));
         return null;
     }
 
@@ -41,12 +42,37 @@ public static class BlockSnapshot
         }
         var (project, issues) = ProjectLoader.Open(options.Project, createMissingMeta: false);
         if (project is null) { Fail(string.Join("\n", issues.Items.Select(i => i.ToString()))); return window; }
-        var scene = project.Scenes.FirstOrDefault() is { } info ? project.LoadScene(info.Id, new IssueList()) : null;
+        var startup = project.FindScene(project.Settings.StartupScene) ?? project.Scenes.FirstOrDefault();
+        var scene = startup is not null ? project.LoadScene(startup.Id, new IssueList()) : null;
         var session = new EditorSession(project, scene ?? new Scene("Main"));
 
         Control content;
         Func<string> status;
-        if (options.Workspace == "code")
+        if (options.Workspace == "scene")
+        {
+            Control view;
+            if (session.Scene.Dimension == SceneDimension.ThreeD)
+            {
+                var v3 = new SceneEditor.SceneViewport3D();
+                v3.Attach(session);
+                view = v3;
+            }
+            else
+            {
+                var v2 = new SceneEditor.SceneViewport();
+                v2.Attach(session);
+                view = v2;
+            }
+            if (options.Item is { } name)
+            {
+                var obj = session.Scene.Objects.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase) || o.Id == name);
+                if (obj is null) { Fail($"No object named '{name}' in scene '{session.Scene.Name}'."); return window; }
+                session.Select(obj);
+            }
+            content = view;
+            status = () => $"scene '{session.Scene.Name}', {session.Scene.Dimension}";
+        }
+        else if (options.Workspace == "code")
         {
             var code = new CodeWorkspace();
             code.Attach(session);

@@ -1,0 +1,537 @@
+{
+  "formatVersion": 1,
+  "id": "courtyard",
+  "name": "Courtyard",
+  "dimension": "3D",
+  "objects": [
+    {
+      "id": "main-camera",
+      "name": "Main Camera",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "main-camera.transform",
+          "position": [
+            0,
+            6,
+            11
+          ],
+          "rotation": [
+            -25,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Camera",
+          "id": "main-camera.camera",
+          "projection": "Perspective",
+          "fieldOfView": 55,
+          "nearClip": 0.1,
+          "farClip": 200,
+          "backgroundColor": "#9CC3E6"
+        },
+        {
+          "type": "CameraFollow3D",
+          "id": "main-camera.follow",
+          "target": "player",
+          "offset": [
+            0,
+            6,
+            10
+          ],
+          "smoothing": 5
+        }
+      ]
+    },
+    {
+      "id": "sun",
+      "name": "Sun",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "sun.transform",
+          "position": [
+            0,
+            10,
+            0
+          ],
+          "rotation": [
+            -55,
+            -35,
+            0
+          ]
+        },
+        {
+          "type": "Light",
+          "id": "sun.light",
+          "lightType": "Directional",
+          "color": "#FFF3E0",
+          "intensity": 1.15,
+          "castShadows": true
+        }
+      ]
+    },
+    {
+      "id": "sky-light",
+      "name": "Sky Light",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "sky-light.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Light",
+          "id": "sky-light.light",
+          "lightType": "Ambient",
+          "color": "#7E93B8",
+          "intensity": 0.55
+        }
+      ]
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ground.transform",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            30,
+            1,
+            30
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "ground.mesh",
+          "shape": "Plane",
+          "material": "mat-grass"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "ground.collider",
+          "size": [
+            1,
+            0.2,
+            1
+          ],
+          "center": [
+            0,
+            -0.1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "name": "Player",
+      "active": true,
+      "tag": "Player",
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "player.transform",
+          "position": [
+            0,
+            1.2,
+            3
+          ],
+          "scale": [
+            0.8,
+            0.8,
+            0.8
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "player.mesh",
+          "shape": "Capsule",
+          "material": "mat-player"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "player.body",
+          "mass": 2
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "player.collider",
+          "size": [
+            1,
+            2,
+            1
+          ],
+          "friction": 0
+        },
+        {
+          "type": "CharacterController3D",
+          "id": "player.controller",
+          "moveSpeed": 5.5,
+          "jumpSpeed": 7.5
+        }
+      ]
+    },
+    {
+      "id": "crate-1",
+      "name": "Crate 1",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-1.transform",
+          "position": [
+            -3,
+            0.5,
+            -1
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-1.mesh",
+          "shape": "Cube",
+          "material": "mat-crate"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-1.body",
+          "mass": 1
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-1.collider"
+        }
+      ]
+    },
+    {
+      "id": "crate-2",
+      "name": "Crate 2",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-2.transform",
+          "position": [
+            -2.6,
+            1.52,
+            -1.2
+          ],
+          "rotation": [
+            0,
+            12,
+            0
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-2.mesh",
+          "shape": "Cube",
+          "material": "mat-crate"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-2.body",
+          "mass": 1
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-2.collider"
+        }
+      ]
+    },
+    {
+      "id": "crate-3",
+      "name": "Crate 3",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-3.transform",
+          "position": [
+            -3.2,
+            2.54,
+            -1.1
+          ],
+          "rotation": [
+            0,
+            24,
+            0
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-3.mesh",
+          "shape": "Cube",
+          "material": "mat-crate"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-3.body",
+          "mass": 1
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-3.collider"
+        }
+      ]
+    },
+    {
+      "id": "pillar-1",
+      "name": "Pillar 1",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "pillar-1.transform",
+          "position": [
+            -6,
+            2,
+            -6
+          ],
+          "scale": [
+            1.2,
+            4,
+            1.2
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "pillar-1.mesh",
+          "shape": "Cylinder",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "pillar-1.collider"
+        }
+      ]
+    },
+    {
+      "id": "pillar-2",
+      "name": "Pillar 2",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "pillar-2.transform",
+          "position": [
+            6,
+            2,
+            -6
+          ],
+          "scale": [
+            1.2,
+            4,
+            1.2
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "pillar-2.mesh",
+          "shape": "Cylinder",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "pillar-2.collider"
+        }
+      ]
+    },
+    {
+      "id": "gold-ball",
+      "name": "Gold Ball",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "gold-ball.transform",
+          "position": [
+            2.5,
+            3,
+            -1
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "gold-ball.mesh",
+          "shape": "Sphere",
+          "material": "mat-gold"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "gold-ball.body",
+          "mass": 3
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "gold-ball.collider",
+          "bounciness": 0.4
+        }
+      ]
+    },
+    {
+      "id": "ramp",
+      "name": "Ramp",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ramp.transform",
+          "position": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "ramp.mesh",
+          "shape": "Cube",
+          "model": "model-ramp"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "ramp.collider",
+          "size": [
+            2,
+            0.5,
+            3
+          ],
+          "center": [
+            0,
+            0.25,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pedestal",
+      "name": "Pedestal",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "pedestal.transform",
+          "position": [
+            0,
+            0.4,
+            -6
+          ],
+          "scale": [
+            2,
+            0.8,
+            2
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "pedestal.mesh",
+          "shape": "Cylinder",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "pedestal.collider"
+        }
+      ]
+    },
+    {
+      "id": "crystal",
+      "name": "Crystal",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal.transform",
+          "position": [
+            0,
+            2.1,
+            -6
+          ],
+          "rotation": [
+            0,
+            30,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal.mesh",
+          "shape": "Cube",
+          "model": "model-crystal",
+          "material": "mat-crystal"
+        }
+      ]
+    },
+    {
+      "id": "crystal-glow",
+      "name": "Crystal Glow",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-glow.transform",
+          "position": [
+            0,
+            2.4,
+            -5
+          ]
+        },
+        {
+          "type": "Light",
+          "id": "crystal-glow.light",
+          "lightType": "Point",
+          "color": "#7FE3FF",
+          "intensity": 2.0,
+          "range": 7
+        }
+      ]
+    }
+  ]
+}

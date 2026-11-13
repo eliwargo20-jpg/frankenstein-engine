@@ -78,6 +78,8 @@ public sealed class SceneRunner
             foreach (var c in _active) Safe(c, static (x, dt) => x.OnFixedUpdate(dt), step, "OnFixedUpdate");
             try { Services.Physics2D?.Step(step); }
             catch (Exception ex) { Log.Error("physics", $"Physics step failed: {ex.Message}"); }
+            try { Services.Physics3D?.Step(step); }
+            catch (Exception ex) { Log.Error("physics", $"3D physics step failed: {ex.Message}"); }
             _accumulator -= step;
             FixedStepCount++;
         }

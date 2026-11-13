@@ -129,6 +129,13 @@ public sealed class ComponentRegistry
         Animation.AnimationModule.Initialize(r); // SpriteAnimator + AssetDatabase document indexer for Animations/*.anim.json
         Gameplay.GameplayComponents.RegisterAll(r);
         VisualScripting.VisualScriptingModule.Initialize(r); // VisualScript + document indexer for VisualScripts/*.blocks.json
+        r.Register<Rendering3D.MeshRenderer>();
+        r.Register<Rendering3D.Light>();
+        r.Register<Physics3D.Rigidbody3D>();
+        r.Register<Physics3D.BoxCollider3D>();
+        r.Register<Physics3D.SphereCollider3D>();
+        r.Register<Physics3D.CharacterController3D>();
+        r.Register<Physics3D.CameraFollow3D>();
         return r;
     }
 
@@ -160,6 +167,8 @@ public sealed class ComponentRegistry
             if (attr is null) continue;
             if (!p.CanRead || !p.CanWrite || p.SetMethod?.IsPublic != true)
                 throw new ArgumentException($"{type.Name}.{p.Name} is marked [Property] but is not publicly readable and writable.");
+            if (p.Name is "Type" or "Id")
+                throw new ArgumentException($"{type.Name}.{p.Name}: a [Property] cannot be named '{p.Name}' because \"{char.ToLowerInvariant(p.Name[0]) + p.Name[1..]}\" is reserved in scene files. Rename it (e.g. '{type.Name}{p.Name}').");
             var kind = KindOf(p.PropertyType)
                        ?? throw new ArgumentException($"{type.Name}.{p.Name} has unsupported type {p.PropertyType.Name}. Supported: float, int, bool, string, Vector2, Vector3, Color, AssetRef, EntityRef, enums, int[].");
             props.Add(new PropertyDescriptor(p, kind, attr));

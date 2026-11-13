@@ -129,6 +129,23 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 
 ---
 
+## 3D (Phase 5)
+
+The engine-side code has no graphics dependency:
+- **`Rendering3D`:**
+  - `Mesh`, `MeshPrimitives`, `ModelImporter` (glTF/GLB/OBJ)
+  - `Material` and `MaterialLibrary` (documents indexed as `AssetType.Material`), `MeshLibrary` (model cache)
+  - `MeshRenderer` and `Light`
+  - `RenderQueue3D`, which resolves meshes, materials and lights from a scene
+  - `SoftwareRenderer3D`, a CPU rasterizer used by the editor view and the tests
+- **`Physics3D`:** `PhysicsWorld3D` (AABB/sphere push-out solver, stepped by `SceneRunner` after 2D physics), bodies and
+  colliders, `CharacterController3D`, `CameraFollow3D`.
+
+`Tessera.Rendering/Rendering3D/SceneRenderer3D` draws the same `RenderQueue3D` with OpenGL. It runs a shadow pass
+(an orthographic light camera fitted to the queue's bounds) and then one forward pass per mesh part, with up to 8
+lights. `GameWindowHost` picks the 2D or 3D renderer from the scene's dimension. `GameLauncher.CreateServices` adds a
+`PhysicsWorld3D` for 3D scenes and registers the material and mesh libraries as services.
+
 ## C# scripting (Phase 4)
 
 `Tessera.Scripting` (references the engine and Roslyn) compiles `Scripts/**/*.cs` into one in-memory assembly. The
