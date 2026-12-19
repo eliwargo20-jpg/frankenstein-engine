@@ -130,7 +130,7 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - `GameBuilder` packages engine and game data into a folder with a renamed host exe and a `game.manifest.json`.
 
 ### Editor (`Tessera.Editor`)
-- **`EditorSession`:** active scene, selection, dirty tracking. All edits go through `Execute(description, action)`, which records a before/after snapshot. Undo and redo are always consistent, and rapid edits (typing, dragging) merge into one step.
+- **`EditorSession`:** active scene, selection, dirty tracking. All edits go through `Execute(description, action)`, which records a before/after snapshot. Undo and redo are always consistent, and rapid edits (typing) merge into one step; a drag is one batch. It holds the set of selected objects; `Selected` is the last one, for views that show a single object.
 - **`PlayController`:** launches the editor exe with `--run-game --scene-file <temp> --control-stdin`. The game runs in its own process, so a crash can't take the editor down, and unsaved edits can be played without touching scene files.
 - **`HomeView`** only raises events; `MainWindow` does the work. Going Home keeps the project open.
 - **`MainWindow.Workflow.cs`:** navigation rail, Advanced Mode, layouts, command palette, import and export, script drafts.
@@ -138,7 +138,7 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - **Panels:**
   - Hierarchy: tree, search, create menu, context menu, drag-and-drop re-parent.
   - Inspector: generated from registry metadata, with a color picker, asset and entity dropdowns.
-  - Scene viewport: grid, sprites, camera frame, move gizmo, pan and zoom.
+  - Scene viewport: grid, sprites, camera frame, pan and zoom, box selection, and handles to move, rotate and resize. `TransformDrag` does the maths for the 2D and the 3D view.
   - Bottom panel: Console, Problems, Assets, Build Output.
 - **Safety:**
   - autosave of scenes and scripts every 60 s to `.tessera/autosave/`

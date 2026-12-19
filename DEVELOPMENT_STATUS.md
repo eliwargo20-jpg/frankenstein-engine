@@ -8,7 +8,7 @@ Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 1 Application shell | Done | Panels resize, hide and have presets, but can't be docked or detached |
 | 2 Block editor | Mostly | Renaming and deleting variables and lists, checkboxes that show them on screen. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
-| 4 Scene editor | Mostly | Multi-selection, rotate and scale gizmos |
+| 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Done | Completion for C# scripts |
 | 6 2D engine | Mostly | Rotating physics bodies |
 | 7 Content tools | Started | Asset list only. No animation, UI or audio editors, no prefabs |
@@ -45,5 +45,13 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 | Command line | `src/CLI/Tessera.Cli/ProjectCommands/BlockCommands.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase3/BlockCodeTests.cs`, `tests/Tessera.Editor.Tests/BlockCodeUiTests.cs` |
 
+## Scene editor: where things are
+| Feature | Location |
+|---|---|
+| Selection, undo steps, edits on several objects | `src/Editor/Tessera.Editor/ProjectManager/EditorSession.cs` |
+| Move, rotate and resize maths (2D and 3D) | `src/Editor/Tessera.Editor/SceneEditor/TransformDrag.cs` |
+| Handles and box selection | `SceneViewport.cs` and `SceneViewport3D.cs` in the same folder |
+| Tests | `tests/Tessera.Editor.Tests/SelectionTests.cs` |
+
 ## Next milestone
-**Scene editor (Phase 4):** selecting several objects at once, and handles for rotating and scaling.
+**2D engine (Phase 6):** physics bodies and collision shapes that rotate, and capsule shapes.

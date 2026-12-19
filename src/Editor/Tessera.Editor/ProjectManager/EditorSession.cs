@@ -38,12 +38,50 @@ public sealed class EditorSession
     public GameProject Project { get; }
     public Scene Scene { get; private set; }
     public RecoveryStore Recovery { get; }
-    public GameObject? Selected { get; private set; }
+
+    private readonly List<GameObject> _selection = [];
+    private readonly HashSet<GameObject> _selected = [];
+
+    /// <summary>All selected objects, in the order they were selected.</summary>
+    public IReadOnlyList<GameObject> Selection => _selection;
+    /// <summary>The object selected last, for views that show one object. Part of <see cref="Selection"/>.</summary>
+    public GameObject? Selected => _selection.Count > 0 ? _selection[^1] : null;
+    public bool IsSelected(GameObject obj) => _selected.Contains(obj);
+
+    /// <summary>
+    /// The selected objects without those that have a selected parent, in scene order. Edits that include children (move, delete, copy)
+    /// use these, or children would be changed twice.
+    /// </summary>
+    public IReadOnlyList<GameObject> SelectionRoots() => Roots(_selection);
+
+    private List<GameObject> Roots(IEnumerable<GameObject> objects)
+    {
+        var set = objects.Where(o => o.Scene == Scene).ToHashSet();
+        bool HasSelectedParent(GameObject o)
+        {
+            int guard = Scene.Objects.Count;
+            for (var p = Scene.Find(o.ParentId); p is not null && guard-- > 0; p = Scene.Find(p.ParentId))
+                if (set.Contains(p)) return true;
+            return false;
+        }
+        return Scene.Objects.Where(o => set.Contains(o) && !HasSelectedParent(o)).ToList();
+    }
+
+    private void SetSelection(IEnumerable<GameObject> objects)
+    {
+        var list = objects.ToList();
+        _selection.Clear();
+        _selected.Clear();
+        foreach (var o in list) if (_selected.Add(o)) _selection.Add(o);
+    }
+
+    private string[] SelectedIds() => _selection.Select(o => o.Id).ToArray();
 
     private long _editVersion;
     private long _dirtyCheckedVersion = -1;
     private bool _dirtyCached;
     private string? _batchBefore;
+    private string[] _batchSelection = [];
     private string _batchDescription = "";
     private ChangeSource _batchSource;
 
@@ -72,8 +110,17 @@ public sealed class EditorSession
     {
         if (InBatch) EndBatch();
         _batchBefore = _serializer.Serialize(Scene);
+        _batchSelection = SelectedIds();
         _batchDescription = description;
         _batchSource = source;
+    }
+
+    /// <summary>Gives up the batch and puts the scene back as it was (Escape during a drag).</summary>
+    public void CancelBatch()
+    {
+        if (_batchBefore is not { } before) return;
+        _batchBefore = null;
+        if (before != _serializer.Serialize(Scene)) RestoreSnapshot(before, _batchSelection);
     }
 
     /// <summary>Applies an edit inside the current batch (no snapshot); views are told the selection changed.</summary>
@@ -93,7 +140,7 @@ public sealed class EditorSession
         _batchBefore = null;
         var after = _serializer.Serialize(Scene);
         if (before == after) return;
-        _undo.Push(new UndoStep(_batchDescription, before, after, Selected?.Id), null);
+        _undo.Push(new UndoStep(_batchDescription, before, after, _batchSelection, SelectedIds()), null);
         _editVersion++;
         ObjectChanged?.Invoke(Selected, _batchSource);
         _editVersion++; // invalidates the IsDirty cache
@@ -112,12 +159,22 @@ public sealed class EditorSession
     /// <summary>Dirty flag or undo availability may have changed.</summary>
     public event Action? StateChanged;
 
-    public void Select(GameObject? obj)
+    /// <summary>Selects one object, or nothing.</summary>
+    public void Select(GameObject? obj) => Select(obj is null ? [] : new[] { obj });
+
+    /// <summary>Selects exactly these objects. The last one becomes <see cref="Selected"/>.</summary>
+    public void Select(IEnumerable<GameObject> objects)
     {
-        if (ReferenceEquals(obj, Selected)) return;
-        Selected = obj;
-        SelectionChanged?.Invoke(obj);
+        var list = objects.Distinct().ToList();
+        if (list.SequenceEqual(_selection)) return;
+        SetSelection(list);
+        SelectionChanged?.Invoke(Selected);
     }
+
+    /// <summary>Adds an object to the selection, or takes it out.</summary>
+    public void ToggleSelected(GameObject obj) => Select(IsSelected(obj) ? _selection.Where(o => o != obj) : _selection.Append(obj));
+
+    public void SelectAll() => Select(Scene.Objects);
 
     /// <summary>
     /// Runs an edit as an undoable step. Consecutive edits with the same non-null <paramref name="coalesceKey"/> within a
@@ -127,17 +184,19 @@ public sealed class EditorSession
     public void Execute(string description, Action edit, ChangeSource source = ChangeSource.Other, string? coalesceKey = null, bool structural = false,
         bool coalesceAlways = false)
     {
+        EndBatch(); // an edit during a drag is a step of its own
+        var selectedBefore = SelectedIds();
         var before = _serializer.Serialize(Scene);
         try { edit(); }
         catch (InvalidOperationException ex)
         {
             Log.Warn("editor", ex.Message);
-            RestoreSnapshot(before, Selected?.Id); // keep the scene consistent if the edit failed halfway
+            RestoreSnapshot(before, selectedBefore); // keep the scene consistent if the edit failed halfway
             return;
         }
         var after = _serializer.Serialize(Scene);
         if (before == after) return;
-        _undo.Push(new UndoStep(description, before, after, Selected?.Id), coalesceKey, coalesceAlways);
+        _undo.Push(new UndoStep(description, before, after, selectedBefore, SelectedIds()), coalesceKey, coalesceAlways);
         if (structural) SceneStructureChanged?.Invoke();
         ObjectChanged?.Invoke(Selected, source);
         _editVersion++; // invalidates the IsDirty cache
@@ -149,28 +208,31 @@ public sealed class EditorSession
 
     public void Undo()
     {
+        EndBatch();
         var step = _undo.Undo();
         if (step is null) return;
-        RestoreSnapshot(step.Before, step.SelectionId);
+        RestoreSnapshot(step.Before, step.SelectedBefore);
         Log.Info("editor", $"Undo: {step.Description}");
     }
 
     public void Redo()
     {
+        EndBatch();
         var step = _undo.Redo();
         if (step is null) return;
-        RestoreSnapshot(step.After, step.SelectionId);
+        RestoreSnapshot(step.After, step.SelectedAfter);
         Log.Info("editor", $"Redo: {step.Description}");
     }
 
-    private void RestoreSnapshot(string json, string? selectId)
+    private void RestoreSnapshot(string json, IReadOnlyList<string>? otherwise)
     {
         var issues = new IssueList();
         var scene = _serializer.Deserialize(json, issues);
         if (scene is null) { Log.Error("editor", "Could not restore undo snapshot."); return; }
-        var keepId = Selected?.Id ?? selectId;
+        // What is selected stays selected; if none of it exists there, select what was selected at that time.
+        var keep = SelectedIds().Select(scene.Find).OfType<GameObject>().ToList();
         Scene = scene;
-        Selected = Scene.Find(keepId) ?? Scene.Find(selectId);
+        SetSelection(keep.Count > 0 ? keep : (otherwise ?? []).Select(scene.Find).OfType<GameObject>());
         SceneStructureChanged?.Invoke();
         SelectionChanged?.Invoke(Selected);
         ObjectChanged?.Invoke(Selected, ChangeSource.Other);
@@ -184,12 +246,12 @@ public sealed class EditorSession
     /// </summary>
     public void ReloadTypes()
     {
-        var selectedId = Selected?.Id;
+        var selected = SelectedIds();
         var issues = new IssueList();
         var reloaded = new SceneSerializer(null, Project.ScriptComponentNames).Deserialize(_serializer.Serialize(Scene), issues);
         if (reloaded is null) return;
         Scene = reloaded;
-        Selected = selectedId is null ? null : Scene.Find(selectedId);
+        SetSelection(selected.Select(Scene.Find).OfType<GameObject>());
         SceneStructureChanged?.Invoke();
         SelectionChanged?.Invoke(Selected);
         _editVersion++;
@@ -199,10 +261,11 @@ public sealed class EditorSession
     /// <summary>Replaces the scene wholesale (e.g. recovery restore) as an undoable step.</summary>
     public void ReplaceScene(Scene scene, string description)
     {
+        EndBatch();
         var before = _serializer.Serialize(Scene);
         Scene = scene;
-        _undo.Push(new UndoStep(description, before, _serializer.Serialize(scene), null), null);
-        Selected = null;
+        _undo.Push(new UndoStep(description, before, _serializer.Serialize(scene), SelectedIds(), []), null);
+        SetSelection([]);
         SceneStructureChanged?.Invoke();
         SelectionChanged?.Invoke(null);
         _editVersion++; // invalidates the IsDirty cache
@@ -247,46 +310,76 @@ public sealed class EditorSession
         {
             created = Scene.CreateObject(name, parentId);
             configure?.Invoke(created);
-            Selected = created;
+            SetSelection([created]);
         }, structural: true);
         SelectionChanged?.Invoke(Selected);
         return created!;
     }
 
-    public void Delete(GameObject obj)
+    private static string Title(IReadOnlyList<GameObject> objects) => objects.Count == 1 ? objects[0].Name : $"{objects.Count} objects";
+
+    public void Delete(GameObject obj) => Delete([obj]);
+
+    /// <summary>Deletes objects and their children as one undo step.</summary>
+    public void Delete(IEnumerable<GameObject> objects)
     {
-        Execute($"Delete {obj.Name}", () =>
+        var roots = Roots(objects);
+        if (roots.Count == 0) return;
+        Execute($"Delete {Title(roots)}", () =>
         {
-            Scene.Remove(obj.Id);
-            if (Selected is not null && Selected.Scene is null) Selected = null;
+            foreach (var o in roots) Scene.Remove(o.Id);
+            SetSelection(_selection.Where(o => o.Scene is not null));
         }, structural: true);
         SelectionChanged?.Invoke(Selected);
     }
 
-    public void Duplicate(GameObject obj)
+    public void Duplicate(GameObject obj) => Duplicate([obj]);
+
+    /// <summary>
+    /// Copies objects with their children as one undo step and selects the copies. They are copied together, so copies that refer to
+    /// each other refer to the copy, not to the original.
+    /// </summary>
+    public void Duplicate(IEnumerable<GameObject> objects)
     {
-        GameObject? first = null;
-        Execute($"Duplicate {obj.Name}", () =>
+        var roots = Roots(objects);
+        if (roots.Count == 0) return;
+        Execute($"Duplicate {Title(roots)}", () =>
         {
-            var clones = _serializer.CloneWithNewIds([obj], Scene);
-            var insertAt = Scene.IndexOf(obj) + 1 + Scene.GetDescendants(obj.Id).Count();
-            foreach (var c in clones)
+            var clones = new Queue<GameObject>(_serializer.CloneWithNewIds(roots, Scene)); // each object, followed by its children
+            var copies = new List<GameObject>();
+            foreach (var obj in roots)
             {
-                if (first is null) c.Name = Scene.UniqueName(obj.Name, obj.ParentId);
-                Scene.Add(c, c.ParentId, insertAt++);
-                first ??= c;
+                var children = Scene.GetDescendants(obj.Id).Count();
+                var insertAt = Scene.IndexOf(obj) + 1 + children;
+                for (int i = 0; i <= children; i++)
+                {
+                    var c = clones.Dequeue();
+                    if (i == 0)
+                    {
+                        c.Name = Scene.UniqueName(obj.Name, obj.ParentId);
+                        copies.Add(c);
+                    }
+                    Scene.Add(c, c.ParentId, insertAt++);
+                }
             }
-            Selected = first;
+            SetSelection(copies);
         }, structural: true);
         SelectionChanged?.Invoke(Selected);
     }
 
-    public void SetParent(GameObject obj, string? parentId) =>
-        Execute($"Re-parent {obj.Name}", () => Scene.SetParent(obj.Id, parentId), ChangeSource.Hierarchy, structural: true);
+    public void SetParent(GameObject obj, string? parentId) => SetParent([obj], parentId);
+
+    /// <summary>Moves objects under another one (or to the top level) as one undo step.</summary>
+    public void SetParent(IEnumerable<GameObject> objects, string? parentId)
+    {
+        var roots = Roots(objects);
+        if (roots.Count == 0) return;
+        Execute($"Re-parent {Title(roots)}", () => { foreach (var o in roots) Scene.SetParent(o.Id, parentId); }, ChangeSource.Hierarchy, structural: true);
+    }
 }
 
 /// <summary>One undoable change, stored as before/after scene snapshots (simple and always consistent).</summary>
-public sealed record UndoStep(string Description, string Before, string After, string? SelectionId);
+public sealed record UndoStep(string Description, string Before, string After, IReadOnlyList<string>? SelectedBefore = null, IReadOnlyList<string>? SelectedAfter = null);
 
 /// <summary>Bounded undo/redo history with coalescing of rapid repeated edits.</summary>
 public sealed class UndoStack
@@ -311,7 +404,7 @@ public sealed class UndoStack
         _redo.Clear();
         var now = DateTime.UtcNow;
         if (coalesceKey is not null && coalesceKey == _lastKey && _undo.Count > 0 && (ignoreTime || now - _lastTime < TimeSpan.FromSeconds(1.5)))
-            _undo[^1] = _undo[^1] with { After = step.After };
+            _undo[^1] = _undo[^1] with { After = step.After, SelectedAfter = step.SelectedAfter };
         else
         {
             _undo.Add(step);

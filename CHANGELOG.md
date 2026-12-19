@@ -15,6 +15,9 @@
   variables such as `Score: {score}`, speech bubbles, and seven text blocks. The templates now show their score and messages.
 - **Code mode for block scripts:** edit the same script as blocks or as code, with coloring, suggestions, explanations, folding, search,
   formatting and error underlines. `tessera code` prints it (`--language blocks`) and reads it back (`--from`). See `docs/ai/CODE_MODE.md`.
+- **Selecting several objects:** Ctrl or Shift + click, a box dragged in the scene view, or Ctrl+A. Move, delete, duplicate, re-parent and
+  edit them together in the Inspector, each as one undo step. Fields whose values differ stay empty until you enter something.
+- **Rotate and resize handles** next to the move arrows, in 2D and 3D (toolbar, or W, E and R). Ctrl snaps, Escape takes a drag back.
 - **Program icon** on the editor, its windows and games exported from it.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 
@@ -23,6 +26,8 @@
   the `tessera` command keep their names, so existing projects work unchanged.
 - Editor settings are in `%APPDATA%/Frankenstein Engine`. Existing settings are taken over, with Advanced Mode on.
 - New projects go to `Documents/Frankenstein Projects` by default.
+
+- "Attach to Selected Object" is called "Attach to Selection" and gives the block script to every selected object.
 
 ### Removed
 - The Animation, UI and Materials tabs, which only described future features.

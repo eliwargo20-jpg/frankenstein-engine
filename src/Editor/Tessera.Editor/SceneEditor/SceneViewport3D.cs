@@ -21,15 +21,16 @@ namespace Tessera.Editor.SceneEditor;
 
 /// <summary>
 /// Editor view of 3D scenes. The scene is drawn by the engine's <see cref="SoftwareRenderer3D"/> through a free orbit camera,
-/// with a ground grid, light/camera markers, selection bounds and a move gizmo on top.
+/// with a ground grid, light/camera markers, selection bounds and the handles of the current <see cref="Tool"/> on top.
 /// <list type="bullet">
 /// <item>Right drag (or Alt + left drag) orbits; middle drag (or Shift + right drag) pans; the wheel zooms; F frames the selection.</item>
-/// <item>Click selects the object under the cursor. Drag a gizmo arrow to move along that axis (one undo step per drag).</item>
+/// <item>Click selects the object under the cursor, Ctrl or Shift + click adds or removes, dragging a box selects what it touches.</item>
+/// <item>Dragging a handle moves, turns or resizes the selection (one undo step per drag). Ctrl snaps, Escape takes it back.</item>
 /// </list>
 /// </summary>
 public sealed class SceneViewport3D : Control
 {
-    private enum Drag { None, Orbit, Pan, Axis, Pending }
+    private enum Drag { None, Orbit, Pan, Axis, Pending, Box }
 
     private readonly SoftwareRenderer3D _renderer = new();
     private readonly RenderQueue3D _queue = new();
@@ -45,19 +46,29 @@ public sealed class SceneViewport3D : Control
     private float _yaw = 35, _pitch = -25, _distance = 14;
     private Drag _drag;
     private Point _last, _press;
+    /// <summary>Handle in use and under the mouse: 0 to 2 for X, Y and Z, 3 for the middle (resize everything), -1 for none.</summary>
     private int _axis = -1, _hoverAxis = -1;
-    private Vector3 _axisStartPos;
-    private Point _axisStartMouse;
+    private const int Middle = 3;
+    private TransformDrag? _transform;
+    /// <summary>The handles as they were when the drag started: directions, and screen places of the middle and the tips.</summary>
+    private Vector3[] _axes = [];
+    private Point _dragCenter;
+    private Avalonia.Vector _dragDirection;
+    private double _turned;
+    private IReadOnlyList<GameObject> _boxBase = [];
+    private SceneTool _tool;
 
     private static readonly IPen SelectionPen = new Pen(Tokens.Warning, 1.5);
     private static readonly IBrush[] AxisBrushes = [Tokens.Error, Tokens.Success, Tokens.Blue];
     private static readonly IBrush HoverBrush = Tokens.Warning;
+    private static readonly IBrush BoxBrush = Tokens.Tint(Tokens.AccentHex, 0.12);
+    private static readonly IPen BoxPen = new Pen(Tokens.Accent, 1);
 
     public SceneViewport3D()
     {
         Focusable = true;
         ClipToBounds = true;
-        _renderer.Highlight = d => _session?.Selected is { } sel && (d.Object == sel || IsDescendant(d.Object, sel))
+        _renderer.Highlight = d => IsInSelection(d.Object)
             ? new Color(MathF.Min(1, d.Surface.BaseColor.R * 0.7f + 0.35f), MathF.Min(1, d.Surface.BaseColor.G * 0.7f + 0.3f), MathF.Min(1, d.Surface.BaseColor.B * 0.7f + 0.1f))
             : null;
     }
@@ -88,6 +99,22 @@ public sealed class SceneViewport3D : Control
         Invalidate();
     }
 
+    /// <summary>Which handles the selection shows.</summary>
+    public SceneTool Tool
+    {
+        get => _tool;
+        set { if (_tool == value) return; EndDrag(); _tool = value; _hoverAxis = -1; InvalidateVisual(); }
+    }
+
+    private bool IsInSelection(GameObject o)
+    {
+        if (_session is not { Selection.Count: > 0 } s) return false;
+        int guard = s.Scene.Objects.Count;
+        for (GameObject? p = o; p is not null && guard-- >= 0; p = s.Scene.Find(p.ParentId))
+            if (s.IsSelected(p)) return true;
+        return false;
+    }
+
     private void OnChanged(GameObject? _, ChangeSource __) => Invalidate();
     private void OnSelection(GameObject? _) => Invalidate();
 
@@ -114,9 +141,14 @@ public sealed class SceneViewport3D : Control
 
     public void FrameSelection()
     {
-        if (_session?.Selected is not { } sel) { ResetView(); return; }
-        var b = BoundsOf(sel);
-        _target = b.IsEmpty ? _session.Scene.GetWorldMatrix(sel).Translation : b.Center;
+        if (_session is not { Selection.Count: > 0 }) { ResetView(); return; }
+        var b = BoundingBox.Empty;
+        foreach (var o in _session.Selection)
+        {
+            var own = BoundsOf(o);
+            b = own.IsEmpty ? b.Include(_session.Scene.GetWorldMatrix(o).Translation) : b.Include(own);
+        }
+        _target = b.Center;
         _distance = Math.Clamp((b.IsEmpty ? 1 : b.Size.Length()) * 2.2f, 2, 400);
         Invalidate();
     }
@@ -208,12 +240,13 @@ public sealed class SceneViewport3D : Control
 
         DrawMarkers(ctx, scene);
         DrawTexts(ctx, scene);
-        if (_session.Selected is { } sel)
+        foreach (var sel in _session.Selection)
         {
             DrawBounds(ctx, BoundsOf(sel));
             if (TextArea(sel) is { } area) ctx.DrawRectangle(null, SelectionPen, area);
-            DrawGizmo(ctx, scene.GetWorldMatrix(sel).Translation);
         }
+        DrawHandles(ctx);
+        if (_drag == Drag.Box) ctx.DrawRectangle(BoxBrush, BoxPen, new Rect(_press, _last).Normalize());
         var info = $"3D view  ·  {_renderer.TrianglesDrawn} triangles  ·  right drag: orbit  ·  middle drag: pan  ·  wheel: zoom  ·  F: frame selection";
         if (_queue.UsedDefaultLights) info += "  ·  no lights in the scene: showing a default sun";
         ctx.DrawText(Text(info, 11, Brushes.White), new Point(8, h - 20));
@@ -281,7 +314,7 @@ public sealed class SceneViewport3D : Control
             if (light is null && cam is null) continue;
             var world = scene.GetWorldMatrix(o);
             if (ToScreen(world.Translation) is not { } p) continue;
-            bool selected = _session?.Selected == o;
+            bool selected = _session?.IsSelected(o) == true;
             if (light is not null)
             {
                 var brush = new SolidColorBrush(AvColor.FromRgb(light.Color.R8, light.Color.G8, light.Color.B8));
@@ -313,19 +346,56 @@ public sealed class SceneViewport3D : Control
 
     private float GizmoLength => MathF.Max(0.5f, _distance * 0.15f);
 
-    private void DrawGizmo(DrawingContext ctx, Vector3 origin)
+    private static readonly Vector3[] WorldAxes = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
+
+    /// <summary>Where the handles are and which way they point, or null when nothing that can be moved is selected.</summary>
+    private (Vector3 Origin, Vector3[] Axes)? Handles()
     {
-        if (ToScreen(origin) is not { } o) return;
-        for (int a = 0; a < 3; a++)
+        if (_session is null) return null;
+        if (_drag == Drag.Axis && _transform is { } t && _tool != SceneTool.Move) return (t.Pivot, _axes);
+        var roots = _session.SelectionRoots().Where(o => o.Transform is not null).ToList();
+        if (roots.Count == 0) return null;
+        // Resizing works along the object's own axes; several objects are only resized as a whole.
+        var axes = _tool != SceneTool.Scale ? WorldAxes : roots is [var only] ? TransformDrag.Axes(_session.Scene.GetWorldMatrix(only)) : [];
+        return (TransformDrag.Middle(roots.Select(o => _session.Scene.GetWorldMatrix(o).Translation)), axes);
+    }
+
+    /// <summary>Points on the ring for turning around an axis.</summary>
+    private IEnumerable<Vector3> Ring(Vector3 origin, int axis)
+    {
+        Vector3 u = WorldAxes[(axis + 1) % 3], v = WorldAxes[(axis + 2) % 3];
+        for (int i = 0; i <= 48; i++)
         {
-            var axis = a == 0 ? Vector3.UnitX : a == 1 ? Vector3.UnitY : Vector3.UnitZ;
-            if (ToScreen(origin + axis * GizmoLength) is not { } tip) continue;
-            var brush = a == _hoverAxis || a == _axis ? HoverBrush : AxisBrushes[a];
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / 48);
+            yield return origin + (u * cos + v * sin) * GizmoLength;
+        }
+    }
+
+    private void DrawHandles(DrawingContext ctx)
+    {
+        if (Handles() is not var (origin, axes) || ToScreen(origin) is not { } o) return;
+        for (int a = 0; a < axes.Length; a++)
+        {
+            var brush = a == _axis || (_axis < 0 && a == _hoverAxis) ? HoverBrush : AxisBrushes[a];
+            if (_tool == SceneTool.Rotate)
+            {
+                Vector3? last = null;
+                foreach (var p in Ring(origin, a))
+                {
+                    if (last is { } from) Line3(ctx, new Pen(brush, 3), from, p);
+                    last = p;
+                }
+                continue;
+            }
+            if (ToScreen(origin + axes[a] * GizmoLength) is not { } tip) continue;
             ctx.DrawLine(new Pen(brush, 3), o, tip);
-            ctx.DrawEllipse(brush, null, tip, 6, 6);
+            if (_tool == SceneTool.Scale) ctx.DrawRectangle(brush, null, new Rect(tip.X - 6, tip.Y - 6, 12, 12));
+            else ctx.DrawEllipse(brush, null, tip, 6, 6);
             ctx.DrawText(Text(a == 0 ? "X" : a == 1 ? "Y" : "Z", 10, Brushes.White), tip + new Point(7, -7));
         }
-        ctx.DrawEllipse(Brushes.White, null, o, 3, 3);
+        if (_tool == SceneTool.Scale)
+            ctx.DrawRectangle(_axis == Middle || (_axis < 0 && _hoverAxis == Middle) ? HoverBrush : Tokens.Accent, null, new Rect(o.X - 8, o.Y - 8, 16, 16));
+        else ctx.DrawEllipse(Brushes.White, null, o, 3, 3);
     }
 
     private static FormattedText Text(string s, double size, IBrush brush) =>
@@ -421,19 +491,113 @@ public sealed class SceneViewport3D : Control
 
     private int GizmoAxisAt(Point screen)
     {
-        if (_session?.Selected is not { } sel) return -1;
-        var origin = _session.Scene.GetWorldMatrix(sel).Translation;
-        if (ToScreen(origin) is not { } o) return -1;
+        if (Handles() is not var (origin, axes) || ToScreen(origin) is not { } o) return -1;
+        if (_tool == SceneTool.Scale && Math.Abs(screen.X - o.X) <= 10 && Math.Abs(screen.Y - o.Y) <= 10) return Middle;
         int best = -1;
         double bestD = 9;
-        for (int a = 0; a < 3; a++)
+        for (int a = 0; a < axes.Length; a++)
         {
-            var axis = a == 0 ? Vector3.UnitX : a == 1 ? Vector3.UnitY : Vector3.UnitZ;
-            if (ToScreen(origin + axis * GizmoLength) is not { } tip) continue;
-            var d = DistanceToSegment(screen, o, tip);
+            double d = double.MaxValue;
+            if (_tool == SceneTool.Rotate)
+            {
+                Point? last = null;
+                foreach (var p in Ring(origin, a).Select(ToScreen))
+                {
+                    if (last is { } from && p is { } to) d = Math.Min(d, DistanceToSegment(screen, from, to));
+                    last = p;
+                }
+            }
+            else if (ToScreen(origin + axes[a] * GizmoLength) is { } tip) d = DistanceToSegment(screen, o, tip);
             if (d < bestD) { bestD = d; best = a; }
         }
         return best;
+    }
+
+    private void BeginHandle(int axis, Point at)
+    {
+        if (_session is null || Handles() is not var (origin, axes) || ToScreen(origin) is not { } center) return;
+        _transform = new TransformDrag(_session.Scene, _session.SelectionRoots());
+        _axes = axes;
+        _axis = axis;
+        _dragCenter = center;
+        _turned = 0;
+        _dragDirection = default;
+        // How far, in pixels, one unit along the axis is on the screen.
+        if (axis < axes.Length && _tool != SceneTool.Rotate && ToScreen(origin + axes[axis] * GizmoLength) is { } tip) _dragDirection = (tip - center) / GizmoLength;
+        _drag = Drag.Axis;
+        var verb = _tool switch { SceneTool.Rotate => "Rotate", SceneTool.Scale => "Resize", _ => "Move" };
+        _session.BeginBatch($"{verb} {_transform.Title}", ChangeSource.Viewport);
+    }
+
+    private void DragHandle(Point pos, Point before, bool snap)
+    {
+        if (_session is null || _transform is not { } t) return;
+        if (!_session.InBatch || !t.IsValid(_session.Scene)) { EndDrag(); return; } // something else changed the scene
+        Avalonia.Vector mouse = pos - _press;
+        double length2 = Avalonia.Vector.Dot(_dragDirection, _dragDirection);
+        var units = length2 < 1 ? 0 : (float)(Avalonia.Vector.Dot(mouse, _dragDirection) / length2); // an axis pointing at the viewer can't be dragged
+        switch (_tool)
+        {
+            case SceneTool.Move:
+                var delta = _axes[_axis] * units;
+                _session.ApplyInBatch(() => t.Move(delta, snap));
+                break;
+            case SceneTool.Rotate:
+                // Follow the mouse around the middle. Seen from behind, the same movement turns the other way.
+                var a = before - _dragCenter; var b = pos - _dragCenter;
+                if (Math.Abs(a.X) + Math.Abs(a.Y) < 2 || Math.Abs(b.X) + Math.Abs(b.Y) < 2) break;
+                var step = (Math.Atan2(a.Y, a.X) - Math.Atan2(b.Y, b.X)) * 180 / Math.PI;
+                _turned += Math.IEEERemainder(step, 360) * (Vector3.Dot(WorldAxes[_axis], Eye - t.Pivot) >= 0 ? 1 : -1);
+                _session.ApplyInBatch(() => t.Rotate(WorldAxes[_axis], (float)_turned, snap));
+                break;
+            default:
+                var factor = _axis == Middle ? (float)(1 + (mouse.X - mouse.Y) / 100) : 1 + units / GizmoLength;
+                _session.ApplyInBatch(() => t.Scale(factor, _axis == Middle ? -1 : _axis, flat: false, snap));
+                break;
+        }
+        Invalidate();
+    }
+
+    private void EndDrag()
+    {
+        var wasTransform = _transform is not null;
+        _transform = null;
+        _drag = Drag.None;
+        _axis = -1;
+        if (wasTransform) _session?.EndBatch();
+        InvalidateVisual();
+    }
+
+    private void SelectBox(Point to)
+    {
+        _session!.Select(_boxBase.Where(o => o.Scene == _session.Scene).Concat(ObjectsIn(new Rect(_press, to).Normalize())));
+        InvalidateVisual();
+    }
+
+    /// <summary>Objects whose outline on the screen touches the box.</summary>
+    private IEnumerable<GameObject> ObjectsIn(Rect box)
+    {
+        var scene = _session!.Scene;
+        var inside = new HashSet<GameObject>();
+        foreach (var d in _queue.Draws)
+        {
+            if (inside.Contains(d.Object)) continue;
+            var b = d.Mesh.Bounds.Transform(d.World);
+            Rect? shown = null;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3((i & 1) == 0 ? b.Min.X : b.Max.X, (i & 2) == 0 ? b.Min.Y : b.Max.Y, (i & 4) == 0 ? b.Min.Z : b.Max.Z);
+                if (ToScreen(corner) is not { } p) { shown = null; break; } // partly behind the viewer, such as the ground
+                var dot = new Rect(p, new Size(0, 0));
+                shown = shown is { } s ? s.Union(dot) : dot;
+            }
+            if (shown is { } r && r.X <= box.Right && r.Right >= box.X && r.Y <= box.Bottom && r.Bottom >= box.Y) inside.Add(d.Object);
+        }
+        foreach (var o in scene.Objects)
+            if (TextArea(o) is { } area ? area.Intersects(box)
+                : (o.GetComponent<Light>() is not null || o.GetComponent<Camera>() is not null) && scene.IsActiveInHierarchy(o) && ToScreen(scene.GetWorldMatrix(o).Translation) is { } p && box.Contains(p))
+                inside.Add(o);
+        return scene.Objects.Where(inside.Contains).ToList();
     }
 
     private static double DistanceToSegment(Point p, Point a, Point b)
@@ -457,14 +621,7 @@ public sealed class SceneViewport3D : Control
         if (props.IsRightButtonPressed) _drag = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Drag.Pan : Drag.Orbit;
         else if (props.IsMiddleButtonPressed) _drag = Drag.Pan;
         else if (props.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt)) _drag = Drag.Orbit;
-        else if (props.IsLeftButtonPressed && GizmoAxisAt(pt.Position) is var axis and >= 0 && _session?.Selected is { Transform: { } t })
-        {
-            _drag = Drag.Axis;
-            _axis = axis;
-            _axisStartPos = t.Position;
-            _axisStartMouse = pt.Position;
-            _session.BeginBatch($"Move {_session.Selected.Name}", ChangeSource.Viewport);
-        }
+        else if (props.IsLeftButtonPressed && GizmoAxisAt(pt.Position) is var axis and >= 0) BeginHandle(axis, pt.Position);
         else if (props.IsLeftButtonPressed) _drag = Drag.Pending;
         e.Pointer.Capture(this);
         e.Handled = true;
@@ -474,6 +631,7 @@ public sealed class SceneViewport3D : Control
     {
         base.OnPointerMoved(e);
         var pos = e.GetPosition(this);
+        var before = _last;
         var delta = pos - _last;
         _last = pos;
         switch (_drag)
@@ -493,26 +651,17 @@ public sealed class SceneViewport3D : Control
                 Invalidate();
                 break;
             }
-            case Drag.Axis when _session?.Selected is { Transform: { } t } sel:
-            {
-                var axis = _axis == 0 ? Vector3.UnitX : _axis == 1 ? Vector3.UnitY : Vector3.UnitZ;
-                var world = _session.Scene.GetWorldMatrix(sel).Translation;
-                if (ToScreen(world) is not { } o || ToScreen(world + axis) is not { } tip) break;
-                var screenAxis = tip - o;
-                double len2 = screenAxis.X * screenAxis.X + screenAxis.Y * screenAxis.Y;
-                if (len2 < 1) break;
-                var mouse = pos - _axisStartMouse;
-                float units = (float)((mouse.X * screenAxis.X + mouse.Y * screenAxis.Y) / len2);
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) units = MathF.Round(units * 4) / 4; // snap to 0.25
-                var worldDelta = axis * units;
-                var local = worldDelta;
-                if (_session.Scene.Find(sel.ParentId) is { } parent && Matrix4x4.Invert(_session.Scene.GetWorldMatrix(parent), out var inv))
-                    local = Vector3.TransformNormal(worldDelta, inv);
-                var target = _axisStartPos + local;
-                _session.ApplyInBatch(() => t.Position = target);
-                Invalidate();
+            case Drag.Axis:
+                DragHandle(pos, before, e.KeyModifiers.HasFlag(KeyModifiers.Control));
                 break;
-            }
+            case Drag.Pending when _session is not null && Point.Distance(pos, _press) >= 4:
+                _boxBase = Extends(e) ? _session.Selection.ToList() : [];
+                _drag = Drag.Box;
+                SelectBox(pos);
+                break;
+            case Drag.Box when _session is not null:
+                SelectBox(pos);
+                break;
             case Drag.None:
                 var hover = GizmoAxisAt(pos);
                 if (hover != _hoverAxis) { _hoverAxis = hover; InvalidateVisual(); }
@@ -525,20 +674,21 @@ public sealed class SceneViewport3D : Control
         base.OnPointerReleased(e);
         var pos = e.GetPosition(this);
         if (_drag == Drag.Pending && Point.Distance(pos, _press) < 4 && _session is not null)
-            _session.Select(Pick(pos));
-        if (_drag == Drag.Axis) _session?.EndBatch();
-        _drag = Drag.None;
-        _axis = -1;
+        {
+            var hit = Pick(pos);
+            if (!Extends(e)) _session.Select(hit);
+            else if (hit is not null) _session.ToggleSelected(hit);
+        }
+        EndDrag();
         e.Pointer.Capture(null);
-        InvalidateVisual();
     }
+
+    private static bool Extends(PointerEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        if (_drag == Drag.Axis) _session?.EndBatch();
-        _drag = Drag.None;
-        _axis = -1;
+        EndDrag();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -553,6 +703,8 @@ public sealed class SceneViewport3D : Control
     {
         base.OnKeyDown(e);
         if (e.Key == Key.F) { FrameSelection(); e.Handled = true; }
+        else if (e.Key == Key.Escape && _drag == Drag.Axis) { _session?.CancelBatch(); EndDrag(); e.Handled = true; }
+        else if (e.Key == Key.Escape && _drag == Drag.Box) { EndDrag(); _session?.Select(_boxBase); e.Handled = true; }
     }
 
     /// <summary>Orbits the view (for snapshots and tests).</summary>

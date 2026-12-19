@@ -21,6 +21,8 @@ namespace Tessera.Editor.Inspector;
 /// <summary>
 /// Shows and edits the selected object: name, active flag, tag, parent, and every component's properties. Editors are
 /// generated from <see cref="ComponentRegistry"/> metadata, so custom components get an inspector automatically.
+/// With several objects selected it shows what they have in common; a change applies to all of them, and fields whose values
+/// differ stay empty until something is entered.
 /// </summary>
 public sealed class InspectorPanel : UserControl
 {
@@ -96,8 +98,63 @@ public sealed class InspectorPanel : UserControl
             return;
         }
 
+        var all = _session.Selection.Where(o => o.Scene is not null).ToList();
+        if (all.Count > 1) { BuildShared(obj, all); return; }
+
         _content.Children.Add(BuildObjectHeader(obj));
-        foreach (var comp in obj.Components.ToList()) _content.Children.Add(BuildComponentCard(obj, comp));
+        foreach (var comp in obj.Components.ToList()) _content.Children.Add(BuildComponentCard([obj], [comp]));
+        _content.Children.Add(AddComponentButton([obj]));
+    }
+
+    // ------------------------------------------------------------------------------------------------- several objects
+
+    private const string Mixed = "different values";
+
+    private void BuildShared(GameObject shown, List<GameObject> all)
+    {
+        _content.Children.Add(BuildSharedHeader(all));
+        // A component is shared when every object has one of its type. Of several of a type, the first belong together, and so on.
+        var leftOut = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var comp in shown.Components.ToList())
+        {
+            int number = shown.Components.Where(c => c.GetType() == comp.GetType()).ToList().IndexOf(comp);
+            var same = all.Select(o => o.Components.Where(c => c.GetType() == comp.GetType()).ElementAtOrDefault(number)).OfType<Component>().ToList();
+            if (same.Count == all.Count && comp is not Scripting.MissingComponent) _content.Children.Add(BuildComponentCard(all, [comp, .. same.Where(c => c != comp)]));
+        }
+        foreach (var name in all.SelectMany(o => o.Components).Select(c => c.TypeName).Distinct())
+            if (all.Any(o => o.Components.All(c => c.TypeName != name))) leftOut.Add(name);
+        if (leftOut.Count > 0)
+            _content.Children.Add(new TextBlock
+            {
+                Text = $"Only some of these objects have: {string.Join(", ", leftOut)}.", Classes = { "muted" }, FontSize = 12,
+                Margin = new Thickness(12, 8), TextWrapping = TextWrapping.Wrap,
+            });
+        _content.Children.Add(AddComponentButton(all));
+    }
+
+    private Control BuildSharedHeader(List<GameObject> all)
+    {
+        var s = _session!;
+        var grid = Grid2();
+        int row = 0;
+        var active = new CheckBox { IsChecked = all.All(o => o.Active == all[0].Active) ? all[0].Active : null, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(active, "Active: inactive objects and their children are not updated or drawn.");
+        active.IsCheckedChanged += (_, _) => s.Execute($"Toggle {all.Count} objects", () => { foreach (var o in all) o.Active = active.IsChecked == true; }, ChangeSource.Inspector);
+        var title = new TextBlock { Text = $"{all.Count} objects selected", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(title, string.Join("\n", all.Take(20).Select(o => o.Name)) + (all.Count > 20 ? "\n…" : ""));
+        AddRow(grid, row++, "Active", new StackPanel { Orientation = Orientation.Horizontal, Children = { active, title } }, "Changes here apply to every selected object.");
+
+        var sameTag = all.All(o => o.Tag == all[0].Tag);
+        var tag = new TextBox { Text = sameTag ? all[0].Tag : "", Classes = { "field" }, Watermark = sameTag ? "e.g. Player, Enemy" : Mixed };
+        Commit(tag, text => s.Execute($"Tag {all.Count} objects", () => { foreach (var o in all) o.Tag = text.Trim(); }, ChangeSource.Inspector, "tag:" + string.Join(",", all.Select(o => o.Id))));
+        AddRow(grid, row, "Tag", tag, "Free-form tag used to find groups of objects.");
+        return new Border { Classes = { "card" }, Child = grid };
+    }
+
+    private Control AddComponentButton(IReadOnlyList<GameObject> objects)
+    {
+        var s = _session!;
+        bool CanAdd(GameObject o, ComponentDescriptor d) => d.AllowMultiple || o.Components.All(c => c.GetType() != d.ClrType);
 
         var add = new Button { Content = "Add Component", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(8, 8, 8, 16) };
         var menu = new MenuFlyout();
@@ -106,15 +163,18 @@ public sealed class InspectorPanel : UserControl
             var cat = new MenuItem { Header = group.Key };
             foreach (var d in group)
             {
-                var mi = new MenuItem { Header = d.Name, IsEnabled = d.AllowMultiple || obj.Components.All(c => c.GetType() != d.ClrType) };
+                var mi = new MenuItem { Header = d.Name, IsEnabled = objects.Any(o => CanAdd(o, d)) };
                 ToolTip.SetTip(mi, d.Description);
-                mi.Click += (_, _) => _session.Execute($"Add {d.Name}", () => obj.AddComponent(d.Create()), structural: true);
+                mi.Click += (_, _) => s.Execute($"Add {d.Name}", () =>
+                {
+                    foreach (var o in objects.Where(o => CanAdd(o, d))) o.AddComponent(d.Create());
+                }, structural: true);
                 cat.Items.Add(mi);
             }
             menu.Items.Add(cat);
         }
         add.Flyout = menu;
-        _content.Children.Add(add);
+        return add;
     }
 
     private Control BuildObjectHeader(GameObject obj)
@@ -162,8 +222,11 @@ public sealed class InspectorPanel : UserControl
         return new Border { Classes = { "card" }, Child = grid };
     }
 
-    private Control BuildComponentCard(GameObject obj, Component comp)
+    /// <param name="objects">The selected objects.</param>
+    /// <param name="comps">This component of each object. The first one is the one whose values are shown.</param>
+    private Control BuildComponentCard(IReadOnlyList<GameObject> objects, IReadOnlyList<Component> comps)
     {
+        var comp = comps[0];
         var s = _session!;
         var desc = ComponentRegistry.Default.GetDescriptor(comp.GetType());
         var card = new Border { Classes = { "card" } };
@@ -176,13 +239,13 @@ public sealed class InspectorPanel : UserControl
         {
             var remove = new Button { Classes = { "tool" }, Content = Icons.Make(Icons.Close, 12), Padding = new Thickness(4) };
             ToolTip.SetTip(remove, $"Remove {desc.Name}");
-            remove.Click += (_, _) => s.Execute($"Remove {desc.Name}", () => obj.RemoveComponent(comp), structural: true);
+            remove.Click += (_, _) => s.Execute($"Remove {desc.Name}", () => RemoveAll(comps), structural: true);
             DockPanel.SetDock(remove, Dock.Right);
             header.Children.Add(remove);
         }
         header.Children.Add(title);
         stack.Children.Add(header);
-        AddSetupWarnings(stack, obj, comp);
+        if (objects.Count == 1) AddSetupWarnings(stack, objects[0], comp);
 
         if (comp is Scripting.MissingComponent)
         {
@@ -192,7 +255,7 @@ public sealed class InspectorPanel : UserControl
                 TextWrapping = TextWrapping.Wrap, Foreground = WarningBrush, FontSize = 11,
             });
             var removeMissing = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 2) };
-            removeMissing.Click += (_, _) => s.Execute($"Remove {comp.TypeName}", () => obj.RemoveComponent(comp), structural: true);
+            removeMissing.Click += (_, _) => s.Execute($"Remove {comp.TypeName}", () => RemoveAll(comps), structural: true);
             stack.Children.Add(removeMissing);
         }
         if (desc is not null)
@@ -200,11 +263,16 @@ public sealed class InspectorPanel : UserControl
             var grid = Grid2();
             int row = 0;
             foreach (var p in desc.Properties)
-                AddRow(grid, row++, p.DisplayName, BuildEditor(obj, comp, p), p.Description);
+                AddRow(grid, row++, p.DisplayName, BuildEditor(comps, p), p.Description);
             stack.Children.Add(grid);
         }
         card.Child = stack;
         return card;
+    }
+
+    private static void RemoveAll(IReadOnlyList<Component> comps)
+    {
+        foreach (var c in comps) c.GameObject?.RemoveComponent(c);
     }
 
     private static readonly IBrush WarningBrush = Tokens.Warning;
@@ -268,38 +336,50 @@ public sealed class InspectorPanel : UserControl
 
     // ------------------------------------------------------------------------------------------------- editors
 
-    private Control BuildEditor(GameObject obj, Component comp, PropertyDescriptor p)
+    private Control BuildEditor(IReadOnlyList<Component> comps, PropertyDescriptor p)
     {
         var s = _session!;
-        var key = $"{comp.Id}.{p.Name}";
-        void Set(object? value) => s.Execute($"Change {p.DisplayName}", () => p.SetValue(comp, value), ChangeSource.Inspector, key);
+        var comp = comps[0];
+        var key = $"{string.Join(",", comps.Select(c => c.Id))}.{p.Name}";
+        void SetEach(Func<Component, object?> value) => s.Execute($"Change {p.DisplayName}", () => { foreach (var c in comps) p.SetValue(c, value(c)); }, ChangeSource.Inspector, key);
+        void Set(object? value) => SetEach(_ => value is int[] list ? list.Clone() : value); // a list belongs to one component
+        // Whether (a part of) the value is the same for all. Checked again after every edit, which can make it so.
+        bool Same(Func<object?, object?> part)
+        {
+            var first = part(p.GetValue(comp));
+            return comps.Skip(1).All(c => Equals(part(p.GetValue(c)), first));
+        }
+        static object? Whole(object? v) => v is int[] list ? string.Join(",", list) : v;
+        string? Hint() => Same(Whole) ? null : Mixed;
         var value = p.GetValue(comp);
+        var mixed = !Same(Whole);
 
         switch (p.Kind)
         {
             case PropertyKind.Float:
             case PropertyKind.Int:
             {
-                var tb = new TextBox { Text = FormatNumber(value), Classes = { "field" } };
+                string Shown() => Same(Whole) ? FormatNumber(p.GetValue(comp)) : "";
+                var tb = new TextBox { Text = Shown(), Classes = { "field" }, Watermark = Hint() };
                 Commit(tb, text =>
                 {
-                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || !double.IsFinite(d)) { tb.Text = FormatNumber(p.GetValue(comp)); return; }
+                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || !double.IsFinite(d)) { tb.Text = Shown(); return; }
                     if (p.Min is { } min) d = Math.Max(d, min);
                     if (p.Max is { } max) d = Math.Min(d, max);
                     Set(p.Kind == PropertyKind.Int ? (int)Math.Round(d) : p.ClrType == typeof(double) ? d : (float)d);
-                    tb.Text = FormatNumber(p.GetValue(comp));
+                    tb.Text = Shown();
                 });
                 return tb;
             }
             case PropertyKind.Bool:
             {
-                var cb = new CheckBox { IsChecked = (bool)value! };
+                var cb = new CheckBox { IsChecked = mixed ? null : (bool)value! };
                 cb.IsCheckedChanged += (_, _) => Set(cb.IsChecked == true);
                 return cb;
             }
             case PropertyKind.String:
             {
-                var tb = new TextBox { Text = (string?)value ?? "", Classes = { "field" } };
+                var tb = new TextBox { Text = mixed ? "" : (string?)value ?? "", Classes = { "field" }, Watermark = Hint() };
                 if (p.Multiline)
                 {
                     tb.AcceptsReturn = true;
@@ -313,19 +393,21 @@ public sealed class InspectorPanel : UserControl
             }
             case PropertyKind.Vector2:
             {
-                var v = (Vector2)value!;
-                return VectorEditor([v.X, v.Y], vals => Set(new Vector2(vals[0], vals[1])));
+                static float Part(object? v, int i) => ((Vector2)v!)[i];
+                return VectorEditor(2, i => Same(v => Part(v, i)) ? Part(p.GetValue(comp), i) : null,
+                    (i, f) => SetEach(c => { var v = (Vector2)p.GetValue(c)!; v[i] = f; return v; }));
             }
             case PropertyKind.Vector3:
             {
-                var v = (Vector3)value!;
-                return VectorEditor([v.X, v.Y, v.Z], vals => Set(new Vector3(vals[0], vals[1], vals[2])));
+                static float Part(object? v, int i) => ((Vector3)v!)[i];
+                return VectorEditor(3, i => Same(v => Part(v, i)) ? Part(p.GetValue(comp), i) : null,
+                    (i, f) => SetEach(c => { var v = (Vector3)p.GetValue(c)!; v[i] = f; return v; }));
             }
             case PropertyKind.Color:
-                return ColorEditor((TsColor)value!, c => Set(c));
+                return ColorEditor((TsColor)value!, mixed, c => Set(c));
             case PropertyKind.Enum:
             {
-                var combo = new ComboBox { ItemsSource = p.EnumNames, SelectedItem = value!.ToString(), HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                var combo = new ComboBox { ItemsSource = p.EnumNames, SelectedItem = mixed ? null : value!.ToString(), PlaceholderText = Mixed, HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
                 combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is string n) Set(Enum.Parse(p.ClrType, n)); };
                 return combo;
             }
@@ -333,17 +415,17 @@ public sealed class InspectorPanel : UserControl
             {
                 var current = (AssetRef)value!;
                 var assets = s.Project.Assets.Assets.Where(a => p.AssetType == AssetType.Any || a.Type == p.AssetType).OrderBy(a => a.RelativePath).ToList();
-                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12, PlaceholderText = Mixed };
                 combo.Items.Add("(none)");
                 foreach (var a in assets) combo.Items.Add(a.RelativePath);
-                var missing = !current.IsEmpty && assets.All(a => a.Id != current.Id);
+                var missing = !mixed && !current.IsEmpty && assets.All(a => a.Id != current.Id);
                 if (missing) combo.Items.Add($"(missing asset {current.Id})");
-                combo.SelectedIndex = current.IsEmpty ? 0 : missing ? combo.Items.Count - 1 : assets.FindIndex(a => a.Id == current.Id) + 1;
+                combo.SelectedIndex = mixed ? -1 : current.IsEmpty ? 0 : missing ? combo.Items.Count - 1 : assets.FindIndex(a => a.Id == current.Id) + 1;
                 combo.SelectionChanged += (_, _) =>
                 {
                     var i = combo.SelectedIndex;
                     if (i == 0) Set(AssetRef.None);
-                    else if (i <= assets.Count) Set(new AssetRef(assets[i - 1].Id));
+                    else if (i > 0 && i <= assets.Count) Set(new AssetRef(assets[i - 1].Id));
                 };
                 return combo;
             }
@@ -351,34 +433,34 @@ public sealed class InspectorPanel : UserControl
             {
                 var current = (EntityRef)value!;
                 var objects = s.Scene.Objects.ToList();
-                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12, PlaceholderText = Mixed };
                 combo.Items.Add("(none)");
                 foreach (var o in objects) combo.Items.Add(o.Name);
-                combo.SelectedIndex = current.IsEmpty ? 0 : objects.FindIndex(o => o.Id == current.Id) + 1;
+                combo.SelectedIndex = mixed ? -1 : current.IsEmpty ? 0 : objects.FindIndex(o => o.Id == current.Id) + 1;
                 combo.SelectionChanged += (_, _) => Set(combo.SelectedIndex <= 0 ? EntityRef.None : new EntityRef(objects[combo.SelectedIndex - 1].Id));
                 return combo;
             }
             case PropertyKind.IntList:
             {
                 const int MaxInlineValues = 256;
-                if (((int[]?)value ?? []).Length > MaxInlineValues)
+                if (comps.Any(c => ((int[]?)p.GetValue(c) ?? []).Length > MaxInlineValues))
                 {
                     // Large lists (e.g. Tilemap.tiles) would freeze the UI as one wrapping text box: show a summary instead.
                     var list = (int[])value!;
-                    var summary = comp is Tilemaps.Tilemap tm
+                    var summary = comps.Count > 1 ? "Select one object to see this list." : comp is Tilemaps.Tilemap tm
                         ? $"{tm.Columns} x {tm.Rows} cells, {list.Count(v => v >= 0)} painted. Edit with the tile palette (select the object, paint in the Scene view)."
                         : $"{list.Length} values. Too many to edit here; edit the scene file or use a dedicated tool.";
                     return new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Classes = { "muted" }, FontSize = 12 };
                 }
                 string Format(object? v) => string.Join(", ", (int[]?)v ?? []);
-                var tb = new TextBox { Text = Format(value), Classes = { "field" }, TextWrapping = TextWrapping.Wrap, MaxHeight = 120, Watermark = "e.g. 0, 1, -1" };
+                var tb = new TextBox { Text = mixed ? "" : Format(value), Classes = { "field" }, TextWrapping = TextWrapping.Wrap, MaxHeight = 120, Watermark = Hint() ?? "e.g. 0, 1, -1" };
                 ToolTip.SetTip(tb, "Comma- or space-separated whole numbers.");
                 Commit(tb, text =>
                 {
                     var parts = text.Split([',', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
                     var list = new int[parts.Length];
                     for (int i = 0; i < parts.Length; i++)
-                        if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out list[i])) { tb.Text = Format(p.GetValue(comp)); return; }
+                        if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out list[i])) { tb.Text = Same(Whole) ? Format(p.GetValue(comp)) : ""; return; }
                     Set(list);
                 });
                 return tb;
@@ -392,22 +474,23 @@ public sealed class InspectorPanel : UserControl
     private static readonly IBrush[] AxisBrushes =
         [Tokens.Error, Tokens.Success, Tokens.Blue];
 
-    private static Control VectorEditor(float[] values, Action<float[]> commit)
+    /// <param name="get">The value of an axis, or null when the selected objects differ in it.</param>
+    private static Control VectorEditor(int axes, Func<int, float?> get, Action<int, float> set)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", values.Select(_ => "*"))) };
-        for (int i = 0; i < values.Length; i++)
+        string Shown(int axis) => get(axis) is { } f ? FormatNumber(f) : "";
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", axes))) };
+        for (int i = 0; i < axes; i++)
         {
             var axis = i;
             var tb = new TextBox
             {
-                Text = FormatNumber(values[i]), Classes = { "field" }, Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0),
+                Text = Shown(i), Watermark = get(i) is null ? "mixed" : null, Classes = { "field" }, Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0),
                 InnerLeftContent = new TextBlock { Text = AxisLabels[i], Foreground = AxisBrushes[i], FontSize = 10, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) },
             };
             Commit(tb, text =>
             {
-                if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) || !float.IsFinite(f)) { tb.Text = FormatNumber(values[axis]); return; }
-                values[axis] = f;
-                commit((float[])values.Clone());
+                if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) || !float.IsFinite(f)) { tb.Text = Shown(axis); return; }
+                set(axis, f);
             });
             Grid.SetColumn(tb, i);
             grid.Children.Add(tb);
@@ -415,11 +498,11 @@ public sealed class InspectorPanel : UserControl
         return grid;
     }
 
-    private static Control ColorEditor(TsColor color, Action<TsColor> commit)
+    private static Control ColorEditor(TsColor color, bool mixed, Action<TsColor> commit)
     {
         static AvColor ToAv(TsColor c) => AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8);
-        var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(ToAv(color)), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
-        var hex = new TextBox { Text = color.ToHex(), Classes = { "field" }, Margin = new Thickness(6, 0, 0, 0) };
+        var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = mixed ? Brushes.Transparent : new SolidColorBrush(ToAv(color)), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+        var hex = new TextBox { Text = mixed ? "" : color.ToHex(), Classes = { "field" }, Watermark = mixed ? Mixed : null, Margin = new Thickness(6, 0, 0, 0) };
         var picker = new ColorView { Color = ToAv(color), IsAlphaVisible = true, IsColorPaletteVisible = false, Width = 300 };
         var button = new Button { Content = swatch, Padding = new Thickness(0), Background = Brushes.Transparent, Flyout = new Flyout { Content = picker } };
         ToolTip.SetTip(button, "Pick a color");
@@ -433,7 +516,7 @@ public sealed class InspectorPanel : UserControl
         Commit(hex, text =>
         {
             if (TsColor.TryParse(text, out var c)) { picker.Color = ToAv(c); Apply(c); }
-            else hex.Text = color.ToHex();
+            else hex.Text = mixed ? "" : color.ToHex();
         });
         var dock = new DockPanel();
         DockPanel.SetDock(button, Dock.Left);
@@ -457,7 +540,7 @@ public sealed class InspectorPanel : UserControl
         tb.GotFocus += (_, _) => _pending = CommitIfChanged;
         tb.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter) { commit(tb.Text ?? ""); original = tb.Text ?? ""; e.Handled = true; }
+            if (e.Key == Key.Enter) { CommitIfChanged(); e.Handled = true; }
             else if (e.Key == Key.Escape) { tb.Text = original; e.Handled = true; }
         };
         tb.LostFocus += (_, _) =>

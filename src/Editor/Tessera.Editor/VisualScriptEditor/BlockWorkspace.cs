@@ -141,7 +141,7 @@ public sealed class BlockWorkspace : UserControl
         newBtn.Click += async (_, _) => await NewScriptAsync();
         var rename = ToolButton("Rename", "Rename the open script (its id and file stay the same)");
         rename.Click += async (_, _) => await RenameAsync();
-        _attach = ToolButton("Attach to Selected Object", "Adds a VisualScript component running this script to the object selected in the hierarchy");
+        _attach = ToolButton("Attach to Selection", "Adds a VisualScript component running this script to the objects selected in the hierarchy");
         _attach.Click += (_, _) => AttachToSelected();
         _save = ToolButton("Save Scripts", "Save all changed block scripts (Ctrl+S saves the scene and scripts)");
         _save.Click += (_, _) => SaveAll();
@@ -416,7 +416,7 @@ public sealed class BlockWorkspace : UserControl
         _scripts.Add(script);
         Open(script);
         SaveAll();
-        Log.Info("blocks", $"Created block script '{name}' ({rel}, id '{id}'). Select an object and press 'Attach to Selected Object' to run it.");
+        Log.Info("blocks", $"Created block script '{name}' ({rel}, id '{id}'). Select an object and press 'Attach to Selection' to run it.");
     }
 
     private async Task RenameAsync()
@@ -429,20 +429,25 @@ public sealed class BlockWorkspace : UserControl
 
     private void AttachToSelected()
     {
-        if (_session?.Selected is not { } obj || _current is null)
+        if (_session is not { Selection: { Count: > 0 } selection } || _current is null)
         {
-            Log.Warn("blocks", "Select an object in the hierarchy (Scene workspace) first, then press 'Attach to Selected Object'.");
+            Log.Warn("blocks", "Select an object in the hierarchy (Scene workspace) first, then press 'Attach to Selection'.");
             return;
         }
         if (_current.Dirty) SaveAll();
         var id = _current.Doc.Id;
-        if (obj.GetComponents<VisualScript>().Any(v => v.Script.Id == id))
+        string Names(IReadOnlyList<GameObject> objects) => objects.Count == 1 ? $"'{objects[0].Name}'" : $"{objects.Count} objects";
+        var missing = selection.Where(o => o.GetComponents<VisualScript>().All(v => v.Script.Id != id)).ToList();
+        if (missing.Count == 0)
         {
-            Log.Info("blocks", $"'{obj.Name}' already runs '{_current.Doc.Name}'.");
+            Log.Info("blocks", $"{Names(selection)} already {(selection.Count == 1 ? "runs" : "run")} '{_current.Doc.Name}'.");
             return;
         }
-        _session.Execute($"Attach script {_current.Doc.Name}", () => obj.AddComponent(new VisualScript { Script = new AssetRef(id) }), structural: true);
-        Log.Info("blocks", $"'{obj.Name}' now runs block script '{_current.Doc.Name}'. Save the scene to keep it.");
+        _session.Execute($"Attach script {_current.Doc.Name}", () =>
+        {
+            foreach (var o in missing) o.AddComponent(new VisualScript { Script = new AssetRef(id) });
+        }, structural: true);
+        Log.Info("blocks", $"{Names(missing)} now {(missing.Count == 1 ? "runs" : "run")} block script '{_current.Doc.Name}'. Save the scene to keep it.");
     }
 
     // ================================================================================================ editing

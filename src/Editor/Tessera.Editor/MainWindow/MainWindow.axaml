@@ -34,6 +34,11 @@
         <MenuItem x:Name="MenuDuplicate" Header="_Duplicate" InputGesture="Ctrl+D" />
         <MenuItem x:Name="MenuDelete" Header="De_lete" InputGesture="Delete" />
         <MenuItem x:Name="MenuRename" Header="Re_name" InputGesture="F2" />
+        <MenuItem x:Name="MenuSelectAll" Header="Select _All" InputGesture="Ctrl+A" />
+        <Separator />
+        <MenuItem x:Name="MenuMove" Header="_Move Objects" InputGesture="W" ToggleType="Radio" IsChecked="True" />
+        <MenuItem x:Name="MenuRotate" Header="_Rotate Objects" InputGesture="E" ToggleType="Radio" />
+        <MenuItem x:Name="MenuScale" Header="Re_size Objects" InputGesture="R" ToggleType="Radio" />
         <Separator />
         <MenuItem x:Name="MenuCreateEmpty" Header="Create Empty Object" InputGesture="Ctrl+Shift+E" />
         <MenuItem x:Name="MenuCreateSprite" Header="Create Sprite" InputGesture="Ctrl+Shift+S" />
@@ -87,6 +92,12 @@
           <Button x:Name="BtnSave" Classes="tool" ToolTip.Tip="Save scene (Ctrl+S)" />
           <Button x:Name="BtnUndo" Classes="tool" ToolTip.Tip="Undo (Ctrl+Z)" />
           <Button x:Name="BtnRedo" Classes="tool" ToolTip.Tip="Redo (Ctrl+Y)" />
+          <StackPanel x:Name="SceneTools" Orientation="Horizontal" Spacing="2">
+            <Border Width="1" Background="{StaticResource TsBorder}" Margin="8,4" />
+            <ToggleButton x:Name="BtnMove" Padding="8,5" IsChecked="True" ToolTip.Tip="Move (W): drag objects or the arrows. Hold Ctrl to snap to the grid." />
+            <ToggleButton x:Name="BtnRotate" Padding="8,5" ToolTip.Tip="Rotate (E): drag the ring around the object. Hold Ctrl for steps of 15 degrees." />
+            <ToggleButton x:Name="BtnScale" Padding="8,5" ToolTip.Tip="Resize (R): drag the middle square for the whole object, or a side handle to stretch it. Hold Ctrl for even steps." />
+          </StackPanel>
           <Border x:Name="DimensionSeparator" Width="1" Background="{StaticResource TsBorder}" Margin="8,4" />
           <ToggleButton x:Name="Btn2D" Content="2D" Padding="10,4" ToolTip.Tip="2D workspace: edit the scene in 2D" />
           <ToggleButton x:Name="Btn3D" Content="3D" Padding="10,4" ToolTip.Tip="3D workspace: edit the scene in 3D" />

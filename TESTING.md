@@ -4,12 +4,12 @@
 ```bash
 dotnet test Tessera.sln
 ```
-637 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
+659 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
 
 - `tests/Tessera.Engine.Tests` (623): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts and damaged project files.
-- `tests/Tessera.Editor.Tests` (14): the real editor views without a screen, with simulated clicks and drags. They cover editing
-  and choosing values on blocks, deleting a block, text in the scene view, and typing in code mode. **The rest of the editor is checked by hand** with
+- `tests/Tessera.Editor.Tests` (36): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, and the move, rotate and resize handles. **The rest of the editor is checked by hand** with
   the list below.
 
 `tools/check.ps1` builds and tests a private copy.
@@ -29,7 +29,8 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 6. Ctrl+K palette, F11, layouts, Advanced Mode, every entry of the navigation rail.
 7. Text: add a Score Text, drag it, type two lines in the Inspector, make a list and pick it in a block.
 8. Logic ▸ Code: change a step, switch to Blocks and back, undo once, type a mistake and save: the mistake stays on screen and the saved script still works.
-9. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
+9. Scene: drag a box around objects, turn and resize them (E, R), undo once, change one field for all in the Inspector, drag them onto a parent in the hierarchy.
+10. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
 ## Acceptance tests from the specification
 | # | Workflow | State on 2026-12-19 |

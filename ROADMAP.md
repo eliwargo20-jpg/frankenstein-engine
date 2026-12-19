@@ -9,8 +9,8 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 1 Application shell | Dockable and detachable panels |
 | 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 5 Code mode (done) | Grammar and parser over the block document; edit the same program as blocks or code |
-| **4 Scene editor (next)** | Multi-selection, rotate and scale gizmos |
-| 6 2D engine | Rotating physics bodies (replace or extend the current solver), capsule colliders |
+| 4 Scene editor | Locking, editor-only visibility, a group command |
+| **6 2D engine (next)** | Rotating physics bodies (replace or extend the current solver), capsule colliders |
 | 7 Content tools | Asset browser, prefabs, animation editor, UI designer, audio tools |
 | 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
@@ -107,4 +107,5 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | CPU renderer shared by editor and tests | ✅ | `SoftwareRenderer_DrawsLitCube…` |
 | Skeletal animation, glTF animations, embedded glTF textures | ⬜ | later (reported as TS2002 when a model has them) |
 | Rotation in physics (rotating bodies, oriented boxes), capsule/mesh colliders | ⬜ | later |
-| Rotate/scale gizmos, 3D block categories | ⬜ | Phase 6 |
+| Rotate and scale gizmos | ✅ | `SelectionTests` (2D and 3D, simulated mouse) |
+| 3D block categories | ⬜ | Phase 6 |

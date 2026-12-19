@@ -16,14 +16,14 @@ namespace Tessera.Editor.Hierarchy;
 /// </summary>
 public sealed class HierarchyPanel : UserControl
 {
-    private readonly TreeView _tree = new();
+    private readonly TreeView _tree = new() { SelectionMode = SelectionMode.Multiple };
     private readonly TextBox _search = new() { Watermark = "Search objects", Classes = { "field" } };
     private readonly TextBlock _sceneLabel = new() { Classes = { "muted" }, Margin = new Thickness(10, 0, 10, 4), FontSize = 12 };
     private readonly HashSet<string> _collapsed = [];
     private readonly Dictionary<string, TreeViewItem> _items = new();
     private EditorSession? _session;
     private bool _syncingSelection;
-    private GameObject? _dragObject;
+    private IReadOnlyList<GameObject> _dragged = [];
 
     public HierarchyPanel()
     {
@@ -41,6 +41,9 @@ public sealed class HierarchyPanel : UserControl
         _search.TextChanged += (_, _) => Rebuild();
 
         _tree.SelectionChanged += OnTreeSelectionChanged;
+        _tree.AddHandler(PointerPressedEvent, OnTreePointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _tree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        _tree.AddHandler(PointerMovedEvent, OnTreePointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _tree.KeyDown += OnTreeKeyDown;
         DragDrop.SetAllowDrop(_tree, true);
         _tree.AddHandler(DragDrop.DropEvent, OnDrop);
@@ -79,7 +82,9 @@ public sealed class HierarchyPanel : UserControl
     private void OnObjectChanged(GameObject? obj, ChangeSource source)
     {
         // Names/active flags shown in the tree may change from the inspector.
-        if (obj is not null && _items.TryGetValue(obj.Id, out var item)) item.Header = MakeHeader(obj);
+        if (_session is null) return;
+        foreach (var o in _session.Selection)
+            if (_items.TryGetValue(o.Id, out var item)) item.Header = MakeHeader(o);
     }
 
     /// <summary>Menu of object types to create, as children of the object returned by <paramref name="parent"/>.</summary>
@@ -134,8 +139,6 @@ public sealed class HierarchyPanel : UserControl
             if (item.IsExpanded) _collapsed.Remove(obj.Id); else _collapsed.Add(obj.Id);
         };
         item.ContextMenu = BuildContextMenu(obj);
-        item.AddHandler(PointerPressedEvent, (_, e) => _dragStart = (obj, e.GetPosition(this)), Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        item.AddHandler(PointerMovedEvent, OnItemPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _items[obj.Id] = item;
         if (recurse && depth < 64 && _session is not null)
             foreach (var child in _session.Scene.GetChildren(obj.Id)) item.Items.Add(MakeItem(child, true, depth + 1));
@@ -144,34 +147,63 @@ public sealed class HierarchyPanel : UserControl
 
     private (GameObject Obj, Point Pos)? _dragStart;
 
-    private async void OnItemPointerMoved(object? sender, PointerEventArgs e)
+    /// <summary>The object to select alone when the button is released without dragging.</summary>
+    private GameObject? _selectOnRelease;
+
+    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _dragStart = null;
+        _selectOnRelease = null;
+        if (_session is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Source is not Visual source) return;
+        if (source.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) is not null) return; // the arrow that opens a branch
+        if (source.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { Tag: GameObject obj } item) return;
+        _dragStart = (obj, e.GetPosition(this));
+        if (e.KeyModifiers != KeyModifiers.None || _session.Selection.Count < 2 || !_session.IsSelected(obj)) return;
+        // The tree would select only this object right away, and several could never be dragged together.
+        _selectOnRelease = obj;
+        item.Focus();
+        e.Handled = true;
+    }
+
+    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _dragStart = null;
+        if (_selectOnRelease is { } obj) _session?.Select(obj);
+        _selectOnRelease = null;
+    }
+
+    /// <summary>What an action on <paramref name="obj"/> applies to: the whole selection if the object is part of it.</summary>
+    private IReadOnlyList<GameObject> Targets(GameObject obj) => _session?.IsSelected(obj) == true ? _session.SelectionRoots() : [obj];
+
+    private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
     {
         if (_dragStart is not { } start || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         if (Point.Distance(start.Pos, e.GetPosition(this)) < 6) return;
         _dragStart = null;
-        _dragObject = start.Obj;
+        _selectOnRelease = null;
+        _dragged = Targets(start.Obj);
         var data = new DataObject();
         data.Set("tessera/object", start.Obj.Id);
         await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
-        _dragObject = null;
+        _dragged = [];
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = _dragObject is not null ? DragDropEffects.Move : DragDropEffects.None;
+        e.DragEffects = _dragged.Count > 0 ? DragDropEffects.Move : DragDropEffects.None;
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (_session is null || _dragObject is null) return;
+        if (_session is null || _dragged.Count == 0) return;
         var target = (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.Tag as GameObject;
-        if (target == _dragObject) return;
-        if (target is not null && _session.Scene.IsSelfOrAncestor(_dragObject.Id, target.Id))
+        if (target is not null && _dragged.Contains(target)) return;
+        if (target is not null && _dragged.FirstOrDefault(o => _session.Scene.IsSelfOrAncestor(o.Id, target.Id)) is { } parent)
         {
-            Debugging.Log.Warn("editor", $"Cannot move '{_dragObject.Name}' into its own child.");
+            Debugging.Log.Warn("editor", $"Cannot move '{parent.Name}' into its own child.");
             return;
         }
-        _session.SetParent(_dragObject, target?.Id);
+        _session.SetParent(_dragged, target?.Id);
         if (target is not null) _collapsed.Remove(target.Id);
     }
 
@@ -207,14 +239,14 @@ public sealed class HierarchyPanel : UserControl
             create.Items.Add(mi);
         }
         menu.Items.Add(create);
-        Item("Rename", () => RenameRequested?.Invoke(obj), "F2");
-        Item("Duplicate", () => _session?.Duplicate(obj), "Ctrl+D");
-        Item("Unparent", () => _session?.SetParent(obj, null)).IsEnabled = obj.ParentId is not null;
+        Item("Rename", () => { _session?.Select(obj); RenameRequested?.Invoke(obj); }, "F2");
+        Item("Duplicate", () => _session?.Duplicate(Targets(obj)), "Ctrl+D");
+        Item("Unparent", () => _session?.SetParent(Targets(obj), null)).IsEnabled = obj.ParentId is not null;
         menu.Items.Add(new Separator());
         Item("Move Up", () => Reorder(obj, -1));
         Item("Move Down", () => Reorder(obj, +1));
         menu.Items.Add(new Separator());
-        Item("Delete", () => _session?.Delete(obj), "Delete");
+        Item("Delete", () => _session?.Delete(Targets(obj)), "Delete");
         return menu;
     }
 
@@ -235,7 +267,9 @@ public sealed class HierarchyPanel : UserControl
     private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_syncingSelection || _session is null) return;
-        _session.Select((_tree.SelectedItem as TreeViewItem)?.Tag as GameObject);
+        var objects = _tree.SelectedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<GameObject>().ToList();
+        // Keep the order in which they were selected; new ones come last.
+        _session.Select(_session.Selection.Where(objects.Contains).Concat(objects.Where(o => !_session.IsSelected(o))).ToList());
     }
 
     private void SyncSelection(GameObject? obj)
@@ -243,13 +277,16 @@ public sealed class HierarchyPanel : UserControl
         _syncingSelection = true;
         try
         {
-            if (obj is not null && _items.TryGetValue(obj.Id, out var item))
-            {
+            var items = (_session?.Selection ?? []).Select(o => _items.GetValueOrDefault(o.Id)).OfType<TreeViewItem>().ToList();
+            foreach (var item in items)
                 for (var p = item.Parent as TreeViewItem; p is not null; p = p.Parent as TreeViewItem) p.IsExpanded = true;
-                _tree.SelectedItem = item;
-                item.BringIntoView();
+            if (items.Count < 2) _tree.SelectedItem = items.FirstOrDefault();
+            else if (!_tree.SelectedItems.OfType<TreeViewItem>().ToHashSet().SetEquals(items))
+            {
+                _tree.SelectedItems.Clear();
+                foreach (var item in items) _tree.SelectedItems.Add(item);
             }
-            else _tree.SelectedItem = null;
+            if (obj is not null && _items.TryGetValue(obj.Id, out var last)) last.BringIntoView();
         }
         finally { _syncingSelection = false; }
     }
@@ -257,7 +294,7 @@ public sealed class HierarchyPanel : UserControl
     private void OnTreeKeyDown(object? sender, KeyEventArgs e)
     {
         if (_session?.Selected is not { } sel) return;
-        if (e.Key == Key.Delete) { _session.Delete(sel); e.Handled = true; }
+        if (e.Key == Key.Delete) { _session.Delete(_session.Selection); e.Handled = true; }
         else if (e.Key == Key.F2) { RenameRequested?.Invoke(sel); e.Handled = true; }
     }
 }

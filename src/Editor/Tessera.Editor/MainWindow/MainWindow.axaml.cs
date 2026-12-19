@@ -14,6 +14,7 @@ using Tessera.Editor.CodeEditor;
 using Tessera.Editor.Debugger;
 using Tessera.Editor.Inspector;
 using Tessera.Editor.ProjectManager;
+using Tessera.Editor.SceneEditor;
 using Tessera.Editor.VisualScriptEditor;
 using Tessera.EntityComponentSystem;
 using Tessera.Projects;
@@ -106,6 +107,15 @@ public partial class MainWindow : Window
         BtnRestart.Click += async (_, _) => await RestartAsync();
         BtnValidate.Click += (_, _) => ValidateProject();
 
+        BtnMove.Content = Icons.Make(Icons.Move);
+        BtnRotate.Content = Icons.Make(Icons.Rotate);
+        BtnScale.Content = Icons.Make(Icons.Scale);
+        foreach (var (button, name, tool) in new[] { (BtnMove, "Move", SceneTool.Move), (BtnRotate, "Rotate", SceneTool.Rotate), (BtnScale, "Resize", SceneTool.Scale) })
+        {
+            Avalonia.Automation.AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => SetTool(tool);
+        }
+
         Btn2D.Click += (_, _) => SetDimension(SceneDimension.TwoD);
         Btn3D.Click += (_, _) => SetDimension(SceneDimension.ThreeD);
         BtnAdvanced.Click += (_, _) => SetAdvanced(!_settings.AdvancedMode);
@@ -133,8 +143,12 @@ public partial class MainWindow : Window
 
         MenuUndo.Click += (_, _) => UndoActive();
         MenuRedo.Click += (_, _) => RedoActive();
-        MenuDuplicate.Click += (_, _) => { if (_session?.Selected is { } s) _session.Duplicate(s); };
-        MenuDelete.Click += (_, _) => { if (_session?.Selected is { } s) _session.Delete(s); };
+        MenuDuplicate.Click += (_, _) => _session?.Duplicate(_session.Selection);
+        MenuDelete.Click += (_, _) => _session?.Delete(_session.Selection);
+        MenuSelectAll.Click += (_, _) => _session?.SelectAll();
+        MenuMove.Click += (_, _) => SetTool(SceneTool.Move);
+        MenuRotate.Click += (_, _) => SetTool(SceneTool.Rotate);
+        MenuScale.Click += (_, _) => SetTool(SceneTool.Scale);
         MenuRename.Click += (_, _) => Inspector.FocusName();
         MenuCreateEmpty.Click += (_, _) => _session?.CreateObject("GameObject", _session.Selected?.ParentId);
         MenuCreateSprite.Click += (_, _) => _session?.CreateObject("Sprite", _session.Selected?.ParentId, o => o.AddComponent(new SpriteRenderer()));
@@ -378,6 +392,7 @@ public partial class MainWindow : Window
             session.SelectionChanged += obj =>
             {
                 _blocks.RefreshSelectionState();
+                UpdateSelectionMenus();
                 if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(obj);
             };
         }
@@ -611,8 +626,12 @@ public partial class MainWindow : Window
         {
             (Key.Z, true, false) => Handle(_session.Undo),
             (Key.Y, true, false) or (Key.Z, true, true) => Handle(_session.Redo),
-            (Key.D, true, false) when _session.Selected is { } s => Handle(() => _session.Duplicate(s)),
-            (Key.Delete, false, false) when _session.Selected is { } s => Handle(() => _session.Delete(s)),
+            (Key.D, true, false) => Handle(() => _session.Duplicate(_session.Selection)),
+            (Key.Delete, false, false) => Handle(() => _session.Delete(_session.Selection)),
+            (Key.A, true, false) => Handle(_session.SelectAll),
+            (Key.W, false, false) => Handle(() => SetTool(SceneTool.Move)),
+            (Key.E, false, false) => Handle(() => SetTool(SceneTool.Rotate)),
+            (Key.R, false, false) => Handle(() => SetTool(SceneTool.Scale)),
             (Key.F2, false, false) => Handle(Inspector.FocusName),
             (Key.E, true, true) => Handle(() => _session.CreateObject("GameObject", _session.Selected?.ParentId)),
             (Key.S, true, true) => Handle(() => _session.CreateObject("Sprite", _session.Selected?.ParentId, o => o.AddComponent(new SpriteRenderer()))),
@@ -634,12 +653,14 @@ public partial class MainWindow : Window
         foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnValidate, BtnPlay })
             c.IsEnabled = has;
         if (!has) BtnPause.IsEnabled = BtnStop.IsEnabled = BtnRestart.IsEnabled = false;
-        foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuDuplicate, MenuDelete, MenuRename,
+        foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuSelectAll,
                      MenuCreateEmpty, MenuCreateSprite, MenuCreate, MenuSettings, MenuInputMap, MenuValidate, MenuImport, MenuPlay, MenuPause, MenuStop, MenuRestart, MenuBuild, MenuOpenBuilds })
             m.IsEnabled = has;
-        if (!has) { PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
+        if (!has) { UpdateSelectionMenus(); PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
 
         bool blocksActive = Workspaces.SelectedItem == TabBlocks;
+        SceneTools.IsVisible = Workspaces.SelectedItem == TabScene;
+        UpdateSelectionMenus();
         BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : _session!.CanUndo;
         BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : _session!.CanRedo;
         ToolTip.SetTip(BtnUndo, !blocksActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
@@ -676,6 +697,21 @@ public partial class MainWindow : Window
         PlayStatus.Foreground = state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
         StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} objects";
         if (StatusText.Text is null or "No project open") SetStatus("Ready");
+    }
+
+    private void UpdateSelectionMenus()
+    {
+        MenuDuplicate.IsEnabled = MenuDelete.IsEnabled = _session?.Selection.Count > 0;
+        MenuRename.IsEnabled = _session?.Selection.Count == 1; // there is one name field
+    }
+
+    /// <summary>Chooses which handles the scene view shows.</summary>
+    private void SetTool(SceneTool tool)
+    {
+        Viewport.Tool = Viewport3D.Tool = tool;
+        BtnMove.IsChecked = MenuMove.IsChecked = tool == SceneTool.Move;
+        BtnRotate.IsChecked = MenuRotate.IsChecked = tool == SceneTool.Rotate;
+        BtnScale.IsChecked = MenuScale.IsChecked = tool == SceneTool.Scale;
     }
 
     private void SetStatus(string text) => StatusText.Text = text;

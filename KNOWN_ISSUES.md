@@ -18,16 +18,16 @@
 - **Editor tools only partly clicked through.** Tile painting, palette selection and stroke undo were tested by hand. The slice-settings panel, input-map and physics dialogs, create-menu presets and inspector Add buttons build and open but have not been exercised interactively.
 - **Fast bodies without `continuous`** can still pass through other dynamic bodies when they move more than their own size per step. Set `continuous: true` on bullets.
 - **Undo stores whole-scene snapshots.** Tile strokes now cost two snapshots instead of three per mouse move, but very large maps (over about 256 × 256) still make each undo step big.
-- **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. There are no capsule colliders.
+- **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. The Rotate tool turns only the picture, and says so for objects with a collider. There are no capsule colliders.
 - **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` can be imported but do not play. There are no audio editing tools.
 
 ## Phase 5 status
-- **Editor 3D view not clicked through.** Rendering, grid, markers, selection bounds and the gizmo were checked with `--render-scene` snapshots. Orbiting, picking and gizmo dragging build but have not been exercised by hand.
+- **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
 - **3D physics is simple:** axis-aligned boxes and spheres, no rotation, and every pair of shapes is checked every step (fine for hundreds of colliders, not thousands). Fast, thin objects can still tunnel.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Only a move gizmo**, no rotate or scale gizmos (use the inspector). No 3D block categories yet.
+- No 3D block categories yet.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
@@ -55,7 +55,7 @@
 - **Undo** stores whole-scene snapshots. That's fine for scenes up to a few thousand objects; a command-based diff undo is planned before large-scene work.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
 - **Only one scene is open at a time** in the editor. Scene switching is in File ▸ Open Scene.
-- **Multi-selection** in the hierarchy and viewport isn't implemented yet.
+- **Objects can't be locked** in the scene view or hidden only in the editor.
 - **Native DLL loading in long paths:** Windows can't load native DLLs from paths over 260 characters. `NativeLibraries` copies them to `%TEMP%\tessera-native` when needed. If that folder isn't writable, the window can't open.
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).
 
