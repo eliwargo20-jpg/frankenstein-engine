@@ -28,5 +28,8 @@ The game font is an image made from Inter by `tools/make_font_atlas.py`. Its lic
 3. Confirm the Stb packages' license in their source repositories.
 4. The editor's own copy of Inter (Avalonia.Fonts.Inter) has its own license; confirm it and include it.
 
+5. The program icon (`src/Editor/Tessera.Editor/Assets/frankenstein.ico`) was made from a picture whose source and license are not
+   recorded, and it resembles the classic film monster. Confirm the right to use it, or replace it. Games exported by the editor carry it too.
+
 ## Platforms
 Only Windows 11 x64 has been run. The libraries also publish Linux and macOS binaries, but nothing here has been tested there.

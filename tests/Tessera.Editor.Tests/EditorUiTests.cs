@@ -65,6 +65,15 @@ public sealed class EditorUiTests
     }
 
     [AvaloniaFact]
+    public void EveryWindow_HasTheProgramIcon()
+    {
+        var window = new Window();
+        window.Show();
+        Assert.NotNull(window.Icon);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ClickingAField_StartsEditingIt()
     {
         var (window, canvas) = ShowCanvas(Script("""{ "block": "variables.change", "inputs": { "variable": "coins", "amount": 1 } }"""));

@@ -4,11 +4,11 @@
 ```bash
 dotnet test Tessera.sln
 ```
-551 tests, all passing on 2026-12-18 (Windows 11, .NET SDK 8.0.428).
+552 tests, all passing on 2026-12-18 (Windows 11, .NET SDK 8.0.428).
 
 - `tests/Tessera.Engine.Tests` (546): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts and damaged project files.
-- `tests/Tessera.Editor.Tests` (5): the real editor views without a screen, with simulated clicks and drags. They cover editing
+- `tests/Tessera.Editor.Tests` (6): the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, and text in the scene view. **The rest of the editor is checked by hand** with
   the list below.
 

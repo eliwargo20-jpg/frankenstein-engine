@@ -13,6 +13,7 @@
 - **Lists:** variables that hold many values, with eleven blocks, "Make a List" in the editor, validation and generated C#.
 - **On-screen text:** the `TextRenderer` component (in the world or fixed to the screen, 2D and 3D) with a built-in font, live
   variables such as `Score: {score}`, speech bubbles, and seven text blocks. The templates now show their score and messages.
+- **Program icon** on the editor, its windows and games exported from it.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 
 ### Changed

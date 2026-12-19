@@ -5,6 +5,7 @@
     <RootNamespace>Tessera.Editor</RootNamespace>
     <BuiltInComAssemblyName>false</BuiltInComAssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\frankenstein.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <Description>Frankenstein Engine desktop editor (Avalonia).</Description>
   </PropertyGroup>
@@ -15,6 +16,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.1.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\Tessera.Engine\Tessera.Engine.csproj" />
