@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Tessera.Core;
 using Tessera.Projects;
 using Tessera.Runtime.GameLoop;
 using Tessera.Serialization;
@@ -34,6 +35,7 @@ public static class BlocksCommand
                 ["color"] = BlockCategories.ColorOf(b.Category),
                 ["shape"] = b.Shape.ToString(),
                 ["label"] = b.Label,
+                ["code"] = BlockCode.Signature(b),
                 ["inputs"] = new JsonArray(b.Inputs.Select(i =>
                 {
                     var o = new JsonObject { ["name"] = i.Name, ["type"] = i.Type.ToString().ToLowerInvariant(), ["kind"] = i.Kind.ToString(), ["default"] = Literal(i.Default) };
@@ -66,12 +68,14 @@ public static class BlocksCommand
     };
 }
 
-/// <summary>tessera code &lt;project&gt; --script &lt;id&gt;: the C# view of a block script.</summary>
+/// <summary>tessera code &lt;project&gt; --script &lt;id&gt;: a block script as block code or C#, and block code back into the script.</summary>
 public static class CodeCommand
 {
     public static int Run(ParsedArgs a, TextWriter output)
     {
-        var id = a.Get("script") ?? throw new UsageException("Usage: tessera code <project> --script <id>");
+        var id = a.Get("script") ?? throw new UsageException("Usage: tessera code <project> --script <id> [--language blocks|csharp] [--from <file>]");
+        var language = a.Get("language")?.ToLowerInvariant() ?? "csharp";
+        if (language is not ("blocks" or "csharp")) throw new UsageException("--language must be blocks or csharp.");
         var (project, issues) = ProjectLoader.Open(CommandLine.ProjectArg(a));
         if (project is null) { foreach (var i in issues.Items) output.WriteLine(i); return ExitCodes.ValidationFailed; }
         var lib = VisualScriptLibrary.Load(project.RootPath, new IssueList());
@@ -81,7 +85,30 @@ public static class CodeCommand
             output.WriteLine($"No block script with id '{id}'. Available: {string.Join(", ", lib.All.Select(d => d.Id))}");
             return ExitCodes.ValidationFailed;
         }
-        output.Write(BlockCodeGenerator.Generate(doc));
+        if (a.Get("from") is { } file) return Read(project, doc, file, output);
+        output.Write(language == "blocks" ? BlockCode.Print(doc) : BlockCodeGenerator.Generate(doc));
+        return ExitCodes.Ok;
+    }
+
+    private static int Read(GameProject project, BlockScriptDocument doc, string file, TextWriter output)
+    {
+        string text;
+        try { text = SafeFile.ReadAllTextLimited(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new UsageException($"Cannot read '{file}': {ex.Message}"); }
+        if (!BlockCode.CanShow(doc))
+        {
+            output.WriteLine($"{doc.RelativePath} has parts that block code can't hold, so writing code into it would lose them. Nothing was changed.");
+            return ExitCodes.ValidationFailed;
+        }
+        var result = BlockCode.Parse(text, doc);
+        foreach (var i in result.Issues) output.WriteLine(i);
+        if (result.Document is not { } changed || result.HasErrors)
+        {
+            output.WriteLine($"{doc.RelativePath} was not changed.");
+            return ExitCodes.ValidationFailed;
+        }
+        SafeFile.WriteAllText(project.FullPath(doc.RelativePath!), changed.Serialize(), project.BackupPath);
+        output.WriteLine($"Wrote {doc.RelativePath} ({changed.AllNodes().Count()} blocks).");
         return ExitCodes.Ok;
     }
 }

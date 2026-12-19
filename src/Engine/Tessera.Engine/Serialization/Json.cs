@@ -15,6 +15,7 @@ public static partial class Json
     public static readonly JsonSerializerOptions WriteOptions = new()
     {
         WriteIndented = true,
+        MaxDepth = EngineInfo.MaxJsonDepth,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
     };
@@ -31,8 +32,9 @@ public static partial class Json
         CompactNumberArrays().Replace(node.ToJsonString(WriteOptions).Replace("\r\n", "\n"),
             m => "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]") + "\n";
 
-    /// <summary>Matches arrays that contain only numbers, so vectors are written on one line: [0, 1, 0].</summary>
-    [System.Text.RegularExpressions.GeneratedRegex(@"\[\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
+    /// <summary>Matches arrays that contain only numbers, so vectors are written on one line: [0, 1, 0].
+    /// The line break after "[" keeps texts such as "[1,2]" out: inside a JSON string it would be written as \n.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[\r?\n\s*(-?[\d.eE+-]+(?:\s*,\s*-?[\d.eE+-]+)*)\s*\]")]
     private static partial System.Text.RegularExpressions.Regex CompactNumberArrays();
 
     /// <summary>

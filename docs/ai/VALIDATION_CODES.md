@@ -157,6 +157,8 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1819 | Two script files use the same id |
 | TS1820 | Script file too large or unreadable |
 | TS1821 | Custom block used as a value but returns nothing |
+| TS1822 | Block code can't be read ([CODE_MODE.md](CODE_MODE.md)); line and column are given |
+| TS1823 | Block code uses something from another language, or something only blocks' files can hold |
 
 ## 3D models and materials (TS20xx)
 

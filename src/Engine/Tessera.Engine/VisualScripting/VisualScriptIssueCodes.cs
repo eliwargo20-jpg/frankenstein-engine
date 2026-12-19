@@ -45,4 +45,8 @@ public static class VisualScriptIssueCodes
     public const string FileUnreadable = "TS1820";
     /// <summary>warning: a function result is used where it is not needed, or a value-less function is used as a value.</summary>
     public const string NoResult = "TS1821";
+    /// <summary>error: block code (code mode) can't be read: something is missing, misplaced or misspelled.</summary>
+    public const string CodeSyntax = "TS1822";
+    /// <summary>error: block code uses something from another programming language that has no block.</summary>
+    public const string CodeUnsupported = "TS1823";
 }

@@ -115,11 +115,14 @@ Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's *
 
 ```
 tessera validate <project>                     # all script errors with file, JSON path and hint (TS18xx)
+tessera code <project> --script <id> --language blocks   # the script as editable block code
+tessera code <project> --script <id> --from <file>       # block code back into the script
 tessera code <project> --script <id>           # the C# the blocks correspond to (read-only view)
 tessera run <project> --frames 120 --input "Right@0-60" --screenshot shot.png
 ```
 
-The code view is generated from blocks and never the other way round: C# is not converted back into blocks.
+Block scripts can be edited as blocks or in the block language: [CODE_MODE.md](CODE_MODE.md). The C# view is only generated; C# is
+not converted into blocks.
 
 ## Validation codes
 
@@ -128,7 +131,8 @@ TS1805 unknown variable · TS1806 unknown custom block · TS1807 unknown paramet
 TS1809 return/parameter outside a custom block · TS1810 waiting inside an instant custom block · TS1811 script without an event ·
 TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large / too deep · TS1815 misnamed file ·
 TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
-TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing.
+TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing ·
+TS1822 block code can't be read · TS1823 code of another language.
 
 Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
 block).

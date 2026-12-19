@@ -33,8 +33,8 @@ public static class EngineInfo
     /// <summary>Largest JSON file the engine will parse. Protects against hostile or corrupt inputs.</summary>
     public const long MaxJsonFileBytes = 64L * 1024 * 1024;
 
-    /// <summary>Maximum JSON nesting depth accepted when parsing project files.</summary>
-    public const int MaxJsonDepth = 64;
+    /// <summary>Maximum JSON nesting depth of project files, for reading and writing. A nested block takes up to three levels.</summary>
+    public const int MaxJsonDepth = 320;
 }
 
 /// <summary>RGBA color with float components in the 0..1 range. Serialized as "#RRGGBB" or "#RRGGBBAA".</summary>

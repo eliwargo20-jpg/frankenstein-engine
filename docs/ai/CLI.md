@@ -16,7 +16,8 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 | `tessera import <file> [--project <dir>] [--folder <sub>] [--type <T>] [--json]` | Copy a file into `Assets/[sub]/`, create its `.meta`, print the asset id. Never overwrites existing files. |
 | `tessera components [--json]` | Component types, properties, types, defaults, ranges and descriptions from the live registry. |
 | `tessera blocks [--json] [--category <name>]` | Block catalog: ids, shapes, labels, typed inputs with defaults and options, branches, result types. |
-| `tessera code <project> --script <id>` | The C# a block script corresponds to (read-only view). |
+| `tessera code <project> --script <id>` | The C# a block script corresponds to (read-only view). `--language blocks` prints the editable block code instead. |
+| `tessera code <project> --script <id> --from <file>` | Read block code ([CODE_MODE.md](CODE_MODE.md)) into the script. With errors, lists them and writes nothing (exit code 1). |
 | `tessera version` | Engine version. |
 
 Advanced `run` options used by the editor: `--scene-file <file>` (play a scene file instead of the startup scene),

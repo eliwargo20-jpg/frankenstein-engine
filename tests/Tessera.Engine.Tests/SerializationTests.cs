@@ -256,7 +256,7 @@ public class SerializationTests
     [Fact]
     public void HugeOrDeepJson_IsRejectedSafely()
     {
-        var deep = new string('[', 200) + new string(']', 200);
+        var deep = new string('[', 1000) + new string(']', 1000);
         var issues = new IssueList();
         Assert.Null(Json.ParseObject(deep, issues));
         Assertions.HasIssue(issues.Items, IssueCodes.InvalidJson);

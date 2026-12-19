@@ -18,7 +18,7 @@ public sealed class ParsedArgs
 
     /// <summary>Options that take a value; everything else starting with -- is a boolean flag.</summary>
     private static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category", "template" };
+        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category", "template", "language", "from" };
 
     public static ParsedArgs Parse(IEnumerable<string> args)
     {
@@ -86,7 +86,12 @@ public static class CommandLine
           blocks [--json] [--category <name>] [--project <dir>]
                                                   List visual-script blocks (ids, inputs, types, shapes);
                                                   with --project, also the C# blocks of a trusted project
-          code <project> --script <id>            Show the C# generated from a block script
+          code <project> --script <id> [--language blocks|csharp]
+                                                  Show a block script as code: "blocks" is the block language
+                                                  that can be edited, "csharp" (default) a read-only C# view
+          code <project> --script <id> --from <file>
+                                                  Read block code from a file into the script. Nothing is
+                                                  written if the code has errors
           version                                 Print the engine version
           help                                    Show this help
 

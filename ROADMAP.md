@@ -8,8 +8,8 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 0 Architecture and planning | Done |
 | 1 Application shell | Dockable and detachable panels |
 | 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
-| **5 Code mode (next)** | Grammar and parser over the block document; edit the same program as blocks or code |
-| 4 Scene editor | Multi-selection, rotate and scale gizmos |
+| 5 Code mode (done) | Grammar and parser over the block document; edit the same program as blocks or code |
+| **4 Scene editor (next)** | Multi-selection, rotate and scale gizmos |
 | 6 2D engine | Rotating physics bodies (replace or extend the current solver), capsule colliders |
 | 7 Content tools | Asset browser, prefabs, animation editor, UI designer, audio tools |
 | 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, more automated editor UI tests |
@@ -74,6 +74,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Block editor workspace: palette with categories and search, canvas rendering (hats, stacks, C-blocks, reporters, booleans, define headers), off-screen stacks skipped, live error highlighting + problems list | ✅ | `FrankensteinEngine --render-blocks` snapshots of the example scripts and a broken script |
 | Block editing: drag from palette, drag stacks/blocks, snap under blocks and into C-block slots and input slots, inline value editing, dropdown/variable pickers, delete/duplicate, comments, collapse, zoom/pan, per-script undo/redo, make variable / make block, attach to object, save | 🟡 | builds; not yet clicked through by hand (see KNOWN_ISSUES) |
 | Code workspace shows the generated C# of the open block script (read-only) | ✅ | editor |
+| Block scripts edited as blocks or as code ([CODE_MODE.md](docs/ai/CODE_MODE.md)) | ✅ | `BlockCodeTests`, `BlockCodeUiTests` |
 | C# ↔ blocks calls (code-backed blocks, visual functions callable from C#) | ⬜ | Phase 4 (needs C# scripting) |
 | Audio, 3D, UI and combat block categories | ⬜ | with those engine systems |
 

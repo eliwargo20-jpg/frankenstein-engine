@@ -13,6 +13,8 @@
 - **Lists:** variables that hold many values, with eleven blocks, "Make a List" in the editor, validation and generated C#.
 - **On-screen text:** the `TextRenderer` component (in the world or fixed to the screen, 2D and 3D) with a built-in font, live
   variables such as `Score: {score}`, speech bubbles, and seven text blocks. The templates now show their score and messages.
+- **Code mode for block scripts:** edit the same script as blocks or as code, with coloring, suggestions, explanations, folding, search,
+  formatting and error underlines. `tessera code` prints it (`--language blocks`) and reads it back (`--from`). See `docs/ai/CODE_MODE.md`.
 - **Program icon** on the editor, its windows and games exported from it.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 
@@ -31,6 +33,8 @@
 - The block toolbar was cut off in narrow windows.
 - **Clicking a field on a block did nothing,** so numbers, texts and choices could not be edited; dropping a block on the palette did
   not delete it.
+- Block scripts nested about 20 levels deep could not be saved; texts such as `[1,2]` were changed on saving.
+- A number typed into a block field that takes anything was stored as text.
 - An error while drawing a scene could freeze the editor. It is now logged once and shown in the view.
 
 ## Unreleased: Phase 5, 3D

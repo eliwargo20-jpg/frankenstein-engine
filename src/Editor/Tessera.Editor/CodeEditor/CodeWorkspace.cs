@@ -60,7 +60,7 @@ public sealed class CodeWorkspace : UserControl
     private readonly Border _trustBanner = new() { Background = Tokens.Tint(Tokens.WarningHex, 0.15), Padding = new Thickness(10, 6), IsVisible = false };
     private readonly TextBlock _trustText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Tokens.Warning, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _compileTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
-    private readonly DiagnosticRenderer _squiggles;
+    private readonly SquiggleRenderer _squiggles;
     private readonly Button _save, _apply;
 
     /// <summary>Supplies the generated C# of the open block script.</summary>
@@ -78,7 +78,11 @@ public sealed class CodeWorkspace : UserControl
         _editor.Options.HighlightCurrentLine = true;
         _editor.TextArea.TextView.CurrentLineBackground = Tokens.BackgroundAlt;
         _editor.TextArea.SelectionBrush = Tokens.Tint(Tokens.AccentHex, 0.3);
-        _squiggles = new DiagnosticRenderer(this);
+        _squiggles = new SquiggleRenderer(_editor, () => _issues.Where(i => i.File == _current?.Relative).Select(i =>
+        {
+            var (line, column) = ScriptCompiler.ParseLocation(i.JsonPath);
+            return new Squiggle(line, column, 0, i.Severity == IssueSeverity.Error);
+        }));
         _editor.TextArea.TextView.BackgroundRenderers.Add(_squiggles);
         _editor.TextChanged += (_, _) =>
         {
@@ -494,51 +498,5 @@ public sealed class CodeWorkspace : UserControl
             catch (InvalidOperationException) { /* frozen definition: keep its colors */ }
         }
         return def;
-    }
-
-    /// <summary>Wavy underlines for compiler errors (red) and warnings (yellow) in the open file.</summary>
-    private sealed class DiagnosticRenderer(CodeWorkspace owner) : IBackgroundRenderer
-    {
-        private static readonly IPen ErrorPen = new Pen(Tokens.Error, 1.2);
-        private static readonly IPen WarningPen = new Pen(Tokens.Warning, 1.2);
-
-        public KnownLayer Layer => KnownLayer.Selection;
-
-        public void Refresh() => owner._editor.TextArea.TextView.InvalidateLayer(Layer);
-
-        public void Draw(TextView textView, DrawingContext ctx)
-        {
-            if (owner._current is not { } file || !textView.VisualLinesValid) return;
-            var doc = owner._editor.Document;
-            foreach (var issue in owner._issues)
-            {
-                if (issue.File != file.Relative) continue;
-                var (line, col) = ScriptCompiler.ParseLocation(issue.JsonPath);
-                if (line <= 0 || line > doc.LineCount) continue;
-                var dl = doc.GetLineByNumber(line);
-                int start = Math.Min(dl.Offset + Math.Max(col - 1, 0), dl.EndOffset);
-                int end = start;
-                while (end < dl.EndOffset && (char.IsLetterOrDigit(doc.GetCharAt(end)) || doc.GetCharAt(end) == '_')) end++;
-                if (end == start) end = Math.Min(start + 1, dl.EndOffset);
-                if (end == start && start > dl.Offset) start--;
-                var segment = new TextSegment { StartOffset = start, EndOffset = Math.Max(end, start + 1) };
-                foreach (var r in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
-                    DrawWave(ctx, issue.Severity == IssueSeverity.Error ? ErrorPen : WarningPen, r.BottomLeft, r.Right);
-            }
-        }
-
-        private static void DrawWave(DrawingContext ctx, IPen pen, Point start, double right)
-        {
-            var g = new StreamGeometry();
-            using (var c = g.Open())
-            {
-                c.BeginFigure(new Point(start.X, start.Y - 1), false);
-                bool up = true;
-                for (double x = start.X + 2; x <= Math.Max(right, start.X + 4); x += 2, up = !up)
-                    c.LineTo(new Point(x, start.Y + (up ? -3 : -1)));
-                c.EndFigure(false);
-            }
-            ctx.DrawGeometry(null, pen, g);
-        }
     }
 }

@@ -4,12 +4,12 @@
 ```bash
 dotnet test Tessera.sln
 ```
-552 tests, all passing on 2026-12-18 (Windows 11, .NET SDK 8.0.428).
+637 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (546): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (623): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts and damaged project files.
-- `tests/Tessera.Editor.Tests` (6): the real editor views without a screen, with simulated clicks and drags. They cover editing
-  and choosing values on blocks, deleting a block, and text in the scene view. **The rest of the editor is checked by hand** with
+- `tests/Tessera.Editor.Tests` (14): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, text in the scene view, and typing in code mode. **The rest of the editor is checked by hand** with
   the list below.
 
 `tools/check.ps1` builds and tests a private copy.
@@ -28,10 +28,11 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 5. Open a `.gameproj` with broken JSON: a message says where the problem is, and the file is unchanged.
 6. Ctrl+K palette, F11, layouts, Advanced Mode, every entry of the navigation rail.
 7. Text: add a Score Text, drag it, type two lines in the Inspector, make a list and pick it in a block.
-8. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
+8. Logic ▸ Code: change a step, switch to Blocks and back, undo once, type a mistake and save: the mistake stays on screen and the saved script still works.
+9. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
 ## Acceptance tests from the specification
-| # | Workflow | State on 2026-12-18 |
+| # | Workflow | State on 2026-12-19 |
 |---|---|---|
 | 1 | Create, save, close, reopen | Passed by hand in the editor, and automated |
 | 2 | Sprite: create, position, save, reload | Saved by hand in the editor; reload automated |
@@ -40,7 +41,7 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 | 5 | Variable: create, change, display | Automated (the text follows the variable), and seen in a running and an exported game |
 | 6 | Broadcast received by another script | Automated |
 | 7 | Clone lifecycle | Automated |
-| 8 | Block and code mode stay in sync | **Not possible yet:** code view of blocks is read-only |
+| 8 | Block and code mode stay in sync | Automated: every block, all examples and templates, 1,500 random programs, 2,400 damaged texts, and typing in the editor view |
 | 9 | Exported game runs without the editor | Passed on this computer (Windows). Games exported by a self-contained copy run without .NET; those from a development build need it. Not tried on a clean computer |
 | 10 | Damaged project file | Passed by hand and automated |
 | 11 | Many objects and a profiler | **Not done:** frame statistics exist, a profiler does not |

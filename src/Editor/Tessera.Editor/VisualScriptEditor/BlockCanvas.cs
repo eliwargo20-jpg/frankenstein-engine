@@ -446,6 +446,8 @@ public sealed class BlockCanvas : Control
         BlockValue value = field.Type switch
         {
             BlockType.Number when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => BlockValue.Number(d),
+            // Where anything fits, what looks exactly like a number is one ("007" and "1.50" stay text).
+            BlockType.Any when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && BlockValue.FormatNumber(d) == text => BlockValue.Number(d),
             BlockType.Boolean when text is "true" or "false" => BlockValue.Boolean(text == "true"),
             _ => BlockValue.Text(text),
         };

@@ -43,7 +43,6 @@ New modules are added as folders or assemblies in their phases; see [ROADMAP.md]
 
 | Risk | Plan |
 |---|---|
-| Two-way block and code editing doesn't exist | The block document stays the only source of truth; the parser produces that same document (Phase 5) |
 | Physics has no rotation | Replace or extend the solver behind `PhysicsWorld2D` and keep the component format (Phase 6) |
 | Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
 | Mobile support of this stack is unproven | Trial on a device before planning on it |
@@ -237,7 +236,7 @@ Each visual script is a JSON file `VisualScripts/<Name>.blocks.json` holding a t
 - **Typing:** each block definition declares input types (number, text, boolean, object, vector, any). The validator checks types and slot compatibility, so a reporter can't go into a statement slot and a boolean slot can't take a number.
 - **Block definitions** are data: id, category, color, shape, inputs, C# API binding, tooltip, generated-code template. Built-in blocks, custom blocks (user functions) and **code-backed blocks** (C# methods marked `[Block]`) all use the same definition model.
 - **Execution:** the IR is compiled into an expression tree or delegate tree once per script load, not interpreted per block per frame. Loops and `wait` run as resumable coroutines owned by `SceneRunner`. Visual scripts then cost about the same as equivalent C# that calls the same APIs.
-- **Code view:** IR → readable C# (e.g. `void OnGameStart() { Health = 100; ... }`). C# is never auto-converted back to blocks. Unsupported code stays a code-backed component.
+- **Code view:** IR → readable C# (e.g. `void OnGameStart() { Health = 100; ... }`). C# is never auto-converted back to blocks. The editable text form is the block language ([CODE_MODE.md](docs/ai/CODE_MODE.md)): `BlockCode.Print` writes the document and `BlockCode.Parse` reads it back, taking ids and positions from the previous version. The document stays the only source of truth; the code is never saved in it. Unsupported code stays a code-backed component.
 - **Interop:** C# can call visual functions through generated partial classes, and blocks can call `[Block]`-annotated C# methods. Both sides use the same engine API surface.
 - **Editor:** a virtualized canvas that only builds visuals for blocks in view, with block search, zoom/pan, multi-select, copy/paste, undo (via `EditorSession`), collapsible stacks, comments, and error highlighting from the validator.
 

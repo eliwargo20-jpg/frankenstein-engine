@@ -41,6 +41,8 @@
 ## Phase 3 status
 - **Block editor only partly clicked through.** Dragging a block from the palette, making a list, saving and recovery were tested by hand; editing and choosing values, undo and deleting by drag are automated. Snapping has not been checked on its own.
 - **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
+- **Code mode:** indentation and empty lines are not kept. Renaming something and moving it in the same edit can give it a new id and place on the canvas. A script
+  with value blocks that hold nested steps (none of the built-in blocks do) can only be edited as blocks.
 - **Dropdown for long lists** (key names) is a plain scrolling list without search.
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 

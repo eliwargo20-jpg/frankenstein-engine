@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-18 · version 0.2.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|
@@ -9,7 +9,7 @@ Updated 2026-12-18 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 2 Block editor | Mostly | Renaming and deleting variables and lists, checkboxes that show them on screen. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Multi-selection, rotate and scale gizmos |
-| 5 Code mode | Partly | C# scripts work; two-way block and code editing does not exist |
+| 5 Code mode | Done | Completion for C# scripts |
 | 6 2D engine | Mostly | Rotating physics bodies |
 | 7 Content tools | Started | Asset list only. No animation, UI or audio editors, no prefabs |
 | 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
@@ -36,6 +36,14 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 | Drawing in the game and in the editor | `Tessera.Rendering/Rendering2D/SpriteBatch.cs`, `Tessera.Editor/SceneEditor/GlyphPainter.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase3/ListAndTextTests.cs`, `tests/Tessera.Editor.Tests` |
 
+## Code mode: where things are
+| Feature | Location |
+|---|---|
+| Language and grammar | [docs/ai/CODE_MODE.md](docs/ai/CODE_MODE.md) |
+| Reading and writing code | `src/Engine/Tessera.Engine/VisualScripting/` (`BlockCodeLexer`, `BlockCodeParser`, `BlockCodePrinter`) |
+| Code view, switching, drafts | `src/Editor/Tessera.Editor/VisualScriptEditor/` (`BlockCodeView`, `BlockWorkspace`) |
+| Command line | `src/CLI/Tessera.Cli/ProjectCommands/BlockCommands.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase3/BlockCodeTests.cs`, `tests/Tessera.Editor.Tests/BlockCodeUiTests.cs` |
+
 ## Next milestone
-**Two-way code mode (Phase 5).** A documented text form of block scripts with a grammar and parser, so the same program can be edited
-as blocks or as code and acceptance test 8 passes.
+**Scene editor (Phase 4):** selecting several objects at once, and handles for rotating and scaling.

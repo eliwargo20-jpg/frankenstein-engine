@@ -594,6 +594,7 @@ public partial class MainWindow : Window
         };
         if (e.Handled || inText || _session is null || _showHome) return;
         if (Workspaces.SelectedItem == TabCode) return; // the code editor handles its own undo, delete and shortcuts
+        if (Workspaces.SelectedItem == TabBlocks && _blocks.CodeMode) return; // so does the code view of a block script
         if (Workspaces.SelectedItem == TabBlocks)
         {
             _ = (e.Key, ctrl, shift) switch
