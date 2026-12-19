@@ -246,6 +246,7 @@ public partial class MainWindow : Window
 
     private void CaptureLayout()
     {
+        if (!EditorRoot.IsVisible) { _settings.Save(); return; } // behind the home screen the panels have no size
         var cols = MainColumns.ColumnDefinitions;
         if (_settings.ShowLeftPanel) _settings.LeftPanelWidth = cols[0].ActualWidth;
         if (_settings.ShowRightPanel) _settings.RightPanelWidth = cols[4].ActualWidth;

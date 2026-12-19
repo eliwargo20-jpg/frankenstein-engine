@@ -36,7 +36,14 @@ public sealed class EditorSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(FilePath), Options) ?? new();
+            {
+                var settings = JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(FilePath), Options) ?? new();
+                // Version 0.2.0 could save sizes of 0 when it was closed on the home screen.
+                if (settings.LeftPanelWidth <= 0) settings.LeftPanelWidth = 260;
+                if (settings.RightPanelWidth <= 0) settings.RightPanelWidth = 320;
+                if (settings.BottomPanelHeight <= 0) settings.BottomPanelHeight = 200;
+                return settings;
+            }
             if (OverridePath is null && File.Exists(LegacyFilePath)
                 && JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(LegacyFilePath), Options) is { } legacy)
             {
