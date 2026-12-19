@@ -11,6 +11,8 @@ public static class EngineInfo
     public const string ProductName = "Frankenstein Engine";
 
     public const string Tagline = "Build Something Extraordinary.";
+    /// <summary>Shown on the home screen and in About.</summary>
+    public const string Notice = "Private custom game engine";
 
     /// <summary>Semantic version of the engine.</summary>
     public const string Version = "0.2.0";

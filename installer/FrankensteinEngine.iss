@@ -36,7 +36,7 @@ SetupIconFile=..\src\Editor\Tessera.Editor\Assets\frankenstein.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 WizardStyle=modern dark
-; Made from the program icon.
+; Made from src\Editor\Tessera.Editor\Assets\logo.png.
 WizardImageFile=wizard.png
 WizardSmallImageFile=wizard-small.png
 Compression=lzma2/max

@@ -191,8 +191,10 @@ public sealed class BlockWorkspace : UserControl
                 FontSize = 11,
                 Padding = new Thickness(6, 2),
                 Margin = new Thickness(2),
-                Background = new SolidColorBrush(BlockLayout.ColorOf(c)),
-                Foreground = Brushes.White,
+                Background = Tokens.Background,
+                BorderBrush = new SolidColorBrush(BlockLayout.ColorOf(c)),
+                BorderThickness = new Thickness(1.5),
+                Foreground = Tokens.Text,
             };
             b.Click += (_, _) => { _search.Text = ""; _paletteScroll!.Offset = new Vector(0, _palette.OffsetOf(c)); };
             _categoryButtons[c] = b;

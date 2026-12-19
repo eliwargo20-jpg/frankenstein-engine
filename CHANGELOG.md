@@ -29,7 +29,9 @@
 - Editor settings are in `%APPDATA%/Frankenstein Engine`. Existing settings are taken over, with Advanced Mode on.
 - New projects go to `Documents/Frankenstein Projects` by default.
 
-- Darker editor with stronger contrast: near-black backgrounds, brighter text and borders, and dark text on teal buttons. Games keep their colors.
+- The editor is black and white. Blocks are black with white text, and their outline shows the category. Selected blocks have a solid white
+  edge, blocks with a mistake a dashed one. Games keep their own colors.
+- The logo is on the home screen, in the menu bar, in About, on the empty block canvas and in the installer.
 - "Attach to Selected Object" is called "Attach to Selection" and gives the block script to every selected object.
 
 ### Removed

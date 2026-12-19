@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Tessera.VisualScripting;
 
 namespace Tessera.Editor.VisualScriptEditor;
@@ -157,7 +158,14 @@ public sealed class BlockCanvas : Control
         }
         if (_doc is null)
         {
-            ctx.DrawText(Text("Create or open a block script to start (toolbar above).", 13, Tokens.Muted), new Point(20, 20));
+            var hint = Text("Create or open a block script to start (toolbar above).", 13, Tokens.Muted);
+            var size = Math.Min(140, Bounds.Height - 80);
+            var top = (Bounds.Height - Math.Max(size, 0) - 30) / 2;
+            if (size >= 40)
+                using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }))
+                using (ctx.PushOpacity(0.5))
+                    ctx.DrawImage(Logo.Picture, new Rect((Bounds.Width - size) / 2, top, size, size));
+            ctx.DrawText(hint, new Point(Math.Max(8, (Bounds.Width - hint.Width) / 2), top + Math.Max(size, 0) + 12));
             return;
         }
 
@@ -180,6 +188,7 @@ public sealed class BlockCanvas : Control
         }
 
         var zoomText = Text($"{_zoom * 100:F0}%  ·  wheel: scroll · Ctrl+wheel: zoom · drag empty space: pan", 11, Tokens.Muted);
+        ctx.FillRectangle(Background, new Rect(0, Bounds.Height - 22, zoomText.Width + 16, 22)); // readable over blocks
         ctx.DrawText(zoomText, new Point(8, Bounds.Height - 18));
     }
 

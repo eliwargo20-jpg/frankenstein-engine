@@ -42,6 +42,7 @@ public sealed class HomeView : UserControl
             Margin = new Thickness(28, 32),
             Children =
             {
+                new Border { Child = Logo.Make(120), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-20, -12, 0, 4) },
                 new TextBlock { Text = "FRANKENSTEIN", FontSize = 22, FontWeight = FontWeight.SemiBold, LetterSpacing = 1.5 },
                 new TextBlock { Text = "ENGINE", FontSize = 12, FontWeight = FontWeight.SemiBold, LetterSpacing = 6, Foreground = Tokens.Accent, Margin = new Thickness(1, -8, 0, 0) },
                 new TextBlock { Text = EngineInfo.Tagline, Foreground = Tokens.Muted, Margin = new Thickness(0, 0, 0, 18) },
@@ -50,6 +51,7 @@ public sealed class HomeView : UserControl
                 Action("Open Project…", "Open a project that is already on this computer (Ctrl+O)", false, () => OpenRequested?.Invoke()),
                 Action("Import Project…", $"Unpack a {ProjectPackage.Extension} file that someone sent you", false, () => ImportRequested?.Invoke()),
                 new TextBlock { Text = $"Version {EngineInfo.Version}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.Muted, Margin = new Thickness(0, 18, 0, 0) },
+                new TextBlock { Text = EngineInfo.Notice, FontSize = 11, Foreground = Tokens.Muted },
             },
         };
 

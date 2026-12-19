@@ -423,7 +423,10 @@ public sealed class BlockCodeView : UserControl
 
     private sealed class Colorizer(BlockCodeView owner) : DocumentColorizingTransformer
     {
-        private static readonly IBrush Number = Tokens.Accent, Text = Tokens.Warning, Comment = Tokens.Muted, Keyword = Tokens.Purple, Block = Tokens.Blue;
+        // Black and white, so kinds differ in weight and slant as well as brightness.
+        private static readonly (IBrush Brush, FontWeight Weight, FontStyle Style) Keyword = (Tokens.Text, FontWeight.Bold, FontStyle.Normal),
+            Block = (Tokens.Text, FontWeight.Normal, FontStyle.Normal), Number = (Tokens.Warning, FontWeight.Normal, FontStyle.Normal),
+            Text = (Tokens.Muted, FontWeight.Normal, FontStyle.Italic), Comment = (Tokens.Subtle, FontWeight.Normal, FontStyle.Italic);
 
         protected override void ColorizeLine(DocumentLine line)
         {
@@ -438,7 +441,7 @@ public sealed class BlockCodeView : UserControl
             for (int i = low; i < tokens.Count && tokens[i].Start < line.EndOffset; i++)
             {
                 var t = tokens[i];
-                var brush = t.Kind switch
+                (IBrush Brush, FontWeight Weight, FontStyle Style)? look = t.Kind switch
                 {
                     BlockCodeTokenKind.Keyword => Keyword,
                     BlockCodeTokenKind.Text => Text,
@@ -449,7 +452,12 @@ public sealed class BlockCodeView : UserControl
                     _ => null,
                 };
                 int start = Math.Max(t.Start, line.Offset), end = Math.Min(t.Start + t.Length, line.EndOffset);
-                if (brush is not null && end > start) ChangeLinePart(start, end, e => e.TextRunProperties.SetForegroundBrush(brush));
+                if (look is { } l && end > start)
+                    ChangeLinePart(start, end, e =>
+                    {
+                        e.TextRunProperties.SetForegroundBrush(l.Brush);
+                        e.TextRunProperties.SetTypeface(new Typeface(e.TextRunProperties.Typeface.FontFamily, l.Style, l.Weight));
+                    });
             }
         }
     }

@@ -350,12 +350,11 @@ public sealed class BlockLayout
 
     public void Paint(DrawingContext ctx, LNode l, Func<LNode, bool>? isError = null, LNode? selected = null)
     {
-        var fill = new SolidColorBrush(l.Color);
-        var stroke = new Pen(new SolidColorBrush(Darken(l.Color, 0.72)), 1);
+        // Black blocks; the outline shows the category. Around it, a white line marks the selected block, a dashed one a mistake.
         var geometry = Outline(l);
-        ctx.DrawGeometry(fill, stroke, geometry);
-        if (isError?.Invoke(l) == true) ctx.DrawGeometry(null, new Pen(Tokens.Error, 2.5), geometry);
-        if (ReferenceEquals(l, selected)) ctx.DrawGeometry(null, new Pen(Tokens.Warning, 2.5), geometry);
+        if (ReferenceEquals(l, selected)) ctx.DrawGeometry(null, SelectedPen, geometry);
+        else if (isError?.Invoke(l) == true) ctx.DrawGeometry(null, ErrorPen, geometry);
+        ctx.DrawGeometry(Tokens.Background, new Pen(new SolidColorBrush(l.Color), 2), geometry);
 
         foreach (var item in l.Items)
         {
@@ -375,35 +374,20 @@ public sealed class BlockLayout
         }
     }
 
+    private static readonly IPen SelectedPen = new Pen(Tokens.Text, 7);
+    private static readonly IPen ErrorPen = new Pen(Tokens.Text, 7, new DashStyle([0.6, 0.6], 0));
+
     private static void PaintField(DrawingContext ctx, LInput inp, Color blockColor)
     {
         var r = inp.Bounds;
-        IBrush bg;
-        IBrush fg;
-        Geometry shape;
-        if (inp.IsVariable || inp.IsDropdown)
-        {
-            bg = new SolidColorBrush(Darken(blockColor, 0.8));
-            fg = Brushes.White;
-            shape = new RectangleGeometry(r, 5, 5);
-        }
-        else if (inp.Type == BlockType.Boolean)
-        {
-            bg = new SolidColorBrush(Darken(blockColor, 0.7));
-            fg = Brushes.White;
-            shape = Hexagon(r);
-        }
-        else
-        {
-            bg = Brushes.White;
-            fg = Tokens.OnAccent;
-            shape = new RectangleGeometry(r, r.Height / 2, r.Height / 2);
-        }
-        ctx.DrawGeometry(bg, null, shape);
+        var shape = inp.IsVariable || inp.IsDropdown ? new RectangleGeometry(r, 5, 5)
+            : inp.Type == BlockType.Boolean ? Hexagon(r)
+            : new RectangleGeometry(r, r.Height / 2, r.Height / 2);
+        ctx.DrawGeometry(Tokens.Elevated, new Pen(new SolidColorBrush(blockColor, 0.75), 1), shape);
         var text = inp.Text;
         if (text.Length > 0 || inp.Type != BlockType.Boolean)
         {
-            var ft = MakeText(text, FieldFace, fg);
+            var ft = MakeText(text, FieldFace, Tokens.Text);
             ctx.DrawText(ft, new Point(r.X + 6, r.Y + (r.Height - ft.Height) / 2));
         }
         if (inp.IsVariable || inp.IsDropdown)
@@ -527,6 +511,4 @@ public sealed class BlockLayout
         }
         return g;
     }
-
-    public static Color Darken(Color c, double f) => Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
 }

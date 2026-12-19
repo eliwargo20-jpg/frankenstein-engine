@@ -72,16 +72,19 @@ public sealed class SceneViewport : Control
     private static readonly IBrush Background = Tokens.Background;
     private static readonly IPen GridMinor = new Pen(Tokens.Panel, 1);
     private static readonly IPen GridMajor = new Pen(Tokens.Tint(Tokens.BorderHex, 0.75), 1);
-    private static readonly IPen AxisX = new Pen(Tokens.Tint(Tokens.ErrorHex, 0.45), 1.5);
-    private static readonly IPen AxisY = new Pen(Tokens.Tint(Tokens.SuccessHex, 0.45), 1.5);
+    private static readonly IPen AxisX = new Pen(Tokens.Tint(Tokens.TextHex, 0.45), 1.5);
+    private static readonly IPen AxisY = new Pen(Tokens.Tint(Tokens.TextHex, 0.45), 1.5);
     private static readonly IPen CameraPen = new Pen(Tokens.Text, 1, new DashStyle([4, 4], 0));
     private static readonly IPen SelectionPen = new Pen(Tokens.Accent, 2);
+    /// <summary>Black edges around white lines, so that they show on white objects too.</summary>
+    private static readonly IPen SelectionEdge = new Pen(Tokens.Background, 5);
+    private static readonly IPen HandleEdge = new Pen(Tokens.Background, 1.5);
     private static readonly IBrush BoxBrush = Tokens.Tint(Tokens.AccentHex, 0.12);
     private static readonly IPen BoxPen = new Pen(Tokens.Accent, 1);
     private static readonly IBrush HandleBrush = Tokens.Tint(Tokens.AccentHex, 0.75);
     private static readonly IBrush HoverHandleBrush = Tokens.Text;
-    private static readonly IBrush GizmoX = Tokens.Error;
-    private static readonly IBrush GizmoY = Tokens.Success;
+    private static readonly IBrush GizmoX = Tokens.AxisX;
+    private static readonly IBrush GizmoY = Tokens.AxisY;
     private static readonly IBrush MarkerBrush = Tokens.Muted;
     private static readonly IBrush LabelBrush = Tokens.Muted;
     private static readonly IPen TilemapPen = new Pen(Tokens.Purple, 1.5);
@@ -89,7 +92,7 @@ public sealed class SceneViewport : Control
     private static readonly IBrush TilemapLabelBrush = Tokens.Purple;
     private static readonly IPen HoverPen = new Pen(Tokens.Text, 1.5);
     private static readonly IBrush HoverPaintBrush = Tokens.Tint(Tokens.AccentHex, 0.25);
-    private static readonly IBrush HoverEraseBrush = Tokens.Tint(Tokens.ErrorHex, 0.25);
+    private static readonly IBrush HoverEraseBrush = Tokens.Tint(Tokens.BackgroundHex, 0.75);
     private static readonly IPen BoundsPen = new Pen(Tokens.Warning, 1.5, new DashStyle([6, 3], 0));
     private static readonly IPen BoundsOffPen = new Pen(Tokens.Tint(Tokens.WarningHex, 0.5), 1, new DashStyle([2, 4], 0));
     private static readonly IBrush BoundsLabelBrush = Tokens.Warning;
@@ -471,7 +474,8 @@ public sealed class SceneViewport : Control
     {
         if (_linePens.TryGetValue(c, out var pen)) return pen;
         if (_linePens.Count > 64) _linePens.Clear();
-        pen = new Pen(new SolidColorBrush(AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8)), 1.5);
+        // Collision shapes: white lines, dashed for areas that only notice a touch (triggers).
+        pen = new Pen(Tokens.Text, 1.5, c == PhysicsDebugDraw.TriggerColor ? new DashStyle([3, 3], 0) : null);
         _linePens[c] = pen;
         return pen;
     }
@@ -523,12 +527,18 @@ public sealed class SceneViewport : Control
     {
         var wm = ShownMatrix(scene, sel);
         if (GlyphPainter.BoundsOf(_queue, sel) is { } text)
-            ctx.DrawRectangle(null, SelectionPen, new Rect(ToScreen(text.Min), ToScreen(text.Max)));
+        {
+            var area = new Rect(ToScreen(text.Min), ToScreen(text.Max)).Normalize();
+            ctx.DrawRectangle(null, SelectionEdge, area);
+            ctx.DrawRectangle(null, SelectionPen, area);
+        }
         if (sel.GetComponent<SpriteRenderer>() is { } sprite)
         {
             Span<Vector2> corners = stackalloc Vector2[4];
             CameraMath.SpriteCorners(wm, sprite.Size, sprite.Pivot, corners);
-            ctx.DrawGeometry(null, SelectionPen, Quad(ToScreen(corners[0]), ToScreen(corners[1]), ToScreen(corners[2]), ToScreen(corners[3])));
+            var outline = Quad(ToScreen(corners[0]), ToScreen(corners[1]), ToScreen(corners[2]), ToScreen(corners[3]));
+            ctx.DrawGeometry(null, SelectionEdge, outline);
+            ctx.DrawGeometry(null, SelectionPen, outline);
         }
         if (!visible) ctx.DrawEllipse(null, SelectionPen, ToScreen(new Vector2(wm.M41, wm.M42)), 8, 8); // cameras and empty objects
     }
@@ -560,6 +570,12 @@ public sealed class SceneViewport : Control
         return (Direction(axes[0]), Direction(axes[1]));
     }
 
+    private static void HandleLine(DrawingContext ctx, IBrush brush, double width, AvPoint a, AvPoint b)
+    {
+        ctx.DrawLine(new Pen(Tokens.Background, width + 3), a, b);
+        ctx.DrawLine(new Pen(brush, width), a, b);
+    }
+
     private void DrawHandles(DrawingContext ctx)
     {
         if (HandleCenter() is not { } p) return;
@@ -568,22 +584,23 @@ public sealed class SceneViewport : Control
         {
             case SceneTool.Move: // X arrow (red), Y arrow (green), center square (free move)
                 IBrush x = Color(DragMode.MoveX, GizmoX), y = Color(DragMode.MoveY, GizmoY);
-                ctx.DrawLine(new Pen(x, 2.5), p, new AvPoint(p.X + 56, p.Y));
-                ctx.DrawGeometry(x, null, Tri(new AvPoint(p.X + 66, p.Y), new AvPoint(p.X + 54, p.Y - 6), new AvPoint(p.X + 54, p.Y + 6)));
-                ctx.DrawLine(new Pen(y, 2.5), p, new AvPoint(p.X, p.Y - 56));
-                ctx.DrawGeometry(y, null, Tri(new AvPoint(p.X, p.Y - 66), new AvPoint(p.X - 6, p.Y - 54), new AvPoint(p.X + 6, p.Y - 54)));
-                ctx.DrawRectangle(HandleBrush, null, new Rect(p.X - 6, p.Y - 6, 12, 12));
+                HandleLine(ctx, x, _hover == DragMode.MoveX || _drag == DragMode.MoveX ? 4 : 2.5, p, new AvPoint(p.X + 56, p.Y));
+                ctx.DrawGeometry(x, HandleEdge, Tri(new AvPoint(p.X + 66, p.Y), new AvPoint(p.X + 54, p.Y - 6), new AvPoint(p.X + 54, p.Y + 6)));
+                HandleLine(ctx, y, _hover == DragMode.MoveY || _drag == DragMode.MoveY ? 4 : 2.5, p, new AvPoint(p.X, p.Y - 56));
+                ctx.DrawGeometry(y, HandleEdge, Tri(new AvPoint(p.X, p.Y - 66), new AvPoint(p.X - 6, p.Y - 54), new AvPoint(p.X + 6, p.Y - 54)));
+                ctx.DrawRectangle(HandleBrush, HandleEdge, new Rect(p.X - 6, p.Y - 6, 12, 12));
                 break;
             case SceneTool.Rotate:
-                ctx.DrawEllipse(null, new Pen(Color(DragMode.Rotate, Tokens.Accent), 3), p, HandleLength, HandleLength);
-                ctx.DrawEllipse(HandleBrush, null, p, 4, 4);
+                ctx.DrawEllipse(null, new Pen(Tokens.Background, 6), p, HandleLength, HandleLength);
+                ctx.DrawEllipse(null, new Pen(Color(DragMode.Rotate, Tokens.AxisY), _hover == DragMode.Rotate || _drag == DragMode.Rotate ? 4 : 2.5), p, HandleLength, HandleLength);
+                ctx.DrawEllipse(HandleBrush, HandleEdge, p, 4, 4);
                 if (_session!.SelectionRoots() is [var only])
                 {
                     // A line from the middle to the object's own "right" shows how far it is turned.
                     var right = TransformDrag.Axes(ShownMatrix(_session.Scene, only))[0];
                     var end = new AvPoint(p.X + right.X * HandleLength, p.Y - right.Y * HandleLength);
-                    ctx.DrawLine(new Pen(Tokens.Accent, 1.5), p, end);
-                    ctx.DrawEllipse(Color(DragMode.Rotate, Tokens.Accent), null, end, 6, 6);
+                    HandleLine(ctx, Tokens.Accent, 1.5, p, end);
+                    ctx.DrawEllipse(Tokens.Accent, HandleEdge, end, 6, 6);
                 }
                 break;
             case SceneTool.Scale:
@@ -592,10 +609,10 @@ public sealed class SceneViewport : Control
                     {
                         if (d == default) continue;
                         var c = Color(mode, brush);
-                        ctx.DrawLine(new Pen(c, 2.5), p, p + d * HandleLength);
-                        ctx.DrawRectangle(c, null, new Rect(p + d * HandleLength - new Avalonia.Vector(6, 6), new Size(12, 12)));
+                        HandleLine(ctx, c, _hover == mode || _drag == mode ? 4 : 2.5, p, p + d * HandleLength);
+                        ctx.DrawRectangle(c, HandleEdge, new Rect(p + d * HandleLength - new Avalonia.Vector(6, 6), new Size(12, 12)));
                     }
-                ctx.DrawRectangle(Color(DragMode.Scale, Tokens.Accent), null, new Rect(p.X - 8, p.Y - 8, 16, 16));
+                ctx.DrawRectangle(Color(DragMode.Scale, Tokens.Warning), HandleEdge, new Rect(p.X - 8, p.Y - 8, 16, 16));
                 break;
         }
         if (_readout is not null && _drag != DragMode.None) ctx.DrawText(Text(_readout, 13, Tokens.Text), new AvPoint(p.X + 12, p.Y + 12));

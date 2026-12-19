@@ -204,8 +204,9 @@ public partial class MainWindow : Window
             var docs = FindDocsFolder();
             if (docs is not null) OpenFolder(docs); else Log.Warn("editor", "Documentation folder not found next to the editor.");
         };
-        MenuAbout.Click += async (_, _) => await Dialogs.Ask(this, $"About {EngineInfo.ProductName}",
-            $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine with Scratch-style block programming, C# scripting and an AI-friendly project format.", "OK");
+        MenuLogo.Content = Logo.Make(22);
+        MenuAbout.Click += async (_, _) => await Dialogs.About(this, $"About {EngineInfo.ProductName}",
+            $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n{EngineInfo.Notice}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine with Scratch-style block programming, C# scripting and an AI-friendly project format.");
 
         _home.NewRequested += async id => await NewProjectAsync(id);
         _home.OpenRequested += async () => await BrowseOpenProjectAsync();

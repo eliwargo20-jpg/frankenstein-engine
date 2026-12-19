@@ -58,10 +58,11 @@ public sealed class SceneViewport3D : Control
     private IReadOnlyList<GameObject> _boxBase = [];
     private SceneTool _tool;
 
-    private static readonly IPen SelectionPen = new Pen(Tokens.Warning, 1.5);
-    private static readonly IBrush[] AxisBrushes = [Tokens.Error, Tokens.Success, Tokens.Blue];
-    private static readonly IBrush HoverBrush = Tokens.Warning;
+    private static readonly IPen SelectionPen = new Pen(Tokens.Accent, 1.5);
+    private static readonly IBrush[] AxisBrushes = [Tokens.AxisX, Tokens.AxisY, Tokens.AxisZ];
+    private static readonly IBrush HoverBrush = Tokens.Accent;
     private static readonly IBrush BoxBrush = Tokens.Tint(Tokens.AccentHex, 0.12);
+    private static readonly IPen EdgePen = new Pen(Tokens.Background, 1.5); // so white handles show on white objects
     private static readonly IPen BoxPen = new Pen(Tokens.Accent, 1);
 
     public SceneViewport3D()
@@ -69,7 +70,7 @@ public sealed class SceneViewport3D : Control
         Focusable = true;
         ClipToBounds = true;
         _renderer.Highlight = d => IsInSelection(d.Object)
-            ? new Color(MathF.Min(1, d.Surface.BaseColor.R * 0.7f + 0.35f), MathF.Min(1, d.Surface.BaseColor.G * 0.7f + 0.3f), MathF.Min(1, d.Surface.BaseColor.B * 0.7f + 0.1f))
+            ? new Color(d.Surface.BaseColor.R * 0.75f + 0.25f, d.Surface.BaseColor.G * 0.75f + 0.25f, d.Surface.BaseColor.B * 0.75f + 0.25f)
             : null;
     }
 
@@ -219,7 +220,7 @@ public sealed class SceneViewport3D : Control
         {
             _queue.Build(scene, _session.Project.Assets, _meshes, _materials);
             _renderer.Resize(w, h);
-            var bg = CameraMath.FindMainCamera(scene)?.BackgroundColor ?? Color.FromBytes(0x1E, 0x24, 0x30);
+            var bg = CameraMath.FindMainCamera(scene)?.BackgroundColor ?? Color.FromBytes(0x0A, 0x0A, 0x0A);
             _renderer.Render(_queue, View, Projection, Eye, bg);
             DrawGrid();
             if (_bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h)
@@ -280,8 +281,8 @@ public sealed class SceneViewport3D : Control
         var vp = ViewProj;
         var c = new Vector3(MathF.Round(_target.X / step) * step, 0, MathF.Round(_target.Z / step) * step);
         var grid = new Color(1, 1, 1, 0.22f);
-        var xAxis = new Color(0.95f, 0.35f, 0.35f, 0.8f);
-        var zAxis = new Color(0.35f, 0.55f, 1f, 0.8f);
+        var xAxis = new Color(1, 1, 1, 0.8f);
+        var zAxis = new Color(1, 1, 1, 0.8f);
         for (int i = -lines; i <= lines; i++)
         {
             float o = i * step;
@@ -318,7 +319,7 @@ public sealed class SceneViewport3D : Control
             if (light is not null)
             {
                 var brush = new SolidColorBrush(AvColor.FromRgb(light.Color.R8, light.Color.G8, light.Color.B8));
-                ctx.DrawEllipse(brush, new Pen(selected ? Brushes.Orange : Brushes.Black, selected ? 2 : 1), p, 7, 7);
+                ctx.DrawEllipse(brush, new Pen(selected ? Tokens.Accent : Tokens.Background, selected ? 3 : 1), p, 7, 7);
                 if (light.LightType is LightType.Directional or LightType.Spot)
                 {
                     var dir = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, world));
@@ -328,7 +329,7 @@ public sealed class SceneViewport3D : Control
             }
             if (cam is not null)
             {
-                ctx.DrawRectangle(Brushes.White, new Pen(selected ? Brushes.Orange : Brushes.Black, selected ? 2 : 1), new Rect(p.X - 7, p.Y - 5, 14, 10), 2, 2);
+                ctx.DrawRectangle(Brushes.White, new Pen(selected ? Tokens.Accent : Tokens.Background, selected ? 3 : 1), new Rect(p.X - 7, p.Y - 5, 14, 10), 2, 2);
                 var fwd = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, world));
                 Line3(ctx, new Pen(Brushes.White, 1.5), world.Translation, world.Translation + fwd * MathF.Max(1, _distance * 0.1f));
                 ctx.DrawText(Text("Camera", 10, Brushes.White), p + new Point(9, -6));
@@ -376,25 +377,34 @@ public sealed class SceneViewport3D : Control
         if (Handles() is not var (origin, axes) || ToScreen(origin) is not { } o) return;
         for (int a = 0; a < axes.Length; a++)
         {
-            var brush = a == _axis || (_axis < 0 && a == _hoverAxis) ? HoverBrush : AxisBrushes[a];
+            bool active = a == _axis || (_axis < 0 && a == _hoverAxis);
+            var brush = active ? HoverBrush : AxisBrushes[a];
+            double width = active ? 5 : 3;
+            var name = a == 0 ? "X" : a == 1 ? "Y" : "Z";
             if (_tool == SceneTool.Rotate)
             {
-                Vector3? last = null;
-                foreach (var p in Ring(origin, a))
+                // The black edge first, all the way round, so it doesn't cut into the ring.
+                foreach (var pen in new[] { new Pen(Tokens.Background, width + 2), new Pen(brush, width) })
                 {
-                    if (last is { } from) Line3(ctx, new Pen(brush, 3), from, p);
-                    last = p;
+                    Vector3? last = null;
+                    foreach (var p in Ring(origin, a))
+                    {
+                        if (last is { } from) Line3(ctx, pen, from, p);
+                        last = p;
+                    }
                 }
+                if (ToScreen(Ring(origin, a).ElementAt(6)) is { } at) ctx.DrawText(Text(name, 11, Tokens.Text), at + new Point(6, -6));
                 continue;
             }
             if (ToScreen(origin + axes[a] * GizmoLength) is not { } tip) continue;
-            ctx.DrawLine(new Pen(brush, 3), o, tip);
-            if (_tool == SceneTool.Scale) ctx.DrawRectangle(brush, null, new Rect(tip.X - 6, tip.Y - 6, 12, 12));
-            else ctx.DrawEllipse(brush, null, tip, 6, 6);
-            ctx.DrawText(Text(a == 0 ? "X" : a == 1 ? "Y" : "Z", 10, Brushes.White), tip + new Point(7, -7));
+            ctx.DrawLine(new Pen(Tokens.Background, width + 2), o, tip);
+            ctx.DrawLine(new Pen(brush, width), o, tip);
+            if (_tool == SceneTool.Scale) ctx.DrawRectangle(brush, EdgePen, new Rect(tip.X - 6, tip.Y - 6, 12, 12));
+            else ctx.DrawEllipse(brush, EdgePen, tip, 6, 6);
+            ctx.DrawText(Text(name, 11, Tokens.Text), tip + new Point(8, -7));
         }
         if (_tool == SceneTool.Scale)
-            ctx.DrawRectangle(_axis == Middle || (_axis < 0 && _hoverAxis == Middle) ? HoverBrush : Tokens.Accent, null, new Rect(o.X - 8, o.Y - 8, 16, 16));
+            ctx.DrawRectangle(_axis == Middle || (_axis < 0 && _hoverAxis == Middle) ? HoverBrush : Tokens.Warning, EdgePen, new Rect(o.X - 8, o.Y - 8, 16, 16));
         else ctx.DrawEllipse(Brushes.White, null, o, 3, 3);
     }
 

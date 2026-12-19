@@ -2,7 +2,7 @@
 
 **Build Something Extraordinary.**
 
-A visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
+A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
 
 - a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, console and play mode,
 - an OpenGL runtime (Silk.NET),

@@ -472,7 +472,7 @@ public sealed class InspectorPanel : UserControl
 
     private static readonly string[] AxisLabels = ["X", "Y", "Z"];
     private static readonly IBrush[] AxisBrushes =
-        [Tokens.Error, Tokens.Success, Tokens.Blue];
+        [Tokens.AxisX, Tokens.AxisX, Tokens.AxisX];
 
     /// <param name="get">The value of an axis, or null when the selected objects differ in it.</param>
     private static Control VectorEditor(int axes, Func<int, float?> get, Action<int, float> set)

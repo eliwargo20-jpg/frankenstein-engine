@@ -477,23 +477,22 @@ public sealed class CodeWorkspace : UserControl
     {
         var def = HighlightingManager.Instance.GetDefinition("C#");
         if (def is null) return null;
-        var colors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Comment"] = "#6A9955", ["String"] = "#CE9178", ["Char"] = "#CE9178", ["Preprocessor"] = "#9B9B9B",
-            ["NumberLiteral"] = "#B5CEA8", ["MethodCall"] = "#DCDCAA", ["Punctuation"] = "#D4D4D4",
-            ["ValueTypeKeywords"] = "#4EC9B0", ["ReferenceTypeKeywords"] = "#4EC9B0", ["TypeKeywords"] = "#4EC9B0",
-            ["ThisOrBaseReference"] = "#569CD6", ["NullOrValueKeywords"] = "#569CD6", ["TrueFalse"] = "#569CD6",
-            ["Keywords"] = "#C586C0", ["GotoKeywords"] = "#C586C0", ["ContextKeywords"] = "#569CD6", ["ExceptionKeywords"] = "#C586C0",
-            ["CheckedKeyword"] = "#569CD6", ["UnsafeKeywords"] = "#569CD6", ["OperatorKeywords"] = "#569CD6", ["ParameterModifiers"] = "#569CD6",
-            ["Modifiers"] = "#569CD6", ["Visibility"] = "#569CD6", ["NamespaceKeywords"] = "#569CD6", ["GetSetAddRemove"] = "#569CD6",
-            ["SemanticKeywords"] = "#C586C0",
-        };
+        // Black and white: kinds differ in weight and slant as well as brightness.
         foreach (var c in def.NamedHighlightingColors)
         {
             try
             {
-                var hex = c.Name is { } n && colors.TryGetValue(n, out var h) ? h : "#9CDCFE";
+                var (hex, weight, style) = c.Name switch
+                {
+                    "Comment" => (Tokens.SubtleHex, FontWeight.Normal, FontStyle.Italic),
+                    "String" or "Char" => (Tokens.MutedHex, FontWeight.Normal, FontStyle.Italic),
+                    "NumberLiteral" or "Preprocessor" or "Punctuation" => (Tokens.WarningHex, FontWeight.Normal, FontStyle.Normal),
+                    "MethodCall" => (Tokens.TextHex, FontWeight.Normal, FontStyle.Normal),
+                    _ => (Tokens.TextHex, FontWeight.Bold, FontStyle.Normal), // all kinds of keywords
+                };
                 c.Foreground = new SimpleHighlightingBrush(Color.Parse(hex));
+                c.FontWeight = weight;
+                c.FontStyle = style;
             }
             catch (InvalidOperationException) { /* frozen definition: keep its colors */ }
         }

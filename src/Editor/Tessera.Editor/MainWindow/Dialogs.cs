@@ -25,7 +25,12 @@ public static class Dialogs
     };
 
     /// <summary>Shows a message with buttons; returns the clicked button's label (or null if closed).</summary>
-    public static async Task<string?> Ask(Window owner, string title, string message, params string[] buttons)
+    public static Task<string?> Ask(Window owner, string title, string message, params string[] buttons) => Ask(owner, title, message, null, buttons);
+
+    /// <summary>A message with the program's logo next to it.</summary>
+    public static Task About(Window owner, string title, string message) => Ask(owner, title, message, Logo.Make(110), ["OK"]);
+
+    private static async Task<string?> Ask(Window owner, string title, string message, Control? picture, string[] buttons)
     {
         var w = MakeWindow(title, 460);
         string? result = null;
@@ -38,11 +43,20 @@ public static class Dialogs
             b.Click += (_, _) => { result = label; w.Close(); };
             row.Children.Add(b);
         }
+        var body = new DockPanel();
+        if (picture is not null)
+        {
+            picture.Margin = new Thickness(0, 0, 18, 0);
+            picture.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(picture, Dock.Left);
+            body.Children.Add(picture);
+        }
+        body.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         w.Content = new StackPanel
         {
             Margin = new Thickness(20),
             Spacing = 18,
-            Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, row },
+            Children = { body, row },
         };
         await w.ShowDialog(owner);
         return result;

@@ -9,11 +9,11 @@ namespace Tessera.Editor.CodeEditor;
 /// <summary>A problem to underline. Lines and columns count from 1; a length of 0 means the word that starts there.</summary>
 public readonly record struct Squiggle(int Line, int Column, int Length, bool IsError);
 
-/// <summary>Wavy underlines for errors (red) and warnings (yellow) in a text editor.</summary>
+/// <summary>Underlines in a text editor: wavy for errors, dotted for warnings.</summary>
 internal sealed class SquiggleRenderer(TextEditor editor, Func<IEnumerable<Squiggle>> problems) : IBackgroundRenderer
 {
-    private static readonly IPen ErrorPen = new Pen(Tokens.Error, 1.2);
-    private static readonly IPen WarningPen = new Pen(Tokens.Warning, 1.2);
+    private static readonly IPen ErrorPen = new Pen(Tokens.Error, 1.6);
+    private static readonly IPen WarningPen = new Pen(Tokens.Warning, 1.6, new DashStyle([1, 1.5], 0));
 
     public KnownLayer Layer => KnownLayer.Selection;
 
@@ -25,7 +25,10 @@ internal sealed class SquiggleRenderer(TextEditor editor, Func<IEnumerable<Squig
         foreach (var p in problems())
             if (SegmentOf(editor.Document, p) is { } segment)
                 foreach (var r in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
-                    DrawWave(ctx, p.IsError ? ErrorPen : WarningPen, r.BottomLeft, r.Right);
+                    {
+                    if (p.IsError) DrawWave(ctx, ErrorPen, r.BottomLeft, r.Right);
+                    else ctx.DrawLine(WarningPen, r.BottomLeft - new Point(0, 1), new Point(Math.Max(r.Right, r.X + 4), r.Bottom - 1));
+                }
     }
 
     /// <summary>The text a problem covers (at least one character), or null when its line no longer exists.</summary>
