@@ -175,11 +175,11 @@ public sealed class BlockPalette : Control
             if (e.Header is { } h)
             {
                 bool isCategory = !h.StartsWith(' ');
-                var color = isCategory ? new SolidColorBrush(BlockLayout.ColorOf(h)) : (IBrush)Brushes.Gray;
+                var color = isCategory ? new SolidColorBrush(BlockLayout.ColorOf(h)) : (IBrush)Tokens.Muted;
                 if (isCategory) ctx.DrawEllipse(color, null, new Point(16, e.Y + 9), 6, 6);
                 var ft = new FormattedText(h, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                     new Typeface("Inter, Segoe UI, sans-serif", FontStyle.Normal, isCategory ? FontWeight.Bold : FontWeight.Normal), isCategory ? 13 : 11,
-                    isCategory ? Brushes.White : Brushes.Gray);
+                    isCategory ? Brushes.White : Tokens.Muted);
                 ctx.DrawText(ft, new Point(isCategory ? 28 : 10, e.Y));
             }
             else if (e.Layout is { } l) Layout.Paint(ctx, l);

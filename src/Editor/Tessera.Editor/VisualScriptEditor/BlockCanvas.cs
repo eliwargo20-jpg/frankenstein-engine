@@ -35,7 +35,7 @@ public sealed class BlockCanvas : Control
     private bool _paletteDrag;
 
     private static readonly IBrush Background = Tokens.Background;
-    private static readonly IPen GridPen = new Pen(Tokens.BackgroundAlt, 1);
+    private static readonly IPen GridPen = new Pen(Tokens.Panel, 1);
     private static readonly IBrush NoteBrush = Tokens.Warning;
     private static readonly IBrush NoteText = Tokens.OnAccent;
 
@@ -157,7 +157,7 @@ public sealed class BlockCanvas : Control
         }
         if (_doc is null)
         {
-            ctx.DrawText(Text("Create or open a block script to start (toolbar above).", 13, Brushes.Gray), new Point(20, 20));
+            ctx.DrawText(Text("Create or open a block script to start (toolbar above).", 13, Tokens.Muted), new Point(20, 20));
             return;
         }
 
@@ -179,7 +179,7 @@ public sealed class BlockCanvas : Control
             PaintDragGhost(ctx);
         }
 
-        var zoomText = Text($"{_zoom * 100:F0}%  ·  wheel: scroll · Ctrl+wheel: zoom · drag empty space: pan", 11, Brushes.Gray);
+        var zoomText = Text($"{_zoom * 100:F0}%  ·  wheel: scroll · Ctrl+wheel: zoom · drag empty space: pan", 11, Tokens.Muted);
         ctx.DrawText(zoomText, new Point(8, Bounds.Height - 18));
     }
 
@@ -192,14 +192,14 @@ public sealed class BlockCanvas : Control
             Layout.Paint(ctx, h, IsError, Selected);
             if (collapsed)
             {
-                ctx.DrawText(Text($"… {s.Blocks.Count} block(s) hidden", 11, Brushes.LightGray), new Point(h.Bounds.X + 8, h.Bounds.Bottom + 4));
+                ctx.DrawText(Text($"… {s.Blocks.Count} block(s) hidden", 11, Tokens.Muted), new Point(h.Bounds.X + 8, h.Bounds.Bottom + 4));
                 return;
             }
         }
         else if (s.Blocks.Count > 0)
         {
             // loose stack: a faint label so it is clear these blocks don't run
-            ctx.DrawText(Text("not under an event: never runs", 10, Brushes.Gray), new Point(s.Bounds.X, s.Bounds.Y - 14));
+            ctx.DrawText(Text("not under an event: never runs", 10, Tokens.Muted), new Point(s.Bounds.X, s.Bounds.Y - 14));
         }
         foreach (var b in s.Blocks) Layout.Paint(ctx, b, IsError, Selected);
         foreach (var b in s.Blocks) PaintComments(ctx, b);

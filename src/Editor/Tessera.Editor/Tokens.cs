@@ -9,9 +9,9 @@ namespace Tessera.Editor;
 /// </summary>
 public static class Tokens
 {
-    public const string BackgroundHex = "#101722", BackgroundAltHex = "#151F2C", PanelHex = "#202D3B", ElevatedHex = "#29394A",
-        BorderHex = "#344456", AccentHex = "#35C9BD", AccentAltHex = "#A5D66B", WarningHex = "#E8AE58", PurpleHex = "#A68AE8",
-        TextHex = "#EDF2F5", MutedHex = "#91A0AE", ErrorHex = "#EF7373", SuccessHex = "#A5D66B", BlueHex = "#6FA8F0";
+    public const string BackgroundHex = "#070B11", BackgroundAltHex = "#0B1119", PanelHex = "#111A25", ElevatedHex = "#1A2633",
+        BorderHex = "#3A4D61", AccentHex = "#35C9BD", AccentAltHex = "#A5D66B", WarningHex = "#E8AE58", PurpleHex = "#A68AE8",
+        TextHex = "#F7FAFC", MutedHex = "#A9B8C6", ErrorHex = "#EF7373", SuccessHex = "#A5D66B", BlueHex = "#6FA8F0";
 
     public static readonly Color BackgroundColor = Color.Parse(BackgroundHex);
     public static readonly Color BackgroundAltColor = Color.Parse(BackgroundAltHex);
@@ -48,6 +48,12 @@ public static class Tokens
     {
         ["TsBg"] = Background, ["TsBgAlt"] = BackgroundAlt, ["TsPanel"] = Panel, ["TsPanelAlt"] = Elevated, ["TsBorder"] = Border,
         ["TsAccent"] = Accent, ["TsOnAccent"] = OnAccent, ["TsText"] = Text, ["TsMuted"] = Muted,
+        // Fluent theme: dark text and marks on the bright accent color.
+        ["ToggleButtonForegroundChecked"] = OnAccent, ["ToggleButtonForegroundCheckedPointerOver"] = OnAccent, ["ToggleButtonForegroundCheckedPressed"] = OnAccent,
+        ["CheckBoxCheckGlyphForegroundChecked"] = OnAccent, ["CheckBoxCheckGlyphForegroundCheckedPointerOver"] = OnAccent, ["CheckBoxCheckGlyphForegroundCheckedPressed"] = OnAccent,
+        ["AccentButtonForeground"] = OnAccent, ["AccentButtonForegroundPointerOver"] = OnAccent, ["AccentButtonForegroundPressed"] = OnAccent,
+        // Hints in empty fields. The theme draws them half transparent, so they start from the bright text color.
+        ["TextControlPlaceholderForeground"] = Text, ["TextControlPlaceholderForegroundPointerOver"] = Text, ["TextControlPlaceholderForegroundFocused"] = Text,
     };
 
     /// <summary>A token color at <paramref name="opacity"/> (0..1).</summary>

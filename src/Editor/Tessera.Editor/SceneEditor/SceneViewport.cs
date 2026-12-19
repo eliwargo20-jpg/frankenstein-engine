@@ -70,8 +70,8 @@ public sealed class SceneViewport : Control
     private string? _paintHint;
 
     private static readonly IBrush Background = Tokens.Background;
-    private static readonly IPen GridMinor = new Pen(Tokens.BackgroundAlt, 1);
-    private static readonly IPen GridMajor = new Pen(Tokens.Elevated, 1);
+    private static readonly IPen GridMinor = new Pen(Tokens.Panel, 1);
+    private static readonly IPen GridMajor = new Pen(Tokens.Tint(Tokens.BorderHex, 0.75), 1);
     private static readonly IPen AxisX = new Pen(Tokens.Tint(Tokens.ErrorHex, 0.45), 1.5);
     private static readonly IPen AxisY = new Pen(Tokens.Tint(Tokens.SuccessHex, 0.45), 1.5);
     private static readonly IPen CameraPen = new Pen(Tokens.Text, 1, new DashStyle([4, 4], 0));
