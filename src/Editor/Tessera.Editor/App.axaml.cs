@@ -12,7 +12,12 @@ public partial class App : Application
     /// <summary>Set by <c>--render-blocks</c>: render the block workspace to a PNG and exit.</summary>
     public static VisualScriptEditor.BlockSnapshot.Options? Snapshot { get; set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        // Before loading the XAML, whose styles refer to these by key.
+        foreach (var (key, brush) in Tokens.Resources) Resources[key] = brush;
+        AvaloniaXamlLoader.Load(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

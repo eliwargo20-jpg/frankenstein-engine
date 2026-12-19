@@ -129,6 +129,8 @@ public sealed class ComponentRegistry
         Animation.AnimationModule.Initialize(r); // SpriteAnimator + AssetDatabase document indexer for Animations/*.anim.json
         Gameplay.GameplayComponents.RegisterAll(r);
         VisualScripting.VisualScriptingModule.Initialize(r); // VisualScript + document indexer for VisualScripts/*.blocks.json
+        r.Register<Audio.AudioSource>();
+        r.Register<Audio.AudioListener>();
         r.Register<Rendering3D.MeshRenderer>();
         r.Register<Rendering3D.Light>();
         r.Register<Physics3D.Rigidbody3D>();

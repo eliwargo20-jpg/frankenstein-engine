@@ -58,6 +58,12 @@ public sealed class InspectorPanel : UserControl
         Rebuild();
     }
 
+    /// <summary>Commits the text box that has the keyboard, if any.</summary>
+    private static Action? _pending;
+
+    /// <summary>Applies what is being typed right now. Call before saving or playing, or that text would be left out.</summary>
+    public static void CommitPendingEdit() => _pending?.Invoke();
+
     /// <summary>Focuses and selects the name field (F2 / Rename).</summary>
     public void FocusName()
     {
@@ -77,6 +83,7 @@ public sealed class InspectorPanel : UserControl
     public void Rebuild()
     {
         _content.Children.Clear();
+        _pending = null;
         _nameBox = null;
         var obj = _session?.Selected;
         if (_session is null || obj is null || obj.Scene is null)
@@ -149,7 +156,7 @@ public sealed class InspectorPanel : UserControl
         };
         AddRow(grid, row++, "Parent", parent, "Child objects move, rotate and scale with their parent.");
 
-        var id = new SelectableTextBlock { Text = obj.Id, FontSize = 11, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
+        var id = new SelectableTextBlock { Text = obj.Id, FontSize = 11, Foreground = Tokens.Muted, VerticalAlignment = VerticalAlignment.Center };
         AddRow(grid, row, "Id", id, "Stable id used by references in project files. Never changes.");
 
         return new Border { Classes = { "card" }, Child = grid };
@@ -200,7 +207,7 @@ public sealed class InspectorPanel : UserControl
         return card;
     }
 
-    private static readonly IBrush WarningBrush = new SolidColorBrush(AvColor.Parse("#E8C26A"));
+    private static readonly IBrush WarningBrush = Tokens.Warning;
 
     /// <summary>
     /// Warning lines (each with an "Add" button) for components that cannot work alone: a character controller without a
@@ -375,7 +382,7 @@ public sealed class InspectorPanel : UserControl
 
     private static readonly string[] AxisLabels = ["X", "Y", "Z"];
     private static readonly IBrush[] AxisBrushes =
-        [new SolidColorBrush(AvColor.Parse("#F0605E")), new SolidColorBrush(AvColor.Parse("#6BD88A")), new SolidColorBrush(AvColor.Parse("#5B9BF0"))];
+        [Tokens.Error, Tokens.Success, Tokens.Blue];
 
     private static Control VectorEditor(float[] values, Action<float[]> commit)
     {
@@ -433,6 +440,13 @@ public sealed class InspectorPanel : UserControl
     private static void Commit(TextBox tb, Action<string> commit)
     {
         var original = tb.Text ?? "";
+        void CommitIfChanged()
+        {
+            if ((tb.Text ?? "") == original) return;
+            commit(tb.Text ?? "");
+            original = tb.Text ?? "";
+        }
+        tb.GotFocus += (_, _) => _pending = CommitIfChanged;
         tb.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) { commit(tb.Text ?? ""); original = tb.Text ?? ""; e.Handled = true; }
@@ -440,9 +454,8 @@ public sealed class InspectorPanel : UserControl
         };
         tb.LostFocus += (_, _) =>
         {
-            if ((tb.Text ?? "") == original) return;
-            commit(tb.Text ?? "");
-            original = tb.Text ?? "";
+            _pending = null;
+            CommitIfChanged();
         };
     }
 
@@ -459,7 +472,7 @@ public sealed class InspectorPanel : UserControl
     private static void AddRow(Grid grid, int row, string label, Control editor, string? tip)
     {
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = new SolidColorBrush(AvColor.Parse("#A9B0BC")), TextTrimming = TextTrimming.CharacterEllipsis };
+        var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = Tokens.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
         if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(l, tip);
         Grid.SetRow(l, row);
         Grid.SetRow(editor, row);

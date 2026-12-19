@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>TesseraEditor</AssemblyName>
+    <AssemblyName>FrankensteinEngine</AssemblyName>
     <RootNamespace>Tessera.Editor</RootNamespace>
     <BuiltInComAssemblyName>false</BuiltInComAssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Description>Tessera desktop editor (Avalonia).</Description>
+    <Description>Frankenstein Engine desktop editor (Avalonia).</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.3" />

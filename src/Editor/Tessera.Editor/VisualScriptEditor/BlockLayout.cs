@@ -352,8 +352,8 @@ public sealed class BlockLayout
         var stroke = new Pen(new SolidColorBrush(Darken(l.Color, 0.72)), 1);
         var geometry = Outline(l);
         ctx.DrawGeometry(fill, stroke, geometry);
-        if (isError?.Invoke(l) == true) ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#FF4D4D")), 2.5), geometry);
-        if (ReferenceEquals(l, selected)) ctx.DrawGeometry(null, new Pen(new SolidColorBrush(Color.Parse("#FFE066")), 2.5), geometry);
+        if (isError?.Invoke(l) == true) ctx.DrawGeometry(null, new Pen(Tokens.Error, 2.5), geometry);
+        if (ReferenceEquals(l, selected)) ctx.DrawGeometry(null, new Pen(Tokens.Warning, 2.5), geometry);
 
         foreach (var item in l.Items)
         {
@@ -394,7 +394,7 @@ public sealed class BlockLayout
         else
         {
             bg = Brushes.White;
-            fg = new SolidColorBrush(Color.Parse("#2A2F38"));
+            fg = Tokens.OnAccent;
             shape = new RectangleGeometry(r, r.Height / 2, r.Height / 2);
         }
         ctx.DrawGeometry(bg, null, shape);

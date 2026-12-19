@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased: 0.2.0, Frankenstein Engine
+
+### Added
+- **Home screen:** new, open and import project, recent projects, seven playable templates, samples that open as your own copy.
+- **Navigation rail**, **command palette** (Ctrl+K), full screen (F11), and Standard, Focus and Debugging layouts.
+- **Advanced Mode:** off by default for new users. It shows C#, the 2D/3D switch, physics and 3D blocks, the input map and the project check.
+- **Project packages** (`.frankpack`): export and import in the editor, `tessera pack` and `tessera unpack`.
+- **Templates:** `tessera templates` and `tessera new --template <id>`; the New Project dialog also sets the game size.
+- **Script recovery:** unsaved block and C# scripts are autosaved and offered after a crash. Before, only scenes were.
+- **Audio:** `AudioSource`, `AudioListener` and nine sound blocks (`.wav`, `.ogg`), with their JSON schema.
+
+### Changed
+- The product is called Frankenstein Engine and uses the midnight theme. The editor is `FrankensteinEngine.exe`. Project files, namespaces and
+  the `tessera` command keep their names, so existing projects work unchanged.
+- Editor settings are in `%APPDATA%/Frankenstein Engine`. Existing settings are taken over, with Advanced Mode on.
+- New projects go to `Documents/Frankenstein Projects` by default.
+
+### Removed
+- The Animation, UI and Materials tabs, which only described future features.
+
+### Fixed
+- A value still being typed in the Inspector was left out when saving, playing, building or closing.
+- Choosing "Don't Save" kept changed C# scripts in memory.
+- The block toolbar was cut off in narrow windows.
+
 ## Unreleased: Phase 5, 3D
 
 ### Added

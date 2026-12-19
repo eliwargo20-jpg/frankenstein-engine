@@ -40,6 +40,8 @@ public sealed class GameServices
     public IPhysicsWorld2D? Physics2D { get; set; }
     /// <summary>3D physics world (set by the runtime for 3D scenes; null otherwise).</summary>
     public Physics3D.IPhysicsWorld3D? Physics3D { get; set; }
+    /// <summary>Sound playback (OpenAL in the game window, silent bookkeeping headless).</summary>
+    public Audio.IAudioPlayer? Audio { get; set; }
     public AssetDatabase? Assets { get; set; }
     /// <summary>Absolute project root (for loading documents such as animation clips).</summary>
     public string? ProjectRoot { get; set; }

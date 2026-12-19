@@ -18,7 +18,7 @@ public sealed class ParsedArgs
 
     /// <summary>Options that take a value; everything else starting with -- is a boolean flag.</summary>
     private static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category" };
+        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category", "template" };
 
     public static ParsedArgs Parse(IEnumerable<string> args)
     {
@@ -53,12 +53,16 @@ public sealed class UsageException(string message) : Exception(message);
 public static class CommandLine
 {
     public const string HelpText = """
-        Tessera Engine CLI {VERSION}
+        Frankenstein Engine CLI {VERSION}
 
         Usage: tessera <command> [arguments] [options]
 
         Commands:
-          new <Name> [--path <dir>]               Create a new project folder <dir>/<Name> (default: current dir)
+          new <Name> [--path <dir>] [--template <id>]
+                                                  Create a new project folder <dir>/<Name> (default: current dir)
+          templates [--json]                      List the project templates
+          pack <project> [--output <file>]        Save the whole editable project as one .frankpack file
+          unpack <file> [--path <dir>]            Import a .frankpack into a new folder (never overwrites)
           validate <project> [--json]             Check every project file; exit code 1 if there are errors
           inspect <project> [--json]              Summarize scenes, objects, components and assets
           run <project> [--scene <id>] [--frames <n>] [--screenshot <file.png>] [--input "<script>"]
@@ -109,6 +113,9 @@ public static class CommandLine
             return args[0].ToLowerInvariant() switch
             {
                 "new" => NewCommand.Run(parsed, output),
+                "templates" => TemplatesCommand.Run(parsed, output),
+                "pack" => PackageCommands.Pack(parsed, output),
+                "unpack" => PackageCommands.Unpack(parsed, output),
                 "validate" => ValidateCommand.Run(parsed, output),
                 "inspect" => InspectCommand.Run(parsed, output),
                 "run" => RunCommand.Run(parsed, output),
@@ -128,7 +135,7 @@ public static class CommandLine
             error.WriteLine($"error: {ex.Message}");
             return ExitCodes.Usage;
         }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
             error.WriteLine($"error: {ex.Message}");
             return ExitCodes.ValidationFailed;

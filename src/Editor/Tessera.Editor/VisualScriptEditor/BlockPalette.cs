@@ -19,7 +19,7 @@ public sealed class BlockPalette : Control
     private readonly Dictionary<string, double> _categoryY = new(StringComparer.Ordinal);
     private string _filter = "";
     private double _height = 100;
-    private static readonly IBrush Background = new SolidColorBrush(Color.Parse("#1B1E25"));
+    private static readonly IBrush Background = Tokens.BackgroundAlt;
 
     public BlockLayout Layout { get; } = new();
     public BlockScriptDocument? Document { get; private set; }
@@ -34,6 +34,17 @@ public sealed class BlockPalette : Control
         Document = doc;
         Layout.Document = doc;
         Rebuild();
+    }
+
+    /// <summary>Categories that beginners don't see until they turn on Advanced Mode. Scripts that use them still work.</summary>
+    public static readonly IReadOnlySet<string> AdvancedCategories =
+        new HashSet<string> { BlockCategories.Physics, BlockCategories.Motion3D, BlockCategories.Code };
+
+    private bool _showAdvanced = true;
+    public bool ShowAdvanced
+    {
+        get => _showAdvanced;
+        set { if (_showAdvanced != value) { _showAdvanced = value; Rebuild(); } }
     }
 
     public void SetFilter(string filter)
@@ -93,6 +104,7 @@ public sealed class BlockPalette : Control
         var byCategory = BlockLibrary.Default.All.GroupBy(d => d.Category).ToDictionary(g => g.Key, g => g.ToList());
         foreach (var category in BlockCategories.Order)
         {
+            if (!ShowAdvanced && AdvancedCategories.Contains(category)) continue;
             var items = new List<(BlockNode, string)>();
             if (category == BlockCategories.Variables)
             {

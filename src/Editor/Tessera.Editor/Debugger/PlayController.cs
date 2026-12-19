@@ -46,9 +46,9 @@ public sealed class PlayController
             CreateNoWindow = true,
             WorkingDirectory = session.Project.RootPath,
         };
-        // A host started via 'dotnet TesseraEditor.dll' must pass the dll path first.
+        // A host started via 'dotnet FrankensteinEngine.dll' must pass the dll path first.
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "TesseraEditor.dll"));
+            psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "FrankensteinEngine.dll"));
         foreach (var a in new[] { "--run-game", session.Project.RootPath, "--scene-file", sceneFile, "--control-stdin" })
             psi.ArgumentList.Add(a);
         if (debugPhysics) psi.ArgumentList.Add("--debug-physics");

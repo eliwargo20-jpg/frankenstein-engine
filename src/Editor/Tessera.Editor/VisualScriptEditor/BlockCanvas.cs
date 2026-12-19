@@ -34,10 +34,10 @@ public sealed class BlockCanvas : Control
     private Dictionary<BlockNode, string> _errors = new();
     private bool _paletteDrag;
 
-    private static readonly IBrush Background = new SolidColorBrush(Color.Parse("#161920"));
-    private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#1D2129")), 1);
-    private static readonly IBrush NoteBrush = new SolidColorBrush(Color.Parse("#F2E7A7"));
-    private static readonly IBrush NoteText = new SolidColorBrush(Color.Parse("#3B3420"));
+    private static readonly IBrush Background = Tokens.Background;
+    private static readonly IPen GridPen = new Pen(Tokens.BackgroundAlt, 1);
+    private static readonly IBrush NoteBrush = Tokens.Warning;
+    private static readonly IBrush NoteText = Tokens.OnAccent;
 
     public BlockCanvas()
     {

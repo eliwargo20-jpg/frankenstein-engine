@@ -1,6 +1,8 @@
-# Tessera Engine
+# Frankenstein Engine
 
-An original 2D/3D game engine for Windows (Linux/macOS planned) with:
+**Build Something Extraordinary.**
+
+A visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
 
 - a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, console and play mode,
 - an OpenGL runtime (Silk.NET),
@@ -8,8 +10,7 @@ An original 2D/3D game engine for Windows (Linux/macOS planned) with:
 - a CLI that AI coding agents can use to create, validate, inspect, run and build games without the editor,
 - Scratch-style **block** programming and C# scripting that share one engine API (C# blocks, blocks callable from C#).
 
-**Status: Phases 1-5 done (foundation, 2D games, block programming, C# scripting, 3D).** See [ROADMAP.md](ROADMAP.md) for what exists and what's next,
-and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
+**Status:** see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what works, [ROADMAP.md](ROADMAP.md) for what's next, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
 
 ## Build and run
 
@@ -64,14 +65,20 @@ docs/                         Schemas and AI reference docs
 examples/                     Hand-written example projects (HelloTessera, Hello3D, ScriptedTessera, PlatformerDemo)
 ```
 
+The code, the solution and the CLI are still called Tessera ([why](docs/decisions/0002-product-name-and-internal-names.md)).
+
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data flow, subsystem designs, block-script IR design |
-| [ROADMAP.md](ROADMAP.md) | Phases and status |
+| [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | State of every phase and the next milestone |
+| [ROADMAP.md](ROADMAP.md) | Remaining work by phase, and history |
+| [TESTING.md](TESTING.md) | Automated tests, editor checklist, acceptance tests |
+| [docs/decisions/](docs/decisions/README.md) | Architecture decision records |
+| [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) | Dependencies and licenses |
 | [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Public engine API |
-| [AI_DEVELOPMENT_GUIDE.md](AI_DEVELOPMENT_GUIDE.md) | How an AI agent builds a game with Tessera |
+| [AI_DEVELOPMENT_GUIDE.md](AI_DEVELOPMENT_GUIDE.md) | How an AI agent builds a game with the engine |
 | [docs/ai/](docs/ai/README.md) | Project format, components, CLI, validation codes, schemas |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Limitations and workarounds |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development rules and workflow |

@@ -4,7 +4,10 @@ using Tessera.Core;
 
 namespace Tessera.Editor.ProjectManager;
 
-/// <summary>Per-user editor preferences (recent projects, panel layout), stored in %APPDATA%/Tessera/editor.json.</summary>
+/// <summary>
+/// Per-user editor preferences (recent projects, panel layout), stored in %APPDATA%/Frankenstein Engine/editor.json
+/// (override with the FRANKENSTEIN_SETTINGS environment variable).
+/// </summary>
 public sealed class EditorSettings
 {
     public List<string> RecentProjects { get; set; } = [];
@@ -17,9 +20,14 @@ public sealed class EditorSettings
     public int AutosaveSeconds { get; set; } = 60;
     /// <summary>Scene view draws every collider outline; play mode starts with the physics overlay on.</summary>
     public bool ShowAllColliders { get; set; }
+    /// <summary>Shows expert tools (C#, 3D, physics blocks, validation). Only changes what is visible, never the project.</summary>
+    public bool AdvancedMode { get; set; }
 
-    private static string FilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera", "editor.json");
+    private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    private static string? OverridePath => Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS") is { Length: > 0 } f ? f : null;
+    private static string FilePath => OverridePath ?? Path.Combine(AppData, "Frankenstein Engine", "editor.json");
+    /// <summary>Settings written before the engine was renamed. Read until the new file exists, never changed.</summary>
+    private static string LegacyFilePath => Path.Combine(AppData, "Tessera", "editor.json");
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.Never };
 
@@ -29,6 +37,12 @@ public sealed class EditorSettings
         {
             if (File.Exists(FilePath))
                 return JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(FilePath), Options) ?? new();
+            if (OverridePath is null && File.Exists(LegacyFilePath)
+                && JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(LegacyFilePath), Options) is { } legacy)
+            {
+                legacy.AdvancedMode = true; // keep every tool this person already had
+                return legacy;
+            }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         return new();

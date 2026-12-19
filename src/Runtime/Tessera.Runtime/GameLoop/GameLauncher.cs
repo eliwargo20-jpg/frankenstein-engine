@@ -175,6 +175,8 @@ public static class GameLauncher
             var g = settings.Physics.Gravity;
             services.Physics3D = new Physics3D.PhysicsWorld3D(scene, new System.Numerics.Vector3(g.X, g.Y, 0));
         }
+        Audio.OggDecoder.Register();
+        services.Audio = new Tessera.Audio.NullAudioPlayer(project.Assets); // the window host swaps in OpenAL when a device exists
         var materialIssues = new IssueList();
         services.Register(Rendering3D.MaterialLibrary.Load(project.RootPath, materialIssues));
         services.Register(new Rendering3D.MeshLibrary());

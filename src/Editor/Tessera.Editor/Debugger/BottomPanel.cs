@@ -31,11 +31,11 @@ public sealed class BottomPanel : UserControl
     private const long MaxThumbnailFileBytes = 32L * 1024 * 1024;
 
     private readonly TabControl _tabs = new();
-    private readonly ListBox _console = new() { FontFamily = new FontFamily("Cascadia Mono,Consolas,monospace"), FontSize = 12 };
+    private readonly ListBox _console = new() { FontFamily = Tokens.Mono, FontSize = 12 };
     private readonly ListBox _problems = new() { FontSize = 12 };
     private readonly ListBox _assets = new() { FontSize = 12 };
     private readonly StackPanel _assetDetails = new() { Margin = new Thickness(10, 6), Spacing = 4 };
-    private readonly TextBox _build = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("Cascadia Mono,Consolas,monospace"), FontSize = 12, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    private readonly TextBox _build = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = Tokens.Mono, FontSize = 12, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     private readonly TabItem _problemsTab;
     private readonly CheckBox _errorsOnly = new() { Content = "Errors only", FontSize = 12 };
     private readonly List<(string Text, LogLevel Level)> _lines = [];
@@ -44,11 +44,11 @@ public sealed class BottomPanel : UserControl
     private EditorSession? _session;
     private bool _fillingAssets;
 
-    private static readonly IBrush InfoBrush = new SolidColorBrush(Color.Parse("#C5CAD3"));
-    private static readonly IBrush WarnBrush = new SolidColorBrush(Color.Parse("#E8C26A"));
-    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#F0605E"));
-    private static readonly IBrush DebugBrush = new SolidColorBrush(Color.Parse("#7F8796"));
-    private static readonly IBrush ThumbBack = new SolidColorBrush(Color.Parse("#121419"));
+    private static readonly IBrush InfoBrush = Tokens.Text;
+    private static readonly IBrush WarnBrush = Tokens.Warning;
+    private static readonly IBrush ErrorBrush = Tokens.Error;
+    private static readonly IBrush DebugBrush = Tokens.Muted;
+    private static readonly IBrush ThumbBack = Tokens.Background;
 
     public BottomPanel()
     {
@@ -141,6 +141,7 @@ public sealed class BottomPanel : UserControl
     };
 
     public void ShowConsole() => _tabs.SelectedIndex = 0;
+    public void ShowAssets() => _tabs.SelectedIndex = 2;
 
     /// <summary>Shows validation results in the Problems tab.</summary>
     public void ShowProblems(IReadOnlyList<ValidationIssue> issues, bool focus)

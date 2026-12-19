@@ -40,10 +40,10 @@ public sealed class TilePalette : UserControl
     private string? _builtKey;
     private bool _syncing;
 
-    private static readonly IBrush PanelBrush = new SolidColorBrush(AvColor.Parse("#F01C1F26"));
-    private static readonly IBrush BorderLine = new SolidColorBrush(AvColor.Parse("#2C313C"));
-    private static readonly IBrush SelectedBrush = new SolidColorBrush(AvColor.Parse("#4FA3F7"));
-    private static readonly IBrush TileBack = new SolidColorBrush(AvColor.Parse("#121419"));
+    private static readonly IBrush PanelBrush = Tokens.Tint(Tokens.PanelHex, 0.94);
+    private static readonly IBrush BorderLine = Tokens.Border;
+    private static readonly IBrush SelectedBrush = Tokens.Accent;
+    private static readonly IBrush TileBack = Tokens.Background;
 
     public TilePalette()
     {

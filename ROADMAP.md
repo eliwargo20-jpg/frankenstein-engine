@@ -1,8 +1,28 @@
 # Roadmap
 
+A feature is complete only when it works inside a real game project and has automated tests. The phases are those of the
+Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) says how far each one is.
+
+| Phase | Remaining work, in order |
+|---|---|
+| 0 Architecture and planning | Done |
+| 1 Application shell | Dockable and detachable panels |
+| **2 Block editor, 3 Program runtime (next)** | Lists; on-screen text with "say" and "set text" blocks |
+| 5 Code mode | Grammar and parser over the block document; edit the same program as blocks or code |
+| 4 Scene editor | Multi-selection, rotate and scale gizmos |
+| 6 2D engine | Rotating physics bodies (replace or extend the current solver), capsule colliders |
+| 7 Content tools | Asset browser, prefabs, animation editor, UI designer, audio tools |
+| 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, automated editor UI tests |
+| 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
+| 10 Polish and expansion | Tutorials, extension API, accessibility review, skeletal animation |
+
+# History: the original Tessera phases
+
+Finished before the specification was adopted. Their numbers differ from the table above.
+
 A feature is complete only when it works inside a real game project and has automated tests.
 
-## Phase 1: Foundation ✅ (v0.1.0)
+### Original phase 1: Foundation ✅ (v0.1.0)
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -23,7 +43,7 @@ A feature is complete only when it works inside a real game project and has auto
 
 Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-## Phase 2: 2D game development ✅
+### Original phase 2: 2D game development ✅
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -40,7 +60,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Independent code review of the Phase 2 subsystems | ✅ | 26 findings from 3 reviewers; all fixed or answered, with regression tests in `ReviewFixesTests` and `FreshProcessTests` |
 | Capsule colliders, simulated rotation, texture atlases, play-mode live inspection | ⬜ | deferred |
 
-## Phase 3: Block programming (Scratch-style only, no node graphs): engine and editor done; editor drag/drop not yet clicked through
+### Original phase 3: Block programming (Scratch-style only, no node graphs): engine and editor done; editor drag/drop not yet clicked through
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -51,13 +71,13 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Events: game start, key, action, collision, touch, messages, copies | ✅ | `VisualScriptingExecutionTests`; `examples/HelloTessera` coin pickup + enemy patrol in a real window |
 | `VisualScript` component; one script on many objects | ✅ | tests, example |
 | Generated C# view (`tessera code`) | ✅ | `CodeView_ShowsReadableCSharp` |
-| Block editor workspace: palette with categories and search, canvas rendering (hats, stacks, C-blocks, reporters, booleans, define headers), off-screen stacks skipped, live error highlighting + problems list | ✅ | `TesseraEditor --render-blocks` snapshots of the example scripts and a broken script |
+| Block editor workspace: palette with categories and search, canvas rendering (hats, stacks, C-blocks, reporters, booleans, define headers), off-screen stacks skipped, live error highlighting + problems list | ✅ | `FrankensteinEngine --render-blocks` snapshots of the example scripts and a broken script |
 | Block editing: drag from palette, drag stacks/blocks, snap under blocks and into C-block slots and input slots, inline value editing, dropdown/variable pickers, delete/duplicate, comments, collapse, zoom/pan, per-script undo/redo, make variable / make block, attach to object, save | 🟡 | builds; not yet clicked through by hand (see KNOWN_ISSUES) |
 | Code workspace shows the generated C# of the open block script (read-only) | ✅ | editor |
 | C# ↔ blocks calls (code-backed blocks, visual functions callable from C#) | ⬜ | Phase 4 (needs C# scripting) |
 | Audio, 3D, UI and combat block categories | ⬜ | with those engine systems |
 
-## Phase 4: C# scripting: done; Code workspace checked through snapshots, not clicked through
+### Original phase 4: C# scripting: done; Code workspace checked through snapshots, not clicked through
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -67,10 +87,10 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | `[Block]` C# methods as blocks ("C# Blocks" category, generated C# calls them); missing C# blocks are warnings | ✅ | `BlockMethods_BecomeBlocks…`; real window log "Coin 1 of 3 (message from C#)" |
 | C# calls block scripts: `VisualScript.Call`, `GetVariable`/`SetVariable`, `Broadcast` | ✅ | `CSharp_CanCallCustomBlocks…` |
 | Builds precompile scripts into `game/GameScripts.dll`; the built game loads it | ✅ | `Build_PrecompilesScripts` |
-| Editor Code workspace: file list, C# highlighting, live diagnostics with squiggles, jump to error, templates, Save & Apply hot reload, trust banner, generated C# of blocks | 🟡 | `TesseraEditor --render-code` snapshots; typing, Save & Apply and the open-project prompt not clicked through by hand |
+| Editor Code workspace: file list, C# highlighting, live diagnostics with squiggles, jump to error, templates, Save & Apply hot reload, trust banner, generated C# of blocks | 🟡 | `FrankensteinEngine --render-code` snapshots; typing, Save & Apply and the open-project prompt not clicked through by hand |
 | Debugger for C# (breakpoints), code completion | ⬜ | Phase 7 |
 
-## Phase 5: 3D: done except skeletal animation; editor 3D view checked through snapshots
+### Original phase 5: 3D: done except skeletal animation; editor 3D view checked through snapshots
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -82,19 +102,8 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | glTF 2.0 (.gltf with data URI / .bin, .glb) and OBJ (+MTL) import, node transforms, untrusted-file limits | ✅ | `Gltf_…`, `Obj_…`; Hello3D models |
 | 3D physics: boxes and spheres, stacking, friction, bounce, triggers, raycasts, overlap queries, 3D callbacks | ✅ | `Physics3DTests`, Hello3D crate stack |
 | `CharacterController3D` (camera-relative walking, turning, jumping) | ✅ | `CharacterController_WalksForward_AndJumps`, real window |
-| Editor 3D view: orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with undo | 🟡 | `TesseraEditor --render-scene` snapshots; orbit and gizmo dragging not clicked through by hand |
+| Editor 3D view: orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with undo | 🟡 | `FrankensteinEngine --render-scene` snapshots; orbit and gizmo dragging not clicked through by hand |
 | CPU renderer shared by editor and tests | ✅ | `SoftwareRenderer_DrawsLitCube…` |
 | Skeletal animation, glTF animations, embedded glTF textures | ⬜ | later (reported as TS2002 when a model has them) |
 | Rotation in physics (rotating bodies, oriented boxes), capsule/mesh colliders | ⬜ | later |
 | Rotate/scale gizmos, 3D block categories | ⬜ | Phase 6 |
-
-## Phase 6: Advanced editor
-- Animation timeline, UI layout editor, particle editor, debugger (breakpoints in blocks/C#), asset dependency view.
-- Dockable/rearrangeable panels, layout presets per workspace, editor plugins (custom panels), opt-in plugin assembly loading.
-
-## Phase 7: AI compatibility
-- Schemas for every format (blocks, animations, materials, UI, input). `tessera schema` to export them from the registry.
-- More AI examples (platformer, top-down, shooter), AI-assisted debugging workflow (`tessera doctor`).
-
-## Phase 8: Exporting
-- Self-contained single-folder player (no .NET install needed), asset packing, build profiles, Linux/macOS targets.

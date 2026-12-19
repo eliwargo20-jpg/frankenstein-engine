@@ -11,7 +11,7 @@ Start with [../../AI_DEVELOPMENT_GUIDE.md](../../AI_DEVELOPMENT_GUIDE.md).
 | [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md) | C# scripts: components, `[Block]` methods, calling blocks from C#, trust |
 | [CLI.md](CLI.md) | Commands, options, exit codes |
 | [VALIDATION_CODES.md](VALIDATION_CODES.md) | Every validation code and its fix |
-| [../schemas/](../schemas/) | JSON Schemas: `project`, `scene`, `asset-meta` |
+| [../schemas/](../schemas/) | JSON Schemas for every project file type |
 | [../../API_DOCUMENTATION.md](../../API_DOCUMENTATION.md) | C# engine API |
 | [../../examples/HelloTessera](../../examples/HelloTessera) | Working example project (hand-written, readable ids) |
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Tessera is split into independent assemblies with one-way dependencies. The editor never contains engine logic, and
+Frankenstein Engine (internal name: Tessera, see [ADR 0002](docs/decisions/0002-product-name-and-internal-names.md)) is split into independent assemblies with one-way dependencies. The editor never contains engine logic, and
 the runtime never references the editor.
 
 ```
@@ -36,8 +36,19 @@ the runtime never references the editor.
 | Tessera.Cli | ProjectCommands, Validation, BuildCommands, RunCommands | Engine, Runtime |
 | Tessera.Editor | MainWindow, SceneEditor, Hierarchy, Inspector, ProjectManager, Debugger | Engine, Runtime, Avalonia |
 
-Planned modules (Physics2D/3D, Audio, Input, Animation, UI, Scripting, VisualScripting, Rendering3D) are added as new
-folders or assemblies in their phases; see [ROADMAP.md](ROADMAP.md).
+New modules are added as folders or assemblies in their phases; see [ROADMAP.md](ROADMAP.md). Major choices are recorded in
+[docs/decisions/](docs/decisions/README.md).
+
+**Main technical risks**
+
+| Risk | Plan |
+|---|---|
+| Two-way block and code editing doesn't exist | The block document stays the only source of truth; the parser produces that same document (Phase 5) |
+| Physics has no rotation | Replace or extend the solver behind `PhysicsWorld2D` and keep the component format (Phase 6) |
+| Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
+| Mobile support of this stack is unproven | Trial on a device before planning on it |
+| C# scripts are not sandboxed | They run only in projects the user trusts; blocks are the safe default |
+| Editor UI has no automated tests | Manual checklist now, UI tests in Phase 8 |
 
 ---
 
@@ -91,7 +102,10 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - `ProjectCreator.Create` makes the standard layout and a starter scene, and cleans up if it fails part-way.
 - `ProjectLoader.Open` accepts a folder or a `.gameproj` file.
 - `GameProject.SaveScene` / `SaveSettings` write atomically with backups to `.tessera/backups/`.
-- `RecoveryStore` handles autosave and crash recovery in `.tessera/autosave/`.
+- `RecoveryStore` handles autosave and crash recovery of scenes in `.tessera/autosave/`; `DraftStore` does the same for block and C# scripts.
+- `ProjectTemplates` holds the playable templates. Each is built from engine objects and block scripts, so it can't drift from the file format.
+- `ProjectPackage` exports and imports `.frankpack` files ([ADR 0003](docs/decisions/0003-portable-packages-and-recovery.md)).
+- **Tests:** `ProjectManagementTests`.
 
 ### Validation (`Tessera.Validation`)
 - `ProjectValidator.Validate(path)` uses the same loaders as the runtime and never writes to disk.
@@ -116,13 +130,17 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 ### Editor (`Tessera.Editor`)
 - **`EditorSession`:** active scene, selection, dirty tracking. All edits go through `Execute(description, action)`, which records a before/after snapshot. Undo and redo are always consistent, and rapid edits (typing, dragging) merge into one step.
 - **`PlayController`:** launches the editor exe with `--run-game --scene-file <temp> --control-stdin`. The game runs in its own process, so a crash can't take the editor down, and unsaved edits can be played without touching scene files.
+- **`HomeView`** only raises events; `MainWindow` does the work. Going Home keeps the project open.
+- **`MainWindow.Workflow.cs`:** navigation rail, Advanced Mode, layouts, command palette, import and export, script drafts.
+- **`Tokens`:** the only source of editor colors and fonts ([ADR 0004](docs/decisions/0004-design-tokens-and-modes.md)).
 - **Panels:**
   - Hierarchy: tree, search, create menu, context menu, drag-and-drop re-parent.
   - Inspector: generated from registry metadata, with a color picker, asset and entity dropdowns.
   - Scene viewport: grid, sprites, camera frame, move gizmo, pan and zoom.
   - Bottom panel: Console, Problems, Assets, Build Output.
 - **Safety:**
-  - autosave every 60 s to `.tessera/autosave/`
+  - autosave of scenes and scripts every 60 s to `.tessera/autosave/`
+  - text still being typed in the Inspector is applied before saving, playing, building or closing
   - recovery prompt on open
   - unsaved-changes prompts
   - unhandled UI exceptions are logged and trigger an autosave instead of crashing

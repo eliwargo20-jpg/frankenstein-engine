@@ -9,6 +9,7 @@ using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.ProjectManager;
 using Tessera.EntityComponentSystem;
+using Tessera.Projects;
 using Tessera.Validation;
 using Tessera.VisualScripting;
 using AvCanvas = Avalonia.Controls.Canvas;
@@ -41,9 +42,9 @@ public sealed class BlockWorkspace : UserControl
     private readonly TextBox _search = new() { Watermark = "Search blocks…", Margin = new Thickness(8, 8, 8, 4) };
     private readonly BlockPalette _palette = new();
     private readonly ScrollViewer _paletteScroll;
-    private readonly TextBlock _help = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(8, 4), MinHeight = 46 };
+    private readonly TextBlock _help = new() { TextWrapping = TextWrapping.Wrap, Foreground = Tokens.Muted, FontSize = 11, Margin = new Thickness(8, 4), MinHeight = 46 };
     private readonly ListBox _problemList = new() { MaxHeight = 110, FontSize = 12 };
-    private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray, Margin = new Thickness(10, 0) };
+    private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted, Margin = new Thickness(10, 0) };
     private readonly TextBox _fieldEditor = new() { IsVisible = false, FontSize = 12, Padding = new Thickness(4, 1), MinHeight = 0, MinWidth = 40 };
     private readonly AvCanvas _overlay = new();
     private LInput? _editing;
@@ -55,6 +56,46 @@ public sealed class BlockWorkspace : UserControl
     public event Action? StateChanged;
     /// <summary>Raised after scripts were written to disk (the asset database was refreshed).</summary>
     public event Action? Saved;
+
+    private readonly Dictionary<string, Button> _categoryButtons = new();
+    private readonly HashSet<string> _drafted = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Shows or hides the advanced block categories in the palette.</summary>
+    public void SetAdvanced(bool advanced)
+    {
+        _palette.ShowAdvanced = advanced;
+        foreach (var (category, button) in _categoryButtons) button.IsVisible = advanced || !BlockPalette.AdvancedCategories.Contains(category);
+    }
+
+    /// <summary>Autosaves unsaved scripts as drafts, and removes the drafts of scripts that no longer have unsaved changes.</summary>
+    public void SaveDrafts(DraftStore drafts)
+    {
+        foreach (var s in _scripts)
+        {
+            var rel = s.Doc.RelativePath!;
+            if (s.Dirty) { drafts.Save(rel, s.Doc.Serialize()); _drafted.Add(rel); }
+            else if (_drafted.Remove(rel)) drafts.Clear(rel);
+        }
+    }
+
+    /// <summary>Puts a recovered draft back as an unsaved, undoable edit. Returns false if it cannot be read.</summary>
+    public bool RestoreDraft(Draft draft)
+    {
+        var doc = BlockScriptDocument.Deserialize(draft.Text, new IssueList());
+        if (doc is null) return false;
+        doc.RelativePath = draft.RelativePath;
+        var script = _scripts.FirstOrDefault(s => string.Equals(s.Doc.RelativePath, draft.RelativePath, StringComparison.OrdinalIgnoreCase));
+        if (script is null) _scripts.Add(script = new OpenScript { Doc = doc });
+        else
+        {
+            script.Undo.Push(new UndoStep("Recover autosave", script.Doc.Serialize(), doc.Serialize(), null), null);
+            script.Doc = doc;
+        }
+        script.Dirty = true;
+        _drafted.Add(draft.RelativePath);
+        Open(script);
+        return true;
+    }
 
     public BlockWorkspace()
     {
@@ -78,13 +119,12 @@ public sealed class BlockWorkspace : UserControl
             if (_suppressCombo) return;
             if (_scriptBox.SelectedIndex >= 0 && _scriptBox.SelectedIndex < _scripts.Count) Open(_scripts[_scriptBox.SelectedIndex]);
         };
-        var toolbar = new StackPanel
+        var toolbar = new WrapPanel // wraps on narrow windows, so no button is ever cut off
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Margin = new Thickness(8, 6),
-            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _status },
+            Margin = new Thickness(8, 6, 2, 2),
+            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _status },
         };
+        foreach (var c in toolbar.Children) c.Margin = new Thickness(0, 0, 6, 4);
 
         // ---------- palette
         var makeVar = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
@@ -104,6 +144,7 @@ public sealed class BlockWorkspace : UserControl
                 Foreground = Brushes.White,
             };
             b.Click += (_, _) => { _search.Text = ""; _paletteScroll!.Offset = new Vector(0, _palette.OffsetOf(c)); };
+            _categoryButtons[c] = b;
             categories.Children.Add(b);
         }
         _paletteScroll = new ScrollViewer { Content = _palette, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -111,7 +152,7 @@ public sealed class BlockWorkspace : UserControl
         _palette.HelpChanged += h => _help.Text = h ?? "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
         _palette.DragStarted += (template, e) => Canvas.StartPaletteDrag(template, e);
         _help.Text = "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
-        var paletteDock = new DockPanel { Width = 290, Background = new SolidColorBrush(Color.Parse("#1B1E25")) };
+        var paletteDock = new DockPanel { Width = 290, Background = Tokens.BackgroundAlt };
         var top = new StackPanel
         {
             Children =
@@ -140,8 +181,8 @@ public sealed class BlockWorkspace : UserControl
         {
             if (_problemList.SelectedIndex is var i && i >= 0 && i < _problems.Count && _problems[i].Node is { } n) Canvas.Reveal(n);
         };
-        var problemsHeader = new TextBlock { Text = "Problems in this script", Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
-        var problemsPanel = new DockPanel { Background = new SolidColorBrush(Color.Parse("#14161B")) };
+        var problemsHeader = new TextBlock { Text = "Problems in this script", Foreground = Tokens.Muted, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
+        var problemsPanel = new DockPanel { Background = Tokens.Background };
         DockPanel.SetDock(problemsHeader, Dock.Top);
         problemsPanel.Children.Add(problemsHeader);
         problemsPanel.Children.Add(_problemList);
@@ -154,7 +195,7 @@ public sealed class BlockWorkspace : UserControl
         DockPanel.SetDock(paletteDock, Dock.Left);
         body.Children.Add(paletteDock);
         body.Children.Add(center);
-        var root = new DockPanel { Background = new SolidColorBrush(Color.Parse("#121419")) };
+        var root = new DockPanel { Background = Tokens.Background };
         DockPanel.SetDock(toolbar, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(body);

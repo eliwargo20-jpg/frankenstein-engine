@@ -13,8 +13,8 @@ namespace Tessera.Editor.VisualScriptEditor;
 /// <summary>
 /// Renders an editor workspace to a PNG and exits, so people and AI agents can check how scripts look without driving the UI:
 /// <list type="bullet">
-/// <item><c>TesseraEditor --render-blocks &lt;project&gt; --out file.png [--script id]</c>: the Visual Scripts workspace.</item>
-/// <item><c>TesseraEditor --render-code &lt;project&gt; --out file.png [--file Scripts/X.cs]</c>: the Code workspace with
+/// <item><c>FrankensteinEngine --render-blocks &lt;project&gt; --out file.png [--script id]</c>: the Visual Scripts workspace.</item>
+/// <item><c>FrankensteinEngine --render-code &lt;project&gt; --out file.png [--file Scripts/X.cs]</c>: the Code workspace with
 /// compiler errors (nothing is run).</item>
 /// </list>
 /// Exit code 0 on success, 1 when the project, script or file cannot be found.

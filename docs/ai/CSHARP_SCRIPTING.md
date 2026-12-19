@@ -133,7 +133,7 @@ tessera compile <project> [--json]       compile only (never runs code): errors 
 tessera trust <project> [--revoke]
 tessera run <project> --trust-scripts
 tessera blocks --project <project>       include the C# blocks (trusted projects only)
-TesseraEditor --render-code <project> --file Scripts/Bob.cs --out code.png    picture of the code view with errors
+FrankensteinEngine --render-code <project> --file Scripts/Bob.cs --out code.png    picture of the code view with errors
 ```
 
 Compiler problems are **TS1901** (error) and **TS1902** (warning). Their location is written as `line N, column M`; in

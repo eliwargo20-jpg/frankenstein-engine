@@ -81,10 +81,14 @@ public static partial class ProjectCreator
 
     /// <summary>
     /// Creates "&lt;parentDirectory&gt;/&lt;name&gt;/" with the standard folder layout, a project file and a starter 2D scene
-    /// (camera, player, ground). Throws if the folder already exists and is not empty.
+    /// (camera, player, ground), or the scene and block scripts of another <paramref name="templateId"/> from
+    /// <see cref="ProjectTemplates"/>. Throws if the folder already exists and is not empty.
     /// </summary>
-    public static GameProject Create(string parentDirectory, string name)
+    public static GameProject Create(string parentDirectory, string name, string templateId = ProjectTemplates.DefaultId, int width = 1280, int height = 720)
     {
+        var template = ProjectTemplates.Find(templateId)
+            ?? throw new ArgumentException($"Unknown template '{templateId}'. Use one of: {string.Join(", ", ProjectTemplates.All.Select(t => t.Id))}.");
+        if (width is < 64 or > 16384 || height is < 64 or > 16384) throw new ArgumentException("The game size must be between 64 and 16384 pixels.");
         if (!IsValidName(name))
             throw new ArgumentException($"'{name}' is not a valid project name. Start with a letter; use letters, digits, spaces, '_' or '-' (max 64).");
         var root = Path.Combine(Path.GetFullPath(parentDirectory), name);
@@ -94,7 +98,7 @@ public static partial class ProjectCreator
         Directory.CreateDirectory(root);
         try
         {
-            return CreateContents(root, name);
+            return CreateContents(root, name, template, width, height);
         }
         catch
         {
@@ -104,16 +108,16 @@ public static partial class ProjectCreator
         }
     }
 
-    private static GameProject CreateContents(string root, string name)
+    private static GameProject CreateContents(string root, string name, ProjectTemplate template, int width, int height)
     {
         foreach (var f in GameProject.StandardFolders)
         {
             Directory.CreateDirectory(Path.Combine(root, f));
             File.WriteAllText(Path.Combine(root, f, ".gitkeep"), "");
         }
-        File.WriteAllText(Path.Combine(root, ".gitignore"), "# Tessera engine-managed data and build output\n.tessera/\nBuilds/*\n!Builds/.gitkeep\n");
+        File.WriteAllText(Path.Combine(root, ".gitignore"), "# Engine-managed data and build output\n.tessera/\nBuilds/*\n!Builds/.gitkeep\n");
         File.WriteAllText(Path.Combine(root, "README.md"),
-            $"# {name}\n\nA Tessera Engine project.\n\n- `{name}{EngineInfo.ProjectExtension}`: project settings (startup scene, window).\n" +
+            $"# {name}\n\nA {EngineInfo.ProductName} project ({template.Name} template).\n\n## How to play\n\n{template.HowToPlay}\n\n## Files\n\n- `{name}{EngineInfo.ProjectExtension}`: project settings (startup scene, window).\n" +
             "- `Scenes/*.scene.json`: scenes (objects and components).\n- `Settings/input.json`: named input actions and axes (MoveX, MoveY, Jump, ...).\n" +
             "- `Animations/*.anim.json`: sprite animation clips.\n- `Assets/`: images, audio, models. Each file has a `.meta` sidecar with its stable id.\n\n" +
             "Validate with `tessera validate .`, run with `tessera run .`.\n");
@@ -121,10 +125,17 @@ public static partial class ProjectCreator
         // Default input map (MoveX/MoveY/Jump/Fire/...), so the bindings are visible and editable from the start.
         Input.InputMap.CreateDefault().SaveForProject(root);
 
-        var scene = CreateStarterScene();
-        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, Window = { Title = name } };
-        var file = Path.Combine(root, name + EngineInfo.ProjectExtension);
-        var project = new GameProject(root, file, settings);
+        foreach (var (file, json) in template.BlockScripts)
+        {
+            var issues = new IssueList();
+            var doc = VisualScripting.BlockScriptDocument.Deserialize(json, issues);
+            if (doc is null || issues.HasErrors) throw new InvalidOperationException($"Template script '{file}' is invalid: {string.Join("; ", issues.Items)}");
+            SafeFile.WriteAllText(Path.Combine(root, VisualScripting.BlockScriptDocument.Folder, file + VisualScripting.BlockScriptDocument.FileExtension), doc.Serialize());
+        }
+
+        var scene = template.BuildScene();
+        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, Window = { Title = name, Width = width, Height = height } };
+        var project = new GameProject(root, Path.Combine(root, name + EngineInfo.ProjectExtension), settings);
         project.SaveScene(scene);
         project.SaveSettings();
         return project;

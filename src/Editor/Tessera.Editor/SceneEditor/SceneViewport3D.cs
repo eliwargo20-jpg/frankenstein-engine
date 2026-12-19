@@ -46,9 +46,9 @@ public sealed class SceneViewport3D : Control
     private Vector3 _axisStartPos;
     private Point _axisStartMouse;
 
-    private static readonly IPen SelectionPen = new Pen(new SolidColorBrush(AvColor.Parse("#FFC24A")), 1.5);
-    private static readonly IBrush[] AxisBrushes = [new SolidColorBrush(AvColor.Parse("#E5484D")), new SolidColorBrush(AvColor.Parse("#46C25A")), new SolidColorBrush(AvColor.Parse("#3E8BFF"))];
-    private static readonly IBrush HoverBrush = new SolidColorBrush(AvColor.Parse("#FFE27A"));
+    private static readonly IPen SelectionPen = new Pen(Tokens.Warning, 1.5);
+    private static readonly IBrush[] AxisBrushes = [Tokens.Error, Tokens.Success, Tokens.Blue];
+    private static readonly IBrush HoverBrush = Tokens.Warning;
 
     public SceneViewport3D()
     {
@@ -155,7 +155,7 @@ public sealed class SceneViewport3D : Control
         int w = Math.Max(1, (int)Bounds.Width), h = Math.Max(1, (int)Bounds.Height);
         if (_session is null)
         {
-            ctx.FillRectangle(new SolidColorBrush(AvColor.Parse("#15171C")), new Rect(Bounds.Size));
+            ctx.FillRectangle(Tokens.Background, new Rect(Bounds.Size));
             return;
         }
         var scene = _session.Scene;

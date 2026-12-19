@@ -13,6 +13,7 @@ using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.ProjectManager;
 using Tessera.Scripting;
+using Tessera.Projects;
 using Tessera.Validation;
 using Color = Avalonia.Media.Color;
 
@@ -45,19 +46,19 @@ public sealed class CodeWorkspace : UserControl
     private readonly TextEditor _editor = new()
     {
         ShowLineNumbers = true,
-        FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, monospace"),
+        FontFamily = Tokens.Mono,
         FontSize = 13,
-        Background = new SolidColorBrush(Color.Parse("#121419")),
-        Foreground = new SolidColorBrush(Color.Parse("#D7DAE0")),
-        LineNumbersForeground = new SolidColorBrush(Color.Parse("#566070")),
+        Background = Tokens.Background,
+        Foreground = Tokens.Text,
+        LineNumbersForeground = Tokens.Muted,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
     private readonly ListBox _fileList = new() { MinWidth = 200, FontSize = 12 };
     private readonly ListBox _problemList = new() { MaxHeight = 140, FontSize = 12 };
-    private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray, Margin = new Thickness(10, 0) };
-    private readonly Border _trustBanner = new() { Background = new SolidColorBrush(Color.Parse("#3A2F12")), Padding = new Thickness(10, 6), IsVisible = false };
-    private readonly TextBlock _trustText = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#F0D48A")), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted, Margin = new Thickness(10, 0) };
+    private readonly Border _trustBanner = new() { Background = Tokens.Tint(Tokens.WarningHex, 0.15), Padding = new Thickness(10, 6), IsVisible = false };
+    private readonly TextBlock _trustText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Tokens.Warning, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _compileTimer = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private readonly DiagnosticRenderer _squiggles;
     private readonly Button _save, _apply;
@@ -75,8 +76,8 @@ public sealed class CodeWorkspace : UserControl
         _editor.Options.ConvertTabsToSpaces = true;
         _editor.Options.IndentationSize = 4;
         _editor.Options.HighlightCurrentLine = true;
-        _editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(Color.Parse("#1A1E26"));
-        _editor.TextArea.SelectionBrush = new SolidColorBrush(Color.Parse("#334F7A"));
+        _editor.TextArea.TextView.CurrentLineBackground = Tokens.BackgroundAlt;
+        _editor.TextArea.SelectionBrush = Tokens.Tint(Tokens.AccentHex, 0.3);
         _squiggles = new DiagnosticRenderer(this);
         _editor.TextArea.TextView.BackgroundRenderers.Add(_squiggles);
         _editor.TextChanged += (_, _) =>
@@ -126,14 +127,14 @@ public sealed class CodeWorkspace : UserControl
             if (_problemList.SelectedIndex is var i && i >= 0 && i < _issues.Count) GoTo(_issues[i]);
         };
 
-        var left = new DockPanel { Background = new SolidColorBrush(Color.Parse("#1B1E25")) };
+        var left = new DockPanel { Background = Tokens.BackgroundAlt };
         var leftTitle = new TextBlock { Text = "SCRIPTS", Classes = { "panelTitle" } };
         DockPanel.SetDock(leftTitle, Dock.Top);
         left.Children.Add(leftTitle);
         left.Children.Add(_fileList);
 
-        var problemsTitle = new TextBlock { Text = "Compiler messages", Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
-        var problems = new DockPanel { Background = new SolidColorBrush(Color.Parse("#14161B")) };
+        var problemsTitle = new TextBlock { Text = "Compiler messages", Foreground = Tokens.Muted, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
+        var problems = new DockPanel { Background = Tokens.Background };
         DockPanel.SetDock(problemsTitle, Dock.Top);
         problems.Children.Add(problemsTitle);
         problems.Children.Add(_problemList);
@@ -154,7 +155,7 @@ public sealed class CodeWorkspace : UserControl
         body.Children.Add(splitter);
         body.Children.Add(center);
 
-        var root = new DockPanel { Background = new SolidColorBrush(Color.Parse("#121419")) };
+        var root = new DockPanel { Background = Tokens.Background };
         DockPanel.SetDock(toolbar, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(body);
@@ -175,6 +176,42 @@ public sealed class CodeWorkspace : UserControl
     }
 
     public bool IsDirty => _files.Any(f => f.Dirty);
+
+    private readonly HashSet<string> _drafted = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Autosaves unsaved scripts as drafts, and removes the drafts of scripts that no longer have unsaved changes.</summary>
+    public void SaveDrafts(DraftStore drafts)
+    {
+        foreach (var f in _files)
+        {
+            if (f.Dirty) { drafts.Save(f.Relative, f.Text); _drafted.Add(f.Relative); }
+            else if (_drafted.Remove(f.Relative)) drafts.Clear(f.Relative);
+        }
+    }
+
+    /// <summary>Puts a recovered draft back as unsaved text. It is not loaded into the editor or run.</summary>
+    public void RestoreDraft(Draft draft)
+    {
+        var f = _files.FirstOrDefault(x => string.Equals(x.Relative, draft.RelativePath, StringComparison.OrdinalIgnoreCase));
+        if (f is null) _files.Add(f = new OpenFile { Relative = draft.RelativePath });
+        f.Text = draft.Text;
+        _drafted.Add(f.Relative);
+        Reload(f);
+    }
+
+    /// <summary>Goes back to the saved text of every script (the user chose not to save).</summary>
+    public void DiscardChanges()
+    {
+        foreach (var f in _files) f.Text = f.Saved;
+        if (_current is { } open) Reload(open);
+    }
+
+    private void Reload(OpenFile f)
+    {
+        _current = null; // forces Open to show the new text
+        Open(f);
+        _ = CheckAsync();
+    }
     public IEnumerable<string> FileNames => _files.Select(f => f.Relative);
     public string StatusText => _status.Text ?? "";
 
@@ -462,8 +499,8 @@ public sealed class CodeWorkspace : UserControl
     /// <summary>Wavy underlines for compiler errors (red) and warnings (yellow) in the open file.</summary>
     private sealed class DiagnosticRenderer(CodeWorkspace owner) : IBackgroundRenderer
     {
-        private static readonly IPen ErrorPen = new Pen(new SolidColorBrush(Color.Parse("#F14C4C")), 1.2);
-        private static readonly IPen WarningPen = new Pen(new SolidColorBrush(Color.Parse("#CCA700")), 1.2);
+        private static readonly IPen ErrorPen = new Pen(Tokens.Error, 1.2);
+        private static readonly IPen WarningPen = new Pen(Tokens.Warning, 1.2);
 
         public KnownLayer Layer => KnownLayer.Selection;
 

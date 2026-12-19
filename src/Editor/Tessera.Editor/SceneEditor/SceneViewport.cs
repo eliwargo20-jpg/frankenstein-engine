@@ -58,27 +58,27 @@ public sealed class SceneViewport : Control
     private (int Column, int Row)? _hoverCell;
     private string? _paintHint;
 
-    private static readonly IBrush Background = new SolidColorBrush(AvColor.Parse("#121419"));
-    private static readonly IPen GridMinor = new Pen(new SolidColorBrush(AvColor.Parse("#1D2027")), 1);
-    private static readonly IPen GridMajor = new Pen(new SolidColorBrush(AvColor.Parse("#272B34")), 1);
-    private static readonly IPen AxisX = new Pen(new SolidColorBrush(AvColor.Parse("#5A2E33")), 1.5);
-    private static readonly IPen AxisY = new Pen(new SolidColorBrush(AvColor.Parse("#2E5A3A")), 1.5);
-    private static readonly IPen CameraPen = new Pen(new SolidColorBrush(AvColor.Parse("#C9CED8")), 1, new DashStyle([4, 4], 0));
-    private static readonly IPen SelectionPen = new Pen(new SolidColorBrush(AvColor.Parse("#4FA3F7")), 2);
-    private static readonly IBrush GizmoX = new SolidColorBrush(AvColor.Parse("#F0605E"));
-    private static readonly IBrush GizmoY = new SolidColorBrush(AvColor.Parse("#6BD88A"));
-    private static readonly IBrush MarkerBrush = new SolidColorBrush(AvColor.Parse("#8A919E"));
-    private static readonly IBrush LabelBrush = new SolidColorBrush(AvColor.Parse("#8A919E"));
-    private static readonly IPen TilemapPen = new Pen(new SolidColorBrush(AvColor.Parse("#B48CF2")), 1.5);
-    private static readonly IPen TilemapCellPen = new Pen(new SolidColorBrush(AvColor.Parse("#40B48CF2")), 1);
-    private static readonly IBrush TilemapLabelBrush = new SolidColorBrush(AvColor.Parse("#B48CF2"));
-    private static readonly IPen HoverPen = new Pen(new SolidColorBrush(AvColor.Parse("#FFFFFF")), 1.5);
-    private static readonly IBrush HoverPaintBrush = new SolidColorBrush(AvColor.Parse("#404FA3F7"));
-    private static readonly IBrush HoverEraseBrush = new SolidColorBrush(AvColor.Parse("#40F0605E"));
-    private static readonly IPen BoundsPen = new Pen(new SolidColorBrush(AvColor.Parse("#F2A33C")), 1.5, new DashStyle([6, 3], 0));
-    private static readonly IPen BoundsOffPen = new Pen(new SolidColorBrush(AvColor.Parse("#80F2A33C")), 1, new DashStyle([2, 4], 0));
-    private static readonly IBrush BoundsLabelBrush = new SolidColorBrush(AvColor.Parse("#F2A33C"));
-    private static readonly IBrush HintBrush = new SolidColorBrush(AvColor.Parse("#E8C26A"));
+    private static readonly IBrush Background = Tokens.Background;
+    private static readonly IPen GridMinor = new Pen(Tokens.BackgroundAlt, 1);
+    private static readonly IPen GridMajor = new Pen(Tokens.Elevated, 1);
+    private static readonly IPen AxisX = new Pen(Tokens.Tint(Tokens.ErrorHex, 0.45), 1.5);
+    private static readonly IPen AxisY = new Pen(Tokens.Tint(Tokens.SuccessHex, 0.45), 1.5);
+    private static readonly IPen CameraPen = new Pen(Tokens.Text, 1, new DashStyle([4, 4], 0));
+    private static readonly IPen SelectionPen = new Pen(Tokens.Accent, 2);
+    private static readonly IBrush GizmoX = Tokens.Error;
+    private static readonly IBrush GizmoY = Tokens.Success;
+    private static readonly IBrush MarkerBrush = Tokens.Muted;
+    private static readonly IBrush LabelBrush = Tokens.Muted;
+    private static readonly IPen TilemapPen = new Pen(Tokens.Purple, 1.5);
+    private static readonly IPen TilemapCellPen = new Pen(Tokens.Tint(Tokens.PurpleHex, 0.25), 1);
+    private static readonly IBrush TilemapLabelBrush = Tokens.Purple;
+    private static readonly IPen HoverPen = new Pen(Tokens.Text, 1.5);
+    private static readonly IBrush HoverPaintBrush = Tokens.Tint(Tokens.AccentHex, 0.25);
+    private static readonly IBrush HoverEraseBrush = Tokens.Tint(Tokens.ErrorHex, 0.25);
+    private static readonly IPen BoundsPen = new Pen(Tokens.Warning, 1.5, new DashStyle([6, 3], 0));
+    private static readonly IPen BoundsOffPen = new Pen(Tokens.Tint(Tokens.WarningHex, 0.5), 1, new DashStyle([2, 4], 0));
+    private static readonly IBrush BoundsLabelBrush = Tokens.Warning;
+    private static readonly IBrush HintBrush = Tokens.Warning;
 
     public SceneViewport()
     {
@@ -450,7 +450,7 @@ public sealed class SceneViewport : Control
         ctx.DrawGeometry(GizmoX, null, Tri(new AvPoint(p.X + 66, p.Y), new AvPoint(p.X + 54, p.Y - 6), new AvPoint(p.X + 54, p.Y + 6)));
         ctx.DrawLine(new Pen(GizmoY, 2.5), p, new AvPoint(p.X, p.Y - 56));
         ctx.DrawGeometry(GizmoY, null, Tri(new AvPoint(p.X, p.Y - 66), new AvPoint(p.X - 6, p.Y - 54), new AvPoint(p.X + 6, p.Y - 54)));
-        ctx.DrawRectangle(new SolidColorBrush(AvColor.Parse("#C04FA3F7")), null, new Rect(p.X - 6, p.Y - 6, 12, 12));
+        ctx.DrawRectangle(Tokens.Tint(Tokens.AccentHex, 0.75), null, new Rect(p.X - 6, p.Y - 6, 12, 12));
     }
 
     private Bitmap? GetBitmap(string? assetId, out TextureFilter filter, out AssetMeta? meta)

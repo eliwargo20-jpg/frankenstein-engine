@@ -585,7 +585,11 @@ public class Phase2IntegrationTests
             { "id": "sun3d", "name": "Sun 3D", "components": [
               { "type": "Transform", "id": "sun3d.t", "position": [40, 5, 0], "rotation": [-45, 30, 0] },
               { "type": "Light", "id": "sun3d.l", "lightType": "Spot", "color": "#FFEEDD", "intensity": 1.5, "range": 12, "spotAngle": 60, "castShadows": false },
-              { "type": "CameraFollow3D", "id": "sun3d.f", "target": "box3d", "offset": [0, 4, 8], "smoothing": 3, "lookAtTarget": true } ] }
+              { "type": "CameraFollow3D", "id": "sun3d.f", "target": "box3d", "offset": [0, 4, 8], "smoothing": 3, "lookAtTarget": true } ] },
+            { "id": "radio", "name": "Radio", "components": [
+              { "type": "Transform", "id": "radio.t", "position": [2, 1, 0] },
+              { "type": "AudioSource", "id": "radio.s", "clip": null, "volume": 0.5, "pitch": 1.5, "loop": true, "playOnStart": false, "spatial": true, "maxDistance": 12 },
+              { "type": "AudioListener", "id": "radio.l", "masterVolume": 0.8 } ] }
           ]
         }
         """;

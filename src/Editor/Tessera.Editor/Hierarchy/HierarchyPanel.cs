@@ -182,7 +182,7 @@ public sealed class HierarchyPanel : UserControl
             : obj.GetComponent<Particles.ParticleEmitter2D>() is not null ? "✦"
             : obj.GetComponent<SpriteRenderer>() is not null ? "▣" : "○";
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        panel.Children.Add(new TextBlock { Text = icon, Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse("#7F8796")), FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = icon, Foreground = Tokens.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = obj.Name, Opacity = obj.Active ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center });
         ToolTip.SetTip(panel, $"{obj.Name}\nid: {obj.Id}\n{string.Join(", ", obj.Components.Select(c => c.TypeName))}");
         return panel;

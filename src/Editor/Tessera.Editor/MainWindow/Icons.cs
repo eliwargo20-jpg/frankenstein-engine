@@ -6,6 +6,13 @@ namespace Tessera.Editor.MainWindow;
 /// <summary>Vector toolbar icons (24x24 path data), drawn in the current foreground color.</summary>
 public static class Icons
 {
+    public const string Home = "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z";
+    public const string Scene = "M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z";
+    public const string Logic = "M20.5,11H19V7C19,5.89 18.1,5 17,5H13V3.5A2.5,2.5 0 0,0 10.5,1A2.5,2.5 0 0,0 8,3.5V5H4A2,2 0 0,0 2,7V10.8H3.5C5,10.8 6.2,12 6.2,13.5C6.2,15 5,16.2 3.5,16.2H2V20A2,2 0 0,0 4,22H7.8V20.5C7.8,19 9,17.8 10.5,17.8C12,17.8 13.2,19 13.2,20.5V22H17A2,2 0 0,0 19,20V16H20.5A2.5,2.5 0 0,0 23,13.5A2.5,2.5 0 0,0 20.5,11Z";
+    public const string Code = "M14.6,16.6L19.2,12L14.6,7.4L16,6L22,12L16,18L14.6,16.6M9.4,16.6L4.8,12L9.4,7.4L8,6L2,12L8,18L9.4,16.6Z";
+    public const string Assets = "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z";
+    public const string Export = "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z";
+    public const string Settings = "M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z";
     public const string Play = "M8,5.14V19.14L19,12.14L8,5.14Z";
     public const string Pause = "M14,19H18V5H14M6,19H10V5H6V19Z";
     public const string Stop = "M18,18H6V6H18V18Z";

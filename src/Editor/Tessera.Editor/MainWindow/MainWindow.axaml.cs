@@ -12,6 +12,7 @@ using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.CodeEditor;
 using Tessera.Editor.Debugger;
+using Tessera.Editor.Inspector;
 using Tessera.Editor.ProjectManager;
 using Tessera.Editor.VisualScriptEditor;
 using Tessera.EntityComponentSystem;
@@ -32,18 +33,22 @@ public partial class MainWindow : Window
     private readonly BlockWorkspace _blocks = new();
     private readonly CodeWorkspace _code = new();
     private bool _closingConfirmed;
+    private readonly HomeView _home = new(FindSamples());
+    private bool _showHome = true;
 
     public MainWindow() : this(null) { }
 
     public MainWindow(string? startupProject)
     {
         InitializeComponent();
-        WelcomeVersion.Text = $"Version {EngineInfo.Version}  ·  project format {EngineInfo.FormatVersion}";
+        HomeHost.Content = _home;
         SetupToolbar();
         SetupMenus();
         SetupWorkspaces();
         SetupPlayMode();
+        SetupNavigation();
         ApplyLayout();
+        ApplyMode();
 
         Hierarchy.RenameRequested += _ => Inspector.FocusName();
         Bottom.ValidateRequested += ValidateProject;
@@ -51,20 +56,20 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         _autosave.Interval = TimeSpan.FromSeconds(Math.Max(10, _settings.AutosaveSeconds));
-        _autosave.Tick += (_, _) => _session?.AutosaveIfDirty();
+        _autosave.Tick += (_, _) => AutosaveAll();
         _autosave.Start();
 
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             Log.Error("editor", $"Unexpected error: {e.Exception.Message}");
-            _session?.AutosaveIfDirty();
+            AutosaveAll();
             e.Handled = true; // keep the editor alive; unsaved work is also in the autosave
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, _) => { try { _session?.AutosaveIfDirty(); } catch { /* best effort */ } };
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => { try { AutosaveAll(); } catch { /* best effort */ } };
 
         RefreshRecent();
         UpdateState();
-        Log.Info("editor", $"Tessera Editor {EngineInfo.Version} ready.");
+        Log.Info("editor", $"{EngineInfo.ProductName} {EngineInfo.Version} ready.");
         if (startupProject is not null) Opened += async (_, _) => await OpenProjectAsync(startupProject);
     }
 
@@ -80,26 +85,25 @@ public partial class MainWindow : Window
         BtnStop.Content = Icons.Make(Icons.Stop);
         BtnRestart.Content = Icons.Make(Icons.Restart);
         BtnValidate.Content = Icons.Make(Icons.Validate);
-        BtnPlay.Foreground = new SolidColorBrush(Color.Parse("#6BD88A"));
+        BtnPlay.Foreground = Tokens.Success;
 
         BtnSave.Click += (_, _) => Save();
         BtnUndo.Click += (_, _) => UndoActive();
         BtnRedo.Click += (_, _) => RedoActive();
         BtnPlay.Click += (_, _) => Play();
+        foreach (var (button, name) in new[] { (BtnSave, "Save"), (BtnUndo, "Undo"), (BtnRedo, "Redo"), (BtnPlay, "Play"), (BtnPause, "Pause or resume"),
+                     (BtnStop, "Stop"), (BtnRestart, "Restart"), (BtnValidate, "Check project for problems") })
+            Avalonia.Automation.AutomationProperties.SetName(button, name);
         BtnPause.Click += (_, _) => _play.TogglePause();
         BtnStop.Click += async (_, _) => await _play.StopAsync();
         BtnRestart.Click += async (_, _) => await RestartAsync();
         BtnValidate.Click += (_, _) => ValidateProject();
-        BtnBuild.Click += async (_, _) => await BuildAsync();
 
         Btn2D.Click += (_, _) => SetDimension(SceneDimension.TwoD);
         Btn3D.Click += (_, _) => SetDimension(SceneDimension.ThreeD);
-        BtnBlocks.Click += (_, _) => Workspaces.SelectedItem = TabBlocks;
-        BtnCode.Click += (_, _) => Workspaces.SelectedItem = TabCode;
+        BtnAdvanced.Click += (_, _) => SetAdvanced(!_settings.AdvancedMode);
         Workspaces.SelectionChanged += (_, _) =>
         {
-            BtnBlocks.IsChecked = Workspaces.SelectedItem == TabBlocks;
-            BtnCode.IsChecked = Workspaces.SelectedItem == TabCode;
             if (Workspaces.SelectedItem == TabCode) _code.RefreshGenerated();
             if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
             UpdateState();
@@ -110,6 +114,8 @@ public partial class MainWindow : Window
     {
         MenuNew.Click += async (_, _) => await NewProjectAsync();
         MenuOpen.Click += async (_, _) => await BrowseOpenProjectAsync();
+        MenuImportProject.Click += async (_, _) => await ImportProjectAsync();
+        MenuExportProject.Click += async (_, _) => await ExportPackageAsync();
         MenuSave.Click += (_, _) => Save();
         MenuNewScene.Click += async (_, _) => await NewSceneAsync();
         MenuOpenScene.SubmenuOpened += (_, _) => FillSceneMenu();
@@ -134,17 +140,17 @@ public partial class MainWindow : Window
             MenuCreate.Items.Add(item);
         }
 
+        MenuPalette.Click += (_, _) => ShowPalette();
+        MenuFullscreen.Click += (_, _) => ToggleFullscreen();
+        MenuAdvanced.Click += (_, _) => SetAdvanced(!_settings.AdvancedMode);
         MenuToggleLeft.Click += (_, _) => { _settings.ShowLeftPanel = !_settings.ShowLeftPanel; ApplyLayout(); };
         MenuToggleRight.Click += (_, _) => { _settings.ShowRightPanel = !_settings.ShowRightPanel; ApplyLayout(); };
         MenuToggleBottom.Click += (_, _) => { _settings.ShowBottomPanel = !_settings.ShowBottomPanel; ApplyLayout(); };
         MenuFrame.Click += (_, _) => { if (Viewport3D.IsVisible) Viewport3D.FrameSelection(); else Viewport.FrameSelection(); };
         MenuResetView.Click += (_, _) => { if (Viewport3D.IsVisible) Viewport3D.ResetView(); else Viewport.ResetView(); };
-        MenuResetLayout.Click += (_, _) =>
-        {
-            _settings.LeftPanelWidth = 260; _settings.RightPanelWidth = 320; _settings.BottomPanelHeight = 200;
-            _settings.ShowLeftPanel = _settings.ShowRightPanel = _settings.ShowBottomPanel = true;
-            ApplyLayout();
-        };
+        MenuResetLayout.Click += (_, _) => SetLayout(true, true, true);
+        MenuLayoutFocus.Click += (_, _) => SetLayout(false, false, false);
+        MenuLayoutDebug.Click += (_, _) => SetLayout(true, true, true, bottomHeight: 380);
 
         Viewport.ShowAllColliders = MenuShowColliders.IsChecked = _settings.ShowAllColliders;
         MenuShowColliders.Click += (_, _) =>
@@ -161,11 +167,7 @@ public partial class MainWindow : Window
             if (await Dialogs.InputMapEditor(this, _session.Project))
                 Log.Info("editor", $"Saved {Tessera.Input.InputMap.FileRelativePath}. A running game picks it up the next time it starts.");
         };
-        MenuSettings.Click += async (_, _) =>
-        {
-            if (_session is null) return;
-            if (await Dialogs.ProjectSettings(this, _session.Project)) { Log.Info("editor", "Project settings saved."); Viewport.InvalidateVisual(); UpdateState(); }
-        };
+        MenuSettings.Click += async (_, _) => await EditSettingsAsync();
         MenuValidate.Click += (_, _) => ValidateProject();
         MenuImport.Click += async (_, _) => await Bottom.ImportAsync();
 
@@ -181,11 +183,15 @@ public partial class MainWindow : Window
             var docs = FindDocsFolder();
             if (docs is not null) OpenFolder(docs); else Log.Warn("editor", "Documentation folder not found next to the editor.");
         };
-        MenuAbout.Click += async (_, _) => await Dialogs.Ask(this, "About Tessera",
-            $"Tessera Engine {EngineInfo.Version}\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine with Scratch-style block programming, C# scripting and an AI-friendly project format.", "OK");
+        MenuAbout.Click += async (_, _) => await Dialogs.Ask(this, $"About {EngineInfo.ProductName}",
+            $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine with Scratch-style block programming, C# scripting and an AI-friendly project format.", "OK");
 
-        WelcomeNew.Click += async (_, _) => await NewProjectAsync();
-        WelcomeOpen.Click += async (_, _) => await BrowseOpenProjectAsync();
+        _home.NewRequested += async id => await NewProjectAsync(id);
+        _home.OpenRequested += async () => await BrowseOpenProjectAsync();
+        _home.ImportRequested += async () => await ImportProjectAsync();
+        _home.ProjectRequested += async path => await OpenProjectAsync(path);
+        _home.SampleRequested += async path => await OpenSampleAsync(path);
+        _home.BackRequested += () => Navigate(Destination.Scene);
     }
 
     private void SetupWorkspaces()
@@ -202,33 +208,7 @@ public partial class MainWindow : Window
         };
         _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
-        TabAnimation.Content = PlannedWorkspace("Animation", "Phase 6", "Sprite-sheet and property animation with a timeline, keyframes and an Animator component.");
-        TabUi.Content = PlannedWorkspace("UI", "Phase 6", "Layout editor for in-game UI: text, buttons, health and progress bars, stored in UI/*.ui.json.");
-        TabMaterials.Content = PlannedWorkspace("Materials", "Phase 5", "Materials for 3D meshes (color, textures, lighting properties), stored in Materials/*.material.json.");
     }
-
-    private static Control PlannedWorkspace(string title, string phase, string text) => new Border
-    {
-        Background = new SolidColorBrush(Color.Parse("#121419")),
-        Child = new Border
-        {
-            Classes = { "card" },
-            MaxWidth = 620,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(24),
-            Child = new StackPanel
-            {
-                Spacing = 10,
-                Children =
-                {
-                    new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.SemiBold },
-                    new TextBlock { Text = $"Not available yet: scheduled for {phase} (see ROADMAP.md).", Foreground = new SolidColorBrush(Color.Parse("#E8C26A")) },
-                    new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } },
-                },
-            },
-        },
-    };
 
     private void SetupPlayMode()
     {
@@ -275,11 +255,10 @@ public partial class MainWindow : Window
 
     // ================================================================================================ projects
 
-    private async Task NewProjectAsync()
+    private async Task NewProjectAsync(string? templateId = null)
     {
         if (!await ConfirmDiscardAsync()) return;
-        var defaultLocation = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tessera Projects");
-        var project = await Dialogs.NewProject(this, defaultLocation);
+        var project = await Dialogs.NewProject(this, ProjectsFolder, templateId);
         if (project is null) return;
         Log.Info("editor", $"Created project {project.Name} at {project.RootPath}");
         Scripting.ScriptTrust.Trust(project.RootPath); // you made it here, so its future C# scripts may run
@@ -319,9 +298,9 @@ public partial class MainWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Tessera project",
+            Title = "Open project",
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Tessera project") { Patterns = ["*" + EngineInfo.ProjectExtension] }],
+            FileTypeFilter = [new FilePickerFileType("Frankenstein Engine project") { Patterns = ["*" + EngineInfo.ProjectExtension] }],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await OpenProjectAsync(path);
     }
@@ -358,16 +337,19 @@ public partial class MainWindow : Window
         }
         AttachSession(new EditorSession(project, scene));
         _settings.AddRecent(project.ProjectFilePath);
+        _showHome = false;
         RefreshRecent();
+        UpdateState();
         Log.Info("editor", $"Opened project '{project.Name}' ({project.Scenes.Count} scene(s), {project.Assets.Assets.Count} asset(s)).");
         await OfferRecoveryAsync();
+        await OfferDraftsAsync();
     }
 
     private async Task OfferRecoveryAsync()
     {
         if (_session?.Recovery.Find(_session.Scene.Id) is not { } candidate) return;
         var answer = await Dialogs.Ask(this, "Recover unsaved changes?",
-            $"Tessera found unsaved changes to scene '{_session.Scene.Name}' from {candidate.SavedUtc.ToLocalTime():g} (the editor may have closed unexpectedly).\n\nRecover them? You can undo the recovery.",
+            $"{EngineInfo.ProductName} found unsaved changes to scene '{_session.Scene.Name}' from {candidate.SavedUtc.ToLocalTime():g} (the editor may have closed unexpectedly).\n\nRecover them? You can undo the recovery.",
             "Recover", "Discard");
         if (answer == "Recover")
         {
@@ -409,13 +391,14 @@ public partial class MainWindow : Window
         await _play.StopAsync();
         _session?.DiscardRecovery();
         AttachSession(null);
-        RefreshRecent();
+        Navigate(Destination.Home);
     }
 
     /// <summary>Asks to save unsaved changes. Returns false if the user cancelled.</summary>
     private async Task<bool> ConfirmDiscardAsync()
     {
-        if (_session is null || (!_session.IsDirty && !_blocks.IsDirty && !_code.IsDirty)) return true;
+        InspectorPanel.CommitPendingEdit();
+        if (_session is null || !HasUnsavedChanges) return true;
         var parts = new List<string>();
         if (_session.IsDirty) parts.Add($"scene '{_session.Scene.Name}'");
         if (_blocks.IsDirty) parts.Add("block scripts");
@@ -423,15 +406,24 @@ public partial class MainWindow : Window
         var what = string.Join(" and ", parts);
         var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
         if (answer == "Save") { Save(); return !_session.IsDirty && !_blocks.IsDirty && !_code.IsDirty; }
-        if (answer == "Don't Save") { _session.DiscardRecovery(); _blocks.DiscardChanges(); return true; }
+        if (answer == "Don't Save") 
+        {
+            _session.DiscardRecovery();
+            _blocks.DiscardChanges();
+            _code.DiscardChanges();
+            SaveDrafts(); // nothing is unsaved any more, so this removes their drafts
+            return true;
+        }
         return false;
     }
 
     private void Save()
     {
         if (_session is null) return;
+        InspectorPanel.CommitPendingEdit();
         _blocks.SaveAll();
         _code.SaveAll(apply: false);
+        SaveDrafts(); // removes the drafts of what was saved; a script that could not be written keeps its draft
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -452,6 +444,17 @@ public partial class MainWindow : Window
         Save();
     }
 
+    private async Task OpenSceneAsync(string id)
+    {
+        if (_session is null || !await ConfirmDiscardAsync()) return;
+        var issues = new IssueList();
+        var scene = _session.Project.LoadScene(id, issues);
+        Bottom.ShowProblems(issues.Items, issues.HasErrors);
+        if (scene is null) return;
+        AttachSession(new EditorSession(_session.Project, scene));
+        await OfferRecoveryAsync();
+    }
+
     private void FillSceneMenu()
     {
         MenuOpenScene.Items.Clear();
@@ -459,58 +462,22 @@ public partial class MainWindow : Window
         foreach (var info in _session.Project.Scenes)
         {
             var mi = new MenuItem { Header = $"{info.Name}   {info.RelativePath}", IsEnabled = info.Id != _session.Scene.Id };
-            mi.Click += async (_, _) =>
-            {
-                if (!await ConfirmDiscardAsync()) return;
-                var issues = new IssueList();
-                var scene = _session.Project.LoadScene(info.Id, issues);
-                Bottom.ShowProblems(issues.Items, issues.HasErrors);
-                if (scene is null) return;
-                AttachSession(new EditorSession(_session.Project, scene));
-                await OfferRecoveryAsync();
-            };
+            mi.Click += async (_, _) => await OpenSceneAsync(info.Id);
             MenuOpenScene.Items.Add(mi);
         }
     }
 
     private void RefreshRecent()
     {
-        RecentList.Children.Clear();
+        _home.Refresh(_settings.RecentProjects, _session?.Project.Name);
         MenuRecent.Items.Clear();
-        var any = false;
-        foreach (var p in _settings.RecentProjects)
+        foreach (var path in _settings.RecentProjects)
         {
-            var exists = File.Exists(p);
-            var name = Path.GetFileNameWithoutExtension(p);
-            var button = new Button
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = Brushes.Transparent,
-                IsEnabled = exists,
-                Padding = new Thickness(10, 6),
-                Content = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock { Text = name, FontWeight = FontWeight.SemiBold },
-                        new TextBlock { Text = exists ? Path.GetDirectoryName(p) : p + " (missing)", Classes = { "muted" }, FontSize = 11 },
-                    },
-                },
-            };
-            var path = p;
-            button.Click += async (_, _) => await OpenProjectAsync(path);
-            RecentList.Children.Add(button);
-            var mi = new MenuItem { Header = $"{name}  ({Path.GetDirectoryName(p)})", IsEnabled = exists };
+            var mi = new MenuItem { Header = $"{Path.GetFileNameWithoutExtension(path)}  ({Path.GetDirectoryName(path)})", IsEnabled = File.Exists(path) };
             mi.Click += async (_, _) => await OpenProjectAsync(path);
             MenuRecent.Items.Add(mi);
-            any = true;
         }
-        if (!any)
-        {
-            RecentList.Children.Add(new TextBlock { Text = "No recent projects.", Classes = { "muted" } });
-            MenuRecent.Items.Add(new MenuItem { Header = "(none)", IsEnabled = false });
-        }
+        if (_settings.RecentProjects.Count == 0) MenuRecent.Items.Add(new MenuItem { Header = "(none)", IsEnabled = false });
     }
 
     // ================================================================================================ commands
@@ -527,6 +494,7 @@ public partial class MainWindow : Window
     private void Play()
     {
         if (_session is null || _play.State != PlayState.Stopped) return;
+        InspectorPanel.CommitPendingEdit();
         try
         {
             Bottom.ShowConsole();
@@ -563,22 +531,30 @@ public partial class MainWindow : Window
         Log.Info("editor", report.IsValid ? $"Validation passed ({report.WarningCount} warning(s))." : $"Validation found {report.ErrorCount} error(s).");
     }
 
+    private bool _building;
+
     private async Task BuildAsync()
     {
-        if (_session is null) return;
-        if (_session.IsDirty)
+        if (_session is null || _building) return;
+        _building = true;
+        try { await BuildCoreAsync(_session); }
+        finally { _building = false; }
+    }
+
+    private async Task BuildCoreAsync(EditorSession session)
+    {
+        InspectorPanel.CommitPendingEdit();
+        if (HasUnsavedChanges)
         {
-            var answer = await Dialogs.Ask(this, "Build", "The scene has unsaved changes. Builds use the saved files. Save first?", "Save and Build", "Build Saved Version", "Cancel");
+            var answer = await Dialogs.Ask(this, "Build", "The project has unsaved changes. Builds use the saved files. Save first?", "Save and Build", "Build Saved Version", "Cancel");
             if (answer == "Cancel" || answer is null) return;
             if (answer == "Save and Build") Save();
         }
-        var root = _session.Project.RootPath;
+        var root = session.Project.RootPath;
         Bottom.SetBuildOutput("Building…", focus: true);
-        BtnBuild.IsEnabled = false;
         var writer = new StringWriter();
-        var host = Path.GetFileName(Environment.ProcessPath ?? "TesseraEditor.exe");
+        var host = Path.GetFileName(Environment.ProcessPath ?? "FrankensteinEngine.exe");
         var result = await Task.Run(() => GameBuilder.Build(root, AppContext.BaseDirectory, host, null, writer));
-        BtnBuild.IsEnabled = true;
         foreach (var i in result.Issues.Where(i => i.Severity == IssueSeverity.Error)) writer.WriteLine(i);
         Bottom.SetBuildOutput(writer.ToString(), focus: true);
         if (result.Success) Log.Info("build", $"Build succeeded: {result.Executable}");
@@ -591,9 +567,12 @@ public partial class MainWindow : Window
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var inText = FocusManager?.GetFocusedElement() is TextBox;
         bool Handle(Action a) { a(); e.Handled = true; return true; }
+        if (Commands.IsVisible) return; // the command palette has the keyboard
 
         _ = (e.Key, ctrl, shift) switch
         {
+            (Key.K, true, false) => Handle(ShowPalette),
+            (Key.F11, _, _) => Handle(ToggleFullscreen),
             (Key.S, true, false) => Handle(Save),
             (Key.O, true, false) => Handle(() => _ = BrowseOpenProjectAsync()),
             (Key.N, true, true) => Handle(() => _ = NewProjectAsync()),
@@ -605,7 +584,7 @@ public partial class MainWindow : Window
             (Key.V, true, true) => Handle(ValidateProject),
             _ => false,
         };
-        if (e.Handled || inText || _session is null) return;
+        if (e.Handled || inText || _session is null || _showHome) return;
         if (Workspaces.SelectedItem == TabCode) return; // the code editor handles its own undo, delete and shortcuts
         if (Workspaces.SelectedItem == TabBlocks)
         {
@@ -637,14 +616,16 @@ public partial class MainWindow : Window
     private void UpdateState()
     {
         var has = _session is not null;
-        Welcome.IsVisible = !has;
-        EditorRoot.IsVisible = has;
+        HomeHost.IsVisible = !has || _showHome;
+        EditorRoot.IsVisible = has && !_showHome;
+        UpdateRail();
         var dirty = _session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty;
-        Title = has ? $"{_session!.Project.Name} - {_session.Scene.Name}{(dirty ? " *" : "")} - Tessera Engine" : "Tessera Engine";
+        Title = has ? $"{_session!.Project.Name} - {_session.Scene.Name}{(dirty ? " *" : "")} - {EngineInfo.ProductName}" : EngineInfo.ProductName;
 
-        foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnBlocks, BtnCode, BtnValidate, BtnBuild, BtnPlay })
+        foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnValidate, BtnPlay })
             c.IsEnabled = has;
-        foreach (var m in new MenuItem[] { MenuSave, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuDuplicate, MenuDelete, MenuRename,
+        if (!has) BtnPause.IsEnabled = BtnStop.IsEnabled = BtnRestart.IsEnabled = false;
+        foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuDuplicate, MenuDelete, MenuRename,
                      MenuCreateEmpty, MenuCreateSprite, MenuCreate, MenuSettings, MenuInputMap, MenuValidate, MenuImport, MenuPlay, MenuPause, MenuStop, MenuRestart, MenuBuild, MenuOpenBuilds })
             m.IsEnabled = has;
         if (!has) { PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
@@ -656,9 +637,10 @@ public partial class MainWindow : Window
         ToolTip.SetTip(BtnRedo, !blocksActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
         BtnSave.Opacity = dirty ? 1 : 0.6;
 
-        var is2D = _session.Scene.Dimension == SceneDimension.TwoD;
+        var is2D = _session!.Scene.Dimension == SceneDimension.TwoD;
         Btn2D.IsChecked = is2D;
         Btn3D.IsChecked = !is2D;
+        Btn2D.IsVisible = Btn3D.IsVisible = DimensionSeparator.IsVisible = _settings.AdvancedMode || !is2D;
         Viewport.Banner = null;
         if (Viewport.IsVisible != is2D)
         {
@@ -682,7 +664,7 @@ public partial class MainWindow : Window
             PlayState.Paused => "❚❚ Paused",
             _ => "",
         };
-        PlayStatus.Foreground = new SolidColorBrush(Color.Parse(state == PlayState.Playing ? "#6BD88A" : state == PlayState.Paused ? "#E8C26A" : "#8A919E"));
+        PlayStatus.Foreground = state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
         StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} objects";
         if (StatusText.Text is null or "No project open") SetStatus("Ready");
     }
@@ -701,7 +683,8 @@ public partial class MainWindow : Window
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_closingConfirmed && (_session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty))
+        InspectorPanel.CommitPendingEdit();
+        if (!_closingConfirmed && HasUnsavedChanges)
         {
             e.Cancel = true;
             if (await ConfirmDiscardAsync())
@@ -711,6 +694,7 @@ public partial class MainWindow : Window
             }
             return;
         }
+        SaveDrafts(); // removes leftover drafts of edits that were undone
         CaptureLayout();
         await _play.StopAsync();
         base.OnClosing(e);
@@ -726,6 +710,14 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { Log.Warn("editor", ex.Message); }
+    }
+
+    /// <summary>The example projects of a source checkout (an installed editor has none, and the home screen then hides the section).</summary>
+    private static IReadOnlyList<string> FindSamples()
+    {
+        var examples = FindDocsFolder() is { } docs ? Path.Combine(Path.GetDirectoryName(docs)!, "examples") : null;
+        if (examples is null || !Directory.Exists(examples)) return [];
+        return Directory.GetDirectories(examples).Where(d => Directory.GetFiles(d, "*" + EngineInfo.ProjectExtension).Length == 1).Order().ToList();
     }
 
     private static string? FindDocsFolder()

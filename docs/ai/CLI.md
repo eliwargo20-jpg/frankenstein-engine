@@ -5,7 +5,10 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 
 | Command | Description |
 |---|---|
-| `tessera new <Name> [--path <dir>] [--json]` | Create `<dir>/<Name>/` with standard folders, project file and a starter scene. Refuses non-empty folders. |
+| `tessera new <Name> [--path <dir>] [--template <id>] [--json]` | Create `<dir>/<Name>/` from a template (default `starter`). Refuses non-empty folders. |
+| `tessera templates [--json]` | Template ids: `blank`, `starter`, `platformer`, `top-down`, `arcade`, `puzzle`, `shooter`. |
+| `tessera pack <project> [--output <file>]` | Save the editable project as one `.frankpack` file (without `.tessera` and builds). |
+| `tessera unpack <file> [--path <dir>]` | Import a package into a new folder. Never overwrites; adds a number to the name instead. C# scripts stay untrusted. |
 | `tessera validate <project> [--json]` | Check every file without modifying anything. JSON: `{ valid, errors, warnings, scenes, objects, assets, issues[] }`. |
 | `tessera inspect <project> [--json]` | Project summary: scenes, object tree with components and ids, assets with ids. |
 | `tessera run <project> [--scene <id>] [--frames <n>] [--screenshot <png>]` | Validate, then open the game window. `--frames n` quits after n frames. `--screenshot` saves the last frame (after 30 frames unless `--frames` is set) and quits. |
@@ -25,7 +28,7 @@ draw calls). F3 prints them on demand.
 ## Editor snapshot of a block script
 
 ```
-TesseraEditor --render-blocks <project> --script <script-id> --out blocks.png
+FrankensteinEngine --render-blocks <project> --script <script-id> --out blocks.png
 ```
 
 Opens the Visual Scripts workspace for one script, renders it (palette, canvas, error highlights, problems list) to a PNG and exits (exit code 0, or 1 when the project or script id is unknown). Use it to check how a script you wrote looks to a person. Needs a desktop session; it briefly shows a window.
@@ -37,7 +40,7 @@ tessera compile <project> [--json]
 tessera trust <project> [--revoke]
 tessera run <project> --trust-scripts ...
 tessera blocks --project <project>
-TesseraEditor --render-code <project> --file Scripts/Name.cs --out code.png
+FrankensteinEngine --render-code <project> --file Scripts/Name.cs --out code.png
 ```
 
 - `compile` compiles `Scripts/**/*.cs` and prints the errors. It never runs project code. Exit code 1 means there are
@@ -54,9 +57,9 @@ See [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md).
 ## Editor snapshots
 
 ```
-TesseraEditor --render-scene <project> [--select "<object name or id>"] --out scene.png
-TesseraEditor --render-blocks <project> [--script <id>] --out blocks.png
-TesseraEditor --render-code <project> [--file Scripts/Name.cs] --out code.png
+FrankensteinEngine --render-scene <project> [--select "<object name or id>"] --out scene.png
+FrankensteinEngine --render-blocks <project> [--script <id>] --out blocks.png
+FrankensteinEngine --render-code <project> [--file Scripts/Name.cs] --out code.png
 ```
 
 Draws one editor view of the project's startup scene to a PNG and exits. The 2D or 3D scene view shows the

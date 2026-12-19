@@ -89,6 +89,11 @@ public sealed class SceneRunner
         StartPending();
         foreach (var c in _active) Safe(c, static (x, dt) => x.OnLateUpdate(dt), deltaTime, "OnLateUpdate");
 
+        if (Services.Audio is { } audio)
+        {
+            try { Tessera.Audio.AudioFrame.Update(Scene, audio, deltaTime); }
+            catch (Exception ex) { Log.Error("audio", $"Audio update failed: {ex.Message}"); }
+        }
         time.Time += deltaTime;
         time.FrameCount++;
         UpdateCount++;
@@ -132,6 +137,7 @@ public sealed class SceneRunner
             catch (Exception ex) { Log.Error("runtime", $"{c.TypeName}.OnDestroy threw: {ex.Message}"); }
         }
         _started.Clear();
+        try { Services.Audio?.StopAll(); } catch (Exception ex) { Log.Error("audio", ex.Message); }
         Scene.Services = null;
     }
 }

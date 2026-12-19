@@ -90,7 +90,7 @@ can run on many objects (each object gets its own `object` variables).
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics,
 Animation, Variables, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
-(custom blocks) and Debug (print). Run `tessera blocks` to list them all. Audio, 3D, UI and combat blocks arrive with
+(custom blocks) and Debug (print). Run `tessera blocks` to list them all. UI and combat blocks arrive with
 those engine systems.
 
 Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
@@ -119,4 +119,4 @@ block).
 
 ## Editor
 
-The Visual Scripts workspace edits these files: drag blocks from the palette, snap them under other blocks or into C-block slots, drop value blocks into inputs, and drop anything on the palette to delete it. Blocks with errors are outlined in red and listed under the canvas. To see a script as the editor shows it: `TesseraEditor --render-blocks <project> --script <id> --out file.png`.
+The Visual Scripts workspace edits these files: drag blocks from the palette, snap them under other blocks or into C-block slots, drop value blocks into inputs, and drop anything on the palette to delete it. Blocks with errors are outlined in red and listed under the canvas. To see a script as the editor shows it: `FrankensteinEngine --render-blocks <project> --script <id> --out file.png`.

@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.0</Version>
-    <Company>Tessera Engine</Company>
-    <Product>Tessera Engine</Product>
+    <Version>0.2.0</Version>
+    <Company>Frankenstein Engine</Company>
+    <Product>Frankenstein Engine</Product>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>

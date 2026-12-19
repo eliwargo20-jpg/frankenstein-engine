@@ -52,5 +52,19 @@ Runs a block script on this object. An object may have several.
 `MeshRenderer`, `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CharacterController3D` and `CameraFollow3D` are
 described in [3D.md](3D.md). `tessera components --json` lists every property with its type and default.
 
+## AudioSource (Audio)
+Plays a sound. `sound.*` blocks control it.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `clip` | asset id (Audio) or `null` | `null` | `.wav` or `.ogg` |
+| `volume` | number 0-1 | `1` | |
+| `pitch` | number | `1` | 2 = an octave higher |
+| `loop` / `playOnStart` / `spatial` | boolean | `false` | `spatial` fades with distance from the listener |
+| `maxDistance` | number | `30` | Distance at which a spatial sound becomes silent |
+
+## AudioListener (Audio)
+Spatial sounds are heard from this object (default: the main camera). `masterVolume` (number 0-1, default `1`) sets the overall volume.
+
 ## Planned components
-AudioSource and audio listeners, UI elements, an animator for 3D skeletal animation. Using an unknown type gives error `TS1204`.
+UI elements, an animator for 3D skeletal animation. Using an unknown type gives error `TS1204`.

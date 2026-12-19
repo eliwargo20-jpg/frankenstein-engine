@@ -39,6 +39,7 @@ public sealed class GameWindowHost : IDisposable
     private IInputContext? _input;
     private SceneRenderer2D? _renderer;
     private Rendering.Rendering3D.SceneRenderer3D? _renderer3D;
+    private Audio.OpenALAudioPlayer? _audio;
     private string _baseTitle;
     private readonly Input.InputState _inputState = new();
     private readonly SilkInputAdapter _inputAdapter;
@@ -150,6 +151,8 @@ public sealed class GameWindowHost : IDisposable
         UpdateScreenSize(_window.Size);
         _window.Resize += UpdateScreenSize;
         _renderer = new SceneRenderer2D(_gl, _game.Project.Assets);
+        _audio = Audio.OpenALAudioPlayer.TryCreate(_game.Project.Assets);
+        if (_audio is not null) _runner.Services.Audio = _audio;
         _renderer.DebugOverlay = (scene, queue) =>
         {
             if (_debugPhysics) Physics2D.PhysicsDebugDraw.AddColliders(scene, queue, _runner.Services.Physics2D);
@@ -224,6 +227,8 @@ public sealed class GameWindowHost : IDisposable
         _renderer = null;
         _renderer3D?.Dispose();
         _renderer3D = null;
+        _audio?.Dispose();
+        _audio = null;
         _inputAdapter.Dispose();
         _input?.Dispose();
         Log.Info("runtime", "Game closed.");

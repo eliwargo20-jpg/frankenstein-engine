@@ -1,30 +1,21 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:Tessera.Editor"
              x:Class="Tessera.Editor.App"
              RequestedThemeVariant="Dark">
-  <Application.Resources>
-    <ResourceDictionary>
-      <!-- Editor palette: calm, low-contrast panels with one accent color. -->
-      <Color x:Key="TsBgColor">#15171C</Color>
-      <Color x:Key="TsPanelColor">#1C1F26</Color>
-      <Color x:Key="TsPanelAltColor">#222630</Color>
-      <Color x:Key="TsBorderColor">#2C313C</Color>
-      <Color x:Key="TsAccentColor">#4FA3F7</Color>
-      <Color x:Key="TsTextColor">#D7DAE0</Color>
-      <Color x:Key="TsMutedColor">#8A919E</Color>
-      <SolidColorBrush x:Key="TsBg" Color="{StaticResource TsBgColor}" />
-      <SolidColorBrush x:Key="TsPanel" Color="{StaticResource TsPanelColor}" />
-      <SolidColorBrush x:Key="TsPanelAlt" Color="{StaticResource TsPanelAltColor}" />
-      <SolidColorBrush x:Key="TsBorder" Color="{StaticResource TsBorderColor}" />
-      <SolidColorBrush x:Key="TsAccent" Color="{StaticResource TsAccentColor}" />
-      <SolidColorBrush x:Key="TsText" Color="{StaticResource TsTextColor}" />
-      <SolidColorBrush x:Key="TsMuted" Color="{StaticResource TsMutedColor}" />
-      <Color x:Key="SystemAccentColor">#4FA3F7</Color>
-    </ResourceDictionary>
-  </Application.Resources>
-
+  <!-- The Ts* brushes are registered from Tokens.cs in App.axaml.cs; do not write colors here. -->
   <Application.Styles>
-    <FluentTheme DensityStyle="Compact" />
+    <FluentTheme DensityStyle="Compact">
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark"
+                               Accent="{x:Static t:Tokens.AccentColor}"
+                               RegionColor="{x:Static t:Tokens.BackgroundAltColor}"
+                               BaseHigh="{x:Static t:Tokens.TextColor}"
+                               ChromeMedium="{x:Static t:Tokens.PanelColor}"
+                               ChromeMediumLow="{x:Static t:Tokens.PanelColor}"
+                               ChromeHigh="{x:Static t:Tokens.BorderColor}" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
 
@@ -50,14 +41,14 @@
       <Setter Property="Background" Value="{StaticResource TsPanelAlt}" />
       <Setter Property="BorderBrush" Value="{StaticResource TsBorder}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Margin" Value="8,4,8,4" />
       <Setter Property="Padding" Value="8" />
     </Style>
     <Style Selector="Button.tool">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="7,5" />
-      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="CornerRadius" Value="3" />
       <Setter Property="MinWidth" Value="30" />
     </Style>
     <Style Selector="Button.tool PathIcon">
@@ -66,7 +57,7 @@
     </Style>
     <Style Selector="Button.accent">
       <Setter Property="Background" Value="{StaticResource TsAccent}" />
-      <Setter Property="Foreground" Value="#0B1420" />
+      <Setter Property="Foreground" Value="{StaticResource TsOnAccent}" />
     </Style>
     <Style Selector="TextBox.field">
       <Setter Property="MinHeight" Value="26" />
@@ -76,10 +67,52 @@
     <Style Selector="GridSplitter">
       <Setter Property="Background" Value="{StaticResource TsBorder}" />
     </Style>
-    <Style Selector="TabControl.workspace > TabItem">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="MinHeight" Value="32" />
-      <Setter Property="Padding" Value="12,0" />
+    <!-- The navigation rail switches workspaces, so the tab strip is hidden. -->
+    <Style Selector="TabControl.workspace /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TsMuted}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.nav.selected">
+      <Setter Property="Foreground" Value="{StaticResource TsAccent}" />
+      <Setter Property="BorderBrush" Value="{StaticResource TsAccent}" />
+      <Setter Property="Background" Value="{StaticResource TsPanel}" />
+    </Style>
+    <Style Selector="Button.nav PathIcon">
+      <Setter Property="Foreground" Value="{StaticResource TsMuted}" />
+    </Style>
+    <Style Selector="Button.nav.selected PathIcon">
+      <Setter Property="Foreground" Value="{StaticResource TsAccent}" />
+    </Style>
+    <Style Selector="Button.nav:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.nav:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.tool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{StaticResource TsPanel}" />
+      <Setter Property="BorderBrush" Value="{StaticResource TsBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Button:focus-visible">
+      <Setter Property="BorderBrush" Value="{StaticResource TsAccent}" />
     </Style>
   </Application.Styles>
 </Application>

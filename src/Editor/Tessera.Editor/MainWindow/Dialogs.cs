@@ -74,14 +74,24 @@ public static class Dialogs
     }
 
     /// <summary>New project dialog. Returns the created project, or null if cancelled.</summary>
-    public static async Task<GameProject?> NewProject(Window owner, string defaultLocation)
+    public static async Task<GameProject?> NewProject(Window owner, string defaultLocation, string? templateId = null)
     {
-        var w = MakeWindow("New Project", 520);
+        var w = MakeWindow("New Project", 560);
         GameProject? created = null;
         var name = new TextBox { Text = "MyGame", Classes = { "field" } };
+        var template = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = ProjectTemplates.All.Select(t => t.Name).ToList() };
+        var about = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, MinHeight = 48 };
+        template.SelectionChanged += (_, _) =>
+        {
+            var t = ProjectTemplates.All[Math.Max(0, template.SelectedIndex)];
+            about.Text = $"{t.Description}\n{t.HowToPlay}";
+        };
+        template.SelectedIndex = ProjectTemplates.All.ToList().FindIndex(t => t.Id == (templateId ?? "platformer"));
+        var width = new NumericUpDown { Value = 1280, Minimum = 64, Maximum = 16384, Increment = 1, FormatString = "0", Width = 130 };
+        var height = new NumericUpDown { Value = 720, Minimum = 64, Maximum = 16384, Increment = 1, FormatString = "0", Width = 130 };
         var location = new TextBox { Text = defaultLocation, Classes = { "field" } };
         var browse = new Button { Content = "Browse…", Margin = new Thickness(6, 0, 0, 0) };
-        var error = new TextBlock { Foreground = new SolidColorBrush(Color.Parse("#F0605E")), TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var error = new TextBlock { Foreground = Tokens.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var preview = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap };
         void UpdatePreview() => preview.Text = $"Creates {System.IO.Path.Combine(location.Text ?? "", name.Text ?? "")}";
         name.TextChanged += (_, _) => UpdatePreview();
@@ -104,7 +114,7 @@ public static class Dialogs
                 var n = (name.Text ?? "").Trim();
                 if (!ProjectCreator.IsValidName(n)) throw new ArgumentException("Use a name that starts with a letter and contains only letters, digits, spaces, '_' or '-'.");
                 if (string.IsNullOrWhiteSpace(location.Text)) throw new ArgumentException("Choose a location.");
-                created = ProjectCreator.Create(location.Text!, n);
+                created = ProjectCreator.Create(location.Text!, n, ProjectTemplates.All[template.SelectedIndex].Id, (int)(width.Value ?? 1280), (int)(height.Value ?? 720));
                 w.Close();
             }
             catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
@@ -131,6 +141,11 @@ public static class Dialogs
                 new TextBlock { Text = "Location", Classes = { "muted" } },
                 locRow,
                 preview,
+                new TextBlock { Text = "Start from", Classes = { "muted" } },
+                template,
+                about,
+                new TextBlock { Text = "Game size in pixels (width × height)", Classes = { "muted" } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { width, height } },
                 error,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), Children = { create, cancel } },
             },
@@ -163,7 +178,7 @@ public static class Dialogs
         ToolTip.SetTip(gravityX, "World gravity X in units/s² (usually 0).");
         ToolTip.SetTip(gravityY, "World gravity Y in units/s². Negative pulls down, e.g. -20. Use 0 for top-down games.");
         ToolTip.SetTip(timestep, "Fixed physics step in seconds, 0.001 to 0.1. 0.016667 = 60 steps per second.");
-        var error = new TextBlock { Foreground = new SolidColorBrush(Color.Parse("#F0605E")), TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var error = new TextBlock { Foreground = Tokens.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         static bool Parse(TextBox box, out float value) =>
             float.TryParse((box.Text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value);
         void UpdateHz() => timestepHz.Text = Parse(timestep, out var t) && t > 0 ? $"seconds  =  {1 / t:0.#} steps per second" : "seconds";
@@ -260,8 +275,8 @@ public static class Dialogs
         var messages = new StackPanel { Spacing = 3 };
         var save = new Button { Content = "Save", Classes = { "accent" }, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         var cancel = new Button { Content = "Cancel", MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var errorBrush = new SolidColorBrush(Color.Parse("#F0605E"));
-        var warnBrush = new SolidColorBrush(Color.Parse("#E8C26A"));
+        var errorBrush = Tokens.Error;
+        var warnBrush = Tokens.Warning;
         const string actionColumns = "150,*,120,170,Auto";
         const string axisColumns = "150,*,*,110,70,60,Auto";
 

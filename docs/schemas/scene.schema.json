@@ -53,7 +53,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -78,7 +78,9 @@
         { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
         { "if": { "properties": { "type": { "const": "SphereCollider3D" } } }, "then": { "$ref": "#/$defs/SphereCollider3D" } },
         { "if": { "properties": { "type": { "const": "CharacterController3D" } } }, "then": { "$ref": "#/$defs/CharacterController3D" } },
-        { "if": { "properties": { "type": { "const": "CameraFollow3D" } } }, "then": { "$ref": "#/$defs/CameraFollow3D" } }
+        { "if": { "properties": { "type": { "const": "CameraFollow3D" } } }, "then": { "$ref": "#/$defs/CameraFollow3D" } },
+        { "if": { "properties": { "type": { "const": "AudioSource" } } }, "then": { "$ref": "#/$defs/AudioSource" } },
+        { "if": { "properties": { "type": { "const": "AudioListener" } } }, "then": { "$ref": "#/$defs/AudioListener" } }
       ]
     },
 
@@ -385,6 +387,32 @@
         "speed": { "type": "number", "minimum": 0, "default": 2 },
         "pauseTime": { "type": "number", "minimum": 0, "maximum": 3600, "default": 0.5 },
         "pingPong": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "AudioSource": {
+      "description": "Plays a sound (.wav or .ogg asset). 'spatial' sounds fade with distance from the AudioListener (or the main camera).",
+      "properties": {
+        "type": {}, "id": {},
+        "clip": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Sound asset id (.wav or .ogg in Assets/)." },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+        "pitch": { "type": "number", "minimum": 0.1, "maximum": 4, "default": 1 },
+        "loop": { "type": "boolean", "default": false },
+        "playOnStart": { "type": "boolean", "default": false },
+        "spatial": { "type": "boolean", "default": false },
+        "maxDistance": { "type": "number", "minimum": 0.1, "default": 30 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "AudioListener": {
+      "description": "Spatial sounds are heard from this object's position (default: the main camera).",
+      "properties": {
+        "type": {}, "id": {},
+        "masterVolume": { "type": "number", "minimum": 0, "maximum": 1, "default": 1, "description": "Overall volume for the whole game." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

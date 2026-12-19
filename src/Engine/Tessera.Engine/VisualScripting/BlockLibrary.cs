@@ -18,6 +18,7 @@ public sealed class BlockLibrary
     {
         var lib = new BlockLibrary();
         foreach (var d in BuiltInBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInBlocksExtra.All()) lib.Register(d);
         return lib;
     }
 

@@ -14,9 +14,9 @@ public static class NewCommand
 {
     public static int Run(ParsedArgs a, TextWriter output)
     {
-        var name = a.Positional.FirstOrDefault() ?? throw new UsageException("Usage: tessera new <Name> [--path <dir>]");
+        var name = a.Positional.FirstOrDefault() ?? throw new UsageException("Usage: tessera new <Name> [--path <dir>] [--template <id>]");
         var parent = a.Get("path") ?? Directory.GetCurrentDirectory();
-        var project = ProjectCreator.Create(parent, name);
+        var project = ProjectCreator.Create(parent, name, a.Get("template") ?? ProjectTemplates.DefaultId);
         if (a.Flag("json"))
         {
             output.WriteLine(Json.Format(new JsonObject

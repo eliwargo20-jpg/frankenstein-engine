@@ -7,8 +7,13 @@ namespace Tessera.Core;
 /// <summary>Static information about the running engine build.</summary>
 public static class EngineInfo
 {
+    /// <summary>Product name shown to users. Internal names (namespaces, the CLI, .tessera) stay "Tessera"; see ADR 0002.</summary>
+    public const string ProductName = "Frankenstein Engine";
+
+    public const string Tagline = "Build Something Extraordinary.";
+
     /// <summary>Semantic version of the engine.</summary>
-    public const string Version = "0.1.0";
+    public const string Version = "0.2.0";
 
     /// <summary>Current version of the on-disk project format. Older files are migrated on load.</summary>
     public const int FormatVersion = 1;

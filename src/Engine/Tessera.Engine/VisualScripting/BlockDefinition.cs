@@ -114,10 +114,12 @@ public static class BlockCategories
     public const string Debug = "Debug";
     /// <summary>Blocks defined by [Block] methods in the project's C# scripts.</summary>
     public const string Code = "C# Blocks";
+    public const string Sound = "Sound";
+    public const string Motion3D = "3D Motion";
 
     /// <summary>Category order in the palette.</summary>
     public static readonly IReadOnlyList<string> Order =
-        [Events, Logic, Movement, Transform, Physics, Input, Graphics2D, Animation, Variables, Mathematics, Scene, Functions, Code, Debug];
+        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Animation, Sound, Variables, Mathematics, Scene, Functions, Code, Debug];
 
     private static readonly Dictionary<string, string> Colors = new()
     {
@@ -135,6 +137,8 @@ public static class BlockCategories
         [Functions] = "#D9547C",
         [Debug] = "#7D8696",
         [Code] = "#5C6BC0",
+        [Sound] = "#C94FB0",
+        [Motion3D] = "#2E8FA8",
     };
 
     /// <summary>"#RRGGBB" color of a category (grey for unknown/plugin categories).</summary>
