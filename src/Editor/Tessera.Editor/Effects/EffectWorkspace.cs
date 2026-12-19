@@ -24,7 +24,10 @@ public sealed class EffectWorkspace : UserControl
     private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _hint = new() { Classes = { "muted" }, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap };
     private string? _effect, _last; // _last: the effect shown before a preset, which presets are stacked on
-    private ParticlePreset? _preset;
+    private ParticlePreset? _preset; // also what a maker makes, so it can be previewed, added and stacked like any preset
+    private EffectMaker? _maker;
+    private readonly IReadOnlyList<EffectMaker> _makers = EffectMaker.All(); // keep their settings while the editor is open
+    private readonly EffectMakerView _makerView = new();
 
     /// <summary>The right panel of this workspace.</summary>
     public Control Modules { get; }
@@ -33,6 +36,7 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>The selected effect of the project, or null.</summary>
     public string? Selected => _effect;
     public ParticlePreset? SelectedPreset => _preset;
+    public EffectMaker? SelectedMaker => _maker;
 
     /// <summary>Another effect was selected.</summary>
     public event Action? StateChanged;
@@ -49,7 +53,23 @@ public sealed class EffectWorkspace : UserControl
         AutomationProperties.SetName(_search, "Search effects and presets");
         _search.TextChanged += (_, _) => BuildList();
 
+        _makerView.Changed += () =>
+        {
+            if (_preset is null) return;
+            var (library, id) = Library(_preset);
+            _preview.Canvas.Replace(library, id);
+            ShowTitle();
+        };
+
         var menu = new MenuFlyout();
+        foreach (var m in _makers)
+        {
+            var item = new MenuItem { Header = $"Make Your Own {m.Name}" };
+            ToolTip.SetTip(item, m.Help);
+            item.Click += (_, _) => Select(m);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
         foreach (var category in ParticlePresets.Categories)
         {
             var group = new MenuItem { Header = category };
@@ -62,13 +82,13 @@ public sealed class EffectWorkspace : UserControl
             }
             menu.Items.Add(group);
         }
-        var create = Tool(Icons.Add, "New effect from a preset");
+        var create = Tool(Icons.Add, "New effect");
         create.Flyout = menu;
         _duplicate = Text("Duplicate", "Make a copy of this effect");
         _rename = Text("Rename", "Give this effect another name. Objects that use it keep it.");
         _delete = Tool(Icons.Delete, "Delete this effect");
         _toScene = Text("Add to Scene", "Put an object with this effect into the open scene");
-        _add = Text("Add to Project", "Copy this preset into your project, where you can change everything");
+        _add = Text("Add to Project", "Put this effect into your project, where you can change everything");
         _add.Classes.Add("accent");
         _stack = Text("Stack", "");
         _stack.MaxWidth = 190;
@@ -108,7 +128,7 @@ public sealed class EffectWorkspace : UserControl
         DockPanel.SetDock(title, Dock.Top);
         Modules = new DockPanel
         {
-            Children = { title, new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = new StackPanel { Children = { _hint, _modules } } } },
+            Children = { title, new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = new StackPanel { Children = { _hint, _makerView, _modules } } } },
         };
 
         store.Changed += (_, _) => { if (_effect is not null) _preview.Canvas.Invalidate(); }; // also when an effect it adds was edited
@@ -136,7 +156,7 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>Shows an effect of the project.</summary>
     public void Select(string? id)
     {
-        (_effect, _preset) = (_store.Get(id)?.Id, null);
+        (_effect, _preset, _maker) = (_store.Get(id)?.Id, null, null);
         _last = _effect;
         ShowSelection();
     }
@@ -144,14 +164,23 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>Plays a preset without adding it to the project.</summary>
     public void Select(ParticlePreset preset)
     {
-        (_effect, _preset) = (null, preset);
+        (_effect, _preset, _maker) = (null, preset, null);
+        ShowSelection();
+    }
+
+    /// <summary>Shows the sliders of a maker and plays what it makes, without adding it to the project.</summary>
+    public void Select(EffectMaker maker)
+    {
+        (_effect, _maker) = (null, maker);
+        _makerView.Show(maker);
+        _preset = new ParticlePreset($"make:{maker.Name}", maker.Name, "", maker.Help, () => maker.Build(_makerView.EffectName));
         ShowSelection();
     }
 
     /// <summary>Copies a preset into the project and selects it.</summary>
     public void AddPreset(ParticlePreset preset)
     {
-        if (_store.Add(preset.Build(), preset.Name) is { } e) Select(e.Id);
+        if (_store.Add(preset.Build()) is { } e) Select(e.Id);
     }
 
     /// <summary>Adds the shown preset as a layer of the effect that was selected before it.</summary>
@@ -171,23 +200,30 @@ public sealed class EffectWorkspace : UserControl
     {
         if (_preset is { } p)
         {
-            var library = new ParticleEffectLibrary();
-            var effects = p.Build();
-            foreach (var e in effects) library.Put(e);
-            _preview.Canvas.Show(library, effects[0].Id, _store.Project);
+            var (library, id) = Library(p);
+            _preview.Canvas.Show(library, id, _store.Project);
         }
         else _preview.Canvas.Show(_store.Library, _effect, _store.Project);
         _modules.Show(_effect);
-        _hint.IsVisible = _effect is null;
-        _hint.Text = _preset is not null ? $"{_preset.Description}\n\nPress \"Add to Project\" to use this preset and change it.{(_store.Get(_last) is { } last ? $"\n\nPress \"Stack on {last.Name}\" to play it together with that effect." : "")}" : "Choose an effect on the left, or press + to make one.";
+        _hint.IsVisible = _effect is null && _maker is null;
+        _makerView.IsVisible = _maker is not null;
+        _hint.Text = _preset is not null ? $"{_preset.Description}\n\nPress \"Add to Project\" to use this preset and change it.{(_store.Get(_last) is { } last ? $"\n\nPress \"Stack on {last.Name}\" to play it together with that effect." : "")}" : "Choose an effect on the left, or one under \"Make your own\" to build one with sliders.";
         BuildList();
         ShowTitle();
         StateChanged?.Invoke();
     }
 
+    private static (ParticleEffectLibrary Library, string Id) Library(ParticlePreset preset)
+    {
+        var library = new ParticleEffectLibrary();
+        var effects = preset.Build();
+        foreach (var e in effects) library.Put(e);
+        return (library, effects[0].Id);
+    }
+
     private void ShowTitle()
     {
-        _title.Text = _store.Get(_effect)?.Name ?? (_preset is { } p ? $"Preset: {p.Name}" : "No effect selected");
+        _title.Text = _store.Get(_effect)?.Name ?? (_maker is { } m ? $"New {m.Name.ToLowerInvariant()}" : _preset is { } p ? $"Preset: {p.Name}" : "No effect selected");
         _add.IsVisible = _preset is not null;
         _add.IsEnabled = _store.Project is not null;
         var below = _preset is null ? null : _store.Get(_last);
@@ -198,7 +234,7 @@ public sealed class EffectWorkspace : UserControl
             _stack.Content = new TextBlock { Text = $"Stack on {below.Name}", TextTrimming = TextTrimming.CharacterEllipsis };
             AutomationProperties.SetName(_stack, $"Stack on {below.Name}");
             _stack.IsEnabled = problem is null;
-            ToolTip.SetTip(_stack, problem ?? $"Plays this preset together with '{below.Name}'");
+            ToolTip.SetTip(_stack, problem ?? $"Plays this together with '{below.Name}'");
         }
         _toScene.IsVisible = _duplicate.IsVisible = _rename.IsVisible = _delete.IsVisible = _effect is not null;
     }
@@ -218,10 +254,13 @@ public sealed class EffectWorkspace : UserControl
         var search = (_search.Text ?? "").Trim();
         bool Matches(params string[] words) => search.Length == 0 || words.Any(w => w.Contains(search, StringComparison.OrdinalIgnoreCase));
 
+        var makers = _makers.Where(m => Matches(m.Name, m.Help, "make")).ToList();
+        if (makers.Count > 0) Heading("Make your own");
+        foreach (var m in makers) Row(m.Name, $"Make your own {m.Name}", m.Help, m == _maker, () => Select(m));
         Heading("In this project");
         var mine = _store.All.Where(e => Matches(e.Name)).ToList();
         foreach (var e in mine) Row(_store.IsChanged(e.Id) ? e.Name + " *" : e.Name, e.Name, _store.IsChanged(e.Id) ? "Has unsaved changes" : e.RelativePath, e.Id == _effect, () => Select(e.Id));
-        if (mine.Count == 0) Note(search.Length > 0 ? "Nothing found." : "None yet. Choose a preset below.");
+        if (mine.Count == 0) Note(search.Length > 0 ? "Nothing found." : "None yet. Make your own above, or choose a preset below.");
         if (_store.LoadProblems.Count > 0) Note($"⚠ {_store.LoadProblems.Count} problem(s) kept effect files from opening. The files are unchanged; see the console.");
         int found = 0;
         foreach (var category in ParticlePresets.Categories)

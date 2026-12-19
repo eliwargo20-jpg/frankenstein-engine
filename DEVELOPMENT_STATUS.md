@@ -34,7 +34,8 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 | CPU simulation, `ParticleSystem2D` | Done | `ParticleProgram`, `ParticleSimulation`, `ParticleSystem2D` in the same folder |
 | Drawing in games, also exported ones | Done | `Tessera.Rendering/Rendering2D` (`SpriteBatch`, `SceneRenderer2D`) |
 | VFX blocks | Done | `VisualScripting/BuiltInEffectBlocks.cs` |
-| 29 presets | Done | `ParticlePresets` |
+| 30 presets | Done | `ParticlePresets` |
+| Makers: slash, burst and aura from a few sliders | Done | `EffectMakers` (engine), `EffectMakerView` |
 | Open effects, undo, saving, recovery after a crash | Done | `src/Editor/Tessera.Editor/Effects/EffectStore.cs` (the only owner of edited effects) |
 | Module cards, in the Effects workspace and the Inspector | Done | `EffectModulesView`, made from the settings the engine describes |
 | Layers: stacking presets and effects | Done | `EffectLayers`, `EffectStore` (`Stack`, `MoveLayer`), `SubEffect.Behind` |

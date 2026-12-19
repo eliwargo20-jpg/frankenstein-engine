@@ -475,6 +475,50 @@ public sealed class ParticleSimulation
         }
     }
 
+    private const int RibbonSteps = 4;
+
+    /// <summary>
+    /// Rounds a ribbon where it turns, and leaves straight parts and sharp corners (bounces) as they are. X and Y are the place, Z is how
+    /// far along the ribbon it is, from 0 to 1. A ribbon that is still growing also goes up to 1, so it always has its full shape.
+    /// </summary>
+    private static int Smooth(ReadOnlySpan<Vector2> points, float along, Span<Vector3> result)
+    {
+        int last = points.Length - 1, n = 0;
+        float length = MathF.Min(ParticleStore.TrailPoints - 1, last - 1 + along);
+        float Along(float k) => length < 1e-4f ? (k > 0 ? 1 : 0) : Math.Clamp((k < 1 ? k * along : k - 1 + along) / length, 0, 1);
+        for (int k = 0; k < last; k++)
+        {
+            Vector2 a = points[k], b = points[k + 1], before = points[Math.Max(0, k - 1)], after = points[Math.Min(last, k + 2)];
+            float turn = MathF.Max(k > 0 ? Turn(a - before, b - a) : 0, k + 1 < last ? Turn(b - a, after - b) : 0);
+            int steps = turn > 1.3f ? 1 : Math.Clamp((int)MathF.Ceiling(turn / 0.12f), 1, RibbonSteps); // 1.3 is about 75 degrees
+            result[n++] = new Vector3(a, Along(k));
+            if (steps == 1) continue;
+            // The direction at both ends, from the neighbours and how far away they are. At the ends of the ribbon the curve just goes on.
+            var (from, to) = (Slope(a - before, b - a), Slope(after - b, b - a));
+            if (before == a) from = 2 * (b - a) - to;
+            if (after == b) to = 2 * (b - a) - from;
+            for (int i = 1; i < steps; i++)
+            {
+                float t = i / (float)steps, t2 = t * t, t3 = t2 * t;
+                result[n++] = new Vector3((2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * from + (3 * t2 - 2 * t3) * b + (t3 - t2) * to, Along(k + t));
+            }
+        }
+        result[n++] = new Vector3(points[last], Along(last));
+        return n;
+
+        static float Turn(Vector2 a, Vector2 b)
+        {
+            float l = a.Length() * b.Length();
+            return l < 1e-10f ? 0 : MathF.Acos(Math.Clamp(Vector2.Dot(a, b) / l, -1, 1));
+        }
+
+        static Vector2 Slope(Vector2 next, Vector2 piece)
+        {
+            float l = piece.Length(), other = next.Length();
+            return other < 1e-6f ? piece : (next / other * l + piece / l * other) / (l + other) * l;
+        }
+    }
+
     private void DrawTrails(RenderQueue2D queue, int layer, int order, GameObject? owner)
     {
         const int n = ParticleStore.TrailPoints;
@@ -482,8 +526,10 @@ public sealed class ParticleSimulation
         var tint = Tint();
         var world = _c.ToWorld;
         bool local = !world.IsIdentity, own = !trail.Texture.IsEmpty;
+        float scale = _c.Scale * (local && Program.Effect.Main.Scaling == ParticleScaling.WithObject ? MathF.Sqrt(MathF.Abs(world.M11 * world.M22 - world.M12 * world.M21)) : 1);
         var draw = new SpriteDraw { TextureId = own ? trail.Texture.Id : null, Frame = -1, Layer = layer, Order = order, Owner = owner, Blend = Program.Effect.Look.Blend, Batched = true };
         Span<Vector2> points = stackalloc Vector2[n + 1];
+        Span<Vector3> smooth = stackalloc Vector3[n * RibbonSteps + 1];
         float every = trail.Time / (n - 1), along = Math.Clamp(_trailTime / every, 0, 1);
         for (int i = 0; i < p.Count; i++)
         {
@@ -497,14 +543,16 @@ public sealed class ParticleSimulation
             if (own1.A < 0.002f) continue;
             float r = p.Random(i, 33);
             Vector2 left = default, right = default;
+            count = Smooth(points[..(count + 1)], along, smooth) - 1;
             for (int k = 0; k <= count; k++)
             {
                 // Neighbouring pieces share their corners, so the ribbon has no gaps.
-                var d = points[Math.Max(0, k - 1)] - points[Math.Min(count, k + 1)];
+                var d3 = smooth[Math.Max(0, k - 1)] - smooth[Math.Min(count, k + 1)];
+                var (d, at) = (new Vector2(d3.X, d3.Y), new Vector2(smooth[k].X, smooth[k].Y));
                 var side = d.LengthSquared() > 1e-10f ? Vector2.Normalize(new Vector2(-d.Y, d.X)) : Vector2.Zero;
-                float u = Math.Clamp(k == 0 ? 0 : (k - 1 + along) / (n - 1), 0, 1);
-                side *= Program.TrailWidth.At(u, r) * 0.5f * _c.Scale;
-                var (l, q) = (points[k] + side, points[k] - side);
+                float u = smooth[k].Z;
+                side *= Program.TrailWidth.At(u, r) * 0.5f * scale;
+                var (l, q) = (at + side, at - side);
                 if (k > 0)
                 {
                     var c = Program.TrailColors![(int)(u * ParticleGradient.Samples)];

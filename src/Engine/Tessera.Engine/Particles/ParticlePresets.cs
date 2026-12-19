@@ -12,7 +12,7 @@ public static class ParticlePresets
 {
     public static readonly IReadOnlyList<string> Categories = ["Basic", "Combat", "Magic", "Nature"];
 
-    private const SpriteBlend Light = SpriteBlend.Additive, Normal = SpriteBlend.Alpha;
+    internal const SpriteBlend Light = SpriteBlend.Additive, Normal = SpriteBlend.Alpha;
 
     public static IReadOnlyList<ParticlePreset> All { get; } =
     [
@@ -99,6 +99,7 @@ public static class ParticlePresets
             Sizes(e, 0.75f, 1.05f);
             (e.Main.Space, e.Look.Aspect) = (ParticleSpace.Local, 0.8f);
         }),
+        Many("magic-slash", "Magic Slash", "Combat", "A glowing swing with lines, flying magic and a flash. Turn the object to aim it.", () => new SlashMaker().Build("Magic Slash")),
         Many("punch-impact", "Punch Impact", "Combat", "A ring and short lines, like in a comic.", () =>
         {
             var lines = Effect("Punch Lines", ParticleShape.Spark, Light, e =>
@@ -384,7 +385,7 @@ public static class ParticlePresets
         Swirl(e, 1.2f, 0.9f);
     }
 
-    private static ParticleEffect Ring(string name, string color, float seconds, float size) => Effect(name, ParticleShape.Ring, Light, e =>
+    internal static ParticleEffect Ring(string name, string color, float seconds, float size) => Effect(name, ParticleShape.Ring, Light, e =>
     {
         Once(e, seconds, 1);
         Start(e, seconds, 0, size, color);
@@ -412,7 +413,7 @@ public static class ParticlePresets
 
     private static ParticlePreset Many(string id, string name, string category, string description, Func<IReadOnlyList<ParticleEffect>> build) => new(id, name, category, description, build);
 
-    private static ParticleEffect Effect(string name, ParticleShape shape, SpriteBlend blend, Action<ParticleEffect> set)
+    internal static ParticleEffect Effect(string name, ParticleShape shape, SpriteBlend blend, Action<ParticleEffect> set)
     {
         var e = new ParticleEffect { Name = name };
         (e.Look.Shape, e.Look.Blend, e.Color.Enabled) = (shape, blend, false);
@@ -420,33 +421,33 @@ public static class ParticlePresets
         return e;
     }
 
-    private static void Once(ParticleEffect e, float duration, int count)
+    internal static void Once(ParticleEffect e, float duration, int count)
     {
         (e.Main.Loop, e.Main.Duration, e.Emission.Rate) = (false, duration, 0);
         if (count > 0) e.Emission.Bursts.Add(new ParticleBurst { Count = count });
         e.Main.MaxParticles = Math.Max(200, count * 4); // room for several hits at once
     }
 
-    private static void Forever(ParticleEffect e, float rate) => (e.Main.Loop, e.Emission.Rate) = (true, rate);
+    internal static void Forever(ParticleEffect e, float rate) => (e.Main.Loop, e.Emission.Rate) = (true, rate);
 
-    private static void Start(ParticleEffect e, ParticleValue life, ParticleValue speed, ParticleValue size, string color, string? color2 = null)
+    internal static void Start(ParticleEffect e, ParticleValue life, ParticleValue speed, ParticleValue size, string color, string? color2 = null)
     {
         (e.Main.Lifetime, e.Main.Speed, e.Main.Size, e.Main.Color) = (life, speed, size, Color.Parse(color));
         if (color2 is not null) (e.Main.ColorMode, e.Main.Color2) = (StartColorMode.TwoColors, Color.Parse(color2));
     }
 
-    private static void Colors(ParticleEffect e, params string[] colors) => (e.Color.Enabled, e.Color.Colors) = (true, ParticleGradient.Of(colors));
-    private static void Sizes(ParticleEffect e, params float[] sizes) => (e.Size.Enabled, e.Size.Size) = (true, ParticleCurve.Through(sizes));
-    private static void Drag(ParticleEffect e, float drag) => (e.Force.Enabled, e.Force.Drag) = (true, drag);
-    private static void Swirl(ParticleEffect e, float strength, float size = 1.5f) => (e.Force.Enabled, e.Force.Noise, e.Force.NoiseSize) = (true, strength, size);
+    internal static void Colors(ParticleEffect e, params string[] colors) => (e.Color.Enabled, e.Color.Colors) = (true, ParticleGradient.Of(colors));
+    internal static void Sizes(ParticleEffect e, params float[] sizes) => (e.Size.Enabled, e.Size.Size) = (true, ParticleCurve.Through(sizes));
+    internal static void Drag(ParticleEffect e, float drag) => (e.Force.Enabled, e.Force.Drag) = (true, drag);
+    internal static void Swirl(ParticleEffect e, float strength, float size = 1.5f) => (e.Force.Enabled, e.Force.Noise, e.Force.NoiseSize) = (true, strength, size);
 
-    private static void Spin(ParticleEffect e, float degrees = 90)
+    internal static void Spin(ParticleEffect e, float degrees = 90)
     {
         (e.Rotation.Enabled, e.Rotation.Spin) = (true, (-degrees, degrees));
         if (e.Main.Rotation is { Mode: ValueMode.Fixed, Min: 0 }) e.Main.Rotation = (0, 360);
     }
 
-    private static void Add(ParticleEffect e, ParticleEffect other, SubEffectWhen when, float count = 1)
+    internal static void Add(ParticleEffect e, ParticleEffect other, SubEffectWhen when, float count = 1)
     {
         e.SubEffects.Enabled = true;
         e.SubEffects.Effects.Add(new SubEffect { When = when, Effect = new AssetRef(other.Id), Count = count });

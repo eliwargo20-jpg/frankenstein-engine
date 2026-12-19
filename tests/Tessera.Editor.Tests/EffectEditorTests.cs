@@ -199,6 +199,64 @@ public sealed class EffectEditorTests : IDisposable
         Assert.Equal("Smoke", _store.Get(work.Selected)!.Name);
     }
 
+    // ------------------------------------------------------------------------------------------------ makers
+
+    [AvaloniaFact]
+    public void Maker_IsChangedWithSliders_NamedAndAdded()
+    {
+        var work = Show(new EffectWorkspace(_store));
+        Click(Named<Button>(work, "Make your own Slash"));
+        var slash = Assert.IsType<SlashMaker>(work.SelectedMaker);
+        _window.Close();
+        var panel = Show(work.Modules);
+        Named<Slider>(panel, "Size").Value = 3;
+        Named<Slider>(panel, "Sparks").Value = 0;
+        Named<CheckBox>(panel, "Flash").IsChecked = false;
+        Assert.Equal((3f, 0, false), (slash.Size, slash.Sparks, slash.Flash));
+        Assert.Empty(_store.All); // only previewed so far
+        var name = Named<TextBox>(panel, "Name of the new effect");
+        name.Focus();
+        name.Text = "Ice Blade";
+        Named<Slider>(panel, "Size").Focus(); // leaving the box takes the name over
+        work.AddPreset(work.SelectedPreset!);
+        Assert.Equal(["Ice Blade", "Ice Blade Edge", "Ice Blade Glow", "Ice Blade Lines"], _store.All.Select(e => e.Name));
+        Assert.Equal(3, OnDisk(work.Selected!).Shape.Radius);
+        Assert.Null(work.SelectedMaker);
+        work.Select(slash);
+        Click(Named<Button>(panel, "Start Over"));
+        Assert.Equal(1.5f, slash.Size);
+        Assert.Equal(1.5, Named<Slider>(panel, "Size").Value);
+    }
+
+    [AvaloniaFact]
+    public void Maker_CanBeStackedOnAnEffect()
+    {
+        var work = Show(new EffectWorkspace(_store));
+        work.AddPreset(Preset("fire"));
+        var fire = work.Selected!;
+        Click(Named<Button>(work, "Make your own Aura"));
+        Dispatcher.UIThread.RunJobs();
+        Click(Named<Button>(work, "Stack on Fire"));
+        Assert.Equal(["(self)", "Aura"], Layers(fire));
+    }
+
+    [AvaloniaFact]
+    public void Preview_GoesOnWhileASliderIsDragged()
+    {
+        var work = Show(new EffectWorkspace(_store));
+        work.Select(EffectMaker.All()[2]);
+        var canvas = work.Preview.Canvas;
+        canvas.Playing = false;
+        for (int i = 0; i < 30; i++) canvas.Step();
+        var before = canvas.Time;
+        var (library, effects) = (new ParticleEffectLibrary(), new AuraMaker { Size = 3 }.Build("Aura"));
+        foreach (var e in effects) library.Put(e);
+        canvas.Replace(library, effects[0].Id);
+        canvas.Step();
+        Assert.InRange(canvas.Time, before, before + 0.05f);
+        Assert.True(canvas.Count > 0);
+    }
+
     // ------------------------------------------------------------------------------------------------ modules
 
     [AvaloniaFact]

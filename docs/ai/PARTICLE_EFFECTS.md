@@ -3,7 +3,7 @@
 An effect is a document, `Effects/<Name>.effect.json`. A `ParticleSystem2D` component plays it on an object, and VFX blocks control it.
 Schema: [effect.schema.json](../schemas/effect.schema.json). Example: `examples/ParticleEffects`.
 
-**In the editor:** the Effects workspace has the project's effects, 29 presets to copy, a live preview and a card for every module.
+**In the editor:** the Effects workspace has the project's effects, 30 presets to copy, a live preview and a card for every module.
 The same cards are in the Inspector of an object with a `ParticleSystem2D`, and a selected one plays in the scene view.
 Files can also be written by hand. The node-based VFX Graph does not exist yet.
 
@@ -36,6 +36,13 @@ The schema explains every setting.
 ## Values
 A number setting can be a number, `{ "random": [0.5, 1.1] }`, a curve, or a random value between two curves. Curves have up to 32 keys
 with smooth, straight or step shapes; gradients have up to 16 colors and 16 opacity stops.
+
+## Makers (sliders)
+"Make your own" in the Effects workspace lists Slash, Burst and Aura. A maker (`EffectMaker`, `EffectMakers.cs`) has a few simple settings
+and builds a whole layered effect from them. The preview follows the sliders; **Add to Project** writes ordinary effect files, **Stack on …**
+adds it as a layer. The files do not remember the maker, so an added effect is changed through its layers and cards, not the sliders.
+The Magic Slash preset is the Slash maker with its start values. A new maker is one class: its `[EffectSetting]` properties become the
+sliders (numbers need `Min` and `Max`), and it is listed in `EffectMaker.All`.
 
 ## Layers (stacking)
 To play effects together, list them under `subEffects` with `when` set to `Together`:

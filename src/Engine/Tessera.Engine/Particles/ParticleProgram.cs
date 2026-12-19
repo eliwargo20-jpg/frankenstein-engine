@@ -399,13 +399,17 @@ internal sealed class MoveStep(VelocityModule? v) : IParticleStep
         {
             float t = p.Age[i] / p.Lifetime[i];
             var speed = p.Velocity[i] + new Vector2(_x.At(t, p.Random(i, 26)), _y.At(t, p.Random(i, 27)));
+            float factor = _factor.At(t, p.Random(i, 30));
             if (around)
             {
                 var d = p.Position[i] - c.Center;
                 if (d.LengthSquared() > 1e-8f) speed += Vector2.Normalize(d) * _radial.At(t, p.Random(i, 28));
-                speed += new Vector2(-d.Y, d.X) * (_orbit.At(t, p.Random(i, 29)) * (MathF.PI / 180));
+                speed *= factor;
+                // Straight to the next place on the circle. Moving along the tangent would spiral outwards when it is fast.
+                var (sin, cos) = MathF.SinCos(_orbit.At(t, p.Random(i, 29)) * factor * c.Delta * (MathF.PI / 180));
+                speed += new Vector2(d.X * (cos - 1) - d.Y * sin, d.X * sin + d.Y * (cos - 1)) / c.Delta;
             }
-            speed *= _factor.At(t, p.Random(i, 30));
+            else speed *= factor;
             p.Motion[i] = speed;
             p.Position[i] += speed * c.Delta;
         }

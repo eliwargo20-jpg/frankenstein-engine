@@ -268,6 +268,95 @@ public class ParticleEffectTests
         Assert.Equal(Enumerable.Range(4, 8), seen.Distinct());
     }
 
+    public static TheoryData<int, int> MakerCases()
+    {
+        var cases = new TheoryData<int, int>();
+        for (int maker = 0; maker < 3; maker++) for (int kind = 0; kind < 12; kind++) cases.Add(maker, kind);
+        return cases;
+    }
+
+    /// <summary>Lowest, highest and random settings: every maker makes valid files that show something and stop when they should.</summary>
+    [Theory, MemberData(nameof(MakerCases))]
+    public void Makers_MakeValidEffects(int which, int kind)
+    {
+        var maker = EffectMaker.All()[which];
+        if (kind < 2)
+            foreach (var s in EffectSetting.Of(maker.GetType()))
+            {
+                double edge = kind == 0 ? s.Info.Min : s.Info.Max;
+                if (s.Type == typeof(float)) s.Set(maker, (float)edge);
+                if (s.Type == typeof(int)) s.Set(maker, (int)edge);
+                if (s.Type == typeof(bool)) s.Set(maker, kind == 1);
+            }
+        else maker.Surprise(new Random(kind));
+        var effects = maker.Build("Mine");
+        var issues = new IssueList();
+        var library = new ParticleEffectLibrary();
+        foreach (var e in effects)
+        {
+            var read = ParticleEffect.Deserialize(e.Serialize(), issues)!;
+            library.Put(read);
+        }
+        foreach (var e in library.All) library.Validate(e, null, issues);
+        Assert.DoesNotContain(issues.Items, i => i.Severity == IssueSeverity.Error);
+        if (kind == 0 && which > 0) return; // everything switched off
+        var sim = new ParticleSimulation(library.ProgramOf(effects[0].Id)!, 1);
+        sim.Play();
+        int most = 0;
+        for (int i = 0; i < 60 * 8; i++) { sim.Step(Home); most = Math.Max(most, sim.AliveCount); }
+        Assert.InRange(most, 1, 2000);
+        Assert.Equal(which == 2, sim.IsPlaying);
+    }
+
+    [Theory, InlineData(200, false), InlineData(90, true), InlineData(330, false)]
+    public void Slash_SwingsAsFarAsAsked(float sweep, bool up)
+    {
+        var blade = new SlashMaker { Sweep = sweep, Up = up }.Build("Slash")[0];
+        blade.SubEffects.Enabled = false;
+        var s = Play(blade, 0.05f);
+        float Angle() => MathF.Atan2(s.Particles.Position[0].Y, s.Particles.Position[0].X) * 180 / MathF.PI;
+        float at = Angle(), turned = at - (up ? -1 : 1) * sweep * 0.575f;
+        turned -= 360 * MathF.Round(turned / 360);
+        while (s.Particles.Age[0] + 2 * ParticleSimulation.StepTime < s.Particles.Lifetime[0])
+        {
+            s.Step(Home);
+            float now = Angle(), by = now - at;
+            turned += by - 360 * MathF.Round(by / 360);
+            at = now;
+        }
+        Assert.InRange(turned * (up ? 1 : -1), sweep * 0.93f, sweep * 1.07f);
+    }
+
+    private static ParticleEffect Orbiting() => Plain(e =>
+    {
+        Burst(e, 1);
+        (e.Main.Loop, e.Main.Space, e.Main.Speed, e.Main.Lifetime) = (false, ParticleSpace.Local, 0, 10);
+        (e.Shape.Kind, e.Shape.Position) = (EmitterShape.Point, new Vector2(2, 0));
+        (e.Velocity.Enabled, e.Velocity.Orbital) = (true, 1200);
+        (e.Trail.Enabled, e.Trail.HideParticles, e.Trail.Time, e.Trail.Width) = (true, true, 0.2f, 0.1f);
+    });
+
+    [Fact]
+    public void FastOrbit_StaysOnItsCircle()
+    {
+        var s = Play(Orbiting(), 2);
+        Assert.Equal(2, s.Particles.Position[0].Length(), 2);
+    }
+
+    [Fact]
+    public void CurvedRibbons_AreRound_AndGrowWithTheirObject()
+    {
+        var q = new RenderQueue2D();
+        Play(Orbiting(), 1).Draw(q);
+        Assert.True(q.Sprites.Count > ParticleStore.TrailPoints * 2);
+        // The middle of every piece is near the circle too, not only its ends.
+        Assert.All(q.Sprites, d => Assert.InRange(((d.C0 + d.C1 + d.C2 + d.C3) / 4).Length(), 1.97f, 2.03f));
+        for (int i = 1; i < q.Sprites.Count; i++) Assert.Equal(q.Sprites[i - 1].C1, q.Sprites[i].C0);
+        q.Clear();
+        Play(Orbiting(), 1, pose: new EmitterPose(Matrix3x2.CreateScale(3))).Draw(q);
+        Assert.Equal(0.3f, Vector2.Distance(q.Sprites[5].C0, q.Sprites[5].C3), 2);
+    }
+
     [Fact]
     public void Trails_AreOneRibbonWithoutGaps()
     {
@@ -382,7 +471,7 @@ public class ParticleEffectTests
     [Fact]
     public void EveryPreset_RunsShowsSomething_AndSurvivesSaving()
     {
-        Assert.Equal(29, ParticlePresets.All.Count);
+        Assert.Equal(30, ParticlePresets.All.Count);
         Assert.Equal(ParticlePresets.All.Count, ParticlePresets.All.Select(p => p.Id).Distinct().Count());
         foreach (var preset in ParticlePresets.All)
         {

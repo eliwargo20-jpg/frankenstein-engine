@@ -179,6 +179,9 @@ public sealed class EffectCanvas : Control
         Refresh();
     }
 
+    /// <summary>Plays another version of the shown effect, going on at the same moment, so dragging a slider does not start it again and again.</summary>
+    public void Replace(ParticleEffectLibrary library, string id) => (_library, _id, _stale) = (library, id, true);
+
     /// <summary>The effect was edited: goes on at the same moment, with the same random numbers.</summary>
     public void Invalidate() => _stale = true;
 

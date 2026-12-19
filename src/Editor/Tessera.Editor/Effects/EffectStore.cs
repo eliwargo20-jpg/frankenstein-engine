@@ -149,7 +149,7 @@ public sealed class EffectStore
     /// <summary>Copies a preset into the project and puts it on top of an effect. Undo takes the layer away; the copy stays in the project.</summary>
     public ParticleEffect? Stack(string id, ParticlePreset preset)
     {
-        if (WhyNotStack(id, preset) is not null || Add(preset.Build(), preset.Name) is not { } made) return null;
+        if (WhyNotStack(id, preset) is not null || Add(preset.Build()) is not { } made) return null;
         return Stack(id, made.Id) ? made : null;
     }
 
