@@ -29,6 +29,8 @@ public sealed unsafe class Texture2D : IDisposable
 
     public int Width { get; }
     public int Height { get; }
+    /// <summary>The red channel is a distance to a shape's edge (the built-in font), drawn sharp at any size.</summary>
+    public bool IsDistanceField { get; private init; }
 
     public static Texture2D CreateSolid(GL gl, byte r, byte g, byte b, byte a)
     {
@@ -42,6 +44,14 @@ public sealed unsafe class Texture2D : IDisposable
         using var stream = File.OpenRead(path);
         var img = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, filter);
+    }
+
+    /// <summary>Uploads the engine's built-in font atlas.</summary>
+    public static Texture2D BuiltInFont(GL gl)
+    {
+        using var stream = Tessera.Rendering2D.BuiltInFont.OpenAtlas();
+        var img = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+        fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, TextureFilter.Linear) { IsDistanceField = true };
     }
 
     public void Bind(int unit = 0)
@@ -72,6 +82,7 @@ public sealed class TextureCache(GL gl, AssetDatabase assets) : IDisposable
     {
         if (string.IsNullOrEmpty(assetId)) return null;
         if (_cache.TryGetValue(assetId, out var t)) return t;
+        if (assetId == Tessera.Rendering2D.BuiltInFont.TextureId) return _cache[assetId] = Texture2D.BuiltInFont(gl);
         var entry = assets.Get(assetId);
         Texture2D? tex = null;
         if (entry is null) Log.Warn("render", $"Texture asset '{assetId}' not found; drawing a solid quad instead.");

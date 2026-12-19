@@ -15,6 +15,8 @@ public enum BlockType
     Object,
     /// <summary>No value (statements, functions without a return value).</summary>
     None,
+    /// <summary>The contents of a list variable. Only list blocks take one; everywhere else a list becomes text.</summary>
+    List,
 }
 
 /// <summary>
@@ -24,7 +26,7 @@ public enum BlockType
 public readonly struct BlockValue : IEquatable<BlockValue>
 {
     private readonly double _number;
-    private readonly object? _ref; // string or GameObject
+    private readonly object? _ref; // string, GameObject or BlockList
 
     private BlockValue(BlockType type, double number, object? reference)
     {
@@ -46,6 +48,8 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     public static BlockValue Boolean(bool b) => new(BlockType.Boolean, b ? 1 : 0, null);
     public static BlockValue Object(GameObject? o) => o is null ? Nothing : new(BlockType.Object, 0, o);
 
+    public static BlockValue List(BlockList list) => new(BlockType.List, 0, list);
+
     /// <summary>Numeric view: numbers as-is, text parsed (invariant culture, 0 when not a number), booleans 1/0.</summary>
     public double AsNumber() => Type switch
     {
@@ -61,6 +65,7 @@ public readonly struct BlockValue : IEquatable<BlockValue>
         BlockType.Text => (string)_ref!,
         BlockType.Boolean => _number != 0 ? "true" : "false",
         BlockType.Object => ((GameObject)_ref!).Name,
+        BlockType.List => _ref!.ToString()!,
         _ => "",
     };
 
@@ -70,11 +75,18 @@ public readonly struct BlockValue : IEquatable<BlockValue>
         BlockType.Number or BlockType.Boolean => _number != 0,
         BlockType.Text => (string)_ref! is var s && s.Length > 0 && !s.Equals("false", StringComparison.OrdinalIgnoreCase) && s != "0",
         BlockType.Object => true,
+        BlockType.List => ((BlockList)_ref!).Count > 0,
         _ => false,
     };
 
     /// <summary>The object, if this value holds one.</summary>
     public GameObject? AsObject() => Type == BlockType.Object ? (GameObject)_ref! : null;
+
+    /// <summary>The list, if this value holds one.</summary>
+    public BlockList? AsList() => Type == BlockType.List ? (BlockList)_ref! : null;
+
+    /// <summary>The value itself, or an independent copy when it is a list (used for defaults).</summary>
+    internal BlockValue Fresh() => AsList() is { } l ? List(l.Copy()) : this;
 
     /// <summary>True when the value is a number, or text that parses as a number.</summary>
     public bool IsNumeric => Type is BlockType.Number or BlockType.Boolean ||

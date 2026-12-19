@@ -31,6 +31,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Scripting", "Scripting", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tessera.Scripting", "src\Scripting\Tessera.Scripting\Tessera.Scripting.csproj", "{B5FE1157-530E-49C9-B01F-BDE5DEA80816}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tessera.Editor.Tests", "tests\Tessera.Editor.Tests\Tessera.Editor.Tests.csproj", "{96D804F5-C2CB-40F4-BA98-BC3F38890F70}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -68,6 +70,10 @@ Global
 		{B5FE1157-530E-49C9-B01F-BDE5DEA80816}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B5FE1157-530E-49C9-B01F-BDE5DEA80816}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B5FE1157-530E-49C9-B01F-BDE5DEA80816}.Release|Any CPU.Build.0 = Release|Any CPU
+		{96D804F5-C2CB-40F4-BA98-BC3F38890F70}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{96D804F5-C2CB-40F4-BA98-BC3F38890F70}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{96D804F5-C2CB-40F4-BA98-BC3F38890F70}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{96D804F5-C2CB-40F4-BA98-BC3F38890F70}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{78985E4D-223E-4D27-BEF5-63255F3B3D50} = {5DEB2845-655B-4BB1-9495-ACEC7AA00BE9}
@@ -81,5 +87,6 @@ Global
 		{E65C369C-082F-4869-B842-6F1B0E427BDE} = {F0F4A1AA-FADD-4A91-9FAC-2F43583996E2}
 		{8AA25A8D-F128-4CB7-B24C-03FBC0F21985} = {775720E5-5134-4296-B029-607CDC818F0B}
 		{B5FE1157-530E-49C9-B01F-BDE5DEA80816} = {913E0047-E995-4C51-8C86-3094ED195441}
+		{96D804F5-C2CB-40F4-BA98-BC3F38890F70} = {775720E5-5134-4296-B029-607CDC818F0B}
 	EndGlobalSection
 EndGlobal

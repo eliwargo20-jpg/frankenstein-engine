@@ -22,6 +22,8 @@ public struct SpriteDraw
     public Vector2 C0, C1, C2, C3;
     public Color Color;
     public bool FlipX, FlipY;
+    /// <summary>Fixed to the screen: drawn above the world. Corners are in screen units (see <see cref="RenderQueue2D.ScreenHeight"/>).</summary>
+    public bool Screen;
     public int Layer, Order;
     /// <summary>Insertion order, used as the final sort key (stable hierarchy order).</summary>
     public int Sequence;
@@ -43,7 +45,7 @@ public interface ISpriteSource2D
 /// Per-frame list of 2D draws, filled by <see cref="ISpriteSource2D"/> components and consumed by the OpenGL renderer and
 /// the editor viewport. Reused between frames to avoid allocations.
 /// </summary>
-public sealed class RenderQueue2D
+public sealed partial class RenderQueue2D
 {
     private readonly List<SpriteDraw> _sprites = new(256);
     private readonly List<DebugLine> _lines = new();
@@ -83,14 +85,15 @@ public sealed class RenderQueue2D
 
     public void AddLine(Vector2 a, Vector2 b, Color color, float width = 0.04f) => _lines.Add(new DebugLine(a, b, color, width));
 
-    /// <summary>Sorts sprites by layer, then order, then insertion sequence.</summary>
+    /// <summary>Sorts world sprites before screen sprites, then by layer, then order, then insertion sequence.</summary>
     public void Sort() => _sprites.Sort(static (a, b) =>
-        a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence));
+        a.Screen != b.Screen ? a.Screen.CompareTo(b.Screen) : a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence));
 
     /// <summary>Clears the queue, collects every active <see cref="ISpriteSource2D"/> in hierarchy order, and sorts.</summary>
     public void Build(Scene scene)
     {
         Clear();
+        PrepareScreen(scene);
         foreach (var o in scene.Objects)
         {
             if (!scene.IsActiveInHierarchy(o)) continue;

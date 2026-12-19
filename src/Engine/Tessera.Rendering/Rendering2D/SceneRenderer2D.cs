@@ -50,25 +50,15 @@ public sealed class SceneRenderer2D : IDisposable
         else
             viewProj = CameraMath.Projection(new Camera(), aspect); // no camera: default 2D view at origin
 
+        _queue.Aspect = aspect;
+        _queue.Projection3D = null;
         _queue.Build(scene);
         DebugOverlay?.Invoke(scene, _queue);
 
-        Span<Vector2> corners = stackalloc Vector2[4];
+        _batch.ResetCounts();
         _batch.Begin(viewProj);
-        foreach (var d in _queue.Sprites)
-        {
-            var tex = _textures.Get(d.TextureId);
-            var uv = new Vector4(0, 0, 1, 1);
-            if (tex is not null && (d.Frame >= 0 || d.Source is not null))
-            {
-                var r = SpriteSheet.Resolve(d, _assets.Get(d.TextureId)?.Meta, tex.Width, tex.Height);
-                // Inset sub-rectangles by half a texel so bilinear filtering never samples the neighbouring frame/tile.
-                float ix = r.Width > 1 ? 0.5f : 0f, iy = r.Height > 1 ? 0.5f : 0f;
-                uv = new Vector4((r.X + ix) / tex.Width, (r.Y + iy) / tex.Height, (r.X + r.Width - ix) / tex.Width, (r.Y + r.Height - iy) / tex.Height);
-            }
-            corners[0] = d.C0; corners[1] = d.C1; corners[2] = d.C2; corners[3] = d.C3;
-            _batch.Draw(tex, corners, d.Color, uv, d.FlipX, d.FlipY);
-        }
+        DrawSprites(screen: false);
+        Span<Vector2> corners = stackalloc Vector2[4];
         foreach (var line in _queue.Lines)
         {
             var dir = line.B - line.A;
@@ -78,6 +68,51 @@ public sealed class SceneRenderer2D : IDisposable
             _batch.Draw(null, corners, line.Color);
         }
         _batch.End();
+        DrawScreenPass(aspect);
+    }
+
+    /// <summary>
+    /// Draws the texts and speech bubbles of a 3D scene on top of the finished 3D image. Texts in the world become labels
+    /// at their projected position: always facing the camera, the same size at any distance, never hidden by 3D objects.
+    /// </summary>
+    public void RenderOverlay(Scene scene, int width, int height)
+    {
+        var aspect = height > 0 ? (float)width / height : 1f;
+        var camera = CameraMath.FindMainCamera(scene);
+        _queue.Aspect = aspect;
+        _queue.Projection3D = camera?.GameObject is { } o ? CameraMath.View(scene, o) * CameraMath.Projection(camera, aspect) : Matrix4x4.Identity;
+        _queue.Build(scene);
+        _batch.ResetCounts();
+        DrawScreenPass(aspect);
+    }
+
+    private void DrawScreenPass(float aspect)
+    {
+        if (_queue.Sprites.Count == 0 || !_queue.Sprites[^1].Screen) return; // screen content is sorted last
+        _batch.Begin(RenderQueue2D.ScreenProjection(aspect));
+        DrawSprites(screen: true);
+        _batch.End();
+    }
+
+    private void DrawSprites(bool screen)
+    {
+        Span<Vector2> corners = stackalloc Vector2[4];
+        foreach (var d in _queue.Sprites)
+        {
+            if (d.Screen != screen) continue;
+            var tex = _textures.Get(d.TextureId);
+            var uv = new Vector4(0, 0, 1, 1);
+            if (tex is not null && (d.Frame >= 0 || d.Source is not null))
+            {
+                var r = SpriteSheet.Resolve(d, _assets.Get(d.TextureId)?.Meta, tex.Width, tex.Height);
+                // Inset sub-rectangles by half a texel so bilinear filtering never samples the neighbouring frame/tile.
+                // Glyphs have their own empty border instead.
+                float ix = r.Width > 1 && !tex.IsDistanceField ? 0.5f : 0f, iy = r.Height > 1 && !tex.IsDistanceField ? 0.5f : 0f;
+                uv = new Vector4((r.X + ix) / tex.Width, (r.Y + iy) / tex.Height, (r.X + r.Width - ix) / tex.Width, (r.Y + r.Height - iy) / tex.Height);
+            }
+            corners[0] = d.C0; corners[1] = d.C1; corners[2] = d.C2; corners[3] = d.C3;
+            _batch.Draw(tex, corners, d.Color, uv, d.FlipX, d.FlipY);
+        }
     }
 
     public void Dispose()

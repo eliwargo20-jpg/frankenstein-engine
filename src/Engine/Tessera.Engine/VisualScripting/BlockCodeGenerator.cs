@@ -61,6 +61,7 @@ public static class BlockCodeGenerator
             Line($"// Generated from {doc.RelativePath ?? doc.Name} (block script '{doc.Id}').");
             Line("// Read-only view: edit the blocks to change it. Waits and loops become coroutine yields.");
             Line("using System.Collections;");
+            if (doc.Variables.Any(v => v.IsList) || doc.Functions.Any(f => f.Locals.Any(l => l.IsList))) Line("using System.Collections.Generic;");
             Line();
             Line($"public partial class {Pascal(doc.Name)} : BlockScriptBehaviour");
             Open();
@@ -133,6 +134,7 @@ public static class BlockCodeGenerator
             foreach (var n in nodes)
             {
                 var def = lib.Get(n.Block);
+                if (def?.WaitInput is not null) return true;
                 switch (def?.Control)
                 {
                     case BlockControl.Wait or BlockControl.WaitUntil:
@@ -243,6 +245,8 @@ public static class BlockCodeGenerator
 
         private string Expr(BlockNode parent, BlockDefinition def, string input)
         {
+            if (def.FindInput(input)?.Kind == InputKind.List)
+                return parent.Inputs.TryGetValue(input, out var l) && l.Literal is { } name ? Camel(name.AsText()) : "list";
             if (parent.Inputs.TryGetValue(input, out var a)) return Arg(a);
             return Literal(def.FindInput(input)?.Default ?? BlockValue.Zero);
         }
@@ -295,6 +299,7 @@ public static class BlockCodeGenerator
         {
             BlockType.Number => BlockValue.FormatNumber(v.AsNumber()),
             BlockType.Boolean => v.AsBool() ? "true" : "false",
+            BlockType.List => $"[{string.Join(", ", v.AsList()!.Items.Select(Literal))}]",
             _ => "\"" + v.AsText().Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"",
         };
 
@@ -303,6 +308,7 @@ public static class BlockCodeGenerator
             BlockType.Number => "double",
             BlockType.Boolean => "bool",
             BlockType.Text => "string",
+            BlockType.List => "List<Value>",
             _ => "Value",
         };
 

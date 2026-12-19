@@ -10,6 +10,10 @@
 - **Templates:** `tessera templates` and `tessera new --template <id>`; the New Project dialog also sets the game size.
 - **Script recovery:** unsaved block and C# scripts are autosaved and offered after a crash. Before, only scenes were.
 - **Audio:** `AudioSource`, `AudioListener` and nine sound blocks (`.wav`, `.ogg`), with their JSON schema.
+- **Lists:** variables that hold many values, with eleven blocks, "Make a List" in the editor, validation and generated C#.
+- **On-screen text:** the `TextRenderer` component (in the world or fixed to the screen, 2D and 3D) with a built-in font, live
+  variables such as `Score: {score}`, speech bubbles, and seven text blocks. The templates now show their score and messages.
+- **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 
 ### Changed
 - The product is called Frankenstein Engine and uses the midnight theme. The editor is `FrankensteinEngine.exe`. Project files, namespaces and
@@ -24,6 +28,9 @@
 - A value still being typed in the Inspector was left out when saving, playing, building or closing.
 - Choosing "Don't Save" kept changed C# scripts in memory.
 - The block toolbar was cut off in narrow windows.
+- **Clicking a field on a block did nothing,** so numbers, texts and choices could not be edited; dropping a block on the palette did
+  not delete it.
+- An error while drawing a scene could freeze the editor. It is now logged once and shown in the view.
 
 ## Unreleased: Phase 5, 3D
 

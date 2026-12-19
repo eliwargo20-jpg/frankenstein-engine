@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Tessera.EntityComponentSystem;
 using Tessera.Editor.ProjectManager;
+using Tessera.Rendering2D;
 using Tessera.Rendering3D;
 using Tessera.SceneManagement;
 using Tessera.Validation;
@@ -32,6 +33,8 @@ public sealed class SceneViewport3D : Control
 
     private readonly SoftwareRenderer3D _renderer = new();
     private readonly RenderQueue3D _queue = new();
+    private readonly RenderQueue2D _texts = new();
+    private readonly GlyphPainter _glyphs = new();
     private readonly MeshLibrary _meshes = new();
     private MaterialLibrary _materials = new();
     private EditorSession? _session;
@@ -150,7 +153,28 @@ public sealed class SceneViewport3D : Control
 
     // ================================================================================================ rendering
 
+    private string? _drawError;
+
+    /// <summary>
+    /// Draws the scene. An exception must not leave this method: Avalonia draws outside the editor's error handling, so it
+    /// would close the editor. A problem is logged once and shown in the view instead.
+    /// </summary>
     public override void Render(DrawingContext ctx)
+    {
+        try
+        {
+            RenderScene(ctx);
+            _drawError = null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (_drawError != ex.Message) Debugging.Log.Error("viewport", $"The scene view could not be drawn completely: {ex.Message}");
+            _drawError = ex.Message;
+            ctx.DrawText(Text("Something in this scene could not be drawn. See the Console.", 12, Brushes.White), new Point(8, 28));
+        }
+    }
+
+    private void RenderScene(DrawingContext ctx)
     {
         int w = Math.Max(1, (int)Bounds.Width), h = Math.Max(1, (int)Bounds.Height);
         if (_session is null)
@@ -183,15 +207,36 @@ public sealed class SceneViewport3D : Control
         ctx.DrawImage(_bitmap, new Rect(0, 0, w, h));
 
         DrawMarkers(ctx, scene);
+        DrawTexts(ctx, scene);
         if (_session.Selected is { } sel)
         {
             DrawBounds(ctx, BoundsOf(sel));
+            if (TextArea(sel) is { } area) ctx.DrawRectangle(null, SelectionPen, area);
             DrawGizmo(ctx, scene.GetWorldMatrix(sel).Translation);
         }
         var info = $"3D view  ·  {_renderer.TrianglesDrawn} triangles  ·  right drag: orbit  ·  middle drag: pan  ·  wheel: zoom  ·  F: frame selection";
         if (_queue.UsedDefaultLights) info += "  ·  no lights in the scene: showing a default sun";
         ctx.DrawText(Text(info, 11, Brushes.White), new Point(8, h - 20));
     }
+
+    /// <summary>Texts as the game draws them over a 3D scene: labels that face the viewer. Screen texts use this view as the screen.</summary>
+    private void DrawTexts(DrawingContext ctx, Scene scene)
+    {
+        _texts.Aspect = (float)(Math.Max(1, Bounds.Width) / Math.Max(1, Bounds.Height));
+        _texts.Projection3D = ViewProj;
+        _texts.Build(scene);
+        foreach (var d in _texts.Sprites)
+            if (d.Screen && d.TextureId == BuiltInFont.TextureId) _glyphs.Draw(ctx, d, TextPoint(d.C0), TextPoint(d.C2), TextPoint(d.C3));
+    }
+
+    private Point TextPoint(Vector2 p)
+    {
+        double unit = Bounds.Height / RenderQueue2D.ScreenHeight;
+        return new Point(Bounds.Width / 2 + p.X * unit, Bounds.Height / 2 - p.Y * unit);
+    }
+
+    private Rect? TextArea(GameObject o) =>
+        GlyphPainter.BoundsOf(_texts, o) is { } b ? new Rect(TextPoint(new Vector2(b.Min.X, b.Max.Y)), TextPoint(new Vector2(b.Max.X, b.Min.Y))) : null;
 
     /// <summary>Ground grid on y = 0, drawn into the frame with depth testing so meshes hide it.</summary>
     private void DrawGrid()
@@ -302,6 +347,8 @@ public sealed class SceneViewport3D : Control
     private GameObject? Pick(Point screen)
     {
         if (_session is null) return null;
+        for (int i = _texts.Sprites.Count - 1; i >= 0; i--) // texts are drawn over everything else
+            if (_texts.Sprites[i] is { Screen: true, Owner: { } label } && TextArea(label) is { } area && area.Contains(screen)) return label;
         var (origin, dir) = Ray(screen);
         GameObject? best = null;
         float bestT = float.MaxValue;

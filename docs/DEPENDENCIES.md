@@ -15,14 +15,18 @@ Reviewed 2026-12-18 from the license metadata and files inside the installed NuG
 | NVorbis | 0.10.5 | OGG decoding | MIT |
 | **StbImageSharp, StbImageWriteSharp** | 2.30.15, 1.16.7 | Image reading and writing | **none stated in the package** |
 | Microsoft.CodeAnalysis.CSharp | 4.11.0 | C# scripts | MIT |
-| xunit, Microsoft.NET.Test.Sdk | 2.9.2, 17.12.0 | Tests only | not reviewed (not distributed) |
+| **Inter SemiBold** (font, as an image) | 3.019 | Text in games | SIL Open Font License 1.1 |
+| xunit, Microsoft.NET.Test.Sdk, Avalonia.Headless.XUnit | 2.9.2, 17.12.0, 11.2.3 | Tests only | not reviewed (not distributed) |
+
+The game font is an image made from Inter by `tools/make_font_atlas.py`. Its license is in
+`src/Engine/Tessera.Engine/Rendering2D/Fonts/` and is copied to `licenses/` next to the editor, the CLI and every exported game.
 
 ## Before the first public release
-1. Ship a third-party notices file with the editor and with exported games. Neither has one today.
+1. Ship a third-party notices file with the editor and with exported games. Today only the game font's license is included.
 2. OpenAL Soft is LGPL. It ships as a separate, replaceable DLL; keep it that way (no static linking or single-file bundling
    that hides it) and include its license.
 3. Confirm the Stb packages' license in their source repositories.
-4. The Inter font has its own license; confirm it and include it.
+4. The editor's own copy of Inter (Avalonia.Fonts.Inter) has its own license; confirm it and include it.
 
 ## Platforms
 Only Windows 11 x64 has been run. The libraries also publish Linux and macOS binaries, but nothing here has been tested there.

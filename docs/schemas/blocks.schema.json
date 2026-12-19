@@ -39,7 +39,11 @@
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 64 },
         "scope": { "enum": ["object", "scene", "global"], "default": "object", "description": "object = one per object running the script; scene = shared by all scripts in the scene; global = shared by the whole game." },
-        "default": { "$ref": "#/$defs/literal", "default": 0 }
+        "default": {
+          "default": 0,
+          "description": "Start value. An array makes the variable a list (use it with the lists.* blocks).",
+          "oneOf": [ { "$ref": "#/$defs/literal" }, { "type": "array", "items": { "$ref": "#/$defs/literal" }, "maxItems": 200000 } ]
+        }
       },
       "additionalProperties": false
     },

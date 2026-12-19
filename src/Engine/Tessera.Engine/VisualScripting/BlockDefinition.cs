@@ -26,6 +26,8 @@ public enum InputKind
     Variable,
     /// <summary>One of a fixed list of options (key names, directions...); may also take a nested block.</summary>
     Dropdown,
+    /// <summary>A list name chosen from the script's lists (not an expression).</summary>
+    List,
 }
 
 /// <summary>One input slot of a block.</summary>
@@ -88,6 +90,9 @@ public sealed class BlockDefinition
     /// <summary>Implementation of simple statements.</summary>
     public Action<BlockContext, BlockValue[]>? Execute { get; init; }
 
+    /// <summary>Input holding the seconds the script waits after <see cref="Execute"/> ("say … for 2 seconds"), or null.</summary>
+    public string? WaitInput { get; init; }
+
     public bool IsStatement => Shape is BlockShape.Stack or BlockShape.CBlock or BlockShape.Cap;
     public bool IsExpression => Shape is BlockShape.Reporter or BlockShape.Boolean;
 
@@ -104,10 +109,12 @@ public static class BlockCategories
     public const string Movement = "Movement";
     public const string Transform = "Transform";
     public const string Variables = "Variables";
+    public const string Lists = "Lists";
     public const string Mathematics = "Mathematics";
     public const string Physics = "Physics";
     public const string Input = "Input";
     public const string Graphics2D = "2D Graphics";
+    public const string Text = "Text";
     public const string Animation = "Animation";
     public const string Scene = "Scene Management";
     public const string Functions = "Functions";
@@ -119,7 +126,7 @@ public static class BlockCategories
 
     /// <summary>Category order in the palette.</summary>
     public static readonly IReadOnlyList<string> Order =
-        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Animation, Sound, Variables, Mathematics, Scene, Functions, Code, Debug];
+        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Animation, Sound, Variables, Lists, Mathematics, Scene, Functions, Code, Debug];
 
     private static readonly Dictionary<string, string> Colors = new()
     {
@@ -130,8 +137,10 @@ public static class BlockCategories
         [Physics] = "#25A396",
         [Input] = "#3BA8CF",
         [Graphics2D] = "#8E63D9",
+        [Text] = "#6F6BD8",
         [Animation] = "#B05FCE",
         [Variables] = "#E0773A",
+        [Lists] = "#C85A28",
         [Mathematics] = "#4AAE5F",
         [Scene] = "#CF5468",
         [Functions] = "#D9547C",

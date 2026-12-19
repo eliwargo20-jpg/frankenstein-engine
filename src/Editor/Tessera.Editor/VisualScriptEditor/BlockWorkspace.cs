@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -128,9 +129,12 @@ public sealed class BlockWorkspace : UserControl
 
         // ---------- palette
         var makeVar = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
-        makeVar.Click += async (_, _) => await MakeVariableAsync();
+        makeVar.Click += async (_, _) => await MakeVariableAsync(list: false);
+        var makeList = ToolButton("Make a List", "Create a list: a variable that holds many values, such as an inventory or high scores");
+        makeList.Click += async (_, _) => await MakeVariableAsync(list: true);
         var makeBlock = ToolButton("Make a Block", "Create a custom block with parameters and an optional result");
         makeBlock.Click += async (_, _) => await MakeBlockAsync();
+        foreach (var b in new[] { makeVar, makeList, makeBlock }) b.Margin = new Thickness(0, 0, 6, 4);
         var categories = new WrapPanel { Margin = new Thickness(6, 0, 6, 4) };
         foreach (var c in BlockCategories.Order)
         {
@@ -158,7 +162,7 @@ public sealed class BlockWorkspace : UserControl
             Children =
             {
                 _search,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 8, 4), Children = { makeVar, makeBlock } },
+                new WrapPanel { Margin = new Thickness(8, 0, 2, 0), Children = { makeVar, makeList, makeBlock } }, // wraps in a narrow palette
                 categories,
             },
         };
@@ -529,7 +533,9 @@ public sealed class BlockWorkspace : UserControl
         };
         if (field.IsVariable && options.Count == 0)
         {
-            Log.Info("blocks", "This script has no variables yet: press 'Make a Variable' in the palette.");
+            Log.Info("blocks", field.IsList
+                ? "This script has no lists yet: press 'Make a List' in the palette."
+                : "This script has no variables yet: press 'Make a Variable' in the palette.");
             return;
         }
         flyout.ShowAt(Canvas, true);
@@ -614,29 +620,38 @@ public sealed class BlockWorkspace : UserControl
 
     // ================================================================================================ variables & custom blocks
 
-    private async Task MakeVariableAsync()
+    private async Task MakeVariableAsync(bool list)
     {
         if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
-        var name = (await MainWindow.Dialogs.Prompt(owner, "New variable", "Variable name", "score"))?.Trim();
+        var title = list ? "New list" : "New variable";
+        var name = (await MainWindow.Dialogs.Prompt(owner, title, list ? "List name" : "Variable name", list ? "items" : "score"))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
         if (_current.Doc.Variables.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            await MainWindow.Dialogs.Ask(owner, "New variable", $"A variable named '{name}' already exists in this script.", "OK");
+            await MainWindow.Dialogs.Ask(owner, title, $"A variable or list named '{name}' already exists in this script.", "OK");
             return;
         }
-        var scope = await MainWindow.Dialogs.Ask(owner, "Variable scope",
+        var scope = await MainWindow.Dialogs.Ask(owner, list ? "List scope" : "Variable scope",
             $"Who shares '{name}'?\n\nThis object: each object running the script has its own copy.\nScene: shared by every script in the scene (reset when the scene loads).\nGame: shared by the whole game.",
             "This object", "Scene", "Game", "Cancel");
         if (scope is null or "Cancel") return;
+        var start = BlockValue.Number(0);
+        if (list)
+        {
+            var items = await MainWindow.Dialogs.Prompt(owner, title, "First items, with commas between them (optional)", "");
+            if (items is null) return;
+            start = BlockValue.List(new BlockList(items.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(i => double.TryParse(i, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? BlockValue.Number(n) : BlockValue.Text(i))));
+        }
         var v = new BlockVariable
         {
             Name = name,
             Scope = scope switch { "Scene" => VariableScope.Scene, "Game" => VariableScope.Global, _ => VariableScope.Object },
-            Default = BlockValue.Number(0),
+            Default = start,
         };
-        Edit($"Make variable {name}", () => _current.Doc.Variables.Add(v));
+        Edit($"Make {(list ? "list" : "variable")} {name}", () => _current.Doc.Variables.Add(v));
         _search.Text = "";
-        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(BlockCategories.Variables));
+        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(list ? BlockCategories.Lists : BlockCategories.Variables));
     }
 
     private async Task MakeBlockAsync()

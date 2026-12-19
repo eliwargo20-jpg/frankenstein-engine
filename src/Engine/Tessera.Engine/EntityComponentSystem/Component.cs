@@ -99,4 +99,6 @@ public sealed class PropertyAttribute(string description = "") : Attribute
     public double Min { get; init; } = double.NaN;
     /// <summary>Optional maximum for numeric properties (NaN = none).</summary>
     public double Max { get; init; } = double.NaN;
+    /// <summary>For text properties: the editor offers several lines.</summary>
+    public bool Multiline { get; init; }
 }

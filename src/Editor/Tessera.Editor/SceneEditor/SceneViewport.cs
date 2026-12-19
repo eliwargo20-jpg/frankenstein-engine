@@ -46,6 +46,7 @@ public sealed class SceneViewport : Control
     private bool _spaceDown;
     private readonly Dictionary<string, Bitmap?> _bitmaps = new();
     private readonly Tessera.Rendering2D.RenderQueue2D _queue = new();
+    private readonly GlyphPainter _glyphs = new();
     private readonly List<StaticCollider2D> _providerBoxes = new();
     private readonly Dictionary<Tessera.Core.Color, IPen> _linePens = new();
     private readonly List<(int Column, int Row)> _strokeCells = new();
@@ -181,10 +182,30 @@ public sealed class SceneViewport : Control
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// Where the view shows an object. The same as its world matrix, except for text fixed to the screen: that is drawn
+    /// inside the camera frame, where the game will show it.
+    /// </summary>
+    private Matrix4x4 ShownMatrix(Scene scene, GameObject o) => scene.GetWorldMatrix(o) * ScreenPlacement(o);
+
+    private Matrix4x4 ScreenPlacement(GameObject o) =>
+        o.GetComponent<TextRenderer>() is { Anchor: not TextAnchor.World } text && o.GetComponent<SpriteRenderer>() is null
+            ? _queue.ScreenPlacement(TextRenderer.AnchorPoint(text.Anchor)) : Matrix4x4.Identity;
+
+    private float GameAspect => _session?.Project.Settings.Window is { Width: > 0, Height: > 0 } w ? (float)w.Width / w.Height : 16f / 9f;
+
+    private void BuildQueue(Scene scene)
+    {
+        _queue.Assets = _session?.Project.Assets;
+        _queue.Aspect = GameAspect;
+        _queue.ScreenInWorld = true;
+        _queue.Build(scene);
+    }
+
     public void FrameSelection()
     {
         if (_session?.Selected is not { } sel) return;
-        var w = _session.Scene.GetWorldMatrix(sel);
+        var w = ShownMatrix(_session.Scene, sel);
         _viewCenter = new Vector2(w.M41, w.M42);
         if (sel.GetComponent<Tilemap>() is { Columns: >= 1 } map && map.Rows > 0 && Bounds.Height > 0
             && float.IsFinite(map.CellSize.X) && float.IsFinite(map.CellSize.Y))
@@ -221,7 +242,28 @@ public sealed class SceneViewport : Control
 
     // ------------------------------------------------------------------------------------------------- rendering
 
+    private string? _drawError;
+
+    /// <summary>
+    /// Draws the scene. An exception must not leave this method: Avalonia draws outside the editor's error handling, so it
+    /// would close the editor. A problem is logged once and shown in the view instead.
+    /// </summary>
     public override void Render(DrawingContext ctx)
+    {
+        try
+        {
+            RenderScene(ctx);
+            _drawError = null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (_drawError != ex.Message) Debugging.Log.Error("viewport", $"The scene view could not be drawn completely: {ex.Message}");
+            _drawError = ex.Message;
+            ctx.DrawText(Text("Something in this scene could not be drawn. See the Console.", 12, LabelBrush), new AvPoint(8, 28));
+        }
+    }
+
+    private void RenderScene(DrawingContext ctx)
     {
         var bounds = new Rect(Bounds.Size);
         ctx.FillRectangle(Background, bounds);
@@ -229,8 +271,7 @@ public sealed class SceneViewport : Control
         if (_session is null) return;
         var scene = _session.Scene;
 
-        _queue.Assets = _session.Project.Assets;
-        _queue.Build(scene);
+        BuildQueue(scene);
         foreach (var d in _queue.Sprites)
         {
             var s0 = ToScreen(d.C0); var s1 = ToScreen(d.C1); var s2 = ToScreen(d.C2); var s3 = ToScreen(d.C3);
@@ -238,6 +279,7 @@ public sealed class SceneViewport : Control
             double minX = Math.Min(Math.Min(s0.X, s1.X), Math.Min(s2.X, s3.X)), maxX = Math.Max(Math.Max(s0.X, s1.X), Math.Max(s2.X, s3.X));
             double minY = Math.Min(Math.Min(s0.Y, s1.Y), Math.Min(s2.Y, s3.Y)), maxY = Math.Max(Math.Max(s0.Y, s1.Y), Math.Max(s2.Y, s3.Y));
             if (maxX < 0 || maxY < 0 || minX > Bounds.Width || minY > Bounds.Height) continue;
+            if (d.TextureId == BuiltInFont.TextureId) { _glyphs.Draw(ctx, d, s0, s2, s3); continue; }
             var bmp = GetBitmap(d.TextureId, out var filter, out var meta);
             var c = d.Color;
             if (bmp is not null && (c.R8 != 255 || c.G8 != 255 || c.B8 != 255)) bmp = GetTinted(d.TextureId!, bmp, c);
@@ -283,7 +325,7 @@ public sealed class SceneViewport : Control
         foreach (var o in scene.Objects)
         {
             if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o)) continue;
-            var wm = scene.GetWorldMatrix(o);
+            var wm = ShownMatrix(scene, o);
             var p = ToScreen(new Vector2(wm.M41, wm.M42));
             if (o.GetComponent<Camera>() is { } cam) DrawCameraFrame(ctx, scene, o, cam);
             ctx.DrawEllipse(MarkerBrush, null, p, 4, 4);
@@ -340,13 +382,12 @@ public sealed class SceneViewport : Control
     {
         if (cam.Projection != CameraProjection.Orthographic || _session is null) return;
         var ws = _session.Project.Settings.Window;
-        var aspect = ws.Height > 0 ? (float)ws.Width / ws.Height : 16f / 9f;
-        var h = cam.OrthographicSize; var w = h * aspect;
+        var h = cam.OrthographicSize; var w = h * GameAspect;
         var wm = scene.GetWorldMatrix(o);
         var c = new Vector2(wm.M41, wm.M42);
         var a = ToScreen(c + new Vector2(-w, h)); var b = ToScreen(c + new Vector2(w, -h));
         ctx.DrawRectangle(null, CameraPen, new Rect(a, b));
-        ctx.DrawText(Text($"{o.Name} ({ws.Width}x{ws.Height})", 11, LabelBrush), new AvPoint(a.X + 4, a.Y + 4));
+        ctx.DrawText(Text($"{o.Name} ({ws.Width}x{ws.Height})", 11, LabelBrush), new AvPoint(a.X, a.Y - 18)); // outside the frame, where it cannot cover on-screen text
     }
 
     /// <summary>Adds the outlines of one object's colliders (and tilemap collision boxes) to the line queue.</summary>
@@ -437,7 +478,9 @@ public sealed class SceneViewport : Control
 
     private void DrawSelection(DrawingContext ctx, Scene scene, GameObject sel)
     {
-        var wm = scene.GetWorldMatrix(sel);
+        var wm = ShownMatrix(scene, sel);
+        if (GlyphPainter.BoundsOf(_queue, sel) is { } text)
+            ctx.DrawRectangle(null, SelectionPen, new Rect(ToScreen(text.Min), ToScreen(text.Max)));
         if (sel.GetComponent<SpriteRenderer>() is { } sprite)
         {
             Span<Vector2> corners = stackalloc Vector2[4];
@@ -562,7 +605,7 @@ public sealed class SceneViewport : Control
         // Gizmo handles first.
         if (_session.Selected is { } sel && sel.Transform is not null)
         {
-            var wm = _session.Scene.GetWorldMatrix(sel);
+            var wm = ShownMatrix(_session.Scene, sel);
             var p = ToScreen(new Vector2(wm.M41, wm.M42));
             var d = pt.Position - p;
             DragMode mode = DragMode.None;
@@ -606,6 +649,9 @@ public sealed class SceneViewport : Control
         if (_drag is DragMode.Paint or DragMode.Erase) { PaintTo(pos); return; }
         if (_session.Selected is not { Transform: { } t } sel) return;
         var worldDelta = ToWorld(pos) - _dragStartWorld;
+        // Text fixed to the screen moves in screen units, whatever the camera's size.
+        if (Matrix4x4.Invert(ScreenPlacement(sel), out var toScreenUnits))
+            worldDelta = Vector2.TransformNormal(worldDelta, new Matrix3x2(toScreenUnits.M11, toScreenUnits.M12, toScreenUnits.M21, toScreenUnits.M22, 0, 0));
         // Convert world-space movement into the parent's local space.
         var parent = _session.Scene.Find(sel.ParentId);
         if (parent is not null && Matrix4x4.Invert(_session.Scene.GetWorldMatrix(parent), out var inv))
@@ -747,14 +793,16 @@ public sealed class SceneViewport : Control
     {
         if (_session is null) return null;
         var scene = _session.Scene;
-        _queue.Build(scene);
+        BuildQueue(scene);
         Span<Vector2> c = stackalloc Vector2[4];
         var drawn = new HashSet<GameObject>();
         for (int i = _queue.Sprites.Count - 1; i >= 0; i--)
         {
             var d = _queue.Sprites[i];
             if (d.Owner is null) continue;
-            drawn.Add(d.Owner);
+            // The whole area of a text can be clicked, not only its letters.
+            if (drawn.Add(d.Owner) && GlyphPainter.BoundsOf(_queue, d.Owner) is { } text
+                && world.X >= text.Min.X && world.X <= text.Max.X && world.Y >= text.Min.Y && world.Y <= text.Max.Y) return d.Owner;
             c[0] = d.C0; c[1] = d.C1; c[2] = d.C2; c[3] = d.C3;
             if (InQuad(world, c)) return d.Owner;
         }
@@ -762,7 +810,7 @@ public sealed class SceneViewport : Control
         foreach (var o in scene.Objects)
         {
             if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o)) continue;
-            var wm = scene.GetWorldMatrix(o);
+            var wm = ShownMatrix(scene, o);
             if (Vector2.Distance(new Vector2(wm.M41, wm.M42), world) <= r) return o;
         }
         return null;

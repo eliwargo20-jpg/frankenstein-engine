@@ -4,9 +4,15 @@
 ```bash
 dotnet test Tessera.sln
 ```
-505 tests, all passing on 2026-12-18 (Windows 11, .NET SDK 8.0.428). They cover the engine, CLI, scripting, templates (each one
-is played with scripted input), packages, drafts and damaged project files. **The editor UI has no automated tests**; it is
-checked by hand with the list below. `tools/check.ps1` builds and tests a private copy.
+551 tests, all passing on 2026-12-18 (Windows 11, .NET SDK 8.0.428).
+
+- `tests/Tessera.Engine.Tests` (546): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+  drafts and damaged project files.
+- `tests/Tessera.Editor.Tests` (5): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, and text in the scene view. **The rest of the editor is checked by hand** with
+  the list below.
+
+`tools/check.ps1` builds and tests a private copy.
 
 ## Testing the editor without touching your own settings
 Set `FRANKENSTEIN_SETTINGS` to another file, then start the editor:
@@ -21,7 +27,8 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 4. Close with unsaved changes: Save, Don't Save and Cancel each do what they say.
 5. Open a `.gameproj` with broken JSON: a message says where the problem is, and the file is unchanged.
 6. Ctrl+K palette, F11, layouts, Advanced Mode, every entry of the navigation rail.
-7. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
+7. Text: add a Score Text, drag it, type two lines in the Inspector, make a list and pick it in a block.
+8. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
 ## Acceptance tests from the specification
 | # | Workflow | State on 2026-12-18 |
@@ -30,11 +37,11 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 | 2 | Sprite: create, position, save, reload | Saved by hand in the editor; reload automated |
 | 3 | Start event, forever, move | Automated (block execution tests) |
 | 4 | Collision between two objects | Automated |
-| 5 | Variable: create, change, display | Create and change automated. **Display only in the console: there is no on-screen text** |
+| 5 | Variable: create, change, display | Automated (the text follows the variable), and seen in a running and an exported game |
 | 6 | Broadcast received by another script | Automated |
 | 7 | Clone lifecycle | Automated |
 | 8 | Block and code mode stay in sync | **Not possible yet:** code view of blocks is read-only |
-| 9 | Exported game runs without the editor | Passed on this computer (Windows, needs .NET 8 runtime). Not tried on a clean computer |
+| 9 | Exported game runs without the editor | Passed on this computer (Windows). Games exported by a self-contained copy run without .NET; those from a development build need it. Not tried on a clean computer |
 | 10 | Damaged project file | Passed by hand and automated |
 | 11 | Many objects and a profiler | **Not done:** frame statistics exist, a profiler does not |
 | 12 | Package imported elsewhere | Passed in another folder through the CLI, and automated. Not tried on a second computer |

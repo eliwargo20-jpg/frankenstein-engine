@@ -64,6 +64,26 @@ public class ProjectTemplateTests
         public void Dispose() => _runner.Shutdown();
     }
 
+    [Fact]
+    public void PlatformerTemplate_ShowsCoinsOnScreen_AndTheGoalTalks()
+    {
+        using var tmp = new TempDir();
+        var project = ProjectCreator.Create(tmp.Path, "Game", "platformer");
+        using var game = new Playing(project.RootPath);
+        var counter = game.Find("Coin Counter")!.GetComponent<Rendering2D.TextRenderer>()!;
+        var message = game.Find("Message")!.GetComponent<Rendering2D.TextRenderer>()!;
+        game.Run(5);
+        Assert.Equal("Coins: 0 / 5", counter.DisplayText);
+        void Visit(string name) { game.Find("Player")!.Transform!.Position = game.Find(name)!.Transform!.Position; game.Run(5); }
+        Visit("Goal");
+        Assert.Contains("Collect all 5 coins", game.Find("Goal")!.GetComponent<VisualScript>()!.SpeechBubble);
+        for (int i = 1; i <= 5; i++) Visit($"Coin {i}");
+        Assert.Equal("Coins: 5 / 5", counter.DisplayText);
+        Visit("Goal");
+        Assert.Equal("You win!", message.DisplayText);
+        Assert.Equal("", game.Find("Goal")!.GetComponent<VisualScript>()!.SpeechBubble);
+    }
+
     [Theory, MemberData(nameof(TemplateIds))]
     public void Template_ValidatesCleanly_AndRunsWithoutErrors(string id)
     {

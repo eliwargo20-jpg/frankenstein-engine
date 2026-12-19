@@ -7,12 +7,12 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 |---|---|
 | 0 Architecture and planning | Done |
 | 1 Application shell | Dockable and detachable panels |
-| **2 Block editor, 3 Program runtime (next)** | Lists; on-screen text with "say" and "set text" blocks |
-| 5 Code mode | Grammar and parser over the block document; edit the same program as blocks or code |
+| 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
+| **5 Code mode (next)** | Grammar and parser over the block document; edit the same program as blocks or code |
 | 4 Scene editor | Multi-selection, rotate and scale gizmos |
 | 6 2D engine | Rotating physics bodies (replace or extend the current solver), capsule colliders |
 | 7 Content tools | Asset browser, prefabs, animation editor, UI designer, audio tools |
-| 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, automated editor UI tests |
+| 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
 | 10 Polish and expansion | Tutorials, extension API, accessibility review, skeletal animation |
 

@@ -6,6 +6,7 @@ using Tessera.EntityComponentSystem;
 using Tessera.Gameplay;
 using Tessera.Particles;
 using Tessera.Physics2D;
+using Tessera.Rendering2D;
 using Tessera.Tilemaps;
 
 namespace Tessera.Editor.Hierarchy;
@@ -34,6 +35,12 @@ public static class ObjectTemplates
     [
         new("Empty Object", "GameObject", null),
         new("Sprite", "Sprite", (o, _) => o.AddComponent(new SpriteRenderer())),
+        new("Text", "Text", (o, _) => o.AddComponent(new TextRenderer { Text = "Hello!" })),
+        new("Score Text (on screen)", "Score Text", (o, _) =>
+        {
+            o.AddComponent(new TextRenderer { Text = "Score: {score}", Size = 0.6f, Anchor = TextAnchor.TopLeft });
+            o.Transform!.Position = new Vector3(0.3f, -0.2f, 0); // a small margin from the corner
+        }),
         new("Camera", "Camera", (o, _) => o.AddComponent(new Camera { Primary = false })),
         new("Physics Box", "Physics Box", (o, _) =>
         {

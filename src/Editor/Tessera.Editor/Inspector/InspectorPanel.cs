@@ -300,6 +300,14 @@ public sealed class InspectorPanel : UserControl
             case PropertyKind.String:
             {
                 var tb = new TextBox { Text = (string?)value ?? "", Classes = { "field" } };
+                if (p.Multiline)
+                {
+                    tb.AcceptsReturn = true;
+                    tb.NewLine = "\n";
+                    tb.TextWrapping = TextWrapping.Wrap;
+                    tb.MinHeight = 52;
+                    tb.MaxHeight = 160;
+                }
                 Commit(tb, text => Set(text));
                 return tb;
             }

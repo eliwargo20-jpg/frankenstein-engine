@@ -56,7 +56,7 @@ public static class BlockCompiler
         public CompiledFunction? Function;
         public bool Instant;
         public readonly Dictionary<string, (int Slot, BlockType Type)> Params = new(StringComparer.OrdinalIgnoreCase);
-        public readonly Dictionary<string, int> Locals = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, (int Slot, bool IsList)> Locals = new(StringComparer.OrdinalIgnoreCase);
         public static readonly Scope Script = new();
     }
 
@@ -159,7 +159,7 @@ public static class BlockCompiler
         {
             var s = new Scope { Function = f, Instant = f.Instant };
             for (int i = 0; i < f.Source.Parameters.Count; i++) s.Params.TryAdd(f.Source.Parameters[i].Name, (i, f.Source.Parameters[i].Type));
-            for (int i = 0; i < f.Source.Locals.Count; i++) s.Locals.TryAdd(f.Source.Locals[i].Name, f.Source.Parameters.Count + i);
+            for (int i = 0; i < f.Source.Locals.Count; i++) s.Locals.TryAdd(f.Source.Locals[i].Name, (f.Source.Parameters.Count + i, f.Source.Locals[i].IsList));
             return s;
         }
 
@@ -283,7 +283,7 @@ public static class BlockCompiler
                 case BlockControl.SetVariable:
                 case BlockControl.ChangeVariable:
                 {
-                    var v = ResolveVariable(node, scope);
+                    var v = ResolveVariable(node, scope, assigns: true);
                     var valueName = def.Control == BlockControl.SetVariable ? "value" : "amount";
                     var value = Arg(node, def, valueName, scope);
                     result = v is null ? null : new CSetVar(v.Value, value, def.Control == BlockControl.ChangeVariable);
@@ -311,6 +311,10 @@ public static class BlockCompiler
                     result = new CReturn(value);
                     break;
                 }
+                case BlockControl.None when def.WaitInput is { } seconds:
+                    if (scope.Instant) WaitInInstant(path, $"\"{def.Id}\" pauses the script");
+                    result = new CTimed(def, Args(node, def, scope), def.Inputs.ToList().FindIndex(i => i.Name == seconds)) { CanYield = true };
+                    break;
                 case BlockControl.None:
                     result = new CSimple(def, Args(node, def, scope));
                     break;
@@ -375,6 +379,8 @@ public static class BlockCompiler
         {
             var input = def.FindInput(name)!;
             var path = Serialization.Json.JoinKey(Path(node.Path, "inputs"), name);
+            if (input.Kind == InputKind.List)
+                return ResolveVariable(node, scope, name) is { } list ? new CGetList(list) : new CLiteral(BlockValue.EmptyText);
             if (!node.Inputs.TryGetValue(name, out var arg)) return new CLiteral(input.Default);
             if (input.Kind == InputKind.Dropdown && arg.Literal is { } lit && input.Options is { Count: > 0 } options)
             {
@@ -489,22 +495,43 @@ public static class BlockCompiler
             return (new CCall(def, Args(node, def, scope), node.Path), def.ReturnType);
         }
 
-        private VarRef? ResolveVariable(BlockNode node, Scope scope)
+        /// <param name="input">"variable" for variable blocks, or the name of an <see cref="InputKind.List"/> input.</param>
+        /// <param name="assigns">True for blocks that overwrite the variable, which a list doesn't allow.</param>
+        private VarRef? ResolveVariable(BlockNode node, Scope scope, string input = "variable", bool assigns = false)
         {
-            var path = Serialization.Json.JoinKey(Path(node.Path, "inputs"), "variable");
-            if (!node.Inputs.TryGetValue("variable", out var a) || a.Literal is not { } lit || lit.AsText().Length == 0)
+            bool wantsList = input != "variable";
+            var path = Serialization.Json.JoinKey(Path(node.Path, "inputs"), input);
+            if (!node.Inputs.TryGetValue(input, out var a) || a.Literal is not { } lit || lit.AsText().Length == 0)
             {
-                issues.Error(VisualScriptIssueCodes.UnknownVariable, "No variable chosen.", path, "Set \"variable\" to the name of a variable from \"variables\".");
+                issues.Error(VisualScriptIssueCodes.UnknownVariable, wantsList ? "No list chosen." : "No variable chosen.", path,
+                    wantsList ? $"Set \"{input}\" to the name of a variable whose \"default\" is a list, such as []." : "Set \"variable\" to the name of a variable from \"variables\".");
                 return null;
             }
             var name = lit.AsText();
-            if (scope.Locals.TryGetValue(name, out var slot)) return new VarRef(VariableScope.Object, slot, name, IsLocal: true);
-            if (_vars.TryGetValue(name, out var v)) return new VarRef(v.Var.Scope, v.Slot, v.Var.Name, IsLocal: false);
+            VarRef? found = null;
+            bool isList = false;
+            if (scope.Locals.TryGetValue(name, out var local)) { found = new VarRef(VariableScope.Object, local.Slot, name, IsLocal: true); isList = local.IsList; }
+            else if (_vars.TryGetValue(name, out var v)) { found = new VarRef(v.Var.Scope, v.Slot, v.Var.Name, IsLocal: false); isList = v.Var.IsList; }
+            if (found is not null)
+            {
+                if (wantsList && !isList)
+                {
+                    issues.Error(VisualScriptIssueCodes.TypeMismatch, $"'{name}' is not a list.", path, "Choose a list, or give the variable a list as its \"default\", such as [].");
+                    return null;
+                }
+                if (assigns && isList)
+                {
+                    issues.Error(VisualScriptIssueCodes.TypeMismatch, $"'{name}' is a list, so it can't be set or changed like a single value.", path,
+                        "Use list blocks such as \"lists.add\", \"lists.replace\" or \"lists.clear\".");
+                    return null;
+                }
+                return found;
+            }
             var all = _vars.Keys.Concat(scope.Locals.Keys).ToList();
             var sug = all.MinBy(k => Serialization.Json.Distance(k, name));
-            issues.Error(VisualScriptIssueCodes.UnknownVariable, $"Unknown variable '{name}'.", path,
+            issues.Error(VisualScriptIssueCodes.UnknownVariable, $"Unknown {(wantsList ? "list" : "variable")} '{name}'.", path,
                 sug is not null && Serialization.Json.Distance(sug, name) <= 3 ? $"Did you mean '{sug}'? Otherwise add {{ \"name\": \"{name}\" }} to \"variables\"."
-                    : $"Add {{ \"name\": \"{name}\", \"default\": 0 }} to the script's \"variables\".");
+                    : $"Add {{ \"name\": \"{name}\", \"default\": {(wantsList ? "[]" : "0")} }} to the script's \"variables\".");
             return null;
         }
 

@@ -64,7 +64,7 @@ public sealed class BlockPalette : Control
         foreach (var (category, templates) in Templates())
         {
             var visible = templates.Where(t => Matches(t.Help, t.Node)).ToList();
-            if (visible.Count == 0 && (_filter.Length > 0 || category is not (BlockCategories.Variables or BlockCategories.Functions))) continue;
+            if (visible.Count == 0 && (_filter.Length > 0 || category is not (BlockCategories.Variables or BlockCategories.Lists or BlockCategories.Functions))) continue;
             _categoryY[category] = y;
             _entries.Add(new Entry(category, null, null, y, ""));
             y += 26;
@@ -78,7 +78,12 @@ public sealed class BlockPalette : Control
             }
             if (visible.Count == 0)
             {
-                _entries.Add(new Entry(category == BlockCategories.Variables ? "  (use 'Make a variable' above)" : "  (use 'Make a block' above)", null, null, y, ""));
+                _entries.Add(new Entry(category switch
+                {
+                    BlockCategories.Variables => "  (use 'Make a Variable' above)",
+                    BlockCategories.Lists => "  (use 'Make a List' above)",
+                    _ => "  (use 'Make a Block' above)",
+                }, null, null, y, ""));
                 y += 24;
             }
             y += 8;
@@ -108,7 +113,7 @@ public sealed class BlockPalette : Control
             var items = new List<(BlockNode, string)>();
             if (category == BlockCategories.Variables)
             {
-                var names = Document is null ? [] : Document.Variables.Select(v => v.Name).ToList();
+                var names = Document is null ? [] : Document.Variables.Where(v => !v.IsList).Select(v => v.Name).ToList();
                 foreach (var name in names.Take(40))
                 {
                     var get = new BlockNode("variables.get");
@@ -121,6 +126,24 @@ public sealed class BlockPalette : Control
                         var n = new BlockNode(id);
                         n.Inputs["variable"] = new BlockArg(BlockValue.Text(names[0]));
                         items.Add((n, BlockLibrary.Default.Get(id)?.Description ?? ""));
+                    }
+            }
+            else if (category == BlockCategories.Lists)
+            {
+                // Like variables: the blocks appear once the script has a list to use them on.
+                var lists = Document is null ? [] : Document.Variables.Where(v => v.IsList).Select(v => v.Name).ToList();
+                foreach (var name in lists.Take(40))
+                {
+                    var get = new BlockNode("variables.get");
+                    get.Inputs["variable"] = new BlockArg(BlockValue.Text(name));
+                    items.Add((get, $"Everything in list '{name}' as one text."));
+                }
+                if (lists.Count > 0 && byCategory.TryGetValue(category, out var listBlocks))
+                    foreach (var d in listBlocks)
+                    {
+                        var n = new BlockNode(d.Id);
+                        foreach (var input in d.Inputs.Where(i => i.Kind == InputKind.List)) n.Inputs[input.Name] = new BlockArg(BlockValue.Text(lists[0]));
+                        items.Add((n, d.Description));
                     }
             }
             else if (category == BlockCategories.Functions)

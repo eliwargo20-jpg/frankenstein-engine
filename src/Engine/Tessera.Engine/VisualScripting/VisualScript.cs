@@ -3,6 +3,7 @@ using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
+using Tessera.SceneManagement;
 using Tessera.Physics2D;
 using Tessera.Serialization;
 
@@ -15,8 +16,10 @@ namespace Tessera.VisualScripting;
 /// </summary>
 [ComponentInfo("VisualScript", Category = "Scripting", AllowMultiple = true,
     Description = "Runs a block script from VisualScripts/*.blocks.json on this object. Add several to run several scripts.")]
-public sealed class VisualScript : Component
+public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
 {
+    private string _bubble = "";
+    private double _bubbleSeconds;
     private readonly List<ScriptThread> _threads = new();
     private readonly Dictionary<GameObject, int> _touching = new();
     private BlockContext? _context;
@@ -41,17 +44,59 @@ public sealed class VisualScript : Component
         return SharedVariables.For(Game).Read(name);
     }
 
-    /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown.</summary>
+    /// <summary>This script's own variable with that name, or null.</summary>
+    internal BlockValue? FindObjectVariable(string name)
+    {
+        if (_program is null || _context is null) return null;
+        int i = _program.ObjectVariables.FindIndex(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+        return i < 0 ? null : _context.ObjectVars[i];
+    }
+
+    /// <summary>The text in this object's speech bubble, or empty.</summary>
+    public string SpeechBubble => _bubble;
+
+    /// <summary>Shows a speech bubble above the object until it says something else, or for some seconds. Empty text removes it.</summary>
+    public void Say(string text, double seconds = double.PositiveInfinity)
+    {
+        foreach (var other in GameObject?.GetComponents<VisualScript>() ?? []) other._bubble = ""; // one bubble per object
+        _bubble = seconds > 0 ? text : "";
+        _bubbleSeconds = seconds;
+    }
+
+    /// <inheritdoc />
+    public void CollectSprites(Scene scene, GameObject owner, Rendering2D.RenderQueue2D queue)
+    {
+        if (_bubble.Length == 0) return;
+        var world = scene.GetWorldMatrix(owner);
+        var top = world.Translation + new Vector3(0, queue.Projection3D is null ? 0.6f : 1.2f, 0);
+        if (owner.GetComponent<SpriteRenderer>() is { } sprite)
+        {
+            Span<Vector2> corners = stackalloc Vector2[4];
+            CameraMath.SpriteCorners(world, sprite.Size, sprite.Pivot, corners);
+            top.Y = MathF.Max(MathF.Max(corners[0].Y, corners[1].Y), MathF.Max(corners[2].Y, corners[3].Y)) + 0.05f;
+        }
+        queue.AddBubble(_bubble, top, scene);
+    }
+
+    /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown, or when only one of the two is a list.</summary>
     public bool SetVariable(string name, BlockValue value)
     {
         if (_program is null || _context is null) return false;
         for (int i = 0; i < _program.ObjectVariables.Count; i++)
-            if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase)) { _context.ObjectVars[i] = value; return true; }
+            if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_context.ObjectVars[i].Type == BlockType.List != (value.Type == BlockType.List)) return false;
+                _context.ObjectVars[i] = value.Fresh();
+                return true;
+            }
         var shared = SharedVariables.For(Game);
         foreach (var scope in new[] { VariableScope.Scene, VariableScope.Global })
         {
             var vars = shared.Get(scope);
-            if (vars.ContainsKey(name)) { vars[name] = value; return true; }
+            if (!vars.TryGetValue(name, out var old)) continue;
+            if (old.Type == BlockType.List != (value.Type == BlockType.List)) return false;
+            vars[name] = value.Fresh();
+            return true;
         }
         return false;
     }
@@ -125,6 +170,7 @@ public sealed class VisualScript : Component
             Log.Warn("script", i.ToString());
         _context = new BlockContext(this, _program);
         BlockMessageBus.For(game).Subscribe(this);
+        SharedVariables.For(game).Declare(_program);
         _subscribed = true;
         StartAll(IsCopy ? HatEvent.CreatedAsCopy : HatEvent.GameStarts, null, null);
     }
@@ -132,6 +178,7 @@ public sealed class VisualScript : Component
     public override void OnUpdate(float deltaTime)
     {
         if (_program is null || _context is null || Game is null) return;
+        if (_bubble.Length > 0 && (_bubbleSeconds -= deltaTime) <= 0) _bubble = "";
         var input = _context.Input;
         foreach (var s in _program.Stacks)
         {

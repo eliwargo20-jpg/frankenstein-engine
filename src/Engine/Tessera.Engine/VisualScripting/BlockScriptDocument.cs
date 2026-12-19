@@ -62,7 +62,9 @@ public sealed class BlockVariable
 {
     public string Name { get; set; } = "";
     public VariableScope Scope { get; set; }
+    /// <summary>Start value. A list here makes the variable a list variable.</summary>
     public BlockValue Default { get; set; } = BlockValue.Zero;
+    public bool IsList => Default.Type == BlockType.List;
 }
 
 public sealed record BlockParameter(string Name, BlockType Type);
@@ -213,8 +215,18 @@ public sealed class BlockScriptDocument
             if (Enum.TryParse<VariableScope>(scope, true, out var sc)) v.Scope = sc;
             else issues.Error(IssueCodes.InvalidValue, $"Unknown variable scope \"{scope}\".", Json.Join(p, "scope"), "Use \"object\", \"scene\" or \"global\".");
             if (o.TryGetPropertyValue("default", out var d) && d is not null)
-                v.Default = ReadLiteral(d, Json.Join(p, "default")) ?? BlockValue.Zero;
+                v.Default = (d is JsonArray items ? ReadList(items, Json.Join(p, "default")) : ReadLiteral(d, Json.Join(p, "default"))) ?? BlockValue.Zero;
             return v;
+        }
+
+        private BlockValue ReadList(JsonArray items, string p)
+        {
+            if (items.Count > BlockList.MaxItems)
+                issues.Error(VisualScriptIssueCodes.TooLarge, $"A list can hold at most {BlockList.MaxItems} items.", p, "Shorten the list.");
+            var values = new List<BlockValue>();
+            for (int i = 0; i < items.Count && i < BlockList.MaxItems; i++)
+                if (ReadLiteral(items[i], $"{p}[{i}]") is { } v) values.Add(v);
+            return BlockValue.List(new BlockList(values));
         }
 
         private BlockFunction? ReadFunction(JsonObject o, string p)
@@ -248,7 +260,7 @@ public sealed class BlockScriptDocument
         {
             var t = Json.ReadString(o, key, p, issues, required: false);
             if (t is null) return fallback;
-            if (Enum.TryParse<BlockType>(t, true, out var bt) && bt != BlockType.Object) return bt;
+            if (Enum.TryParse<BlockType>(t, true, out var bt) && bt is not (BlockType.Object or BlockType.List)) return bt;
             issues.Error(IssueCodes.InvalidValue, $"Unknown type \"{t}\".", Json.Join(p, key), "Use \"number\", \"text\", \"boolean\", \"any\" (or \"none\" for \"returns\").");
             return fallback;
         }
@@ -495,7 +507,7 @@ public sealed class BlockScriptDocument
     {
         var o = new JsonObject { ["name"] = v.Name };
         if (v.Scope != VariableScope.Object) o["scope"] = v.Scope.ToString().ToLowerInvariant();
-        o["default"] = LiteralJson(v.Default);
+        o["default"] = v.Default.AsList() is { } list ? new JsonArray(list.Items.Select(LiteralJson).ToArray()) : LiteralJson(v.Default);
         return o;
     }
 

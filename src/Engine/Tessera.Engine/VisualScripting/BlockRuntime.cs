@@ -26,7 +26,7 @@ public sealed class BlockContext
         Component = component;
         Program = program;
         ObjectVars = new BlockValue[program.ObjectVariables.Count];
-        for (int i = 0; i < ObjectVars.Length; i++) ObjectVars[i] = program.ObjectVariables[i].Default;
+        for (int i = 0; i < ObjectVars.Length; i++) ObjectVars[i] = program.ObjectVariables[i].Default.Fresh();
     }
 
     public VisualScript Component { get; }
@@ -46,6 +46,7 @@ public sealed class BlockContext
     public EntityComponentSystem.Transform? Transform => Self.Transform;
     public Rigidbody2D? Body => Self.GetComponent<Rigidbody2D>();
     public SpriteRenderer? Sprite => Self.GetComponent<SpriteRenderer>();
+    public Rendering2D.TextRenderer? Text => Self.GetComponent<Rendering2D.TextRenderer>();
     public IAnimationPlayer? Animator
     {
         get
@@ -157,6 +158,18 @@ public sealed class SharedVariables
     private static readonly SharedVariables Fallback = new();
 
     internal Dictionary<string, BlockValue> Get(VariableScope scope) => scope == VariableScope.Global ? _global : _scene;
+
+    private readonly Dictionary<string, BlockValue> _defaults = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Remembers start values, so texts can show a variable before any script has changed it.</summary>
+    internal void Declare(CompiledBlockScript program)
+    {
+        foreach (var (name, value) in program.SharedDefaults) _defaults.TryAdd(name, value);
+    }
+
+    /// <summary>Current value of a scene variable, else a game variable, or null when no running script declares the name.</summary>
+    internal BlockValue? Find(string name) =>
+        _scene.TryGetValue(name, out var v) || _global.TryGetValue(name, out v) || _defaults.TryGetValue(name, out v) ? v : null;
 
     /// <summary>Reads a scene or global variable (for tests, debugging and C# interop).</summary>
     public BlockValue Read(string name, VariableScope scope = VariableScope.Scene) => Get(scope).GetValueOrDefault(name, BlockValue.Zero);
@@ -362,6 +375,22 @@ internal sealed class CCall(BlockDefinition def, CExpr[] args, string path) : CE
     }
 }
 
+/// <summary>A simple statement that then waits for the number of seconds in one of its inputs.</summary>
+internal sealed class CTimed(BlockDefinition def, CExpr[] args, int secondsIndex) : CStmt
+{
+    public override void Exec(BlockContext c) { } // never reached: CanYield is true
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        var values = new BlockValue[args.Length];
+        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        try { def.Execute!(c, values); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+        var s = values[secondsIndex].AsNumber();
+        yield return s > 0 ? new WaitSecondsSignal(s) : NextFrameSignal.Instance;
+    }
+}
+
 internal sealed class CSimple(BlockDefinition def, CExpr[] args) : CStmt
 {
     public override void Exec(BlockContext c)
@@ -517,7 +546,11 @@ internal readonly record struct VarRef(VariableScope Scope, int Slot, string Nam
     {
         if (IsLocal) return c.Thread is { } t && t.Frames.Count > 0 ? t.Frames.Peek().Slots[Slot] : BlockValue.Zero;
         if (Scope == VariableScope.Object) return c.ObjectVars[Slot];
-        return c.Shared(Scope).GetValueOrDefault(Name, c.Program.SharedDefaults.GetValueOrDefault(Name, BlockValue.Zero));
+        var shared = c.Shared(Scope);
+        if (shared.TryGetValue(Name, out var value)) return value;
+        value = c.Program.SharedDefaults.GetValueOrDefault(Name, BlockValue.Zero);
+        if (value.Type == BlockType.List) shared[Name] = value = value.Fresh(); // every script must change the same list
+        return value;
     }
 
     public void Set(BlockContext c, BlockValue v)
@@ -530,7 +563,20 @@ internal readonly record struct VarRef(VariableScope Scope, int Slot, string Nam
 
 internal sealed class CGetVar(VarRef v) : CExpr
 {
-    public override BlockValue Eval(BlockContext c) => v.Get(c);
+    // A list used as a value is its text at this moment, so nothing outside the list blocks can change it.
+    public override BlockValue Eval(BlockContext c) => v.Get(c) is var x && x.Type == BlockType.List ? BlockValue.Text(x.AsText()) : x;
+}
+
+/// <summary>The {list} argument of a list block: the list itself, or a warning when another script stores a plain value under this name.</summary>
+internal sealed class CGetList(VarRef v) : CExpr
+{
+    public override BlockValue Eval(BlockContext c)
+    {
+        var value = v.Get(c);
+        if (value.Type != BlockType.List)
+            c.WarnOnce("list:" + v.Name, $"'{v.Name}' is a list here, but another script uses it as a plain variable. Rename one of them.");
+        return value;
+    }
 }
 
 internal sealed class CSetVar(VarRef v, CExpr value, bool change) : CStmt
@@ -575,7 +621,7 @@ internal sealed class CInvoke
             throw new BlockBudgetException($"Custom blocks called each other more than {BlockLimits.MaxCallDepth} levels deep (endless recursion?).");
         var f = new Frame(_fn.Slots);
         for (int i = 0; i < _args.Length; i++) f.Slots[i] = _args[i].Eval(c); // evaluated in the caller's frame
-        for (int i = 0; i < _fn.LocalDefaults.Length; i++) f.Slots[_args.Length + i] = _fn.LocalDefaults[i];
+        for (int i = 0; i < _fn.LocalDefaults.Length; i++) f.Slots[_args.Length + i] = _fn.LocalDefaults[i].Fresh();
         t.Frames.Push(f);
         return f;
     }

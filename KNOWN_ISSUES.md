@@ -1,13 +1,18 @@
 # Known issues and limitations (v0.2.0)
 
 ## Phase 1 (application shell)
-- **No automated tests for the editor UI.** It is checked by hand; see [TESTING.md](TESTING.md).
+- **Few automated tests for the editor UI.** Block fields and text drawing are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples appear only in a source checkout.** A packaged editor has no `examples` folder, so the section is hidden.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
 - **Recovery of C# scripts** is built and its storage is tested, but it has not been clicked through in the editor.
-- **No third-party notices** ship with the editor or with exported games; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
-- **Missing from the block language:** lists, and any way to show text on screen.
+- **No complete third-party notices** ship with the editor or with exported games (only the game font's license); see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
+## Lists and text
+- **One built-in font.** Latin, Greek and Cyrillic letters and common symbols. No Chinese, Japanese, Korean, Arabic or emoji, and no own fonts yet.
+- **Text in 3D scenes** always faces the camera, keeps its size on screen and is drawn over objects in front of it.
+- **"Make a List" splits the first items at commas,** so an item can't contain one there. Adding it with a block, or in the file, works.
+- **Variables and lists can't be renamed or deleted in the editor.** Edit `variables` in the `.blocks.json` file while the editor is closed.
 
 ## Phase 2 status
 - **Editor tools only partly clicked through.** Tile painting, palette selection and stroke undo were tested by hand. The slice-settings panel, input-map and physics dialogs, create-menu presets and inspector Add buttons build and open but have not been exercised interactively.
@@ -34,7 +39,7 @@
 - **C# blocks cannot wait** (no coroutines) and accept only number, text, boolean and object inputs.
 
 ## Phase 3 status
-- **Block editor only partly clicked through.** Dragging a block from the palette, saving and recovery were tested by hand. Snapping, inline editing, menus and undo have not been.
+- **Block editor only partly clicked through.** Dragging a block from the palette, making a list, saving and recovery were tested by hand; editing and choosing values, undo and deleting by drag are automated. Snapping has not been checked on its own.
 - **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
 - **Dropdown for long lists** (key names) is a plain scrolling list without search.
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.

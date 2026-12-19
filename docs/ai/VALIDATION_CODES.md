@@ -169,6 +169,12 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS2005 | Material `texture` does not exist or is not a texture |
 | TS2006 | Two material files use the same id |
 
+## Text (TS21xx)
+
+| Code | Meaning / fix |
+|---|---|
+| TS2101 | A `TextRenderer` text has characters the built-in font can't draw; they show as empty boxes (warning) |
+
 ## C# scripts (TS19xx)
 
 The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).

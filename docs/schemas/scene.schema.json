@@ -53,12 +53,13 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "Transform" } } }, "then": { "$ref": "#/$defs/Transform" } },
         { "if": { "properties": { "type": { "const": "SpriteRenderer" } } }, "then": { "$ref": "#/$defs/SpriteRenderer" } },
+        { "if": { "properties": { "type": { "const": "TextRenderer" } } }, "then": { "$ref": "#/$defs/TextRenderer" } },
         { "if": { "properties": { "type": { "const": "Camera" } } }, "then": { "$ref": "#/$defs/Camera" } },
         { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
@@ -425,6 +426,25 @@
         "position": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
         "rotation": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
         "scale": { "$ref": "#/$defs/vector3", "default": [1, 1, 1] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "TextRenderer": {
+      "description": "Draws text in the world or fixed to the screen. {name} in the text shows the block variable 'name' while the game runs.",
+      "properties": {
+        "type": {}, "id": {},
+        "text": { "type": "string", "default": "Text", "description": "Line breaks start new lines. {name} shows a variable: first one of this object's scripts, then a scene or game variable." },
+        "size": { "type": "number", "minimum": 0.01, "default": 0.5, "description": "Letter size in world units; on the screen, the screen is 10 units high." },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "anchor": { "enum": ["World", "TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "World", "description": "World = at the object. Otherwise fixed to the screen, with the object's position as the offset from there. Case-insensitive." },
+        "align": { "enum": ["Auto", "Left", "Center", "Right"], "default": "Auto", "description": "Case-insensitive." },
+        "maxWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Wrap lines longer than this (0 = never)." },
+        "backgroundColor": { "$ref": "#/$defs/color", "default": "#00000000", "description": "Rounded box behind the text; transparent = none." },
+        "layer": { "type": "integer", "default": 0 },
+        "order": { "type": "integer", "default": 0 },
+        "visible": { "type": "boolean", "default": true }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

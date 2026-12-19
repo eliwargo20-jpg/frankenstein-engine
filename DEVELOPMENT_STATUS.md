@@ -6,14 +6,14 @@ Updated 2026-12-18 · version 0.2.0 · phases follow the Frankenstein Engine spe
 |---|---|---|
 | 0 Architecture and planning | Done | |
 | 1 Application shell | Done | Panels resize, hide and have presets, but can't be docked or detached |
-| 2 Block editor | Mostly | **Lists.** Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)) |
-| 3 Program runtime | Mostly | Lists |
+| 2 Block editor | Mostly | Renaming and deleting variables and lists, checkboxes that show them on screen. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
+| 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Multi-selection, rotate and scale gizmos |
 | 5 Code mode | Partly | C# scripts work; two-way block and code editing does not exist |
-| 6 2D engine | Mostly | On-screen text, rotating physics bodies |
+| 6 2D engine | Mostly | Rotating physics bodies |
 | 7 Content tools | Started | Asset list only. No animation, UI or audio editors, no prefabs |
 | 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
-| 9 Export | Started | Windows only, needs the .NET 8 runtime |
+| 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
 | 10 Polish and expansion | Started | 3D runtime and plugin components exist. No tutorials |
 
 ## Phase 1: where things are
@@ -25,8 +25,17 @@ Updated 2026-12-18 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | Theme | `src/Editor/Tessera.Editor/Tokens.cs`, `App.axaml` |
 | Templates, packages, drafts | `src/Engine/Tessera.Engine/Projects/` (`ProjectTemplates`, `ProjectPackage`, `DraftStore`) |
 
-Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates wait for on-screen text.
+Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates are not made yet.
+
+## Lists and text: where things are
+| Feature | Location |
+|---|---|
+| Lists and their blocks | `src/Engine/Tessera.Engine/VisualScripting/` (`BlockList`, `BuiltInListBlocks`) |
+| Text blocks and speech bubbles | `BuiltInTextBlocks`, `VisualScript` in the same folder |
+| Text component, font, layout | `src/Engine/Tessera.Engine/Rendering2D/` (`TextRenderer`, `TextLayout`, `RenderQueue2D.Text`) |
+| Drawing in the game and in the editor | `Tessera.Rendering/Rendering2D/SpriteBatch.cs`, `Tessera.Editor/SceneEditor/GlyphPainter.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase3/ListAndTextTests.cs`, `tests/Tessera.Editor.Tests` |
 
 ## Next milestone
-**Finish phases 2 and 3: lists and on-screen text.** Lists as variables with their blocks, validation and generated C#; a text
-component plus "say" and "set text" blocks, so acceptance test 5 passes. Then two-way code mode (Phase 5).
+**Two-way code mode (Phase 5).** A documented text form of block scripts with a grammar and parser, so the same program can be edited
+as blocks or as code and acceptance test 8 passes.

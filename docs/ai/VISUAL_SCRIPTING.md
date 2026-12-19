@@ -57,6 +57,13 @@ can run on many objects (each object gets its own `object` variables).
   - `global`: shared by the whole game.
 
   Names ignore case.
+- **Lists** are variables whose `default` is an array: `{ "name": "bag", "default": ["key", 3] }`, or `[]` for an empty one.
+  - List blocks name the list as plain text: `{ "block": "lists.add", "inputs": { "item": "coin", "list": "bag" } }`.
+  - The first item is number 1. Reading an item that doesn't exist gives empty text; replacing or deleting one does nothing.
+  - Items are numbers, texts or booleans. Lists don't nest: a list added to a list becomes one text.
+  - Anywhere else a list is used as its text, so `{ "var": "bag" }` in a "say" block shows its items.
+  - `variables.set` and `variables.change` don't accept a list (error TS1803). Use `lists.clear`, `lists.add` and `lists.replace`.
+  - A list holds at most 200,000 items.
 - **Custom blocks** (`functions`) take typed `params`.
   - Call one as a step with `{ "block": "functions.call", "function": "Take Damage", "inputs": { "amount": 5 } }`, or as a value when it has `"returns": "number" | "text" | "boolean" | "any"`.
   - `functions.return` ends it. `locals` are variables private to one call.
@@ -65,7 +72,7 @@ can run on many objects (each object gets its own `object` variables).
 
 ## How scripts run
 
-- **Waiting:** `logic.wait` and `logic.waitUntil` pause only this script; the game keeps running.
+- **Waiting:** `logic.wait`, `logic.waitUntil` and `text.sayFor` pause only this script; the game keeps running.
 - **Loops:** `logic.repeat`, `logic.repeatUntil` and `logic.forever` take **one frame per repeat**, like Scratch. A `forever` loop that moves an object animates it smoothly.
 - **Instant custom blocks:** custom blocks marked `"instant": true`, and every custom block that returns a value, run instantly: their loops don't wait between repeats. In exchange they cannot contain `wait` or `forever`, or call a custom block that waits (error TS1810).
 - **Runaway protection:** a script that runs more than 200,000 blocks in one frame without waiting, or recurses more than 256 levels deep, is stopped with an error. The game keeps running.
@@ -88,12 +95,21 @@ can run on many objects (each object gets its own `object` variables).
 
 ## Block categories
 
-Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics,
-Animation, Variables, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
+Animation, Sound, Variables, Lists, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
 (custom blocks) and Debug (print). Run `tessera blocks` to list them all. UI and combat blocks arrive with
 those engine systems.
 
 Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
+
+## Showing text
+
+- **Speech bubble:** `text.say` shows one above the object until it says something else (empty text removes it).
+  `text.sayFor` shows it for some seconds and waits. No component is needed.
+- **Text in the scene:** add a `TextRenderer` component ([COMPONENTS.md](COMPONENTS.md)). `{name}` in its text shows a variable and
+  follows it while the game runs, so a score display needs no blocks: `"Score: {score}"`.
+- **Changing it:** `text.set`, `text.setSize` and `text.setColor` change this object's text; `text.setOf` another object's.
+  `text.get` reads what an object shows. `graphics.show` and `graphics.hide` work on texts too.
 
 ## Check and view
 

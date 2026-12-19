@@ -59,11 +59,18 @@ public partial class MainWindow : Window
         _autosave.Tick += (_, _) => AutosaveAll();
         _autosave.Start();
 
+        string? lastError = null;
+        long lastErrorTime = 0;
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
+            // A view that fails to draw throws again on every redraw, and each log line causes one. Report a repeated
+            // error only now and then, or the editor would do nothing but log.
+            bool repeated = e.Exception.Message == lastError && Environment.TickCount64 - lastErrorTime < 5000;
+            e.Handled = true; // keep the editor alive; unsaved work is also in the autosave
+            if (repeated) return;
+            (lastError, lastErrorTime) = (e.Exception.Message, Environment.TickCount64);
             Log.Error("editor", $"Unexpected error: {e.Exception.Message}");
             AutosaveAll();
-            e.Handled = true; // keep the editor alive; unsaved work is also in the autosave
         };
         AppDomain.CurrentDomain.UnhandledException += (_, _) => { try { AutosaveAll(); } catch { /* best effort */ } };
 

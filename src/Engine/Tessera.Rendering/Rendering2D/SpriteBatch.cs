@@ -33,15 +33,18 @@ public sealed unsafe class SpriteBatch : IDisposable
         in vec2 vUv;
         in vec4 vColor;
         uniform sampler2D uTexture;
+        uniform bool uDistanceField;
         out vec4 FragColor;
         void main() {
-            FragColor = texture(uTexture, vUv) * vColor;
+            vec4 t = texture(uTexture, vUv);
+            float soft = max(fwidth(t.r) * 0.7, 0.001); // about one screen pixel, whatever the size
+            FragColor = uDistanceField ? vec4(vColor.rgb, vColor.a * smoothstep(0.5 - soft, 0.5 + soft, t.r)) : t * vColor;
         }
         """;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo, _program;
-    private readonly int _viewProjLocation;
+    private readonly int _viewProjLocation, _distanceFieldLocation;
     private readonly float[] _vertices = new float[MaxQuads * 4 * FloatsPerVertex];
     private int _quadCount;
     private Texture2D? _currentTexture;
@@ -53,6 +56,7 @@ public sealed unsafe class SpriteBatch : IDisposable
         WhiteTexture = Texture2D.CreateSolid(gl, 255, 255, 255, 255);
         _program = CreateProgram();
         _viewProjLocation = _gl.GetUniformLocation(_program, "uViewProj");
+        _distanceFieldLocation = _gl.GetUniformLocation(_program, "uDistanceField");
 
         _vao = _gl.GenVertexArray();
         _gl.BindVertexArray(_vao);
@@ -84,18 +88,23 @@ public sealed unsafe class SpriteBatch : IDisposable
     /// <summary>1x1 white texture used for untextured (solid color) sprites.</summary>
     public Texture2D WhiteTexture { get; }
 
-    /// <summary>Number of draw calls issued since the last <see cref="Begin"/>.</summary>
+    /// <summary>Number of draw calls issued since the last <see cref="ResetCounts"/>.</summary>
     public int DrawCalls { get; private set; }
 
-    /// <summary>Number of quads submitted since the last <see cref="Begin"/>.</summary>
+    /// <summary>Number of quads submitted since the last <see cref="ResetCounts"/>.</summary>
     public int QuadsDrawn { get; private set; }
+
+    /// <summary>Starts counting draw calls and quads for a new frame (a frame can have several Begin/End passes).</summary>
+    public void ResetCounts()
+    {
+        DrawCalls = 0;
+        QuadsDrawn = 0;
+    }
 
     public void Begin(Matrix4x4 viewProjection)
     {
         if (_begun) throw new InvalidOperationException("SpriteBatch.Begin called twice without End.");
         _begun = true;
-        DrawCalls = 0;
-        QuadsDrawn = 0;
         _gl.UseProgram(_program);
         _gl.UniformMatrix4(_viewProjLocation, 1, false, (float*)&viewProjection);
         _gl.Enable(EnableCap.Blend);
@@ -153,6 +162,7 @@ public sealed unsafe class SpriteBatch : IDisposable
         fixed (float* p = _vertices)
             _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_quadCount * 4 * FloatsPerVertex * sizeof(float)), p);
         _currentTexture.Bind();
+        _gl.Uniform1(_distanceFieldLocation, _currentTexture.IsDistanceField ? 1 : 0);
         _gl.DrawElements(PrimitiveType.Triangles, (uint)(_quadCount * 6), DrawElementsType.UnsignedInt, (void*)0);
         _quadCount = 0;
         DrawCalls++;

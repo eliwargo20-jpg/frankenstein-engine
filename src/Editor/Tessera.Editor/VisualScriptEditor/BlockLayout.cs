@@ -13,6 +13,8 @@ public sealed class LInput
     public BlockInput? Definition { get; init; }
     public BlockType Type { get; init; } = BlockType.Any;
     public bool IsVariable { get; init; }
+    /// <summary>The slot picks a list instead of a plain variable.</summary>
+    public bool IsList => Definition?.Kind == InputKind.List;
     public bool IsDropdown { get; init; }
     public LNode? Child { get; set; }
     public string Text { get; set; } = "";
@@ -280,7 +282,7 @@ public sealed class BlockLayout
         var input = new LInput
         {
             Owner = owner, Name = name, Definition = def, Type = type,
-            IsVariable = def?.Kind == InputKind.Variable, IsDropdown = def?.Kind == InputKind.Dropdown,
+            IsVariable = def?.Kind is InputKind.Variable or InputKind.List, IsDropdown = def?.Kind == InputKind.Dropdown,
         };
         if (node.Inputs.TryGetValue(name, out var arg))
         {

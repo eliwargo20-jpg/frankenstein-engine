@@ -48,7 +48,7 @@ New modules are added as folders or assemblies in their phases; see [ROADMAP.md]
 | Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
 | Mobile support of this stack is unproven | Trial on a device before planning on it |
 | C# scripts are not sandboxed | They run only in projects the user trusts; blocks are the safe default |
-| Editor UI has no automated tests | Manual checklist now, UI tests in Phase 8 |
+| Little of the editor UI is tested automatically | `Tessera.Editor.Tests` runs the real views without a screen; extend it with each editor change |
 
 ---
 
@@ -114,6 +114,9 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 ### Rendering (`Tessera.Rendering`)
 - `SpriteBatch` transforms quads on the CPU into a dynamic VBO (4096 quads per batch) and issues one draw call per texture change.
 - `SceneRenderer2D` sorts sprites by layer, order, then hierarchy order, and draws through the primary camera.
+- **Text:** `TextRenderer` lays its text out with `TextLayout` and adds one sprite per letter to the same `RenderQueue2D`, so the game and
+  the editor show the same thing. The letters come from a distance-field image, which stays sharp at any size. Text fixed to the screen
+  is drawn last, in units where the screen is 10 high.
 - `FrameCapture` saves a PNG for automated visual checks (`tessera run --screenshot`).
 - OpenGL 3.3 core profile.
 

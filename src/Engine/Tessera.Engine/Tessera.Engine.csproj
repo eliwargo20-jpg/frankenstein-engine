@@ -4,6 +4,12 @@
     <Description>Core engine: entities, components, scenes, project format, serialization, assets and validation. No graphics or windowing dependencies.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Rendering2D\Fonts\default-font.png" LogicalName="Tessera.Fonts.default-font.png" />
+    <EmbeddedResource Include="Rendering2D\Fonts\default-font.txt" LogicalName="Tessera.Fonts.default-font.txt" />
+    <!-- The font's license has to travel with the editor and with every exported game. -->
+    <None Include="Rendering2D\Fonts\default-font-LICENSE.txt" Link="licenses\default-font-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Tessera.Engine.Tests" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using Tessera.Core;
 using Tessera.EntityComponentSystem;
 using Tessera.Gameplay;
 using Tessera.Physics2D;
+using Tessera.Rendering2D;
 using Tessera.SceneManagement;
 using Tessera.VisualScripting;
 
@@ -117,6 +118,22 @@ public static class ProjectTemplates
         return o;
     }
 
+    /// <summary>A line of text in the top-left corner. {name} in the text shows a variable.</summary>
+    private static void Counter(Scene scene, string name, string text)
+    {
+        var o = scene.CreateObject(name);
+        o.Transform!.Position = new Vector3(0.3f, -0.2f, 0);
+        o.AddComponent(new TextRenderer { Text = text, Size = 0.55f, Anchor = TextAnchor.TopLeft });
+    }
+
+    /// <summary>An empty text near the top of the screen that block scripts fill in.</summary>
+    private static void Message(Scene scene)
+    {
+        var o = scene.CreateObject("Message");
+        o.Transform!.Position = new Vector3(0, 2, 0);
+        o.AddComponent(new TextRenderer { Text = "", Size = 1, Color = Green, Anchor = TextAnchor.Center });
+    }
+
     private static void Room(Scene scene, float halfWidth, float halfHeight)
     {
         Wall(scene, "Wall Top", 0, halfHeight + 0.25f, halfWidth * 2 + 1, 0.5f);
@@ -152,6 +169,8 @@ public static class ProjectTemplates
         Trigger(scene, "Goal", "Goal", 20, -2.25f, 1.5f, Steel, "goal");
 
         scene.Objects[0].AddComponent(new CameraFollow2D { Target = new EntityRef(player.Id) });
+        Counter(scene, "Coin Counter", "Coins: {coins} / 5");
+        Message(scene);
         return scene;
     }
 
@@ -165,6 +184,8 @@ public static class ProjectTemplates
         (float X, float Y)[] gems = [(-5, 4), (0, -4), (6, 4), (7, -4)];
         for (int i = 0; i < gems.Length; i++) Trigger(scene, $"Gem {i + 1}", "Gem", gems[i].X, gems[i].Y, 0.5f, Purple, "gem");
         Trigger(scene, "Guard", "Guard", 7, 0, 0.9f, Red, "guard");
+        Counter(scene, "Gem Counter", "Gems: {gems} / 4");
+        Message(scene);
         return scene;
     }
 
@@ -182,6 +203,7 @@ public static class ProjectTemplates
         Trigger(scene, "Star 2", "Star", 0, 9, 0.5f, Amber, "star");
         Trigger(scene, "Star 3", "Star", 4, 12, 0.5f, Amber, "star");
         Trigger(scene, "Bomb", "Bomb", 2, 15, 0.7f, Red, "bomb");
+        Counter(scene, "Score Text", "Score: {score}");
         return scene;
     }
 
@@ -204,6 +226,8 @@ public static class ProjectTemplates
         Trigger(scene, "Pad 1", "Pad", 1, 2, 0.8f, Purple, "pad");
         Trigger(scene, "Pad 2", "Pad", 1, -2, 0.8f, Purple, "pad");
         Trigger(scene, "Exit", "Exit", 6, 0, 1, Steel, "exit");
+        Counter(scene, "Pad Counter", "Pads: {pads covered} / 2");
+        Message(scene);
         return scene;
     }
 
@@ -217,6 +241,7 @@ public static class ProjectTemplates
         var bullet = Trigger(scene, "Bullet", "Bullet", 0, -30, 0.25f, Amber, "bullet");
         bullet.AddComponent(new Rigidbody2D { GravityScale = 0 });
         for (int i = 0; i < 4; i++) Trigger(scene, $"Invader {i + 1}", "Invader", -4.5f + i * 3, 7 + i, 0.9f, Green, "invader");
+        Counter(scene, "Score Text", "Score: {score}");
         return scene;
     }
 
@@ -263,9 +288,10 @@ public static class ProjectTemplates
                 "branches": {
                   "then": [
                     { "block": "variables.set", "inputs": { "variable": "won", "value": true } },
+                    { "block": "text.say", "inputs": { "text": "" } },
                     { "block": "graphics.setColor", "inputs": { "color": "#A5D66B" } },
-                    { "block": "debug.log", "inputs": { "text": "You win!" } } ],
-                  "else": [ { "block": "debug.log", "inputs": { "text": "Collect all 5 coins first." } } ] } } ] }
+                    { "block": "text.setOf", "inputs": { "object": "Message", "text": "You win!" } } ],
+                  "else": [ { "block": "text.say", "inputs": { "text": "Collect all 5 coins first." } } ] } } ] }
           ]
         }
         """;
@@ -276,7 +302,7 @@ public static class ProjectTemplates
           "scripts": [
             { "id": "caught", "position": [40, 40], "event": { "block": "events.whenMessage", "inputs": { "message": "caught" } }, "body": [
               { "block": "movement.goTo", "inputs": { "x": -7, "y": 0 } },
-              { "block": "debug.log", "inputs": { "text": "Caught! Back to the start." } } ] }
+              { "block": "text.sayFor", "inputs": { "text": "Caught! Back to the start.", "seconds": 2 } } ] }
           ]
         }
         """;
@@ -290,7 +316,7 @@ public static class ProjectTemplates
               { "block": "variables.change", "inputs": { "variable": "gems", "amount": 1 } },
               { "block": "logic.ifElse", "inputs": { "condition": { "block": "logic.greaterThan", "inputs": { "a": { "var": "gems" }, "b": 3 } } },
                 "branches": {
-                  "then": [ { "block": "debug.log", "inputs": { "text": "You found every gem. You win!" } } ],
+                  "then": [ { "block": "text.setOf", "inputs": { "object": "Message", "text": "You win!" } } ],
                   "else": [ { "block": "debug.log", "inputs": { "text": { "block": "math.join", "inputs": { "a": "Gems: ", "b": { "var": "gems" } } } } } ] } },
               { "block": "scene.destroySelf" } ] }
           ]
@@ -399,7 +425,7 @@ public static class ProjectTemplates
           "scripts": [
             { "id": "win", "position": [40, 40], "event": { "block": "events.whenTriggerEnter", "inputs": { "tag": "Player" } }, "body": [
               { "block": "graphics.setColor", "inputs": { "color": "#A5D66B" } },
-              { "block": "debug.log", "inputs": { "text": "Puzzle solved. You win!" } } ] }
+              { "block": "text.setOf", "inputs": { "object": "Message", "text": "You win!" } } ] }
           ]
         }
         """;

@@ -196,8 +196,11 @@ public sealed class GameWindowHost : IDisposable
     {
         _stats.Record(dt);
         if (_renderer3D is not null)
+        {
             _renderer3D.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y,
                 Tessera.Rendering3D.MeshLibrary.For(_runner.Services), Tessera.Rendering3D.MaterialLibrary.For(_runner.Services));
+            _renderer!.RenderOverlay(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
+        }
         else
             _renderer!.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
         if (_options.StatsIntervalSeconds > 0 && _stats.ShouldReport(TimeSpan.FromSeconds(_options.StatsIntervalSeconds)))

@@ -117,6 +117,7 @@ public static class ProjectValidator
             Tilemaps.Tilemap2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleEmitter2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Gameplay.GameplayValidation.Validate(scene, issues);
+            Rendering2D.TextValidation.Validate(scene, issues);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

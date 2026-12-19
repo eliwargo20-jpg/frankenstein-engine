@@ -555,6 +555,7 @@ public class Phase2IntegrationTests
             { "id": "lift", "name": "Lift", "components": [
               { "type": "Transform", "id": "lift.t", "position": [12, 2, 0] },
               { "type": "SpriteRenderer", "id": "lift.s", "size": [3, 0.5] },
+              { "type": "TextRenderer", "id": "lift.text", "text": "Lift {floor}\nup", "size": 0.4, "color": "#E8AE58", "anchor": "BottomLeft", "align": "Right", "maxWidth": 4, "backgroundColor": "#10172280", "layer": 1, "order": 2, "visible": false },
               { "type": "Rigidbody2D", "id": "lift.rb", "bodyType": "Kinematic" },
               { "type": "BoxCollider2D", "id": "lift.col", "size": [3, 0.5] },
               { "type": "MovingPlatform2D", "id": "lift.mp", "travel": [0, 3], "speed": 1.5, "pauseTime": 1, "pingPong": true } ] },

@@ -35,6 +35,8 @@ public enum PropertyKind
 /// <summary>Metadata for one serialized component property.</summary>
 public sealed class PropertyDescriptor
 {
+    /// <summary>The editor offers several lines for this text.</summary>
+    public bool Multiline { get; }
     internal PropertyDescriptor(PropertyInfo info, PropertyKind kind, PropertyAttribute attr)
     {
         Info = info;
@@ -45,6 +47,7 @@ public sealed class PropertyDescriptor
         AssetType = attr.AssetType;
         Min = double.IsNaN(attr.Min) ? null : attr.Min;
         Max = double.IsNaN(attr.Max) ? null : attr.Max;
+        Multiline = attr.Multiline;
         EnumNames = kind == PropertyKind.Enum ? Enum.GetNames(info.PropertyType) : [];
     }
 
@@ -120,6 +123,7 @@ public sealed class ComponentRegistry
         var r = new ComponentRegistry();
         r.Register<Transform>();
         r.Register<SpriteRenderer>();
+        r.Register<Rendering2D.TextRenderer>();
         r.Register<Camera>();
         r.Register<Physics2D.Rigidbody2D>();
         r.Register<Physics2D.BoxCollider2D>();

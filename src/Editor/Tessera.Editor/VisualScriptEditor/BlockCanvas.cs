@@ -369,20 +369,13 @@ public sealed class BlockCanvas : Control
     {
         base.OnPointerReleased(e);
         var pos = e.GetPosition(this);
+        // Releasing the capture raises OnPointerCaptureLost at once, which ends any drag still in progress. So finish the
+        // drag first; otherwise clicks and drops outside the canvas would be lost.
+        bool clicked = _drag == DragKind.Pending;
+        if (_drag is DragKind.Pending or DragKind.Pan) _drag = DragKind.None;
+        else if (_drag != DragKind.None) Drop(dropOutside: pos.X < 0); // released over the palette (left of the canvas) = delete
         e.Pointer.Capture(null);
-        switch (_drag)
-        {
-            case DragKind.Pending:
-                _drag = DragKind.None;
-                Click(_pressHit, pos);
-                return;
-            case DragKind.Pan:
-                _drag = DragKind.None;
-                return;
-            case DragKind.None:
-                return;
-        }
-        Drop(dropOutside: pos.X < 0); // released over the palette (left of the canvas) = delete
+        if (clicked) Click(_pressHit, pos);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
@@ -423,7 +416,7 @@ public sealed class BlockCanvas : Control
         var rect = new Rect(ToScreen(field.Bounds.TopLeft), ToScreen(field.Bounds.BottomRight));
         if (field.IsVariable)
         {
-            ChoiceRequested?.Invoke(field, VariableNames(), this.PointToScreen(rect.BottomLeft).ToPoint(1));
+            ChoiceRequested?.Invoke(field, VariableNames(field.IsList), this.PointToScreen(rect.BottomLeft).ToPoint(1));
             return;
         }
         if (field.IsDropdown && field.Definition?.Options is { Count: > 0 } options)
@@ -439,10 +432,10 @@ public sealed class BlockCanvas : Control
         EditFieldRequested?.Invoke(field, rect);
     }
 
-    private IReadOnlyList<string> VariableNames()
+    private IReadOnlyList<string> VariableNames(bool lists)
     {
         if (_doc is null) return [];
-        return _doc.Variables.Select(v => v.Name).Concat(_doc.Functions.SelectMany(f => f.Locals.Select(l => l.Name))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return _doc.Variables.Concat(_doc.Functions.SelectMany(f => f.Locals)).Where(v => v.IsList == lists).Select(v => v.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Sets a literal input value (from the inline editor or a choice menu).</summary>

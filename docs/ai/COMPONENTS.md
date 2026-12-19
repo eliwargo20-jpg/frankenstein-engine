@@ -29,6 +29,24 @@ Draws a sprite, or a solid rectangle when `sprite` is null.
 
 Draw order: `layer`, then `order`, then position in the scene's `objects` list.
 
+## TextRenderer (2D)
+Draws text in the world, or fixed to the screen. Works in 2D and 3D scenes.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `text` | text | `"Text"` | `\n` starts a new line. `{name}` shows a block variable: first one of this object's scripts, then a scene or game variable. Unknown names stay visible as written |
+| `size` | number > 0 | `0.5` | Letter size. In the world: world units. On the screen: the screen is always 10 units high |
+| `color` | `"#RRGGBB[AA]"` | `"#FFFFFF"` | |
+| `anchor` | `World`, `TopLeft`, `Top`, `TopRight`, `Left`, `Center`, `Right`, `BottomLeft`, `Bottom`, `BottomRight` | `World` | Anything but `World` fixes the text to the screen; the Transform position is then the offset from there (`y` up) |
+| `align` | `Auto`, `Left`, `Center`, `Right` | `Auto` | `Auto` = centered in the world, towards the corner on the screen |
+| `maxWidth` | number ≥ 0 | `0` | Longer lines wrap; `0` = never |
+| `backgroundColor` | `"#RRGGBB[AA]"` | `"#00000000"` | Rounded box behind the text; transparent = none |
+| `layer` / `order` | integer | `0` | As for `SpriteRenderer`. Text fixed to the screen is always above the world |
+| `visible` | boolean | `true` | |
+
+A score in the top-left corner: `"anchor": "TopLeft"`, position `[0.3, -0.2, 0]`, text `"Score: {score}"`.
+The built-in font covers Latin, Greek and Cyrillic letters and common symbols. Other characters show as empty boxes (warning TS2101).
+
 ## Camera (Rendering)
 The game renders through the first active camera with `primary: true` (else the first active camera).
 
