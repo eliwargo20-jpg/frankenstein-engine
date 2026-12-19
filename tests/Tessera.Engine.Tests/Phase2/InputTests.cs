@@ -680,6 +680,22 @@ public class InputScriptTests
     }
 
     [Fact]
+    public void MouseAt_MovesThePointer()
+    {
+        var script = SimulatedInputScript.Parse("mouseat=640x360.5@1-2; MouseAt=10x20@3; MouseLeft@2");
+        Assert.Equal("MouseAt=640x360.5@1-2; MouseAt=10x20@3; MouseLeft@2", script.ToString());
+        var state = new InputState();
+        script.Apply(state, 0); Assert.Equal(System.Numerics.Vector2.Zero, state.MousePosition);
+        script.Apply(state, 1); Assert.Equal(new System.Numerics.Vector2(640, 360.5f), state.MousePosition);
+        state.SetMousePosition(new System.Numerics.Vector2(5, 5)); // the real mouse does not get in the way
+        script.Apply(state, 2); Assert.Equal(new System.Numerics.Vector2(640, 360.5f), state.MousePosition);
+        Assert.True(state.IsMouseDown(MouseButton.Left));
+        script.Apply(state, 3); Assert.Equal(new System.Numerics.Vector2(10, 20), state.MousePosition);
+        Assert.False(SimulatedInputScript.TryParse("MouseAt=5@1", out _, out var error));
+        Assert.Contains("MouseAt=640x360", error);
+    }
+
+    [Fact]
     public void Parse_EmptyScriptIsValid()
     {
         Assert.True(SimulatedInputScript.TryParse("  ;; ", out var s, out _));

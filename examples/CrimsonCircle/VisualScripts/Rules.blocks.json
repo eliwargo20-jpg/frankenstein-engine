@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "id": "rules",
+  "name": "Rules",
+  "description": "Rules of the game made with blocks: a hint at the start and a gift at level 10.",
+  "variables": [],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "hint",
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "position": [
+        40,
+        40
+      ],
+      "body": [
+        {
+          "block": "logic.waitUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.greaterThan",
+                  "inputs": {
+                    "a": {
+                      "block": "code.GameBlocks.RunTime",
+                      "inputs": {}
+                    },
+                    "b": 2
+                  }
+                },
+                "b": {
+                  "block": "logic.greaterThan",
+                  "inputs": {
+                    "a": 4,
+                    "b": {
+                      "block": "code.GameBlocks.RunTime",
+                      "inputs": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "code.GameBlocks.Say",
+          "inputs": {
+            "text": "Hold the mouse button to fire"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gift",
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "position": [
+        40,
+        200
+      ],
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "logic.waitUntil",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "block": "code.GameBlocks.PlayerLevel",
+                        "inputs": {}
+                      },
+                      "b": 10
+                    }
+                  }
+                }
+              },
+              {
+                "block": "code.GameBlocks.Say",
+                "inputs": {
+                  "text": "LEVEL 10: A GIFT"
+                }
+              },
+              {
+                "block": "code.GameBlocks.Heal",
+                "inputs": {
+                  "amount": 50
+                }
+              },
+              {
+                "block": "logic.waitUntil",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "block": "code.GameBlocks.PlayerLevel",
+                            "inputs": {}
+                          },
+                          "b": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

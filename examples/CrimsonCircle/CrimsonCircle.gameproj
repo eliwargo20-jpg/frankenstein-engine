@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "id": "crimson-circle",
+  "name": "CrimsonCircle",
+  "description": "Top-down survivor roguelite: one circle, two hands, seeded maps, thirty weapons, waves and bosses.",
+  "engineVersion": "0.2.0",
+  "startupScene": "arena",
+  "window": {
+    "title": "Crimson Circle",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  },
+  "physics": {
+    "gravity": [
+      0,
+      0
+    ],
+    "fixedTimestep": 0.016667
+  }
+}

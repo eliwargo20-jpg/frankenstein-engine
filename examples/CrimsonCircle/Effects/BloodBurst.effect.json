@@ -1,0 +1,121 @@
+{
+  "formatVersion": 1,
+  "id": "fx-blood-burst",
+  "name": "Blood Burst",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.35,
+          0.8
+        ]
+      },
+      "speed": {
+        "random": [
+          2,
+          10
+        ]
+      },
+      "size": {
+        "random": [
+          0.12,
+          0.34
+        ]
+      },
+      "maxParticles": 2500,
+      "space": "World"
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Circle",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#E8274B"
+          },
+          {
+            "time": 0.5,
+            "color": "#B3122B"
+          },
+          {
+            "time": 1.0,
+            "color": "#6E0B1C"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 0.6,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 6,
+      "y": 0
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.15
+    },
+    "trail": {
+      "enabled": true,
+      "time": 0.07,
+      "width": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 0.12
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    }
+  }
+}

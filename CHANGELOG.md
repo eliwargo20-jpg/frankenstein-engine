@@ -3,6 +3,10 @@
 ## Unreleased: 0.2.0, Frankenstein Engine
 
 ### Added
+- **Crimson Circle**, a complete example game: a top-down survivor roguelite with weapons, enemies, bosses, seeded maps, upgrades,
+  evolutions, permanent progress and saved runs. Its weapons, enemies and upgrades are objects you can change in the Inspector.
+- **Scripted mouse position:** `--input "MouseAt=640x360@0-90"`.
+- **Faster large tilemaps** (only the part in view is drawn) and **faster C# scripts** (compiled with optimization).
 - **Home screen:** new, open and import project, recent projects, seven playable templates, samples that open as your own copy.
 - **Navigation rail**, **command palette** (Ctrl+K), full screen (F11), and Standard, Focus and Debugging layouts.
 - **Advanced Mode:** off by default for new users. It shows C#, the 2D/3D switch, physics and 3D blocks, the input map and the project check.

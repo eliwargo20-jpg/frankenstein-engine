@@ -14,6 +14,8 @@ public enum SimulatedInputKind
     GamepadButton,
     /// <summary>A gamepad axis of gamepad 0 with a value ("GamepadLeftX=0.5").</summary>
     GamepadAxis,
+    /// <summary>The mouse pointer at a place in the window ("MouseAt=640x360", pixels from the top-left corner).</summary>
+    MousePosition,
 }
 
 /// <summary>An inclusive frame range [Start, End] of a simulated input entry.</summary>
@@ -42,6 +44,8 @@ public sealed class SimulatedInputEntry
     public int Code { get; }
     /// <summary>Axis value while held (axes only; 1 for buttons).</summary>
     public float Value { get; }
+    /// <summary>Where the mouse pointer is while held (<see cref="SimulatedInputKind.MousePosition"/> only).</summary>
+    public System.Numerics.Vector2 Position { get; internal init; }
     /// <summary>Canonical name as written by <see cref="SimulatedInputScript.ToString"/> ("Space", "MouseLeft", "GamepadA", "GamepadLeftX=0.5").</summary>
     public string Name { get; }
     /// <summary>Frame ranges (inclusive) during which the input is held.</summary>
@@ -63,7 +67,7 @@ public sealed class SimulatedInputEntry
 /// Entries are separated by ';' (or new lines). Each entry is <c>&lt;input&gt;@&lt;frames&gt;</c>; frames are a
 /// frame number or an inclusive range "start-end", several separated by ','. Inputs are key names (see
 /// <see cref="Key"/>), MouseLeft/MouseRight/MouseMiddle, Gamepad&lt;Button&gt; (gamepad 0, e.g. GamepadStart) or
-/// Gamepad&lt;Axis&gt;=&lt;value&gt; (e.g. GamepadLeftY=1, stick Y positive up). Names are case-insensitive. Frame 0 is the
+/// Gamepad&lt;Axis&gt;=&lt;value&gt; (e.g. GamepadLeftY=1, stick Y positive up), or MouseAt=&lt;x&gt;x&lt;y&gt; for the pointer. Names are case-insensitive. Frame 0 is the
 /// first frame of the game.
 /// <para>
 /// <see cref="Apply"/> only reports changes (press when a range starts, release when it ends), so real devices keep
@@ -137,7 +141,7 @@ public sealed class SimulatedInputScript
                 error = Fail("no input name before '@'.", "Write a key name (e.g. Space), MouseLeft or Gamepad<Button> before '@'.");
                 return false;
             }
-            if (!TryParseInput(inputText, out var kind, out var code, out var value, out var canonical, out var inputError))
+            if (!TryParseInput(inputText, out var kind, out var code, out var value, out var position, out var canonical, out var inputError))
             {
                 error = $"Input script entry {index} ('{raw}'): {inputError}";
                 return false;
@@ -150,7 +154,7 @@ public sealed class SimulatedInputScript
 
             if (!byName.TryGetValue(canonical, out var entry))
             {
-                entry = new SimulatedInputEntry(kind, code, value, canonical);
+                entry = new SimulatedInputEntry(kind, code, value, canonical) { Position = position };
                 byName[canonical] = entry;
                 entries.Add(entry);
             }
@@ -173,10 +177,25 @@ public sealed class SimulatedInputScript
         return true;
     }
 
-    private static bool TryParseInput(string text, out SimulatedInputKind kind, out int code, out float value, out string canonical, out string? error)
+    private static bool TryParseInput(string text, out SimulatedInputKind kind, out int code, out float value, out System.Numerics.Vector2 position, out string canonical, out string? error)
     {
-        kind = default; code = 0; value = 1f; canonical = ""; error = null;
-        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA) or Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1).";
+        kind = default; code = 0; value = 1f; position = default; canonical = ""; error = null;
+        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA), Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1) or MouseAt=<x>x<y> (e.g. MouseAt=640x360).";
+
+        if (text.StartsWith("MouseAt", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = text[7..].TrimStart().TrimStart('=').Split('x', 'X');
+            if (parts.Length != 2 || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var px)
+                || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var py) || !float.IsFinite(px) || !float.IsFinite(py))
+            {
+                error = $"'{text}' is not a place in the window. Write the pixels from the top-left corner, e.g. 'MouseAt=640x360@0-30'.";
+                return false;
+            }
+            kind = SimulatedInputKind.MousePosition;
+            position = new System.Numerics.Vector2(px, py);
+            canonical = string.Create(CultureInfo.InvariantCulture, $"MouseAt={px:0.###}x{py:0.###}");
+            return true;
+        }
 
         var eq = text.IndexOf('=');
         if (eq >= 0)
@@ -279,6 +298,7 @@ public sealed class SimulatedInputScript
         foreach (var e in _entries)
         {
             var held = e.IsHeldAt(frame);
+            if (held && e.Kind == SimulatedInputKind.MousePosition) state.SetMousePosition(e.Position); // every frame: the real mouse may move
             if (held == e.Applied) continue;
             e.Applied = held;
             switch (e.Kind)

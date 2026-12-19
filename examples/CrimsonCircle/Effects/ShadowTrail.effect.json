@@ -1,0 +1,101 @@
+{
+  "formatVersion": 1,
+  "id": "fx-shadow-trail",
+  "name": "Shadow Trail",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.25,
+          0.5
+        ]
+      },
+      "speed": {
+        "random": [
+          0,
+          0.4
+        ]
+      },
+      "size": {
+        "random": [
+          0.25,
+          0.45
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World"
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "SoftCircle",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#8C5BD8"
+          },
+          {
+            "time": 1.0,
+            "color": "#120A20"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 0.6,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 3,
+      "y": 0
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.08
+    }
+  }
+}

@@ -312,11 +312,14 @@ public sealed class Tilemap : Component, ISpriteSource2D, IStaticColliderProvide
         var textureId = Tileset.IsEmpty ? null : Tileset.Id;
         var tiles = _tiles;
         int cols = _columns;
-        for (int i = 0; i < tiles.Length; i++)
+        var (left, top, right, bottom) = VisibleCells(queue.View, m, cols, (tiles.Length + cols - 1) / cols);
+        for (int r = top; r < bottom; r++)
+        for (int c = left; c < right; c++)
         {
+            int i = r * cols + c;
+            if (i >= tiles.Length) return;
             int t = tiles[i];
             if (t < 0) continue;
-            int r = i / cols, c = i - r * cols;
             var topLeft = origin + c * ax + r * down;
             var topRight = topLeft + ax;
             var bottomLeft = topLeft + down;
@@ -327,6 +330,22 @@ public sealed class Tilemap : Component, ISpriteSource2D, IStaticColliderProvide
                 Color = Color, Layer = Layer, Order = Order, Owner = owner,
             });
         }
+    }
+
+    /// <summary>The columns and rows that can be in view (right and bottom are exclusive), so large maps only cost what is seen.</summary>
+    private (int Left, int Top, int Right, int Bottom) VisibleCells(Vector4? view, in Matrix4x4 world, int cols, int rows)
+    {
+        if (view is not { } v || !Matrix4x4.Invert(world, out var inverse)) return (0, 0, cols, rows);
+        Vector2 min = new(float.MaxValue), max = new(float.MinValue);
+        for (int i = 0; i < 4; i++)
+        {
+            var p = Vector3.Transform(new Vector3((i & 1) == 0 ? v.X : v.Z, (i & 2) == 0 ? v.Y : v.W, 0), inverse);
+            var at = new Vector2(p.X / _cellSize.X, -p.Y / _cellSize.Y);
+            (min, max) = (Vector2.Min(min, at), Vector2.Max(max, at));
+        }
+        if (!float.IsFinite(min.X + min.Y + max.X + max.Y)) return (0, 0, cols, rows);
+        return ((int)Math.Clamp(MathF.Floor(min.X), 0, cols), (int)Math.Clamp(MathF.Floor(min.Y), 0, rows),
+            (int)Math.Clamp(MathF.Floor(max.X) + 1, 0, cols), (int)Math.Clamp(MathF.Floor(max.Y) + 1, 0, rows));
     }
 
     // -------------------------------------------------------------------------------------------------- colliders

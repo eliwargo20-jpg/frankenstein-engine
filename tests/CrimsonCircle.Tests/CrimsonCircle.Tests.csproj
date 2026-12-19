@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the example game's scripts directly, so its classes can be tested with types. The game itself compiles them at start. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Engine\Tessera.Engine\Tessera.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Runtime\Tessera.Runtime\Tessera.Runtime.csproj" />
+    <Compile Include="..\..\examples\CrimsonCircle\Scripts\**\*.cs" LinkBase="Game" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.Numerics" />
+    <Using Include="Tessera.Core" />
+    <Using Include="Tessera.Debugging" />
+    <Using Include="Tessera.EntityComponentSystem" />
+    <Using Include="Tessera.Input" />
+    <Using Include="Tessera.Physics2D" />
+    <Using Include="Tessera.SceneManagement" />
+    <Using Include="Tessera.Scripting" />
+    <Using Include="Tessera.VisualScripting" />
+  </ItemGroup>
+</Project>

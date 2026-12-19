@@ -8,6 +8,12 @@
 - **Recovery of C# scripts** is built and its storage is tested, but it has not been clicked through in the editor.
 - **No complete third-party notices** ship with the editor or with exported games (only the game font's license); see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
+## Crimson Circle (example game)
+- **Balance** was tuned with a simple bot and short runs by hand, not with many players.
+- **Debug builds** of the player reach only about 20 to 30 frames per second; release builds 60 on the same laptop with integrated graphics.
+- **A saved run** keeps map, player, weapons, enemies and items, but not shots, zones and status effects such as burning.
+- **No music**, and no gamepad aiming: the gamepad walks and fires, the mouse aims.
+
 ## Particle effects
 - **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
 - **Very heavy effects** run slower in the editor, and on computers without a graphics card only a part of their particles is drawn there. The preview says so, the scene view doesn't. Games draw all of them.

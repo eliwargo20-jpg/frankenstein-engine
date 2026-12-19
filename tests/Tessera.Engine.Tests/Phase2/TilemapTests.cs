@@ -273,6 +273,30 @@ public class TilemapTests
     }
 
     [Fact]
+    public void Tilemap_Render_OnlyDrawsWhatIsInView()
+    {
+        var (scene, obj, map) = MakeMap(100, Filled(100 * 100, 1), new Vector3(-50, 50, 0));
+        var queue = new RenderQueue2D { View = new Vector4(-4.5f, -2.5f, 4.5f, 2.5f) };
+        queue.Build(scene);
+        Assert.InRange(queue.Sprites.Count, 10 * 6, 12 * 8);
+        Assert.All([new Vector2(-4.4f, -2.4f), new(4.4f, -2.4f), new(-4.4f, 2.4f), new(4.4f, 2.4f), new(0, 0)], p =>
+            Assert.Contains(queue.Sprites, s => p.X >= s.C0.X && p.X <= s.C2.X && p.Y >= s.C0.Y && p.Y <= s.C2.Y));
+
+        // Turned and stretched maps must not lose tiles at the corners of the view.
+        obj.Transform!.Rotation = new Vector3(0, 0, 30);
+        obj.Transform.Scale = new Vector3(0.5f, 0.8f, 1);
+        obj.Transform.Position = new Vector3(-30, 10, 0);
+        queue.Build(scene);
+        var seen = queue.Sprites.Where(s => InView(s.C0) || InView(s.C2)).Count();
+        queue.View = null;
+        queue.Build(scene);
+        Assert.Equal(queue.Sprites.Count(s => InView(s.C0) || InView(s.C2)), seen);
+        Assert.Equal(100 * 100, queue.Sprites.Count);
+
+        static bool InView(Vector2 p) => MathF.Abs(p.X) < 4.5f && MathF.Abs(p.Y) < 2.5f;
+    }
+
+    [Fact]
     public void Tilemap_Render_DoesNotAllocatePerTile()
     {
         var (scene, obj, map) = MakeMap(64, Filled(64 * 64, 1));

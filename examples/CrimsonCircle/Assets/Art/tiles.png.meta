@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "id": "tex-tiles",
+  "type": "Texture",
+  "filter": "Linear",
+  "pixelsPerUnit": 64,
+  "slice": {
+    "width": 64,
+    "height": 64
+  }
+}

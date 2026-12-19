@@ -1,0 +1,3206 @@
+{
+  "formatVersion": 1,
+  "id": "arena",
+  "name": "Arena",
+  "dimension": "2D",
+  "objects": [
+    {
+      "id": "run",
+      "name": "Run",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "run.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "RunDirector",
+          "id": "run.rundirector"
+        },
+        {
+          "type": "Sounds",
+          "id": "run.sounds"
+        },
+        {
+          "type": "VisualScript",
+          "id": "run.visualscript",
+          "script": "rules"
+        }
+      ]
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ground.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Tilemap",
+          "id": "ground.tilemap",
+          "tileset": "tex-tiles",
+          "columns": 1,
+          "cellSize": [
+            1,
+            1
+          ],
+          "tiles": [
+            0
+          ],
+          "layer": -20
+        }
+      ]
+    },
+    {
+      "id": "decoration",
+      "name": "Decoration",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "decoration.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Tilemap",
+          "id": "decoration.tilemap",
+          "tileset": "tex-tiles",
+          "columns": 1,
+          "cellSize": [
+            1,
+            1
+          ],
+          "tiles": [
+            -1
+          ],
+          "layer": -18
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "name": "Map",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "map.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "MapBuilder",
+          "id": "map.mapbuilder",
+          "groundMap": "ground",
+          "decorationMap": "decoration"
+        }
+      ]
+    },
+    {
+      "id": "stains",
+      "name": "Decals",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "stains.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Decals",
+          "id": "stains.decals"
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "name": "Player",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "player.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "TopDownController2D",
+          "id": "player.topdowncontroller2d",
+          "speed": 5.4,
+          "acceleration": 48,
+          "flipSprite": false
+        },
+        {
+          "type": "Hero",
+          "id": "player.hero"
+        },
+        {
+          "type": "Arsenal",
+          "id": "player.arsenal"
+        }
+      ]
+    },
+    {
+      "id": "zones",
+      "name": "Zones",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "zones.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Zones",
+          "id": "zones.zones"
+        }
+      ]
+    },
+    {
+      "id": "pickups",
+      "name": "Pickups",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "pickups.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Pickups",
+          "id": "pickups.pickups"
+        }
+      ]
+    },
+    {
+      "id": "swarm",
+      "name": "Swarm",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "swarm.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Swarm",
+          "id": "swarm.swarm"
+        },
+        {
+          "type": "WaveDirector",
+          "id": "swarm.wavedirector"
+        }
+      ]
+    },
+    {
+      "id": "shots",
+      "name": "Projectiles",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "shots.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Projectiles",
+          "id": "shots.projectiles"
+        }
+      ]
+    },
+    {
+      "id": "hud",
+      "name": "Hud",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "hud.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Hud",
+          "id": "hud.hud"
+        }
+      ]
+    },
+    {
+      "id": "camera",
+      "name": "Main Camera",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "camera.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Camera",
+          "id": "camera.camera",
+          "orthographicSize": 7,
+          "backgroundColor": "#0C0C10"
+        },
+        {
+          "type": "CameraFollow2D",
+          "id": "camera.camerafollow2d",
+          "target": "player",
+          "smoothTime": 0.12
+        },
+        {
+          "type": "CameraRig",
+          "id": "camera.camerarig"
+        }
+      ]
+    },
+    {
+      "id": "effects",
+      "name": "Effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "effects.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "Effects",
+          "id": "effects.effects"
+        }
+      ]
+    },
+    {
+      "id": "fx-blood-mist-object",
+      "name": "Blood Mist",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-blood-mist-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-blood-mist-object.particlesystem2d",
+          "effect": "fx-blood-mist",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-blood-drops-object",
+      "name": "Blood Drops",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-blood-drops-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-blood-drops-object.particlesystem2d",
+          "effect": "fx-blood-drops",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-blood-burst-object",
+      "name": "Blood Burst",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-blood-burst-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-blood-burst-object.particlesystem2d",
+          "effect": "fx-blood-burst",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-sparks-object",
+      "name": "Sparks",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-sparks-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-sparks-object.particlesystem2d",
+          "effect": "fx-sparks",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-critical-object",
+      "name": "Critical",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-critical-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-critical-object.particlesystem2d",
+          "effect": "fx-critical",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-embers-object",
+      "name": "Embers",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-embers-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-embers-object.particlesystem2d",
+          "effect": "fx-embers",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-electric-sparks-object",
+      "name": "Electric Sparks",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-electric-sparks-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-electric-sparks-object.particlesystem2d",
+          "effect": "fx-electric-sparks",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-arcane-sparks-object",
+      "name": "Arcane Sparks",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-arcane-sparks-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-arcane-sparks-object.particlesystem2d",
+          "effect": "fx-arcane-sparks",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-frost-object",
+      "name": "Frost",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-frost-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-frost-object.particlesystem2d",
+          "effect": "fx-frost",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-poison-bubbles-object",
+      "name": "Poison Bubbles",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-poison-bubbles-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-poison-bubbles-object.particlesystem2d",
+          "effect": "fx-poison-bubbles",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-shadow-wisps-object",
+      "name": "Shadow Wisps",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-shadow-wisps-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-shadow-wisps-object.particlesystem2d",
+          "effect": "fx-shadow-wisps",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-muzzle-object",
+      "name": "Muzzle",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-muzzle-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-muzzle-object.particlesystem2d",
+          "effect": "fx-muzzle",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-smoke-object",
+      "name": "Smoke",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-smoke-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-smoke-object.particlesystem2d",
+          "effect": "fx-smoke",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-explosion-object",
+      "name": "Explosion",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-explosion-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-explosion-object.particlesystem2d",
+          "effect": "fx-explosion",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-void-burst-object",
+      "name": "Void Burst",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-void-burst-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-void-burst-object.particlesystem2d",
+          "effect": "fx-void-burst",
+          "playOnStart": false,
+          "layer": 9
+        }
+      ]
+    },
+    {
+      "id": "fx-crimson-trail-object",
+      "name": "Crimson Trail",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-crimson-trail-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-crimson-trail-object.particlesystem2d",
+          "effect": "fx-crimson-trail",
+          "playOnStart": false,
+          "layer": 7
+        }
+      ]
+    },
+    {
+      "id": "fx-arcane-trail-object",
+      "name": "Arcane Trail",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-arcane-trail-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-arcane-trail-object.particlesystem2d",
+          "effect": "fx-arcane-trail",
+          "playOnStart": false,
+          "layer": 7
+        }
+      ]
+    },
+    {
+      "id": "fx-fire-trail-object",
+      "name": "Fire Trail",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-fire-trail-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-fire-trail-object.particlesystem2d",
+          "effect": "fx-fire-trail",
+          "playOnStart": false,
+          "layer": 7
+        }
+      ]
+    },
+    {
+      "id": "fx-shadow-trail-object",
+      "name": "Shadow Trail",
+      "parent": "effects",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fx-shadow-trail-object.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fx-shadow-trail-object.particlesystem2d",
+          "effect": "fx-shadow-trail",
+          "playOnStart": false,
+          "layer": 7
+        }
+      ]
+    },
+    {
+      "id": "enemies",
+      "name": "Enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemies.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enemy-crawler",
+      "name": "Crawler",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-crawler.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-crawler.enemydefinition",
+          "health": 20,
+          "speed": 2.9,
+          "damage": 8,
+          "radius": 0.42,
+          "color": "#D6455E",
+          "spawnWeight": 10,
+          "groupSize": 3,
+          "experience": 1
+        }
+      ]
+    },
+    {
+      "id": "enemy-swarmling",
+      "name": "Swarmling",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-swarmling.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-swarmling.enemydefinition",
+          "health": 9,
+          "speed": 4.3,
+          "damage": 5,
+          "radius": 0.27,
+          "color": "#F08A5D",
+          "spawnWeight": 7,
+          "fromMinute": 0.6,
+          "groupSize": 6,
+          "experience": 1
+        }
+      ]
+    },
+    {
+      "id": "enemy-brute",
+      "name": "Brute",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-brute.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-brute.enemydefinition",
+          "health": 130,
+          "speed": 1.75,
+          "damage": 20,
+          "radius": 0.85,
+          "color": "#8E5BB5",
+          "spawnWeight": 3,
+          "fromMinute": 1.6,
+          "experience": 6,
+          "weight": 0.7,
+          "attack": "Charge",
+          "attackRange": 6,
+          "attackEvery": 4.5,
+          "windup": 0.7,
+          "attackSpeed": 9
+        }
+      ]
+    },
+    {
+      "id": "enemy-spitter",
+      "name": "Spitter",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-spitter.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-spitter.enemydefinition",
+          "health": 26,
+          "speed": 2.6,
+          "damage": 6,
+          "radius": 0.4,
+          "color": "#A8E63C",
+          "spawnWeight": 4,
+          "fromMinute": 1,
+          "groupSize": 2,
+          "experience": 2,
+          "move": "KeepDistance",
+          "attack": "Shoot",
+          "attackRange": 8,
+          "attackEvery": 2.6,
+          "attackDamage": 9,
+          "attackSpeed": 6.5
+        }
+      ]
+    },
+    {
+      "id": "enemy-blinker",
+      "name": "Blinker",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-blinker.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-blinker.enemydefinition",
+          "health": 30,
+          "speed": 3.1,
+          "damage": 11,
+          "radius": 0.38,
+          "color": "#6FD3FF",
+          "body": "Hexagon",
+          "spawnWeight": 3,
+          "fromMinute": 2.2,
+          "groupSize": 2,
+          "experience": 3,
+          "attack": "Teleport",
+          "attackRange": 7,
+          "attackEvery": 3.4,
+          "windup": 0.35
+        }
+      ]
+    },
+    {
+      "id": "enemy-bomber",
+      "name": "Bomber",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-bomber.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-bomber.enemydefinition",
+          "health": 22,
+          "speed": 3.7,
+          "damage": 10,
+          "radius": 0.45,
+          "color": "#FF7A2A",
+          "body": "Spikes",
+          "hands": false,
+          "spawnWeight": 3,
+          "fromMinute": 1.4,
+          "groupSize": 2,
+          "experience": 2,
+          "attack": "Explode",
+          "attackRange": 2.1,
+          "attackDamage": 20,
+          "deathEffect": "Explosion"
+        }
+      ]
+    },
+    {
+      "id": "enemy-shieldbearer",
+      "name": "Shieldbearer",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-shieldbearer.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-shieldbearer.enemydefinition",
+          "health": 60,
+          "speed": 2.2,
+          "damage": 12,
+          "radius": 0.52,
+          "color": "#C9B79C",
+          "spawnWeight": 3,
+          "fromMinute": 2.6,
+          "experience": 4,
+          "shield": true,
+          "guardRadius": 3.2,
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "id": "enemy-blood-leech",
+      "name": "Blood Leech",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-blood-leech.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-blood-leech.enemydefinition",
+          "health": 38,
+          "speed": 3.5,
+          "damage": 9,
+          "radius": 0.4,
+          "color": "#8E0F2B",
+          "body": "Drop",
+          "hands": false,
+          "spawnWeight": 3,
+          "fromMinute": 3,
+          "groupSize": 3,
+          "experience": 3,
+          "move": "Circle",
+          "attackRange": 4,
+          "leech": 1.5
+        }
+      ]
+    },
+    {
+      "id": "enemy-wraith",
+      "name": "Wraith",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-wraith.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-wraith.enemydefinition",
+          "health": 34,
+          "speed": 2.5,
+          "damage": 13,
+          "radius": 0.46,
+          "color": "#B9C4E8",
+          "body": "Diamond",
+          "hands": false,
+          "spawnWeight": 3,
+          "fromMinute": 4,
+          "groupSize": 2,
+          "experience": 3,
+          "floating": true,
+          "hitEffect": "Shadow Wisps",
+          "deathEffect": "Void Burst"
+        }
+      ]
+    },
+    {
+      "id": "enemy-broodmother",
+      "name": "Broodmother",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-broodmother.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-broodmother.enemydefinition",
+          "health": 150,
+          "speed": 1.6,
+          "damage": 14,
+          "radius": 0.75,
+          "color": "#5E9A1E",
+          "spawnWeight": 1.6,
+          "fromMinute": 3.6,
+          "experience": 8,
+          "weight": 0.6,
+          "move": "KeepDistance",
+          "attack": "Summon",
+          "attackRange": 9,
+          "attackEvery": 5,
+          "windup": 0.8,
+          "attackCount": 3,
+          "summons": "Swarmling",
+          "hitEffect": "Poison Bubbles"
+        }
+      ]
+    },
+    {
+      "id": "enemy-plaguebearer",
+      "name": "Plaguebearer",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-plaguebearer.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-plaguebearer.enemydefinition",
+          "health": 70,
+          "speed": 2.1,
+          "damage": 10,
+          "radius": 0.55,
+          "color": "#C2D04A",
+          "body": "Hexagon",
+          "spawnWeight": 2,
+          "fromMinute": 4.6,
+          "experience": 5,
+          "fleeBelow": 0.25,
+          "attack": "DropHazard",
+          "attackRange": 6,
+          "attackEvery": 3.5,
+          "attackDamage": 12,
+          "hitEffect": "Poison Bubbles"
+        }
+      ]
+    },
+    {
+      "id": "enemy-the-crimson-sovereign",
+      "name": "The Crimson Sovereign",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-the-crimson-sovereign.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-the-crimson-sovereign.enemydefinition",
+          "health": 2600,
+          "speed": 2.3,
+          "damage": 24,
+          "radius": 1.45,
+          "color": "#E8274B",
+          "spawnWeight": 0,
+          "experience": 60,
+          "weight": 1,
+          "boss": "Sovereign",
+          "attackEvery": 2.3,
+          "windup": 0.65,
+          "attackCount": 14,
+          "attackDamage": 13,
+          "attackSpeed": 6.5,
+          "summons": "Crawler",
+          "hands": false
+        }
+      ]
+    },
+    {
+      "id": "enemy-hollow-star",
+      "name": "Hollow Star",
+      "parent": "enemies",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "enemy-hollow-star.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EnemyDefinition",
+          "id": "enemy-hollow-star.enemydefinition",
+          "health": 3000,
+          "speed": 2.6,
+          "damage": 22,
+          "radius": 1.35,
+          "color": "#A56BFF",
+          "body": "Hexagon",
+          "spawnWeight": 0,
+          "experience": 80,
+          "weight": 1,
+          "boss": "HollowStar",
+          "floating": true,
+          "attackRange": 7,
+          "attackEvery": 2.2,
+          "windup": 0.5,
+          "attackCount": 16,
+          "attackDamage": 13,
+          "attackSpeed": 6,
+          "summons": "Swarmling",
+          "hands": false,
+          "hitEffect": "Shadow Wisps",
+          "deathEffect": "Void Burst"
+        }
+      ]
+    },
+    {
+      "id": "weapons",
+      "name": "Weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapons.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-bolt",
+      "name": "Blood Bolt",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-bolt.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-bolt.weapondefinition",
+          "description": "Fast shots that heal you a little.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "damage": 11,
+          "cooldown": 0.17,
+          "speed": 30,
+          "range": 15,
+          "area": 0.1,
+          "scatter": 3,
+          "critChance": 0.08,
+          "knockback": 3,
+          "countEveryLevels": 4,
+          "spread": 7,
+          "look": "Tracer",
+          "held": "Rifle",
+          "starter": true,
+          "icon": "Drop"
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-orb",
+      "name": "Blood Orb",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-orb.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-orb.weapondefinition",
+          "description": "A slow heavy orb that rolls through enemies.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "damage": 24,
+          "cooldown": 1.1,
+          "speed": 7,
+          "range": 14,
+          "area": 0.42,
+          "pierce": 12,
+          "knockback": 6,
+          "look": "Orb",
+          "trail": "Crimson Trail",
+          "held": "Orb",
+          "icon": "Disc",
+          "sound": "magic",
+          "spread": 40
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-nova",
+      "name": "Blood Nova",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-nova.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-nova.weapondefinition",
+          "description": "A ring of blood bursts out of you.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "pattern": "Nova",
+          "aimed": false,
+          "damage": 30,
+          "cooldown": 4.2,
+          "range": 4.2,
+          "knockback": 13,
+          "impactEffect": "Blood Burst",
+          "icon": "Halo",
+          "sound": "void",
+          "status": 2,
+          "areaPerLevel": 0.07
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-chain",
+      "name": "Blood Chain",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-chain.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-chain.weapondefinition",
+          "description": "Jumps from enemy to enemy and heals you.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "pattern": "Chain",
+          "aimed": false,
+          "damage": 20,
+          "cooldown": 1.5,
+          "range": 6.5,
+          "count": 4,
+          "countEveryLevels": 2,
+          "knockback": 1,
+          "icon": "DashedRing",
+          "sound": "magic",
+          "status": 1.6
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-rain",
+      "name": "Blood Rain",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-rain.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-rain.weapondefinition",
+          "description": "Drops of blood fall on your enemies.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "pattern": "Rain",
+          "aimed": false,
+          "damage": 26,
+          "cooldown": 2.6,
+          "range": 10,
+          "count": 5,
+          "countEveryLevels": 1,
+          "area": 1,
+          "knockback": 2,
+          "impactEffect": "Blood Burst",
+          "icon": "Splat1",
+          "sound": "magic",
+          "rarity": "Rare"
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-leech",
+      "name": "Blood Leech",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-leech.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-leech.weapondefinition",
+          "description": "Drains everything close to you.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "pattern": "Aura",
+          "aimed": false,
+          "damage": 8,
+          "cooldown": 0.6,
+          "range": 3.1,
+          "knockback": 0,
+          "icon": "BigSplat",
+          "sound": "magic",
+          "status": 6,
+          "rarity": "Rare",
+          "areaPerLevel": 0.06
+        }
+      ]
+    },
+    {
+      "id": "weapon-arcane-missile",
+      "name": "Arcane Missile",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-arcane-missile.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-arcane-missile.weapondefinition",
+          "description": "Searches for enemies by itself.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "damage": 17,
+          "cooldown": 0.46,
+          "speed": 13,
+          "range": 17,
+          "area": 0.17,
+          "homing": 7,
+          "count": 1,
+          "spread": 50,
+          "knockback": 3,
+          "look": "Dart",
+          "trail": "Arcane Trail",
+          "held": "Staff",
+          "starter": true,
+          "icon": "Triangle"
+        }
+      ]
+    },
+    {
+      "id": "weapon-arcane-burst",
+      "name": "Arcane Burst",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-arcane-burst.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-arcane-burst.weapondefinition",
+          "description": "A fan of short magic shots.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "damage": 12,
+          "cooldown": 0.75,
+          "speed": 22,
+          "range": 7,
+          "area": 0.15,
+          "count": 7,
+          "countEveryLevels": 1,
+          "spread": 55,
+          "knockback": 6,
+          "look": "Orb",
+          "held": "Orb",
+          "icon": "RuneStar"
+        }
+      ]
+    },
+    {
+      "id": "weapon-magic-ring",
+      "name": "Magic Ring",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-magic-ring.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-magic-ring.weapondefinition",
+          "description": "Orbs circle around you.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "pattern": "Orbit",
+          "aimed": false,
+          "damage": 17,
+          "cooldown": 0.2,
+          "speed": 0.55,
+          "range": 2.5,
+          "count": 3,
+          "countEveryLevels": 2,
+          "area": 0.28,
+          "knockback": 7,
+          "icon": "RuneWheel"
+        }
+      ]
+    },
+    {
+      "id": "weapon-arcane-beam",
+      "name": "Arcane Beam",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-arcane-beam.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-arcane-beam.weapondefinition",
+          "description": "A ray that cuts through everything.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "pattern": "Beam",
+          "damage": 9,
+          "cooldown": 0.11,
+          "range": 12,
+          "area": 0.17,
+          "countEveryLevels": 0,
+          "knockback": 0.6,
+          "held": "Staff",
+          "icon": "Diamond",
+          "rarity": "Epic"
+        }
+      ]
+    },
+    {
+      "id": "weapon-portal-rift",
+      "name": "Portal Rift",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-portal-rift.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-portal-rift.weapondefinition",
+          "description": "Opens a rift that pulls enemies in.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "pattern": "Rift",
+          "aimed": false,
+          "damage": 11,
+          "cooldown": 6,
+          "range": 9,
+          "area": 2.1,
+          "duration": 2.6,
+          "pull": 34,
+          "impactEffect": "Arcane Sparks",
+          "icon": "RuneWheel",
+          "rarity": "Epic",
+          "countEveryLevels": 4,
+          "status": 0.5
+        }
+      ]
+    },
+    {
+      "id": "weapon-fireball",
+      "name": "Fireball",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-fireball.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-fireball.weapondefinition",
+          "description": "Explodes and sets enemies on fire.",
+          "element": "Fire",
+          "color": "#FF7A2A",
+          "sound": "fire",
+          "damage": 24,
+          "cooldown": 0.62,
+          "speed": 15,
+          "range": 13,
+          "area": 0.27,
+          "explosion": 1.7,
+          "knockback": 7,
+          "look": "Flame",
+          "trail": "Fire Trail",
+          "held": "Cannon",
+          "starter": true,
+          "icon": "Glow",
+          "spread": 16,
+          "countEveryLevels": 4
+        }
+      ]
+    },
+    {
+      "id": "weapon-flame-ring",
+      "name": "Flame Ring",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-flame-ring.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-flame-ring.weapondefinition",
+          "description": "Flames circle around you and burn.",
+          "element": "Fire",
+          "color": "#FF7A2A",
+          "sound": "fire",
+          "pattern": "Orbit",
+          "aimed": false,
+          "damage": 13,
+          "cooldown": 0.2,
+          "speed": 0.8,
+          "range": 3.2,
+          "count": 4,
+          "countEveryLevels": 2,
+          "area": 0.3,
+          "knockback": 2,
+          "trail": "Embers",
+          "icon": "ThickRing"
+        }
+      ]
+    },
+    {
+      "id": "weapon-fire-wave",
+      "name": "Fire Wave",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-fire-wave.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-fire-wave.weapondefinition",
+          "description": "A wide wave that burns through crowds.",
+          "element": "Fire",
+          "color": "#FF7A2A",
+          "sound": "fire",
+          "damage": 26,
+          "cooldown": 1.15,
+          "speed": 13,
+          "range": 9,
+          "area": 0.85,
+          "pierce": 30,
+          "knockback": 10,
+          "look": "Crescent",
+          "trail": "Fire Trail",
+          "held": "Cannon",
+          "icon": "Crescent",
+          "rarity": "Rare",
+          "spread": 50
+        }
+      ]
+    },
+    {
+      "id": "weapon-meteor",
+      "name": "Meteor",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-meteor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-meteor.weapondefinition",
+          "description": "Burning rocks fall from the sky.",
+          "element": "Fire",
+          "color": "#FF7A2A",
+          "sound": "fire",
+          "pattern": "Rain",
+          "aimed": false,
+          "damage": 60,
+          "cooldown": 4.5,
+          "range": 10,
+          "count": 2,
+          "countEveryLevels": 3,
+          "area": 2,
+          "knockback": 12,
+          "impactEffect": "Explosion",
+          "icon": "Spikes",
+          "rarity": "Epic"
+        }
+      ]
+    },
+    {
+      "id": "weapon-lightning-bolt",
+      "name": "Lightning Bolt",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-lightning-bolt.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-lightning-bolt.weapondefinition",
+          "description": "Very fast, and jumps to the next enemy.",
+          "element": "Lightning",
+          "color": "#6FD3FF",
+          "sound": "zap",
+          "damage": 20,
+          "cooldown": 0.42,
+          "speed": 42,
+          "range": 15,
+          "area": 0.13,
+          "jumps": 1,
+          "knockback": 2,
+          "critChance": 0.12,
+          "look": "Bolt",
+          "held": "Staff",
+          "starter": true,
+          "icon": "Triangle",
+          "spread": 10,
+          "countEveryLevels": 3
+        }
+      ]
+    },
+    {
+      "id": "weapon-chain-lightning",
+      "name": "Chain Lightning",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-chain-lightning.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-chain-lightning.weapondefinition",
+          "description": "Lightning runs through the crowd.",
+          "element": "Lightning",
+          "color": "#6FD3FF",
+          "sound": "zap",
+          "pattern": "Chain",
+          "aimed": false,
+          "damage": 22,
+          "cooldown": 1.7,
+          "range": 7,
+          "count": 5,
+          "countEveryLevels": 1,
+          "icon": "DashedRing",
+          "status": 1
+        }
+      ]
+    },
+    {
+      "id": "weapon-electric-aura",
+      "name": "Electric Aura",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-electric-aura.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-electric-aura.weapondefinition",
+          "description": "Shocks everything around you.",
+          "element": "Lightning",
+          "color": "#6FD3FF",
+          "sound": "zap",
+          "pattern": "Aura",
+          "aimed": false,
+          "damage": 9,
+          "cooldown": 0.5,
+          "range": 2.8,
+          "knockback": 1,
+          "icon": "Ring",
+          "status": 0.5,
+          "areaPerLevel": 0.07
+        }
+      ]
+    },
+    {
+      "id": "weapon-thunderstorm",
+      "name": "Thunderstorm",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-thunderstorm.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-thunderstorm.weapondefinition",
+          "description": "Lightning strikes far enemies.",
+          "element": "Lightning",
+          "color": "#6FD3FF",
+          "sound": "zap",
+          "pattern": "Rain",
+          "aimed": false,
+          "damage": 38,
+          "cooldown": 2.4,
+          "range": 13,
+          "count": 3,
+          "countEveryLevels": 2,
+          "area": 1.1,
+          "impactEffect": "Electric Sparks",
+          "icon": "Splat2",
+          "rarity": "Rare",
+          "status": 0.6
+        }
+      ]
+    },
+    {
+      "id": "weapon-shadow-orb",
+      "name": "Shadow Orb",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-shadow-orb.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-shadow-orb.weapondefinition",
+          "description": "Pulls enemies along and weakens them.",
+          "element": "Shadow",
+          "color": "#8C5BD8",
+          "sound": "void",
+          "damage": 15,
+          "cooldown": 0.95,
+          "speed": 6,
+          "range": 13,
+          "area": 0.36,
+          "pierce": 20,
+          "pull": 26,
+          "knockback": 0,
+          "look": "Orb",
+          "trail": "Shadow Trail",
+          "held": "Orb",
+          "starter": true,
+          "icon": "Disc",
+          "spread": 40
+        }
+      ]
+    },
+    {
+      "id": "weapon-void-explosion",
+      "name": "Void Explosion",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-void-explosion.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-void-explosion.weapondefinition",
+          "description": "A hole that swallows enemies, then bursts.",
+          "element": "Shadow",
+          "color": "#8C5BD8",
+          "sound": "void",
+          "pattern": "Rift",
+          "aimed": false,
+          "damage": 16,
+          "cooldown": 5.2,
+          "range": 8,
+          "area": 1.8,
+          "duration": 1.3,
+          "pull": 44,
+          "impactEffect": "Void Burst",
+          "icon": "Spikes",
+          "rarity": "Rare",
+          "countEveryLevels": 4
+        }
+      ]
+    },
+    {
+      "id": "weapon-shadow-blades",
+      "name": "Shadow Blades",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-shadow-blades.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-shadow-blades.weapondefinition",
+          "description": "Blades spin around you.",
+          "element": "Shadow",
+          "color": "#8C5BD8",
+          "sound": "void",
+          "pattern": "Orbit",
+          "aimed": false,
+          "damage": 22,
+          "cooldown": 0.22,
+          "speed": 0.95,
+          "range": 2.1,
+          "count": 2,
+          "countEveryLevels": 2,
+          "area": 0.42,
+          "knockback": 5,
+          "look": "Crescent",
+          "icon": "Crescent"
+        }
+      ]
+    },
+    {
+      "id": "weapon-dark-pulse",
+      "name": "Dark Pulse",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-dark-pulse.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-dark-pulse.weapondefinition",
+          "description": "A dark ring that pushes enemies back.",
+          "element": "Shadow",
+          "color": "#8C5BD8",
+          "sound": "void",
+          "pattern": "Nova",
+          "aimed": false,
+          "damage": 22,
+          "cooldown": 3.3,
+          "range": 3.6,
+          "knockback": 24,
+          "impactEffect": "Shadow Wisps",
+          "icon": "Halo",
+          "areaPerLevel": 0.08
+        }
+      ]
+    },
+    {
+      "id": "weapon-blood-lance",
+      "name": "Blood Lance",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-blood-lance.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-blood-lance.weapondefinition",
+          "description": "Long lances that pierce everything.",
+          "element": "Blood",
+          "color": "#E8274B",
+          "damage": 46,
+          "cooldown": 0.2,
+          "speed": 38,
+          "range": 20,
+          "area": 0.2,
+          "pierce": 100,
+          "count": 2,
+          "spread": 6,
+          "critChance": 0.2,
+          "critPower": 2.6,
+          "knockback": 6,
+          "look": "Bolt",
+          "trail": "Crimson Trail",
+          "held": "Rifle",
+          "icon": "Drop",
+          "evolved": true,
+          "rarity": "Legendary",
+          "maxLevel": 1,
+          "status": 1.5
+        }
+      ]
+    },
+    {
+      "id": "weapon-infernal-meteor",
+      "name": "Infernal Meteor",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-infernal-meteor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-infernal-meteor.weapondefinition",
+          "description": "Every shot is a falling star.",
+          "element": "Fire",
+          "color": "#FF7A2A",
+          "sound": "fire",
+          "damage": 95,
+          "cooldown": 0.55,
+          "speed": 17,
+          "range": 15,
+          "area": 0.5,
+          "explosion": 3.2,
+          "count": 2,
+          "spread": 24,
+          "knockback": 14,
+          "look": "Flame",
+          "trail": "Fire Trail",
+          "held": "Cannon",
+          "icon": "Spikes",
+          "evolved": true,
+          "rarity": "Legendary",
+          "maxLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "weapon-arcane-barrage",
+      "name": "Arcane Barrage",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-arcane-barrage.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-arcane-barrage.weapondefinition",
+          "description": "A storm of missiles that never miss.",
+          "element": "Arcane",
+          "color": "#A56BFF",
+          "sound": "magic",
+          "damage": 30,
+          "cooldown": 0.3,
+          "speed": 15,
+          "range": 20,
+          "area": 0.18,
+          "homing": 10,
+          "count": 6,
+          "spread": 130,
+          "pierce": 1,
+          "knockback": 3,
+          "look": "Dart",
+          "trail": "Arcane Trail",
+          "held": "Staff",
+          "icon": "RuneStar",
+          "evolved": true,
+          "rarity": "Legendary",
+          "maxLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "weapon-storm-conductor",
+      "name": "Storm Conductor",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-storm-conductor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-storm-conductor.weapondefinition",
+          "description": "Every bolt jumps through the whole crowd.",
+          "element": "Lightning",
+          "color": "#6FD3FF",
+          "sound": "zap",
+          "damage": 40,
+          "cooldown": 0.18,
+          "speed": 46,
+          "range": 17,
+          "area": 0.16,
+          "jumps": 7,
+          "count": 1,
+          "critChance": 0.2,
+          "knockback": 3,
+          "look": "Bolt",
+          "held": "Staff",
+          "icon": "Triangle",
+          "evolved": true,
+          "rarity": "Legendary",
+          "maxLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "weapon-event-horizon",
+      "name": "Event Horizon",
+      "parent": "weapons",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "weapon-event-horizon.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "WeaponDefinition",
+          "id": "weapon-event-horizon.weapondefinition",
+          "description": "A black star that drags everything along.",
+          "element": "Shadow",
+          "color": "#8C5BD8",
+          "sound": "void",
+          "damage": 80,
+          "cooldown": 0.8,
+          "speed": 5,
+          "range": 16,
+          "area": 0.8,
+          "pierce": 1000,
+          "pull": 60,
+          "explosion": 3,
+          "knockback": 0,
+          "look": "Orb",
+          "trail": "Shadow Trail",
+          "impactEffect": "Void Burst",
+          "held": "Orb",
+          "icon": "Disc",
+          "evolved": true,
+          "rarity": "Legendary",
+          "maxLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "upgrades",
+      "name": "Upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrades.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upgrade-power",
+      "name": "Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-power.upgradedefinition",
+          "description": "+12 % damage",
+          "stat": "Damage",
+          "amount": 0.12,
+          "maxLevel": 5,
+          "icon": "Spikes",
+          "color": "#E8274B",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-attack-speed",
+      "name": "Attack Speed",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-attack-speed.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-attack-speed.upgradedefinition",
+          "description": "Aimed weapons fire 12 % faster",
+          "stat": "AttackSpeed",
+          "amount": 0.12,
+          "maxLevel": 5,
+          "icon": "Triangle",
+          "color": "#FFC93C",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-projectile-speed",
+      "name": "Projectile Speed",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-projectile-speed.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-projectile-speed.upgradedefinition",
+          "description": "Projectiles fly 15 % faster",
+          "stat": "ProjectileSpeed",
+          "amount": 0.15,
+          "maxLevel": 3,
+          "icon": "Crescent",
+          "color": "#6FD3FF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-projectile-count",
+      "name": "Projectile Count",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-projectile-count.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-projectile-count.upgradedefinition",
+          "description": "One more projectile for every weapon",
+          "stat": "ProjectileCount",
+          "amount": 1,
+          "maxLevel": 3,
+          "icon": "DashedRing",
+          "color": "#FFC93C",
+          "rarity": "Epic"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-sharp-eye",
+      "name": "Sharp Eye",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-sharp-eye.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-sharp-eye.upgradedefinition",
+          "description": "+6 % chance of a critical hit",
+          "stat": "CritChance",
+          "amount": 0.06,
+          "maxLevel": 5,
+          "icon": "Diamond",
+          "color": "#FFC93C",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-cruelty",
+      "name": "Cruelty",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-cruelty.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-cruelty.upgradedefinition",
+          "description": "Critical hits do 35 % more",
+          "stat": "CritDamage",
+          "amount": 0.35,
+          "maxLevel": 4,
+          "icon": "Splat1",
+          "color": "#B3122B",
+          "rarity": "Rare"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-quick-feet",
+      "name": "Quick Feet",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-quick-feet.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-quick-feet.upgradedefinition",
+          "description": "You walk 8 % faster",
+          "stat": "MoveSpeed",
+          "amount": 0.08,
+          "maxLevel": 4,
+          "icon": "Triangle",
+          "color": "#A8E63C",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-big-heart",
+      "name": "Big Heart",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-big-heart.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-big-heart.upgradedefinition",
+          "description": "+20 health",
+          "stat": "MaxHealth",
+          "amount": 20,
+          "maxLevel": 5,
+          "icon": "Drop",
+          "color": "#E8274B",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-armor",
+      "name": "Armor",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-armor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-armor.upgradedefinition",
+          "description": "Every hit hurts less",
+          "stat": "Armor",
+          "amount": 4,
+          "maxLevel": 5,
+          "icon": "Shield",
+          "color": "#9AA3B5",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-regeneration",
+      "name": "Regeneration",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-regeneration.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-regeneration.upgradedefinition",
+          "description": "Heals 0.6 health every second",
+          "stat": "Regeneration",
+          "amount": 0.6,
+          "maxLevel": 4,
+          "icon": "Ring",
+          "color": "#A8E63C",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-magnetism",
+      "name": "Magnetism",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-magnetism.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-magnetism.upgradedefinition",
+          "description": "Collect from 30 % farther away",
+          "stat": "PickupRange",
+          "amount": 0.3,
+          "maxLevel": 4,
+          "icon": "Halo",
+          "color": "#6FD3FF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-haste",
+      "name": "Haste",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-haste.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-haste.upgradedefinition",
+          "description": "Automatic weapons, dash and nova are ready 8 % sooner",
+          "stat": "Cooldown",
+          "amount": 0.08,
+          "maxLevel": 5,
+          "icon": "RuneWheel",
+          "color": "#A56BFF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-reach",
+      "name": "Reach",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-reach.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-reach.upgradedefinition",
+          "description": "Everything is 10 % bigger",
+          "stat": "Area",
+          "amount": 0.1,
+          "maxLevel": 5,
+          "icon": "ThickRing",
+          "color": "#FF7A2A",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-heavy-hands",
+      "name": "Heavy Hands",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-heavy-hands.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-heavy-hands.upgradedefinition",
+          "description": "Pushes enemies 25 % farther",
+          "stat": "Knockback",
+          "amount": 0.25,
+          "maxLevel": 3,
+          "icon": "Disc",
+          "color": "#9AA3B5",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-piercing",
+      "name": "Piercing",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-piercing.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-piercing.upgradedefinition",
+          "description": "Projectiles go through one more enemy",
+          "stat": "Pierce",
+          "amount": 1,
+          "maxLevel": 3,
+          "icon": "Drop",
+          "color": "#F1E6CF",
+          "rarity": "Rare"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-frostbite",
+      "name": "Frostbite",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-frostbite.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-frostbite.upgradedefinition",
+          "description": "8 % chance to freeze enemies slow",
+          "stat": "Frost",
+          "amount": 0.08,
+          "maxLevel": 4,
+          "icon": "RuneStar",
+          "color": "#A9E8FF",
+          "rarity": "Rare"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-venom",
+      "name": "Venom",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-venom.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-venom.upgradedefinition",
+          "description": "10 % chance to poison",
+          "stat": "Venom",
+          "amount": 0.1,
+          "maxLevel": 4,
+          "icon": "Splat2",
+          "color": "#A8E63C",
+          "rarity": "Rare"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-blood-power",
+      "name": "Blood Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-blood-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-blood-power.upgradedefinition",
+          "description": "Blood weapons do 20 % more damage",
+          "stat": "BloodPower",
+          "amount": 0.2,
+          "maxLevel": 4,
+          "icon": "Splat3",
+          "color": "#E8274B",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-fire-power",
+      "name": "Fire Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-fire-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-fire-power.upgradedefinition",
+          "description": "Fire weapons do 20 % more damage",
+          "stat": "FirePower",
+          "amount": 0.2,
+          "maxLevel": 4,
+          "icon": "Glow",
+          "color": "#FF7A2A",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-arcane-power",
+      "name": "Arcane Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-arcane-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-arcane-power.upgradedefinition",
+          "description": "Arcane weapons do 20 % more damage",
+          "stat": "ArcanePower",
+          "amount": 0.2,
+          "maxLevel": 4,
+          "icon": "RuneStar",
+          "color": "#A56BFF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-storm-power",
+      "name": "Storm Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-storm-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-storm-power.upgradedefinition",
+          "description": "Lightning weapons do 20 % more damage",
+          "stat": "LightningPower",
+          "amount": 0.2,
+          "maxLevel": 4,
+          "icon": "Triangle",
+          "color": "#6FD3FF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-shadow-power",
+      "name": "Shadow Power",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-shadow-power.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-shadow-power.upgradedefinition",
+          "description": "Shadow weapons do 20 % more damage",
+          "stat": "ShadowPower",
+          "amount": 0.2,
+          "maxLevel": 4,
+          "icon": "Halo",
+          "color": "#8C5BD8",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "upgrade-wisdom",
+      "name": "Wisdom",
+      "parent": "upgrades",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "upgrade-wisdom.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "upgrade-wisdom.upgradedefinition",
+          "description": "+10 % experience",
+          "stat": "Experience",
+          "amount": 0.1,
+          "maxLevel": 4,
+          "icon": "Hexagon",
+          "color": "#6FD3FF",
+          "rarity": "Common"
+        }
+      ]
+    },
+    {
+      "id": "altar",
+      "name": "Blood Altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "altar.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "perk-old-strength",
+      "name": "Old Strength",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-old-strength.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-old-strength.upgradedefinition",
+          "description": "+5 % damage",
+          "stat": "Damage",
+          "amount": 0.05,
+          "maxLevel": 5,
+          "icon": "Spikes",
+          "color": "#E8274B",
+          "rarity": "Common",
+          "price": 40
+        }
+      ]
+    },
+    {
+      "id": "perk-thick-blood",
+      "name": "Thick Blood",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-thick-blood.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-thick-blood.upgradedefinition",
+          "description": "+10 health",
+          "stat": "MaxHealth",
+          "amount": 10,
+          "maxLevel": 5,
+          "icon": "Drop",
+          "color": "#E8274B",
+          "rarity": "Common",
+          "price": 30
+        }
+      ]
+    },
+    {
+      "id": "perk-light-step",
+      "name": "Light Step",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-light-step.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-light-step.upgradedefinition",
+          "description": "You walk 3 % faster",
+          "stat": "MoveSpeed",
+          "amount": 0.03,
+          "maxLevel": 5,
+          "icon": "Triangle",
+          "color": "#A8E63C",
+          "rarity": "Common",
+          "price": 35
+        }
+      ]
+    },
+    {
+      "id": "perk-hardened",
+      "name": "Hardened",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-hardened.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-hardened.upgradedefinition",
+          "description": "Every hit hurts less",
+          "stat": "Armor",
+          "amount": 2,
+          "maxLevel": 5,
+          "icon": "Shield",
+          "color": "#9AA3B5",
+          "rarity": "Common",
+          "price": 45
+        }
+      ]
+    },
+    {
+      "id": "perk-far-grasp",
+      "name": "Far Grasp",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-far-grasp.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-far-grasp.upgradedefinition",
+          "description": "Collect from 15 % farther away",
+          "stat": "PickupRange",
+          "amount": 0.15,
+          "maxLevel": 3,
+          "icon": "Halo",
+          "color": "#6FD3FF",
+          "rarity": "Common",
+          "price": 30
+        }
+      ]
+    },
+    {
+      "id": "perk-fast-learner",
+      "name": "Fast Learner",
+      "parent": "altar",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "perk-fast-learner.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "UpgradeDefinition",
+          "id": "perk-fast-learner.upgradedefinition",
+          "description": "+5 % experience",
+          "stat": "Experience",
+          "amount": 0.05,
+          "maxLevel": 4,
+          "icon": "Hexagon",
+          "color": "#FFC93C",
+          "rarity": "Common",
+          "price": 50
+        }
+      ]
+    },
+    {
+      "id": "evolutions",
+      "name": "Evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolutions.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evolution-blood-lance",
+      "name": "Blood Lance (evolution)",
+      "parent": "evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolution-blood-lance.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EvolutionDefinition",
+          "id": "evolution-blood-lance.evolutiondefinition",
+          "weapon": "Blood Bolt",
+          "upgrade": "Blood Power",
+          "weaponLevel": 5,
+          "upgradeLevel": 2,
+          "result": "Blood Lance"
+        }
+      ]
+    },
+    {
+      "id": "evolution-infernal-meteor",
+      "name": "Infernal Meteor (evolution)",
+      "parent": "evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolution-infernal-meteor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EvolutionDefinition",
+          "id": "evolution-infernal-meteor.evolutiondefinition",
+          "weapon": "Fireball",
+          "upgrade": "Fire Power",
+          "weaponLevel": 5,
+          "upgradeLevel": 2,
+          "result": "Infernal Meteor"
+        }
+      ]
+    },
+    {
+      "id": "evolution-arcane-barrage",
+      "name": "Arcane Barrage (evolution)",
+      "parent": "evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolution-arcane-barrage.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EvolutionDefinition",
+          "id": "evolution-arcane-barrage.evolutiondefinition",
+          "weapon": "Arcane Missile",
+          "upgrade": "Projectile Count",
+          "weaponLevel": 5,
+          "upgradeLevel": 2,
+          "result": "Arcane Barrage"
+        }
+      ]
+    },
+    {
+      "id": "evolution-storm-conductor",
+      "name": "Storm Conductor (evolution)",
+      "parent": "evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolution-storm-conductor.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EvolutionDefinition",
+          "id": "evolution-storm-conductor.evolutiondefinition",
+          "weapon": "Lightning Bolt",
+          "upgrade": "Attack Speed",
+          "weaponLevel": 5,
+          "upgradeLevel": 2,
+          "result": "Storm Conductor"
+        }
+      ]
+    },
+    {
+      "id": "evolution-event-horizon",
+      "name": "Event Horizon (evolution)",
+      "parent": "evolutions",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "evolution-event-horizon.transform",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "EvolutionDefinition",
+          "id": "evolution-event-horizon.evolutiondefinition",
+          "weapon": "Shadow Orb",
+          "upgrade": "Reach",
+          "weaponLevel": 5,
+          "upgradeLevel": 2,
+          "result": "Event Horizon"
+        }
+      ]
+    }
+  ]
+}

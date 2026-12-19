@@ -101,7 +101,7 @@ public static class ScriptCompiler
             trees.Add(CSharpSyntaxTree.ParseText(SourceText.From(text, Encoding.UTF8), parse, path: rel));
 
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
-            optimizationLevel: OptimizationLevel.Debug, nullableContextOptions: NullableContextOptions.Enable,
+            optimizationLevel: OptimizationLevel.Release, nullableContextOptions: NullableContextOptions.Enable,
             deterministic: true, concurrentBuild: true)
             .WithSpecificDiagnosticOptions(new Dictionary<string, ReportDiagnostic>
             {

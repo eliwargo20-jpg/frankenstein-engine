@@ -27,6 +27,12 @@ Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine spe
 
 Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates are not made yet.
 
+## Example game: Crimson Circle
+`examples/CrimsonCircle`, a survivor roguelite made only with engine systems. Parts and folders are in its
+[README](examples/CrimsonCircle/README.md). All 20 acceptance points of its specification have an automated test. Not made: an own
+screen for changing keys (edit `Settings/input.json` or use the editor's input map), music, and ice or poison weapons (both exist as
+upgrades that add frost or poison to every weapon).
+
 ## Particle effects: where things are
 | Part | State | Location |
 |---|---|---|

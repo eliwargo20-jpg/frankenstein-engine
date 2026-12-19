@@ -125,7 +125,9 @@ Right@0-90; Space@20-24, 60; MouseLeft@30; GamepadA@100-110; GamepadLeftX=-1@120
 - `<frames>`: a frame number (`30`) or an inclusive range (`0-90`); several separated by `,`. Frame 0 is the first
   frame of the game. Use `--frames <n>` to quit after the script.
 - `<input>`: a key name (`Space`), `MouseLeft` / `MouseRight` / `MouseMiddle`, `Gamepad<Button>` (gamepad 0, e.g.
-  `GamepadStart`), or `Gamepad<Axis>=<value>` (e.g. `GamepadLeftY=1`, sticks −1..1 with Y up, triggers 0..1).
+  `GamepadStart`), `Gamepad<Axis>=<value>` (e.g. `GamepadLeftY=1`, sticks −1..1 with Y up, triggers 0..1), or
+  `MouseAt=<x>x<y>` (e.g. `MouseAt=900x200`): the mouse pointer in window pixels from the top-left corner. It stays
+  there when the range ends.
   Names are case-insensitive. Repeated inputs are merged.
 - The input is pressed in the first frame of a range (so `WasPressed` fires) and released in the frame after it ends.
   Real devices keep working alongside the script.

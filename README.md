@@ -62,7 +62,7 @@ src/
   CLI/Tessera.Cli/            `tessera` command line tool
 tests/Tessera.Engine.Tests/   Unit + integration tests (xUnit)
 docs/                         Schemas and AI reference docs
-examples/                     Hand-written example projects (HelloTessera, Hello3D, ScriptedTessera, PlatformerDemo)
+examples/                     Hand-written example projects (HelloTessera, Hello3D, ScriptedTessera, PlatformerDemo, CrimsonCircle)
 ```
 
 The code, the solution and the CLI are still called Tessera ([why](docs/decisions/0002-product-name-and-internal-names.md)).
