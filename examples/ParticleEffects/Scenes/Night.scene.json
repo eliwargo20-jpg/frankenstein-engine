@@ -1,0 +1,184 @@
+{
+  "formatVersion": 1,
+  "id": "night",
+  "name": "Night",
+  "dimension": "2D",
+  "objects": [
+    {
+      "id": "camera",
+      "name": "Main Camera",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "camera.transform",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "Camera",
+          "id": "camera.camera",
+          "projection": "Orthographic",
+          "orthographicSize": 5,
+          "fieldOfView": 60,
+          "nearClip": 0.1,
+          "farClip": 1000,
+          "backgroundColor": "#0E1420",
+          "primary": true
+        }
+      ]
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ground.transform",
+          "position": [0, -4, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "SpriteRenderer",
+          "id": "ground.spriterenderer",
+          "sprite": null,
+          "frame": -1,
+          "color": "#1B2A24",
+          "size": [20, 2],
+          "pivot": [0.5, 0.5],
+          "layer": 0,
+          "order": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "campfire",
+      "name": "Campfire",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "campfire.transform",
+          "position": [0, -2.8, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "campfire.particlesystem2d",
+          "effect": "fx-fire",
+          "playOnStart": true,
+          "rateFactor": 1,
+          "sizeFactor": 1,
+          "speedFactor": 1,
+          "lifetimeFactor": 1,
+          "tint": "#FFFFFF",
+          "removeWhenDone": false,
+          "layer": 0,
+          "order": 1
+        },
+        {
+          "type": "VisualScript",
+          "id": "campfire.visualscript",
+          "script": "effects-demo"
+        }
+      ]
+    },
+    {
+      "id": "smoke",
+      "name": "Campfire Smoke",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "smoke.transform",
+          "position": [0, -1.6, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "smoke.particlesystem2d",
+          "effect": "fx-smoke",
+          "playOnStart": true,
+          "rateFactor": 1,
+          "sizeFactor": 0.7,
+          "speedFactor": 1,
+          "lifetimeFactor": 1,
+          "tint": "#FFFFFF",
+          "removeWhenDone": false,
+          "layer": 0,
+          "order": 1
+        }
+      ]
+    },
+    {
+      "id": "fireflies",
+      "name": "Fireflies",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "fireflies.transform",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "ParticleSystem2D",
+          "id": "fireflies.particlesystem2d",
+          "effect": "fx-fireflies",
+          "playOnStart": true,
+          "rateFactor": 1,
+          "sizeFactor": 1,
+          "speedFactor": 1,
+          "lifetimeFactor": 1,
+          "tint": "#FFFFFF",
+          "removeWhenDone": false,
+          "layer": 0,
+          "order": 1
+        }
+      ]
+    },
+    {
+      "id": "help",
+      "name": "Help",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "help.transform",
+          "position": [0, 4.2, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "type": "TextRenderer",
+          "id": "help.textrenderer",
+          "text": "Space: explosion    M: magic    F: fire on and off",
+          "size": 0.4,
+          "color": "#FFFFFF",
+          "anchor": "World",
+          "align": "Auto",
+          "maxWidth": 0,
+          "backgroundColor": "#00000000",
+          "layer": 0,
+          "order": 0,
+          "visible": true
+        }
+      ]
+    }
+  ]
+}

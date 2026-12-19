@@ -72,7 +72,11 @@ public static class ObjectTemplates
             map.Resize(16, 9); // an empty 16 x 9 grid to paint into; it grows as you paint past the right/bottom edge
             o.AddComponent(map);
         }, SeparatorBefore: true),
-        new("Particle Emitter", "Particles", (o, _) => o.AddComponent(new ParticleEmitter2D())),
+        new("Particle Effect", "Effect", (o, s) => o.AddComponent(new ParticleSystem2D
+        {
+            // The first effect of the project, so there is something to see; the Inspector makes new ones.
+            Effect = s.Project.Assets.Assets.Where(a => a.Type == AssetType.ParticleEffect).OrderBy(a => a.RelativePath, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } e ? new AssetRef(e.Id) : AssetRef.None,
+        })),
         new("Player (Platformer)", "Player", (o, _) =>
         {
             o.Tag = "Player";

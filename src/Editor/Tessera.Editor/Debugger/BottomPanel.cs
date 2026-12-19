@@ -306,6 +306,10 @@ public sealed class BottomPanel : UserControl
             case AssetEntry { Type: AssetType.Texture } texture when _session is not null:
                 BuildTextureSettings(texture, _session);
                 break;
+            case AssetEntry { Type: AssetType.ParticleEffect } effect:
+                AddDetailTitle(effect.RelativePath, effect.Id);
+                AddDetailLine("A particle effect. Open the Effects workspace to change it.", muted: true);
+                break;
             case AssetEntry other:
                 AddDetailTitle(other.RelativePath, other.Id);
                 AddDetailLine($"Type: {other.Type}");

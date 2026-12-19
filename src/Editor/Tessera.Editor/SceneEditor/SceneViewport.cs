@@ -4,11 +4,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Tessera.AssetManagement;
+using Tessera.Editor.Effects;
 using Tessera.Editor.ProjectManager;
 using Tessera.EntityComponentSystem;
 using Tessera.Gameplay;
+using Tessera.Particles;
 using Tessera.Physics2D;
 using Tessera.SceneManagement;
 using Tessera.Rendering2D;
@@ -57,6 +60,10 @@ public sealed class SceneViewport : Control
     private readonly Dictionary<string, Bitmap?> _bitmaps = new();
     private readonly Tessera.Rendering2D.RenderQueue2D _queue = new();
     private readonly GlyphPainter _glyphs = new();
+    private readonly ParticlePainter _particles = new();
+    private readonly HashSet<ParticleSystem2D> _previewed = new();
+    private readonly DispatcherTimer _previewTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly System.Diagnostics.Stopwatch _previewClock = new();
     private readonly List<StaticCollider2D> _providerBoxes = new();
     private readonly Dictionary<Tessera.Core.Color, IPen> _linePens = new();
     private readonly List<(int Column, int Row)> _strokeCells = new();
@@ -100,6 +107,7 @@ public sealed class SceneViewport : Control
 
     public SceneViewport()
     {
+        _previewTimer.Tick += OnPreviewTick;
         Focusable = true;
         ClipToBounds = true;
     }
@@ -163,6 +171,8 @@ public sealed class SceneViewport : Control
         _bitmaps.Clear();
         foreach (var tb in _tinted.Values) tb?.Dispose();
         _tinted.Clear();
+        _particles.Clear();
+        UpdatePreviews();
         if (session is not null)
         {
             session.ObjectChanged += OnObjectChanged;
@@ -172,13 +182,43 @@ public sealed class SceneViewport : Control
         ResetView();
     }
 
-    private void OnObjectChanged(GameObject? _, ChangeSource __) => InvalidateVisual();
+    private void OnObjectChanged(GameObject? _, ChangeSource __) { UpdatePreviews(); InvalidateVisual(); }
+
+    /// <summary>The effects as they are being edited. Selected particle systems play with them in the scene view.</summary>
+    public EffectStore? Effects { get; set; }
+
+    /// <summary>Plays the particle systems of selected objects, and stops those that are no longer selected.</summary>
+    private void UpdatePreviews()
+    {
+        HashSet<ParticleSystem2D> now = _session is null || Effects is null ? [] : _session.Selection.Where(o => o.Scene == _session.Scene && _session.Scene.IsActiveInHierarchy(o))
+            .SelectMany(o => o.Components.OfType<ParticleSystem2D>()).Where(p => !p.Effect.IsEmpty).ToHashSet();
+        foreach (var old in _previewed) if (!now.Contains(old)) old.EndPreview();
+        _previewed.Clear();
+        _previewed.UnionWith(now);
+        if (_previewed.Count > 0 == _previewTimer.IsEnabled) return;
+        _previewTimer.IsEnabled = _previewed.Count > 0;
+        _previewClock.Restart();
+    }
+
+    private TimeSpan _drawTime; // what drawing the scene took last time
+
+    private void OnPreviewTick(object? sender, EventArgs e)
+    {
+        float seconds = Math.Min(0.05f, (float)_previewClock.Elapsed.TotalSeconds);
+        _previewClock.Restart();
+        if (!IsEffectivelyVisible || Effects is null) return;
+        foreach (var p in _previewed) if (p.GameObject?.Scene is not null) p.Preview(Effects.Library, seconds);
+        InvalidateVisual();
+        ParticlePainter.Rest(_previewTimer, _previewClock.Elapsed + _drawTime);
+    }
+
     private void OnSelectionChanged(GameObject? selected)
     {
         _hoverCell = null;
         _paintHint = null;
         // Selecting something that is not a tilemap ends paint mode, so the next tilemap selection starts in select/move mode.
         if (_paintMode && _drag == DragMode.None && selected?.GetComponent<Tilemap>() is null) PaintMode = false;
+        UpdatePreviews();
         InvalidateVisual();
     }
 
@@ -189,6 +229,7 @@ public sealed class SceneViewport : Control
         _bitmaps.Clear();
         foreach (var tb in _tinted.Values) tb?.Dispose();
         _tinted.Clear();
+        _particles.Clear();
         InvalidateVisual();
     }
 
@@ -223,6 +264,11 @@ public sealed class SceneViewport : Control
         _queue.Assets = _session?.Project.Assets;
         _queue.Aspect = GameAspect;
         _queue.ScreenInWorld = true;
+        if (Bounds.Width > 0)
+        {
+            var (min, max) = (ToWorld(new AvPoint(0, Bounds.Height)), ToWorld(new AvPoint(Bounds.Width, 0)));
+            _queue.View = new Vector4(min.X, min.Y, max.X, max.Y);
+        }
         _queue.Build(scene);
     }
 
@@ -263,7 +309,7 @@ public sealed class SceneViewport : Control
         void Add(Vector2 p) { if (float.IsFinite(p.X) && float.IsFinite(p.Y)) (min, max) = (Vector2.Min(min, p), Vector2.Max(max, p)); }
         foreach (var o in set) { var m = ShownMatrix(_session.Scene, o); Add(new Vector2(m.M41, m.M42)); }
         foreach (var d in _queue.Sprites)
-            if (d.Owner is not null && set.Contains(d.Owner)) { Add(d.C0); Add(d.C1); Add(d.C2); Add(d.C3); }
+            if (d is { Owner: not null, Batched: false } && set.Contains(d.Owner)) { Add(d.C0); Add(d.C1); Add(d.C2); Add(d.C3); }
         if (min.X > max.X || Bounds.Height <= 0) return;
         _viewCenter = (min + max) / 2;
         var size = max - min + Vector2.One;
@@ -291,9 +337,11 @@ public sealed class SceneViewport : Control
     /// </summary>
     public override void Render(DrawingContext ctx)
     {
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             RenderScene(ctx);
+            _drawTime = System.Diagnostics.Stopwatch.GetElapsedTime(began);
             _drawError = null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -313,8 +361,17 @@ public sealed class SceneViewport : Control
         var scene = _session.Scene;
 
         BuildQueue(scene);
-        foreach (var d in _queue.Sprites)
+        for (int i = 0; i < _queue.Sprites.Count; i++)
         {
+            var d = _queue.Sprites[i];
+            if (d.Batched)
+            {
+                int end = i + 1;
+                while (end < _queue.Sprites.Count && _queue.Sprites[end].Batched) end++;
+                _particles.Draw(ctx, _queue.Sprites, i, end, ToScreen(Vector2.Zero), _pixelsPerUnit, Bounds.Size, _session.Project);
+                i = end - 1;
+                continue;
+            }
             var s0 = ToScreen(d.C0); var s1 = ToScreen(d.C1); var s2 = ToScreen(d.C2); var s3 = ToScreen(d.C3);
             // Cull quads that are entirely off-screen (large tilemaps).
             double minX = Math.Min(Math.Min(s0.X, s1.X), Math.Min(s2.X, s3.X)), maxX = Math.Max(Math.Max(s0.X, s1.X), Math.Max(s2.X, s3.X));
@@ -363,7 +420,7 @@ public sealed class SceneViewport : Control
 
         // Markers for objects that draw nothing (cameras, empties).
         var drawn = new HashSet<GameObject>();
-        foreach (var d in _queue.Sprites) if (d.Owner is not null) drawn.Add(d.Owner);
+        foreach (var d in _queue.Sprites) if (d is { Owner: not null, Batched: false }) drawn.Add(d.Owner);
         foreach (var o in scene.Objects)
         {
             if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o)) continue;
@@ -838,7 +895,7 @@ public sealed class SceneViewport : Control
         var inside = new HashSet<GameObject>();
         foreach (var d in _queue.Sprites)
         {
-            if (d.Owner is null) continue;
+            if (d.Owner is null || d.Batched) continue;
             if (drawn.Add(d.Owner) && GlyphPainter.BoundsOf(_queue, d.Owner) is { } text
                 && text.Min.X <= max.X && text.Max.X >= min.X && text.Min.Y <= max.Y && text.Max.Y >= min.Y) inside.Add(d.Owner);
             if (!inside.Contains(d.Owner) && d.TextureId != BuiltInFont.TextureId && Touches([d.C0, d.C1, d.C2, d.C3], min, max)) inside.Add(d.Owner);
@@ -1042,7 +1099,7 @@ public sealed class SceneViewport : Control
         for (int i = _queue.Sprites.Count - 1; i >= 0; i--)
         {
             var d = _queue.Sprites[i];
-            if (d.Owner is null) continue;
+            if (d.Owner is null || d.Batched) continue; // particles come and go; the object's dot is what you click
             // The whole area of a text can be clicked, not only its letters.
             if (drawn.Add(d.Owner) && GlyphPainter.BoundsOf(_queue, d.Owner) is { } text
                 && world.X >= text.Min.X && world.X <= text.Max.X && world.Y >= text.Min.Y && world.Y <= text.Max.Y) return d.Owner;

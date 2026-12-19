@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.ProjectManager;
+using Tessera.Particles;
 using Tessera.Projects;
 
 namespace Tessera.Editor.MainWindow;
@@ -12,7 +13,7 @@ namespace Tessera.Editor.MainWindow;
 public partial class MainWindow
 {
     /// <summary>Places the navigation rail can go. Every entry is a working tool; tools that don't exist yet are not listed.</summary>
-    private enum Destination { Home, Scene, Logic, Code, Assets, Testing, Export, Settings }
+    private enum Destination { Home, Scene, Logic, Effects, Code, Assets, Testing, Export, Settings }
 
     private readonly Dictionary<Destination, Button> _rail = new();
 
@@ -40,6 +41,7 @@ public partial class MainWindow
         Add(Destination.Home, "Home", Icons.Home, "Projects, templates and samples. Your open project stays open.");
         Add(Destination.Scene, "Scene", Icons.Scene, "Place and edit the objects in your game.");
         Add(Destination.Logic, "Logic", Icons.Logic, "Make things happen by snapping blocks together.");
+        Add(Destination.Effects, "Effects", Icons.Effects, "Fire, smoke, sparks and magic: make and change particle effects.");
         Add(Destination.Code, "Code", Icons.Code, "Write C# scripts.");
         Add(Destination.Assets, "Assets", Icons.Assets, "Pictures, sounds and other files in your game.");
         Add(Destination.Testing, "Testing", Icons.Validate, "Check the whole project for problems.");
@@ -56,6 +58,7 @@ public partial class MainWindow
             case Destination.Home: RefreshRecent(); break;
             case Destination.Scene: Workspaces.SelectedItem = TabScene; break;
             case Destination.Logic: Workspaces.SelectedItem = TabBlocks; break;
+            case Destination.Effects: Workspaces.SelectedItem = TabEffects; break;
             case Destination.Code: Workspaces.SelectedItem = TabCode; break;
             case Destination.Assets: ShowBottom(); Bottom.ShowAssets(); break;
             case Destination.Testing: ShowBottom(); ValidateProject(); break;
@@ -69,6 +72,7 @@ public partial class MainWindow
     {
         var current = _session is null || _showHome ? Destination.Home
             : Workspaces.SelectedItem == TabBlocks ? Destination.Logic
+            : Workspaces.SelectedItem == TabEffects ? Destination.Effects
             : Workspaces.SelectedItem == TabCode ? Destination.Code : Destination.Scene;
         foreach (var (d, b) in _rail)
         {
@@ -113,6 +117,55 @@ public partial class MainWindow
 
     private void ToggleFullscreen() => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
 
+    // ================================================================================================ effects
+
+    private void SetupEffects()
+    {
+        TabEffects.Content = _effectWorkspace;
+        EffectSettings.Content = _effectWorkspace.Modules;
+        Viewport.Effects = Inspector.Effects = _effects;
+        Inspector.EditEffectRequested += EditEffect;
+        _effects.Changed += (_, _) => UpdateState();
+        _effects.ListChanged += () => { if (!_reloadingEffects) Bottom.RefreshAssets(rescan: false); UpdateState(); };
+        _effectWorkspace.StateChanged += UpdateState;
+        _effectWorkspace.AskName = name => Dialogs.Prompt(this, "Rename effect", "Name", name);
+        _effectWorkspace.AskDelete = async e =>
+        {
+            var users = _effects.All.Where(o => o.Id != e.Id && o.UsedEffects.Contains(e.Id)).Select(o => $"effect '{o.Name}'")
+                .Concat(_session!.Scene.Objects.Where(o => o.Components.OfType<ParticleSystem2D>().Any(p => p.Effect.Id == e.Id)).Select(o => $"object '{o.Name}'")).ToList();
+            return await Dialogs.Ask(this, "Delete effect?", $"Delete '{e.Name}'? This can't be undone here, but a copy stays in the project's backup folder."
+                + (users.Count == 0 ? "" : $"\n\nIt is used by {string.Join(", ", users.Take(8))}{(users.Count > 8 ? " and others" : "")} in the open scene and the project. They will show nothing.")
+                + "\n\nOther scenes are not checked.", "Delete", "Cancel") == "Delete";
+        };
+        _effectWorkspace.AddToSceneRequested += e =>
+        {
+            if (_session is null) return;
+            _session.CreateObject(e.Name, null, o => o.AddComponent(new ParticleSystem2D { Effect = new AssetRef(e.Id) }));
+            Navigate(Destination.Scene);
+        };
+    }
+
+    private void EditEffect(string id)
+    {
+        _effectWorkspace.Select(id);
+        Navigate(Destination.Effects);
+    }
+
+    /// <summary>Effect files may have been added or removed. Unsaved changes are never replaced.</summary>
+    private void ReloadEffects()
+    {
+        if (_effects.IsDirty) { _effectWorkspace.Preview.Canvas.ClearImages(); return; }
+        _reloadingEffects = true; // the asset list asked for this and is being filled
+        try
+        {
+            _effects.Attach(_session?.Project);
+            _effectWorkspace.Reload();
+        }
+        finally { _reloadingEffects = false; }
+    }
+
+    private bool _reloadingEffects;
+
     // ================================================================================================ command palette
 
     private void ShowPalette()
@@ -139,6 +192,7 @@ public partial class MainWindow
                 new("Resize Objects", "R", () => { Navigate(Destination.Scene); SetTool(SceneEditor.SceneTool.Scale); }),
                 new("Go to Scene", "", () => Navigate(Destination.Scene)),
                 new("Go to Logic", "", () => Navigate(Destination.Logic)),
+                new("Go to Effects", "", () => Navigate(Destination.Effects)),
                 new("Go to Assets", "", () => Navigate(Destination.Assets)),
                 new("Check Project for Problems", "Ctrl+Shift+V", () => Navigate(Destination.Testing)),
                 new("Build Game", "Ctrl+B", () => _ = BuildAsync()),
@@ -153,6 +207,8 @@ public partial class MainWindow
             if (_settings.AdvancedMode) list.Add(new("Go to Code", "", () => Navigate(Destination.Code)));
             foreach (var t in Tessera.Editor.Hierarchy.ObjectTemplates.All)
                 list.Add(new($"Create {t.Label}", "create", () => { Navigate(Destination.Scene); t.Create(session, session.Selected?.ParentId); }));
+            foreach (var e in _effects.All)
+                list.Add(new(e.Name, "effect", () => EditEffect(e.Id)));
             foreach (var s in session.Project.Scenes.Where(s => s.Id != session.Scene.Id))
                 list.Add(new($"Open Scene: {s.Name}", "scene", () => _ = OpenSceneAsync(s.Id)));
             foreach (var o in session.Scene.Objects)
@@ -255,7 +311,7 @@ public partial class MainWindow
 
     // ================================================================================================ autosave and drafts
 
-    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty;
+    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty || _effects.IsDirty;
 
     private void AutosaveAll()
     {
@@ -263,7 +319,7 @@ public partial class MainWindow
         SaveDrafts();
     }
 
-    /// <summary>Writes drafts of unsaved scripts and removes the drafts of scripts that were saved or reverted.</summary>
+    /// <summary>Writes drafts of unsaved scripts and effects and removes the drafts of those that were saved or reverted.</summary>
     private void SaveDrafts()
     {
         if (_session is null) return;
@@ -272,8 +328,9 @@ public partial class MainWindow
             var drafts = new DraftStore(_session.Project);
             _blocks.SaveDrafts(drafts);
             _code.SaveDrafts(drafts);
+            _effects.SaveDrafts(drafts);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Autosave of scripts failed: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Autosave of scripts and effects failed: {ex.Message}"); }
     }
 
     private async Task OfferDraftsAsync()
@@ -284,17 +341,17 @@ public partial class MainWindow
         try { drafts = store.Find(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Could not read autosaved scripts: {ex.Message}"); return; }
         if (drafts.Count == 0) return;
-        var answer = await Dialogs.Ask(this, "Recover unsaved scripts?",
-            $"These scripts have changes that were not saved (the editor may have closed unexpectedly):\n\n{string.Join("\n", drafts.Select(d => "• " + d.RelativePath))}\n\n" +
+        var answer = await Dialogs.Ask(this, "Recover unsaved files?",
+            $"These scripts and effects have changes that were not saved (the editor may have closed unexpectedly):\n\n{string.Join("\n", drafts.Select(d => "• " + d.RelativePath))}\n\n" +
             "Recover them? Your saved files don't change until you save.", "Recover", "Discard");
         if (answer == "Discard") store.ClearAll();
         if (answer != "Recover") return;
         foreach (var d in drafts)
         {
             if (d.RelativePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) _code.RestoreDraft(d);
-            else if (!_blocks.RestoreDraft(d)) Log.Error("editor", $"The autosave of {d.RelativePath} is damaged. It was left in {EngineInfo.InternalFolder}/autosave/files.");
+            else if (!(d.RelativePath.EndsWith(ParticleEffect.FileExtension, StringComparison.OrdinalIgnoreCase) ? _effects.RestoreDraft(d) : _blocks.RestoreDraft(d))) Log.Error("editor", $"The autosave of {d.RelativePath} is damaged. It was left in {EngineInfo.InternalFolder}/autosave/files.");
         }
-        Log.Info("editor", $"Recovered {drafts.Count} script(s). Save to keep them.");
+        Log.Info("editor", $"Recovered {drafts.Count} file(s). Save to keep them.");
         UpdateState();
     }
 }

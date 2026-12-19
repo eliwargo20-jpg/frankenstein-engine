@@ -391,6 +391,26 @@ internal sealed class CTimed(BlockDefinition def, CExpr[] args, int secondsIndex
     }
 }
 
+/// <summary>A simple statement that then waits while <see cref="BlockDefinition.WaitWhile"/> is true.</summary>
+internal sealed class CWaitWhile(BlockDefinition def, CExpr[] args) : CStmt
+{
+    private sealed class Done(BlockDefinition def, BlockValue[] values) : CExpr
+    {
+        public override BlockValue Eval(BlockContext c) => BlockValue.Boolean(!def.WaitWhile!(c, values));
+    }
+
+    public override void Exec(BlockContext c) { } // never reached: CanYield is true
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        var values = new BlockValue[args.Length];
+        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        try { def.Execute!(c, values); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+        yield return new WaitUntilSignal(new Done(def, values));
+    }
+}
+
 internal sealed class CSimple(BlockDefinition def, CExpr[] args) : CStmt
 {
     public override void Exec(BlockContext c)

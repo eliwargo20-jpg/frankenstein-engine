@@ -1,0 +1,349 @@
+using System.Collections;
+using System.Globalization;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Tessera.AssetManagement;
+using Tessera.Core;
+using Tessera.Editor.Inspector;
+using Tessera.Editor.MainWindow;
+using Tessera.Particles;
+using TsColor = Tessera.Core.Color;
+
+namespace Tessera.Editor.Effects;
+
+/// <summary>
+/// The modules of one effect as cards: switch on and off, fold, reset, and edit every setting. The cards are made from
+/// <see cref="EffectSetting"/>, so they always show exactly what the file format has. All edits go through <see cref="EffectStore"/>.
+/// </summary>
+public sealed class EffectModulesView : UserControl
+{
+    /// <summary>Finds a module or list entry in the effect as it is now. Undo replaces the effect, so it is never remembered.</summary>
+    private delegate EffectPart? Find(ParticleEffect effect);
+
+    private const float Biggest = 1e6f; // for settings without limits of their own
+    private static readonly HashSet<string> Unfolded = new(StringComparer.Ordinal) { "main", "emission", "shape" };
+
+    private readonly EffectStore _store;
+    private readonly StackPanel _cards = new();
+    private readonly List<Action> _refresh = [];
+    private string? _id;
+
+    public EffectModulesView(EffectStore store)
+    {
+        _store = store;
+        Content = _cards;
+        store.Changed += (id, source) => { if (id == _id && !ReferenceEquals(source, this)) Rebuild(); };
+        store.ListChanged += () => { if (_id is not null && store.Get(_id) is null) Show(null); };
+    }
+
+    public string? EffectId => _id;
+
+    public void Show(string? id)
+    {
+        _id = _store.Get(id) is null ? null : id;
+        Rebuild();
+    }
+
+    public void Rebuild()
+    {
+        _cards.Children.Clear();
+        _refresh.Clear();
+        if (_store.Get(_id) is not { } effect) return;
+        foreach (var m in effect.Modules) _cards.Children.Add(Card(m));
+        Refresh();
+    }
+
+    private void Refresh() { foreach (var r in _refresh) r(); }
+
+    private void Edit(string what, Action<ParticleEffect> edit, string? key = null)
+    {
+        if (_id is null) return;
+        _store.Edit(_id, what, edit, this, key);
+        Refresh();
+    }
+
+    // ------------------------------------------------------------------------------------------------ cards
+
+    private Control Card(EffectModule module)
+    {
+        var key = module.Key;
+        EffectModule? Now(ParticleEffect e) => e.Modules.FirstOrDefault(m => m.Key == key);
+
+        var body = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
+        var arrow = new TextBlock { FontSize = 11, Width = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted };
+        var fold = new Button
+        {
+            Classes = { "tool" }, Padding = new Thickness(2, 3), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { arrow, new TextBlock { Text = module.Title, FontWeight = FontWeight.SemiBold } } },
+        };
+        AutomationProperties.SetName(fold, module.Title);
+        ToolTip.SetTip(fold, module.Help);
+        void ShowFold()
+        {
+            body.IsVisible = Unfolded.Contains(key);
+            arrow.Text = body.IsVisible ? "▾" : "▸";
+        }
+        fold.Click += (_, _) => { if (!Unfolded.Remove(key)) Unfolded.Add(key); ShowFold(); };
+        ShowFold();
+
+        var reset = new Button { Classes = { "tool" }, Padding = new Thickness(4), Content = Icons.Make(Icons.Restart, 12) };
+        AutomationProperties.SetName(reset, $"Reset {module.Title}");
+        ToolTip.SetTip(reset, "Set everything in this module back to the start values");
+        reset.Click += (_, _) => { Edit($"Reset {module.Title}", e => { if (Now(e) is { } m) CopyDefaults(m); }); Rebuild(); };
+
+        var header = new DockPanel();
+        if (!module.Always)
+        {
+            var on = new CheckBox { IsChecked = module.Enabled, MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(on, $"Use {module.Title}");
+            ToolTip.SetTip(on, $"Use {module.Title}. Switched off, it does nothing but keeps its settings.");
+            on.IsCheckedChanged += (_, _) =>
+            {
+                bool use = on.IsChecked == true;
+                Edit($"{(use ? "Use" : "Switch off")} {module.Title}", e => { if (Now(e) is { } m) m.Enabled = use; });
+                if (use) { Unfolded.Add(key); ShowFold(); }
+            };
+            DockPanel.SetDock(on, Dock.Left);
+            header.Children.Add(on);
+            _refresh.Add(() => body.Opacity = _store.Get(_id) is { } e && Now(e) is { Enabled: false } ? 0.55 : 1);
+        }
+        DockPanel.SetDock(reset, Dock.Right);
+        header.Children.Add(reset);
+        header.Children.Add(fold);
+
+        body.Children.Add(new TextBlock { Text = module.Help, Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap });
+        AddSettings(body, module, Now, key);
+        return new Border { Classes = { "card" }, Child = new StackPanel { Children = { header, body } } };
+    }
+
+    /// <summary>Gives every setting of <paramref name="part"/> the value a new effect has.</summary>
+    private static void CopyDefaults(EffectPart part)
+    {
+        var fresh = Fresh(part);
+        foreach (var s in EffectSetting.Of(part.GetType())) CopyDefault(s, part, fresh);
+    }
+
+    private static EffectPart Fresh(EffectPart part) => part is EffectModule m ? new ParticleEffect().Modules.First(x => x.Key == m.Key) : (EffectPart)Activator.CreateInstance(part.GetType())!;
+
+    private static void CopyDefault(EffectSetting s, EffectPart part, EffectPart fresh)
+    {
+        if (s.Get(part) is IList list)
+        {
+            list.Clear();
+            foreach (var item in (IList)s.Get(fresh)!) list.Add(item);
+        }
+        else s.Set(part, s.Get(fresh));
+    }
+
+    private void AddSettings(StackPanel body, EffectPart part, Find find, string path)
+    {
+        var grid = InspectorPanel.Grid2();
+        grid.ColumnDefinitions[0].Width = new GridLength(104);
+        int row = 0;
+        foreach (var s in EffectSetting.Of(part.GetType()))
+        {
+            if (typeof(IList).IsAssignableFrom(s.Type)) { body.Children.Add(ListEditor(s, find, $"{path}.{s.Key}")); continue; }
+            var editor = Editor(part, s, find, $"{path}.{s.Key}");
+            AutomationProperties.SetName(editor, s.Info.Label);
+            var label = InspectorPanel.AddRow(grid, row++, s.Info.Label, editor, s.Info.Help + "\n\nRight-click to reset it.");
+            label.Background = Brushes.Transparent; // the whole label takes clicks
+            var toDefault = new MenuItem { Header = $"Reset \"{s.Info.Label}\"" };
+            toDefault.Click += (_, _) => { Edit($"Reset {s.Info.Label}", e => { if (find(e) is { } p) CopyDefault(s, p, Fresh(p)); }); Rebuild(); };
+            label.ContextMenu = new ContextMenu { Items = { toDefault } };
+            if (s.Info.ShowWhen is not null)
+                _refresh.Add(() => { if (_store.Get(_id) is { } e && find(e) is { } p) label.IsVisible = editor.IsVisible = s.IsShown(p); });
+        }
+        if (row > 0) body.Children.Insert(Math.Min(1, body.Children.Count), grid);
+    }
+
+    /// <summary>Bursts and added effects: a small card for each entry.</summary>
+    private Control ListEditor(EffectSetting s, Find find, string path)
+    {
+        var type = s.Type.GetGenericArguments()[0];
+        var one = type == typeof(ParticleBurst) ? "burst" : "effect";
+        var panel = new StackPanel { Spacing = 4 };
+        var items = _store.Get(_id) is { } effect && find(effect) is { } owner ? (IList)s.Get(owner)! : Array.Empty<object>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            int index = i;
+            var remove = new Button { Classes = { "tool" }, Padding = new Thickness(4), Content = Icons.Make(Icons.Close, 11) };
+            AutomationProperties.SetName(remove, $"Remove {one} {i + 1}");
+            ToolTip.SetTip(remove, $"Remove this {one}");
+            remove.Click += (_, _) => { Edit($"Remove {one}", e => { if (find(e) is { } p && (IList)s.Get(p)! is var l && index < l.Count) l.RemoveAt(index); }); Rebuild(); };
+            DockPanel.SetDock(remove, Dock.Right);
+            var card = new StackPanel
+            {
+                Children = { new DockPanel { Children = { remove, new TextBlock { Text = $"{char.ToUpperInvariant(one[0])}{one[1..]} {i + 1}", FontSize = 12, VerticalAlignment = VerticalAlignment.Center } } } },
+            };
+            AddSettings(card, (EffectPart)items[i]!, e => find(e) is { } p && (IList)s.Get(p)! is var l && index < l.Count ? (EffectPart)l[index]! : null, $"{path}[{i}]");
+            panel.Children.Add(new Border { BorderBrush = Tokens.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 3), Child = card });
+        }
+        var add = new Button { Content = $"Add {one}", FontSize = 12, IsEnabled = items.Count < ParticleEffect.MaxListItems };
+        ToolTip.SetTip(add, s.Info.Help);
+        add.Click += (_, _) => { Edit($"Add {one}", e => { if (find(e) is { } p) ((IList)s.Get(p)!).Add(Activator.CreateInstance(type)); }); Rebuild(); };
+        panel.Children.Add(add);
+        return panel;
+    }
+
+    // ------------------------------------------------------------------------------------------------ editors
+
+    private Control Editor(EffectPart part, EffectSetting s, Find find, string path)
+    {
+        object? Now() => _store.Get(_id) is { } e && find(e) is { } p ? s.Get(p) : s.Get(part);
+        void Set(object? value) => Edit($"Change {s.Info.Label}", e => { if (find(e) is { } p) s.Set(p, value); }, path);
+        var value = s.Get(part);
+        switch (value)
+        {
+            case bool on:
+            {
+                var box = new CheckBox { IsChecked = on };
+                box.IsCheckedChanged += (_, _) => Set(box.IsChecked == true);
+                return box;
+            }
+            case float:
+            case int:
+                return Number(() => Convert.ToSingle(Now(), CultureInfo.InvariantCulture), f => Set(value is int ? (object)(int)MathF.Round(f) : f), s);
+            case Enum:
+            {
+                var names = Enum.GetNames(s.Type);
+                var combo = new ComboBox { ItemsSource = names.Select(Words).ToList(), SelectedIndex = Array.IndexOf(names, value.ToString()), HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+                combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0) Set(Enum.Parse(s.Type, names[combo.SelectedIndex])); };
+                return combo;
+            }
+            case Vector2:
+                return InspectorPanel.VectorEditor(2, i => ((Vector2)Now()!)[i], (i, f) => { var v = (Vector2)Now()!; v[i] = Math.Clamp(f, -Biggest, Biggest); Set(v); });
+            case TsColor color:
+                return InspectorPanel.ColorEditor(color, false, c => Set(c));
+            case AssetRef asset:
+                return AssetPicker(asset, s.Info.AssetType, r => Set(r));
+            case ParticleValue:
+                return ValueEditor(() => (ParticleValue)Now()!, v => Set(v), s);
+            case ParticleGradient:
+            {
+                var thumb = new GradientThumb(() => (ParticleGradient)Now()!) { Height = 18 };
+                return Opens(thumb, () =>
+                {
+                    var editor = new GradientEditor((ParticleGradient)Now()!);
+                    editor.Changed += g => { Set(g); thumb.InvalidateVisual(); };
+                    return editor;
+                });
+            }
+            default:
+            {
+                var text = new TextBox { Text = value as string ?? "", Classes = { "field" }, MaxLength = 200 };
+                InspectorPanel.Commit(text, t => Set(t.Trim()));
+                return text;
+            }
+        }
+    }
+
+    private static TextBox Number(Func<float> get, Action<float> set, EffectSetting s)
+    {
+        var box = new TextBox { Text = InspectorPanel.FormatNumber(get()), Classes = { "field" } };
+        InspectorPanel.Commit(box, text =>
+        {
+            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) && float.IsFinite(f)) set(Limit(f, s));
+            box.Text = InspectorPanel.FormatNumber(get());
+        });
+        return box;
+    }
+
+    private static float Low(EffectSetting s) => double.IsNaN(s.Info.Min) ? -Biggest : (float)s.Info.Min;
+    private static float High(EffectSetting s) => double.IsNaN(s.Info.Max) ? Biggest : (float)s.Info.Max;
+    private static float Limit(float f, EffectSetting s) => Math.Clamp(f, Low(s), High(s));
+
+    private static readonly (ValueMode Mode, string Name)[] Modes =
+        [(ValueMode.Fixed, "One number"), (ValueMode.Random, "Random between two numbers"), (ValueMode.Curve, "Changes over time"), (ValueMode.RandomCurve, "Random between two curves")];
+
+    /// <summary>A number, two numbers or a curve, with a menu that switches between them.</summary>
+    private static Control ValueEditor(Func<ParticleValue> get, Action<ParticleValue> set, EffectSetting s)
+    {
+        var field = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var menu = new MenuFlyout();
+        var mode = new Button { Content = "▾", FontSize = 11, Padding = new Thickness(6, 3), Margin = new Thickness(3, 0, 0, 0), Flyout = menu };
+        AutomationProperties.SetName(mode, $"{s.Info.Label}: kind of value");
+        foreach (var (m, name) in Modes)
+        {
+            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio };
+            item.Click += (_, _) =>
+            {
+                var v = get().As(m);
+                set(v.Curve is null ? v : Fit(v));
+                Show();
+            };
+            menu.Items.Add(item);
+        }
+        menu.Opening += (_, _) => { for (int i = 0; i < Modes.Length; i++) ((MenuItem)menu.Items[i]!).IsChecked = get().Mode == Modes[i].Mode; };
+        Show();
+        DockPanel.SetDock(mode, Dock.Right);
+        return new DockPanel { Children = { mode, field } };
+
+        ParticleValue Fit(ParticleValue v) => v.Curve2 is { } second ? new(v.Curve!.Within(Low(s), High(s)), second.Within(Low(s), High(s))) : new(v.Curve!.Within(Low(s), High(s)));
+
+        void Show()
+        {
+            ToolTip.SetTip(mode, Modes.First(m => m.Mode == get().Mode).Name);
+            switch (get().Mode)
+            {
+                case ValueMode.Fixed:
+                    field.Content = Named(Number(() => get().Min, f => set(f), s), s.Info.Label);
+                    break;
+                case ValueMode.Random:
+                    var lo = Named(Number(() => get().Min, f => set((f, get().Max)), s), $"{s.Info.Label}, from");
+                    var hi = Named(Number(() => get().Max, f => set((get().Min, f)), s), $"{s.Info.Label}, to");
+                    var dash = new TextBlock { Text = "to", FontSize = 11, Foreground = Tokens.Muted, Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
+                    Grid.SetColumn(dash, 1);
+                    Grid.SetColumn(hi, 2);
+                    field.Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), Children = { lo, dash, hi } };
+                    break;
+                default:
+                    var thumb = new CurveThumb(get) { Height = 22 };
+                    field.Content = Opens(thumb, () =>
+                    {
+                        var editor = new CurveEditor(get().Curve!, get().Curve2, Low(s), High(s));
+                        editor.Changed += (a, b) => { set(b is null ? new ParticleValue(a) : new ParticleValue(a, b)); thumb.InvalidateVisual(); };
+                        return editor;
+                    });
+                    break;
+            }
+        }
+    }
+
+    private static TextBox Named(TextBox box, string name) { AutomationProperties.SetName(box, name); return box; }
+
+    /// <summary>A button that shows a picture of the value and opens its editor.</summary>
+    private static Button Opens(Control picture, Func<Control> editor)
+    {
+        var flyout = new Flyout { Placement = PlacementMode.LeftEdgeAlignedTop };
+        flyout.Opening += (_, _) => flyout.Content = editor();
+        var button = new Button { Content = picture, Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Flyout = flyout };
+        ToolTip.SetTip(button, "Click to edit");
+        return button;
+    }
+
+    private Control AssetPicker(AssetRef current, AssetType type, Action<AssetRef> set)
+    {
+        var choices = type == AssetType.ParticleEffect
+            ? _store.All.Where(e => e.Id != _id).Select(e => (e.Id, e.Name)).ToList()
+            : (_store.Project?.Assets.Assets ?? []).Where(a => a.Type == type).OrderBy(a => a.RelativePath).Select(a => (a.Id, Name: a.RelativePath)).ToList();
+        var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+        combo.Items.Add("(none)");
+        foreach (var (_, name) in choices) combo.Items.Add(name);
+        int at = choices.FindIndex(c => c.Id == current.Id);
+        if (!current.IsEmpty && at < 0) combo.Items.Add($"(missing {current.Id})");
+        combo.SelectedIndex = current.IsEmpty ? 0 : at < 0 ? combo.Items.Count - 1 : at + 1;
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedIndex == 0) set(AssetRef.None);
+            else if (combo.SelectedIndex > 0 && combo.SelectedIndex <= choices.Count) set(new AssetRef(choices[combo.SelectedIndex - 1].Id));
+        };
+        return combo;
+    }
+
+    /// <summary>"CircleEdge" → "Circle edge".</summary>
+    private static string Words(string name) => string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
+}

@@ -8,10 +8,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Tessera.AssetManagement;
 using Tessera.Core;
+using Tessera.Editor.Effects;
 using Tessera.Editor.MainWindow;
 using Tessera.Editor.ProjectManager;
 using Tessera.EntityComponentSystem;
 using Tessera.Gameplay;
+using Tessera.Particles;
 using Tessera.Physics2D;
 using AvColor = Avalonia.Media.Color;
 using TsColor = Tessera.Core.Color;
@@ -40,6 +42,81 @@ public sealed class InspectorPanel : UserControl
         dock.Children.Add(scroll);
         Content = dock;
         Rebuild();
+    }
+
+    /// <summary>The project's effects, for particle systems.</summary>
+    public EffectStore? Effects
+    {
+        get => _effects;
+        set
+        {
+            _effects = value;
+            _effectModules = value is null ? null : new EffectModulesView(value);
+        }
+    }
+
+    private EffectStore? _effects;
+    private EffectModulesView? _effectModules;
+    /// <summary>The user wants to open an effect in the Effects workspace.</summary>
+    public event Action<string>? EditEffectRequested;
+
+    /// <summary>For particle systems: buttons to make or open an effect, and the modules of the chosen one.</summary>
+    private void AddEffectTools(StackPanel stack, GameObject obj, Component comp)
+    {
+        var s = _session!;
+        if (_effects is null || _effectModules is null) return;
+        if (comp is ParticleEmitter2D old)
+        {
+            var convert = new Button { Content = "Change to Particle System", FontSize = 12, Margin = new Thickness(0, 4, 0, 0) };
+            ToolTip.SetTip(convert, "Makes an effect that looks like this emitter. It has many more settings. Blocks and scripts that use this emitter must be changed by hand.");
+            convert.Click += (_, _) =>
+            {
+                if (_effects.Add([ParticleEffect.FromEmitter(old, obj.Name)]) is not { } made) return;
+                s.Execute("Change to Particle System", () =>
+                {
+                    obj.RemoveComponent(old);
+                    obj.AddComponent(new ParticleSystem2D { Effect = new AssetRef(made.Id), PlayOnStart = old.PlayOnStart, Layer = old.Layer, Order = old.Order });
+                }, structural: true);
+            };
+            stack.Children.Add(convert);
+            return;
+        }
+        if (comp is not ParticleSystem2D system) return;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
+        var menu = new MenuFlyout();
+        foreach (var category in ParticlePresets.Categories)
+        {
+            var group = new MenuItem { Header = category };
+            foreach (var preset in ParticlePresets.All.Where(p => p.Category == category))
+            {
+                var item = new MenuItem { Header = preset.Name };
+                ToolTip.SetTip(item, preset.Description);
+                item.Click += (_, _) =>
+                {
+                    if (_effects.Add(preset.Build(), preset.Name) is { } made) s.Execute("New effect", () => system.Effect = new AssetRef(made.Id), structural: true);
+                };
+                group.Items.Add(item);
+            }
+            menu.Items.Add(group);
+        }
+        var create = new Button { Content = "New Effect", FontSize = 12, Flyout = menu };
+        ToolTip.SetTip(create, "Makes an effect from a preset for this object");
+        row.Children.Add(create);
+        stack.Children.Add(row);
+        if (_effects.Get(system.Effect.Id) is not { } effect) return;
+        var open = new Button { Content = "Open in Effects", FontSize = 12 };
+        ToolTip.SetTip(open, "Shows this effect alone, with a preview you can pause and slow down");
+        open.Click += (_, _) => EditEffectRequested?.Invoke(effect.Id);
+        row.Children.Add(open);
+        stack.Children.Add(new TextBlock
+        {
+            Text = $"Settings of the effect '{effect.Name}'. They change every object that uses it, and have their own undo in the Effects workspace.",
+            Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap,
+        });
+        if (_effectModules.Parent is not null) return; // a second particle system on this object: edit that one in the workspace
+        _effectModules.Show(effect.Id);
+        _effectModules.Margin = new Thickness(-12, 0);
+        stack.Children.Add(_effectModules);
     }
 
     public void Attach(EditorSession? session)
@@ -85,6 +162,8 @@ public sealed class InspectorPanel : UserControl
     public void Rebuild()
     {
         _content.Children.Clear();
+        (_effectModules?.Parent as Panel)?.Children.Remove(_effectModules);
+        _effectModules?.Show(null);
         _pending = null;
         _nameBox = null;
         var obj = _session?.Selected;
@@ -266,6 +345,7 @@ public sealed class InspectorPanel : UserControl
                 AddRow(grid, row++, p.DisplayName, BuildEditor(comps, p), p.Description);
             stack.Children.Add(grid);
         }
+        if (objects.Count == 1) AddEffectTools(stack, objects[0], comp);
         card.Child = stack;
         return card;
     }
@@ -475,7 +555,7 @@ public sealed class InspectorPanel : UserControl
         [Tokens.AxisX, Tokens.AxisX, Tokens.AxisX];
 
     /// <param name="get">The value of an axis, or null when the selected objects differ in it.</param>
-    private static Control VectorEditor(int axes, Func<int, float?> get, Action<int, float> set)
+    internal static Control VectorEditor(int axes, Func<int, float?> get, Action<int, float> set)
     {
         string Shown(int axis) => get(axis) is { } f ? FormatNumber(f) : "";
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", axes))) };
@@ -498,7 +578,7 @@ public sealed class InspectorPanel : UserControl
         return grid;
     }
 
-    private static Control ColorEditor(TsColor color, bool mixed, Action<TsColor> commit)
+    internal static Control ColorEditor(TsColor color, bool mixed, Action<TsColor> commit)
     {
         static AvColor ToAv(TsColor c) => AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8);
         var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = mixed ? Brushes.Transparent : new SolidColorBrush(ToAv(color)), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
@@ -528,7 +608,7 @@ public sealed class InspectorPanel : UserControl
     // ------------------------------------------------------------------------------------------------- helpers
 
     /// <summary>Commits a text box on Enter or when it loses focus; Escape reverts.</summary>
-    private static void Commit(TextBox tb, Action<string> commit)
+    internal static void Commit(TextBox tb, Action<string> commit)
     {
         var original = tb.Text ?? "";
         void CommitIfChanged()
@@ -550,7 +630,7 @@ public sealed class InspectorPanel : UserControl
         };
     }
 
-    private static string FormatNumber(object? v) => v switch
+    internal static string FormatNumber(object? v) => v switch
     {
         float f => Math.Round(f, 4).ToString("0.####", CultureInfo.InvariantCulture),
         double d => Math.Round(d, 4).ToString("0.####", CultureInfo.InvariantCulture),
@@ -558,9 +638,9 @@ public sealed class InspectorPanel : UserControl
         _ => v?.ToString() ?? "",
     };
 
-    private static Grid Grid2() => new() { ColumnDefinitions = new ColumnDefinitions("92,*"), Margin = new Thickness(0, 2, 0, 0) };
+    internal static Grid Grid2() => new() { ColumnDefinitions = new ColumnDefinitions("92,*"), Margin = new Thickness(0, 2, 0, 0) };
 
-    private static void AddRow(Grid grid, int row, string label, Control editor, string? tip)
+    internal static TextBlock AddRow(Grid grid, int row, string label, Control editor, string? tip)
     {
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = Tokens.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -571,5 +651,6 @@ public sealed class InspectorPanel : UserControl
         editor.Margin = new Thickness(editor.Margin.Left, 2, editor.Margin.Right, 2);
         grid.Children.Add(l);
         grid.Children.Add(editor);
+        return l;
     }
 }

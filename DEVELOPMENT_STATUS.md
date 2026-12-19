@@ -10,7 +10,7 @@ Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Done | Completion for C# scripts |
-| 6 2D engine | Mostly | Rotating physics bodies |
+| 6 2D engine | Mostly | Rotating physics bodies, VFX Graph, materials |
 | 7 Content tools | Started | Asset list only. No animation, UI or audio editors, no prefabs |
 | 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
@@ -26,6 +26,23 @@ Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | Templates, packages, drafts | `src/Engine/Tessera.Engine/Projects/` (`ProjectTemplates`, `ProjectPackage`, `DraftStore`) |
 
 Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates are not made yet.
+
+## Particle effects: where things are
+| Part | State | Location |
+|---|---|---|
+| Effect files, modules, curves, gradients | Done | `src/Engine/Tessera.Engine/Particles/` (`ParticleEffect`, `ParticleModules`, `ParticleValues`) |
+| CPU simulation, `ParticleSystem2D` | Done | `ParticleProgram`, `ParticleSimulation`, `ParticleSystem2D` in the same folder |
+| Drawing in games, also exported ones | Done | `Tessera.Rendering/Rendering2D` (`SpriteBatch`, `SceneRenderer2D`) |
+| VFX blocks | Done | `VisualScripting/BuiltInEffectBlocks.cs` |
+| 29 presets | Done | `ParticlePresets` |
+| Open effects, undo, saving, recovery after a crash | Done | `src/Editor/Tessera.Editor/Effects/EffectStore.cs` (the only owner of edited effects) |
+| Module cards, in the Effects workspace and the Inspector | Done | `EffectModulesView`, made from the settings the engine describes |
+| Curve and gradient editors | Done | `CurveEditor`, `GradientEditor` |
+| Effects workspace with preview | Done | `EffectWorkspace`, `EffectPreview` |
+| Selected effects play in the scene view | Done | `SceneViewport`, `ParticlePainter` |
+| VFX Graph, exposed parameters, materials and shaders, GPU simulation, profiler | **Not built** | |
+
+Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs` and `tests/Tessera.Editor.Tests/EffectEditorTests.cs`.
 
 ## Lists and text: where things are
 | Feature | Location |

@@ -87,7 +87,7 @@ tessera run <project> --frames 150 --input "Right@30-120; Space@60-80" --screens
 
 The same project, input script and frame count always produce the same picture. Component details:
 [PHYSICS2D.md](docs/ai/PHYSICS2D.md), [GAMEPLAY_COMPONENTS.md](docs/ai/GAMEPLAY_COMPONENTS.md),
-[ANIMATION.md](docs/ai/ANIMATION.md), [TILEMAPS_AND_PARTICLES.md](docs/ai/TILEMAPS_AND_PARTICLES.md).
+[ANIMATION.md](docs/ai/ANIMATION.md), [TILEMAPS_AND_PARTICLES.md](docs/ai/TILEMAPS_AND_PARTICLES.md), [PARTICLE_EFFECTS.md](docs/ai/PARTICLE_EFFECTS.md).
 `examples/HelloTessera` is a complete playable scene.
 
 ## Custom logic with block scripts (Phase 3)

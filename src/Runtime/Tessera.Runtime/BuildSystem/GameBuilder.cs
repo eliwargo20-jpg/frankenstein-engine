@@ -20,7 +20,7 @@ public static class GameBuilder
     /// <summary>File name of a build's precompiled C# scripts, inside the build's game folder.</summary>
     public const string ScriptsAssemblyName = "GameScripts.dll";
 
-    private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Settings"];
+    private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Effects", "Settings"];
 
     /// <param name="projectPath">Project folder or .gameproj.</param>
     /// <param name="engineDirectory">Folder containing the host executable and engine DLLs (usually AppContext.BaseDirectory).</param>

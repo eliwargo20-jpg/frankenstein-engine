@@ -1,6 +1,7 @@
 using System.Numerics;
 using Silk.NET.OpenGL;
 using Tessera.Core;
+using Tessera.Rendering2D;
 
 namespace Tessera.Rendering.Rendering2D;
 
@@ -34,20 +35,23 @@ public sealed unsafe class SpriteBatch : IDisposable
         in vec4 vColor;
         uniform sampler2D uTexture;
         uniform bool uDistanceField;
+        uniform bool uMultiply;
         out vec4 FragColor;
         void main() {
             vec4 t = texture(uTexture, vUv);
             float soft = max(fwidth(t.r) * 0.7, 0.001); // about one screen pixel, whatever the size
             FragColor = uDistanceField ? vec4(vColor.rgb, vColor.a * smoothstep(0.5 - soft, 0.5 + soft, t.r)) : t * vColor;
+            if (uMultiply) FragColor = vec4(mix(vec3(1.0), FragColor.rgb, FragColor.a), 1.0);
         }
         """;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo, _program;
-    private readonly int _viewProjLocation, _distanceFieldLocation;
+    private readonly int _viewProjLocation, _distanceFieldLocation, _multiplyLocation;
     private readonly float[] _vertices = new float[MaxQuads * 4 * FloatsPerVertex];
     private int _quadCount;
     private Texture2D? _currentTexture;
+    private SpriteBlend _blend;
     private bool _begun;
 
     public SpriteBatch(GL gl)
@@ -57,6 +61,7 @@ public sealed unsafe class SpriteBatch : IDisposable
         _program = CreateProgram();
         _viewProjLocation = _gl.GetUniformLocation(_program, "uViewProj");
         _distanceFieldLocation = _gl.GetUniformLocation(_program, "uDistanceField");
+        _multiplyLocation = _gl.GetUniformLocation(_program, "uMultiply");
 
         _vao = _gl.GenVertexArray();
         _gl.BindVertexArray(_vao);
@@ -108,9 +113,29 @@ public sealed unsafe class SpriteBatch : IDisposable
         _gl.UseProgram(_program);
         _gl.UniformMatrix4(_viewProjLocation, 1, false, (float*)&viewProjection);
         _gl.Enable(EnableCap.Blend);
-        _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+        ApplyBlend(SpriteBlend.Alpha);
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace);
+    }
+
+    /// <summary>How the next quads are mixed with what is already drawn. Starts as Alpha with every <see cref="Begin"/>.</summary>
+    public SpriteBlend Blend
+    {
+        get => _blend;
+        set
+        {
+            if (_blend == value) return;
+            Flush();
+            ApplyBlend(value);
+        }
+    }
+
+    private void ApplyBlend(SpriteBlend blend)
+    {
+        _blend = blend;
+        _gl.Uniform1(_multiplyLocation, blend == SpriteBlend.Multiply ? 1 : 0);
+        if (blend == SpriteBlend.Multiply) _gl.BlendFunc(BlendingFactor.DstColor, BlendingFactor.Zero);
+        else _gl.BlendFunc(BlendingFactor.SrcAlpha, blend == SpriteBlend.Additive ? BlendingFactor.One : BlendingFactor.OneMinusSrcAlpha);
     }
 
     /// <summary>Queues a quad given its 4 world-space corners (BL, BR, TR, TL).</summary>

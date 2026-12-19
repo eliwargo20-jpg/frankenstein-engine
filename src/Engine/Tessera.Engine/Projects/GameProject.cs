@@ -139,7 +139,7 @@ public sealed class GameProject
 {
     /// <summary>Standard folders created in every project.</summary>
     public static readonly string[] StandardFolders =
-        ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Settings", "Builds"];
+        ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Effects", "Settings", "Builds"];
 
     public const string ScenesFolder = "Scenes";
 

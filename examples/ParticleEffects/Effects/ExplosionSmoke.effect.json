@@ -1,0 +1,270 @@
+{
+  "formatVersion": 1,
+  "id": "fx-explosion-smoke",
+  "name": "Explosion Smoke",
+  "modules": {
+    "main": {
+      "duration": 0.3,
+      "loop": false,
+      "prewarm": false,
+      "startDelay": 0,
+      "lifetime": {
+        "random": [0.9, 1.8]
+      },
+      "speed": {
+        "random": [0.6, 2.6]
+      },
+      "size": {
+        "random": [0.8, 1.6]
+      },
+      "rotation": {
+        "random": [0, 360]
+      },
+      "colorMode": "TwoColors",
+      "color": "#4A4542",
+      "color2": "#77706A",
+      "colors": {
+        "colors": [
+          {
+            "time": 0,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 1,
+            "color": "#FFFFFF"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 1
+          }
+        ]
+      },
+      "gravity": -0.06,
+      "space": "World",
+      "scaling": "WithObject",
+      "maxParticles": 200,
+      "seed": 0
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "rateOverDistance": 0,
+      "bursts": [
+        {
+          "time": 0.06,
+          "count": 22,
+          "repeat": 1,
+          "interval": 0.1,
+          "chance": 1
+        }
+      ]
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.5,
+      "ringWidth": 0.2,
+      "size": [2, 1],
+      "length": 2,
+      "angle": 40,
+      "arc": 360,
+      "position": [0, 0],
+      "rotation": 0,
+      "randomDirection": 0,
+      "randomPosition": 0
+    },
+    "look": {
+      "shape": "Smoke",
+      "texture": null,
+      "frames": "One",
+      "firstFrame": 0,
+      "frameCount": 1,
+      "framesPerSecond": 12,
+      "blend": "Alpha",
+      "tint": "#FFFFFF",
+      "opacity": 1,
+      "aspect": 1,
+      "align": false,
+      "stretch": 0,
+      "sort": "NewestInFront"
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 0.333333,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 0.666667,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 1,
+            "color": "#FFFFFF"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 0
+          },
+          {
+            "time": 0.333333,
+            "value": 0.752941
+          },
+          {
+            "time": 0.666667,
+            "value": 0.376471
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      },
+      "bySpeed": false,
+      "speedColors": {
+        "colors": [
+          {
+            "time": 0,
+            "color": "#4488FF"
+          },
+          {
+            "time": 1,
+            "color": "#FFFFFF"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 1
+          }
+        ]
+      },
+      "speedMin": 0,
+      "speedMax": 5
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 0.5
+          },
+          {
+            "time": 0.5,
+            "value": 1.3
+          },
+          {
+            "time": 1,
+            "value": 1.7
+          }
+        ]
+      },
+      "separate": false,
+      "sizeY": 1
+    },
+    "rotation": {
+      "enabled": true,
+      "spin": {
+        "random": [-50, 50]
+      }
+    },
+    "velocity": {
+      "enabled": false,
+      "x": 0,
+      "y": 0,
+      "radial": 0,
+      "orbital": 0,
+      "speedFactor": 1
+    },
+    "force": {
+      "enabled": true,
+      "x": 0,
+      "y": 0,
+      "magnet": 0,
+      "magnetPosition": [0, 0],
+      "magnetRadius": 0,
+      "noise": 0,
+      "noiseSize": 1.5,
+      "noiseSpeed": 0.5,
+      "drag": 2
+    },
+    "collision": {
+      "enabled": false,
+      "with": "SceneObjects",
+      "groundHeight": -1,
+      "layers": -1,
+      "bounce": 0.4,
+      "friction": 0.2,
+      "radius": 0.25,
+      "lifeLost": 0,
+      "kill": false,
+      "message": ""
+    },
+    "trail": {
+      "enabled": false,
+      "time": 0.4,
+      "width": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 0.15,
+            "shape": "Straight"
+          },
+          {
+            "time": 1,
+            "value": 0,
+            "shape": "Straight"
+          }
+        ]
+      },
+      "colors": {
+        "colors": [
+          {
+            "time": 0,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 1,
+            "color": "#FFFFFF"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      },
+      "particleColor": true,
+      "texture": null,
+      "hideParticles": false
+    },
+    "subEffects": {
+      "enabled": false,
+      "effects": []
+    }
+  }
+}

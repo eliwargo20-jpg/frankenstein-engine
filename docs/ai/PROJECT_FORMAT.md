@@ -9,6 +9,7 @@ MyGame/
   MyGame.gameproj          project settings (exactly one per folder)
   Scenes/*.scene.json      scenes
   Assets/**                images, audio, models; each with a <file>.meta sidecar
+  Effects/*.effect.json    particle effects, see PARTICLE_EFFECTS.md
   Objects/ Scripts/ VisualScripts/ Animations/ UI/ Materials/ Settings/   (used by later phases)
   Builds/                  build output (git-ignored)
   .tessera/                engine-managed: backups/, autosave/, play/ (git-ignored, safe to delete)
@@ -76,7 +77,7 @@ Schema: [../schemas/asset-meta.schema.json](../schemas/asset-meta.schema.json)
 | .ttf .otf | `Font` |
 | other | `Other` |
 
-Materials (`Materials/*.material.json`), animation clips and block scripts are documents: their id is inside the file
+Materials (`Materials/*.material.json`), particle effects, animation clips and block scripts are documents: their id is inside the file
 and they have no `.meta`. See [3D.md](3D.md) for the material format.
 
 `filter`: `"Linear"` (smooth) or `"Point"` (crisp pixel art). Move or rename an asset together with its `.meta` and

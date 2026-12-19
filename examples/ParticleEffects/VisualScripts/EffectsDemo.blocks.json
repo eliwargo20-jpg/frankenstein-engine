@@ -1,0 +1,9 @@
+{ "formatVersion": 1, "id": "effects-demo", "name": "Effects Demo", "variables": [ { "name": "burning", "default": true } ], "functions": [],
+  "scripts": [
+    { "id": "boom", "event": { "block": "events.whenKeyPressed", "inputs": { "key": "Space" } }, "position": [40, 40], "body": [
+      { "block": "vfx.spawn", "inputs": { "effect": "Explosion", "x": -5, "y": 0 } } ] },
+    { "id": "magic", "event": { "block": "events.whenKeyPressed", "inputs": { "key": "M" } }, "position": [40, 180], "body": [
+      { "block": "vfx.spawn", "inputs": { "effect": "Magical Explosion", "x": 5, "y": 0 } } ] },
+    { "id": "toggle", "event": { "block": "events.whenKeyPressed", "inputs": { "key": "F" } }, "position": [40, 320], "body": [
+      { "block": "variables.set", "inputs": { "variable": "burning", "value": { "block": "logic.not", "inputs": { "value": { "var": "burning" } } } } },
+      { "block": "vfx.enabled", "inputs": { "object": "", "on": { "var": "burning" } } } ] } ] }

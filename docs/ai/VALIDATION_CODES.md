@@ -115,6 +115,18 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1675 | error | Particle `frame` beyond the texture's frame count |
 | TS1676 | warning | Steady-state particle count exceeds `maxParticles` |
 
+### Particle effects: [PARTICLE_EFFECTS.md](PARTICLE_EFFECTS.md)
+| Code | Severity | Meaning |
+|---|---|---|
+| TS1680 | error | Effect file cannot be read |
+| TS1681 | error | Two effects have the same id |
+| TS1682 | error | A setting has a value it cannot have |
+| TS1683 | warning | Unknown module or setting; it is kept |
+| TS1684 | error | An effect uses an asset that does not exist or has the wrong type (warning: an empty entry under `subEffects`) |
+| TS1685 | warning | Effects start each other in a circle or too deep |
+| TS1686 | warning | The effect never makes a particle |
+| TS1687 | warning | `ParticleSystem2D` without an effect |
+
 ### Gameplay components: [GAMEPLAY_COMPONENTS.md](GAMEPLAY_COMPONENTS.md)
 | Code | Meaning |
 |---|---|

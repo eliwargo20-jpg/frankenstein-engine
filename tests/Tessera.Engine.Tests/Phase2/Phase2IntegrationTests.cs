@@ -563,6 +563,7 @@ public class Phase2IntegrationTests
               { "type": "Transform", "id": "coin.t", "position": [4, 1.5, 0] },
               { "type": "SpriteRenderer", "id": "coin.s", "size": [0.5, 0.5], "color": "#FFD040" },
               { "type": "CircleCollider2D", "id": "coin.col", "radius": 0.3, "isTrigger": true, "layer": 2 },
+              { "type": "ParticleSystem2D", "id": "coin.sys", "effect": "fx-fire", "rateFactor": 2, "sizeFactor": 0.5, "tint": "#FFE080", "layer": 1, "order": 3 },
               { "type": "ParticleEmitter2D", "id": "coin.fx", "texture": "tex-player", "frame": 3, "playOnStart": true, "loop": true, "duration": 2,
                 "emissionRate": 8, "burst": 4, "maxParticles": 64, "lifetimeMin": 0.5, "lifetimeMax": 1, "speedMin": 0.5, "speedMax": 1.5,
                 "direction": 90, "spread": 60, "gravity": [0, -2], "startSize": 0.15, "endSize": 0.02, "startColor": "#FFE080",
@@ -595,11 +596,16 @@ public class Phase2IntegrationTests
         }
         """;
 
+    private static void AddFire(string root) =>
+        File.WriteAllText(Path.Combine(root, "Effects", "Fire.effect.json"), """{ "formatVersion": 1, "id": "fx-fire", "name": "Fire" }""");
+
     [Fact]
     public void SceneUsingEveryComponent_RoundTrips_Validates_AndRuns()
     {
         using var tmp = new TempDir();
         var p = ProjectCreator.Create(tmp.Path, "Game");
+        AddFire(p.RootPath);
+        p.Assets.Refresh(new IssueList(), createMissingMeta: false);
         AddRunAnimation(p.RootPath);
         File.WriteAllText(Path.Combine(p.RootPath, "Scenes", "Play.scene.json"), EverythingScene);
 
@@ -652,8 +658,9 @@ public class Phase2IntegrationTests
         Debugging.Log.Logged += Sink;
         try
         {
-            using var game = Phase2Game.Start(EverythingScene, "Right@30-60; Space@40-45", AddRunAnimation);
+            using var game = Phase2Game.Start(EverythingScene, "Right@30-60; Space@40-45", root => { AddRunAnimation(root); AddFire(root); });
             game.Run(120);
+            Assert.True(game.Get<ParticleSystem2D>("coin").AliveCount > 0);
             Assert.True(game.Get<ParticleEmitter2D>("coin").AliveCount > 0);
             Assert.True(game.Pos("lift").Y > 2.5f);
             Assert.True(game.Pos("player").X > 1f);

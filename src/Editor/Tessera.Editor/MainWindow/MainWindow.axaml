@@ -149,11 +149,15 @@
               </Panel>
             </TabItem>
             <TabItem Header="Visual Scripts" x:Name="TabBlocks" />
+            <TabItem Header="Effects" x:Name="TabEffects" />
             <TabItem Header="Code" x:Name="TabCode" />
           </TabControl>
           <GridSplitter Grid.Column="3" x:Name="RightSplitter" ResizeDirection="Columns" />
           <Border Grid.Column="4" Classes="panel" BorderThickness="1,0,0,0" x:Name="RightPanel">
-            <i:InspectorPanel x:Name="Inspector" />
+            <Panel>
+              <i:InspectorPanel x:Name="Inspector" />
+              <ContentControl x:Name="EffectSettings" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </Panel>
           </Border>
         </Grid>
         <GridSplitter Grid.Row="1" x:Name="BottomSplitter" ResizeDirection="Rows" />

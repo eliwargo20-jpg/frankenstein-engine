@@ -134,7 +134,7 @@ public static class BlockCodeGenerator
             foreach (var n in nodes)
             {
                 var def = lib.Get(n.Block);
-                if (def?.WaitInput is not null) return true;
+                if (def?.WaitInput is not null || def?.WaitWhile is not null) return true;
                 switch (def?.Control)
                 {
                     case BlockControl.Wait or BlockControl.WaitUntil:

@@ -8,6 +8,14 @@
 - **Recovery of C# scripts** is built and its storage is tested, but it has not been clicked through in the editor.
 - **No complete third-party notices** ship with the editor or with exported games (only the game font's license); see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
+## Particle effects
+- **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
+- **Very heavy effects** run slower in the editor, and on computers without a graphics card only a part of their particles is drawn there. The preview says so, the scene view doesn't. Games draw all of them.
+- **Deleting an effect** can't be undone with Ctrl+Z; a copy is in the project's backup folder. Only the open scene is checked for objects that use it.
+- **"Change to Particle System"** does not change blocks or scripts that use the old emitter.
+- **CPU only.** There is no GPU simulation and no node-based VFX Graph.
+- **Overlapping additive particles** can lose their color and turn yellow or white in the middle, because the picture has no HDR.
+
 ## Lists and text
 - **One built-in font.** Latin, Greek and Cyrillic letters and common symbols. No Chinese, Japanese, Korean, Arabic or emoji, and no own fonts yet.
 - **Text in 3D scenes** always faces the camera, keeps its size on screen and is drawn over objects in front of it.

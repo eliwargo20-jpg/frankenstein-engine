@@ -182,6 +182,10 @@ public static class GameLauncher
         services.Register(new Rendering3D.MeshLibrary());
         LogIssues("material", materialIssues);
 
+        var effectIssues = new IssueList();
+        services.Register(Particles.ParticleEffectLibrary.Load(project.RootPath, effectIssues));
+        LogIssues("effect", effectIssues);
+
         var scriptIssues = new IssueList();
         services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues));
         LogIssues("script", scriptIssues);

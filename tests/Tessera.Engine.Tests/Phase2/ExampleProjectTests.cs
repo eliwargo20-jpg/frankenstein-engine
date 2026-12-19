@@ -37,6 +37,20 @@ public class ExampleProjectTests
 
     private static string ExamplePath(string name) => Path.Combine(Assertions.RepoRoot(), "examples", name);
 
+    [Fact]
+    public void ParticleEffects_IsValid_AndItsBlocksStartEffects()
+    {
+        var report = ProjectValidator.Validate(ExamplePath("ParticleEffects"));
+        Assert.True(report.Issues.All(i => i.Severity == IssueSeverity.Info), string.Join("\n", report.Issues));
+
+        using var game = new ExampleGame("ParticleEffects", "Space@30-32");
+        game.Run(29);
+        int before = game.Scene.Objects.Count;
+        Assert.True(game.Scene.Find("campfire")!.GetComponent<ParticleSystem2D>()!.AliveCount > 10);
+        game.Run(10);
+        Assert.True(game.Scene.Objects.Count > before, "Space did not show the explosion.");
+    }
+
     /// <summary>A headless run of an example project.</summary>
     private sealed class ExampleGame : IDisposable
     {

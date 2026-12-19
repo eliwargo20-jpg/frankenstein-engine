@@ -21,6 +21,10 @@
 - **Windows installer:** one setup file that needs no administrator rights or .NET. Start menu and desktop shortcuts, opening `.gameproj` files
   with a double-click, updates over an older version, and an uninstaller. Build it with `tools/build-installer.ps1`.
 - **Program icon** on the editor, its windows and games exported from it.
+- **Particle effects**: an Effects workspace with a live preview (pause, step, speed, seed), 29 presets, a card for every module, and curve
+  and gradient editors. The cards are in the Inspector too, and selected effects play in the scene view. Files: `Effects/*.effect.json` played by the `ParticleSystem2D` component, with twelve modules,
+  curves, gradients, collisions, trails and effects that start other effects. 17 VFX blocks, validation, a schema and
+  `examples/ParticleEffects`. It runs on the CPU. See `docs/ai/PARTICLE_EFFECTS.md`.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 
 ### Changed

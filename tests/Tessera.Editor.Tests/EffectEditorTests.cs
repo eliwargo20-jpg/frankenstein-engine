@@ -1,0 +1,397 @@
+using System.Numerics;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Tessera.Core;
+using Tessera.Editor.Effects;
+using Tessera.Editor.Inspector;
+using Tessera.Editor.ProjectManager;
+using Tessera.Editor.SceneEditor;
+using Tessera.EntityComponentSystem;
+using Tessera.Particles;
+using Tessera.Projects;
+using Tessera.SceneManagement;
+using Tessera.Validation;
+using Point = Avalonia.Point;
+
+namespace Tessera.Editor.Tests;
+
+/// <summary>Making and changing particle effects in the real editor views.</summary>
+public sealed class EffectEditorTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "tessera-fx-" + Guid.NewGuid().ToString("N"));
+    private readonly GameProject _project;
+    private readonly EffectStore _store = new();
+    private Window _window = new();
+
+    public EffectEditorTests()
+    {
+        _project = ProjectCreator.Create(_dir, "Game", "blank");
+        _store.Attach(_project);
+    }
+
+    public void Dispose()
+    {
+        _window.Close();
+        Directory.Delete(_dir, true);
+    }
+
+    private T Show<T>(T view) where T : Control
+    {
+        _window = new Window { Width = 1000, Height = 900, Content = view };
+        _window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return view;
+    }
+
+    private static T Named<T>(Visual root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().First(c => AutomationProperties.GetName(c) == name);
+
+    private static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private ParticleEffect AddPreset(string id) => _store.Add(ParticlePresets.All.First(p => p.Id == id).Build())!;
+    private ParticleEffect OnDisk(string id) => ParticleEffectLibrary.Load(_project.RootPath, new IssueList()).Get(id)!;
+
+    // ------------------------------------------------------------------------------------------------ store
+
+    [AvaloniaFact]
+    public void Edits_CanBeUndone_AndAreWrittenOnlyBySaving()
+    {
+        var id = AddPreset("fire").Id;
+        var before = OnDisk(id).Emission.Rate.Max;
+        _store.Edit(id, "Rate", e => e.Emission.Rate = 7);
+        Assert.True(_store.IsDirty);
+        Assert.Equal(before, OnDisk(id).Emission.Rate.Max);
+        _store.Undo(id);
+        Assert.False(_store.IsDirty);
+        Assert.Equal(before, _store.Get(id)!.Emission.Rate.Max);
+        _store.Redo(id);
+        Assert.True(_store.SaveAll());
+        Assert.Equal(7, OnDisk(id).Emission.Rate.Max);
+        Assert.False(_store.IsDirty);
+    }
+
+    [AvaloniaFact]
+    public void AddingAPresetTwice_KeepsItsPartsTogether_AndGivesFreeNames()
+    {
+        var (a, b) = (AddPreset("explosion"), AddPreset("explosion"));
+        Assert.NotEqual(a.Name, b.Name);
+        Assert.NotEmpty(b.UsedEffects);
+        Assert.All(b.UsedEffects, id => Assert.NotNull(_store.Get(id)));
+        Assert.Empty(a.UsedEffects.Intersect(b.UsedEffects));
+        var issues = new IssueList();
+        ParticleEffectLibrary.ValidateProject(_project, issues);
+        Assert.DoesNotContain(issues.Items, i => i.Severity == IssueSeverity.Error);
+    }
+
+    [AvaloniaFact]
+    public void DeletedEffect_LeavesACopyInTheBackups()
+    {
+        var e = AddPreset("smoke");
+        Assert.True(_store.Delete(e.Id));
+        Assert.False(File.Exists(_project.FullPath(e.RelativePath!)));
+        Assert.Single(Directory.GetFiles(Path.Combine(_project.BackupPath, "Deleted")));
+    }
+
+    [AvaloniaFact]
+    public void UnsavedEdit_IsRecoveredFromItsDraft()
+    {
+        var id = AddPreset("fire").Id;
+        _store.Edit(id, "Rate", e => e.Emission.Rate = 7);
+        _store.SaveDrafts(new DraftStore(_project));
+        var reopened = new EffectStore();
+        reopened.Attach(_project);
+        Assert.True(reopened.RestoreDraft(Assert.Single(new DraftStore(_project).Find())));
+        Assert.Equal(7, reopened.Get(id)!.Emission.Rate.Max);
+        Assert.True(reopened.IsDirty);
+    }
+
+    [AvaloniaFact]
+    public void DamagedEffectFile_IsReported_AndNotTouched()
+    {
+        var path = Path.Combine(_project.RootPath, "Effects", "Bad.effect.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{ \"id\": ");
+        _store.Attach(_project);
+        Assert.NotEmpty(_store.LoadProblems);
+        AddPreset("fire");
+        _store.SaveAll();
+        Assert.Equal("{ \"id\": ", File.ReadAllText(path));
+    }
+
+    // ------------------------------------------------------------------------------------------------ modules
+
+    [AvaloniaFact]
+    public void ModuleCards_ChangeTheEffect()
+    {
+        var id = AddPreset("fire").Id;
+        var view = Show(new EffectModulesView(_store));
+        view.Show(id);
+        Dispatcher.UIThread.RunJobs();
+
+        Named<CheckBox>(view, "Use Collision").IsChecked = true;
+        Assert.True(_store.Get(id)!.Collision.Enabled);
+
+        Click(Named<Button>(view, "Look"));
+        Dispatcher.UIThread.RunJobs();
+        var duration = Named<TextBox>(view, "Duration");
+        duration.Focus();
+        duration.Text = "99999";
+        _window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(600, _store.Get(id)!.Main.Duration); // kept inside the allowed range
+        Assert.Equal("600", duration.Text);
+
+        Click(Named<Button>(view, "Reset Main"));
+        Assert.Equal(5, _store.Get(id)!.Main.Duration);
+        _store.Undo(id);
+        Assert.Equal(600, _store.Get(id)!.Main.Duration);
+    }
+
+    [AvaloniaFact]
+    public void EverySettingOfEveryModule_HasAnEditor()
+    {
+        var id = _store.Add([new ParticleEffect { Name = "All" }])!.Id;
+        _store.Edit(id, "All on", e =>
+        {
+            foreach (var m in e.Modules) m.Enabled = true;
+            e.Emission.Bursts.Add(new ParticleBurst());
+            e.SubEffects.Effects.Add(new SubEffect());
+        });
+        var view = Show(new EffectModulesView(_store));
+        view.Show(id);
+        Dispatcher.UIThread.RunJobs();
+        var e = _store.Get(id)!;
+        int expected = e.Modules.Sum(m => EffectSetting.Of(m.GetType()).Count) - 2 + EffectSetting.Of(typeof(ParticleBurst)).Count + EffectSetting.Of(typeof(SubEffect)).Count;
+        int shown = view.GetLogicalDescendantsOfGrids().Sum(g => g.Children.OfType<TextBlock>().Count(t => Grid.GetColumn(t) == 0));
+        Assert.Equal(expected, shown);
+    }
+
+    [AvaloniaFact]
+    public void SettingsThatDoNotApply_AreHidden()
+    {
+        var id = _store.Add([new ParticleEffect { Name = "Shape" }])!.Id;
+        var view = Show(new EffectModulesView(_store));
+        view.Show(id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<TextBox>(view, "Angle").IsVisible);
+        Named<ComboBox>(view, "Shape").SelectedIndex = (int)EmitterShape.Line;
+        Assert.False(Named<TextBox>(view, "Angle").IsVisible);
+        Assert.True(Named<TextBox>(view, "Length").IsVisible);
+    }
+
+    // ------------------------------------------------------------------------------------------------ curves and gradients
+
+    [AvaloniaFact]
+    public void CurveEditor_AddsDragsAndDeletesPoints()
+    {
+        ParticleCurve? result = null;
+        var editor = Show(new CurveEditor(ParticleCurve.Line(0, 1), null, 0, 1) { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top });
+        editor.Changed += (c, _) => result = c;
+        var canvas = editor.Canvas;
+        Point At(Point p) => canvas.TranslatePoint(p, _window)!.Value;
+
+        Assert.True(canvas.AddKey(0, 0.5f, 0.5f));
+        Assert.Equal(3, result!.Keys.Count);
+        var from = At(canvas.PointOf(0, 1));
+        _window.MouseDown(from, MouseButton.Left);
+        _window.MouseMove(from + new Avalonia.Vector(60, -1000)); // far above the top
+        _window.MouseUp(from + new Avalonia.Vector(60, -1000), MouseButton.Left);
+        Assert.Equal(1, result.Keys[1].Value);
+        Assert.InRange(result.Keys[1].Time, 0.55f, 0.75f);
+
+        _window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        Assert.Equal(2, result.Keys.Count);
+    }
+
+    [AvaloniaFact]
+    public void SteepHandles_NeverPushACurvePastItsLimits()
+    {
+        var canvas = new CurveCanvas(ParticleCurve.Through(0, 1, 0), null, 0, 1);
+        canvas.SetKey(k => k with { Out = 500, In = 500 });
+        Assert.All(canvas.Curves[0].Bake(), v => Assert.InRange(v, -0.001f, 1.001f));
+    }
+
+    [AvaloniaFact]
+    public void GradientBar_AddsMovesAndDeletesStops()
+    {
+        var bar = Show(new GradientBar(ParticleGradient.Of("#FF0000", "#0000FF")) { Height = 64, Width = 420, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top });
+        Point At(double x, double y) => bar.TranslatePoint(new Point(x, y), _window)!.Value;
+        _window.MouseDown(At(210, 58), MouseButton.Left);
+        _window.MouseMove(At(110, 58));
+        _window.MouseUp(At(110, 58), MouseButton.Left);
+        Assert.Equal(3, bar.Gradient.Colors.Count);
+        Assert.Equal(0.25f, bar.Gradient.Colors[1].Time, 2);
+        Assert.Equal(0.5f, bar.Gradient.Colors[1].Color.R, 1); // the color that was in the middle
+        _window.MouseDown(At(210, 5), MouseButton.Left);
+        _window.MouseUp(At(210, 5), MouseButton.Left);
+        Assert.Equal(3, bar.Gradient.Alphas.Count);
+        _window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        Assert.Equal((3, 2), (bar.Gradient.Colors.Count, bar.Gradient.Alphas.Count));
+    }
+
+    // ------------------------------------------------------------------------------------------------ preview and workspace
+
+    [AvaloniaFact]
+    public void Workspace_PreviewsPresets_AddsThem_AndShowsEditsLive()
+    {
+        var work = Show(new EffectWorkspace(_store));
+        var canvas = work.Preview.Canvas;
+        work.Select(ParticlePresets.All.First(p => p.Id == "explosion"));
+        canvas.Tick(0.05f);
+        Assert.True(canvas.Count > 0);
+        Assert.Empty(_store.All); // looking at a preset changes nothing
+
+        work.AddPreset(ParticlePresets.All.First(p => p.Id == "fire"));
+        var id = work.Selected!;
+        for (int i = 0; i < 30; i++) canvas.Tick(0.05f);
+        Assert.True(canvas.Count > 10);
+        _store.Edit(id, "None", e => e.Emission.Enabled = false);
+        for (int i = 0; i < 60; i++) canvas.Tick(0.05f);
+        Assert.Equal(0, canvas.Count);
+    }
+
+    [AvaloniaFact]
+    public void Preview_PausesAndStepsAndRepeatsTheSameWithTheSameSeed()
+    {
+        var id = AddPreset("sparks").Id;
+        var canvas = Show(new EffectPreview()).Canvas;
+        canvas.Show(_store.Library, id, _project);
+        canvas.Playing = false;
+        canvas.Restart();
+        canvas.Tick(0.05f);
+        Assert.Equal(0, canvas.Time);
+        for (int i = 0; i < 40; i++) canvas.Step();
+        Assert.Equal(40 / 60f, canvas.Time, 3);
+        int count = canvas.Count;
+        canvas.Restart();
+        for (int i = 0; i < 40; i++) canvas.Step();
+        Assert.Equal(count, canvas.Count);
+        Assert.True(count > 0);
+    }
+
+    [AvaloniaFact]
+    public void EffectThatOthersStart_IsStartedByThePreview()
+    {
+        AddPreset("explosion");
+        var part = _store.All.First(e => e.Name.StartsWith("Debris Smoke"));
+        var canvas = Show(new EffectPreview()).Canvas;
+        canvas.Show(_store.Library, part.Id, _project);
+        canvas.Tick(0.05f);
+        Assert.True(canvas.StartedByOthers);
+        Assert.Equal(10, canvas.Count);
+    }
+
+    [AvaloniaFact]
+    public void VeryHeavyEffect_DoesNotBlockTheEditor()
+    {
+        var id = _store.Add([new ParticleEffect { Name = "Heavy" }])!.Id;
+        _store.Edit(id, "Heavy", e => { e.Main.MaxParticles = ParticleEffect.MaxParticles; e.Emission.Rate = 10000; e.Main.Lifetime = 100; e.Force.Enabled = true; e.Force.Noise = 5; e.Trail.Enabled = true; });
+        var canvas = Show(new EffectPreview()).Canvas;
+        canvas.Show(_store.Library, id, _project);
+        for (int i = 0; i < 150; i++) canvas.Tick(0.05f);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        _store.Edit(id, "Edit", e => e.Main.Speed = 3);
+        canvas.Invalidate();
+        canvas.Tick(0.05f);
+        Dispatcher.UIThread.RunJobs(); // the preview must leave time for the rest: this ends only when no tick is due
+        Assert.True(watch.ElapsedMilliseconds < 3000, $"One edit took {watch.ElapsedMilliseconds} ms.");
+    }
+
+    // ------------------------------------------------------------------------------------------------ scene
+
+    [AvaloniaFact]
+    public async Task SelectedParticleSystem_PlaysInTheSceneView_AndIsDrawn()
+    {
+        var e = AddPreset("fire");
+        var scene = new Scene("Main");
+        var o = scene.CreateObject("Fire");
+        o.AddComponent(new ParticleSystem2D { Effect = new AssetRef(e.Id) });
+        var session = new EditorSession(_project, scene);
+        var view = Show(new SceneViewport { Effects = _store });
+        view.Attach(session);
+        var system = session.Scene.FindByName("Fire")!.GetComponent<ParticleSystem2D>()!;
+        session.Select(session.Scene.FindByName("Fire"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (system.AliveCount < 10 && watch.ElapsedMilliseconds < 5000) await Task.Delay(20); // the event loop runs, as in the editor
+        Assert.True(system.AliveCount >= 10);
+        Assert.True(watch.ElapsedMilliseconds < 2500, $"It took {watch.ElapsedMilliseconds} ms to make 10 particles.");
+        session.Select((GameObject?)null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, system.AliveCount);
+    }
+
+    [AvaloniaFact]
+    public void Inspector_ShowsTheModules_AndSharesTheirEdits()
+    {
+        var e = AddPreset("fire");
+        var scene = new Scene("Main");
+        scene.CreateObject("Fire").AddComponent(new ParticleSystem2D { Effect = new AssetRef(e.Id) });
+        var session = new EditorSession(_project, scene);
+        var inspector = Show(new InspectorPanel { Effects = _store });
+        inspector.Attach(session);
+        session.Select(session.Scene.FindByName("Fire"));
+        Dispatcher.UIThread.RunJobs();
+        Named<CheckBox>(inspector, "Use Trails").IsChecked = true;
+        Assert.True(_store.Get(e.Id)!.Trail.Enabled);
+        session.Select((GameObject?)null);
+        session.Select(session.Scene.FindByName("Fire")); // the cards move to the new Inspector content
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<CheckBox>(inspector, "Use Trails").IsChecked);
+    }
+
+    // ------------------------------------------------------------------------------------------------ the whole window
+
+    [AvaloniaFact]
+    public async Task Window_UndoesSavesAndKeepsTheSceneSafe()
+    {
+        var old = Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS");
+        Environment.SetEnvironmentVariable("FRANKENSTEIN_SETTINGS", Path.Combine(_dir, "editor-settings.json"));
+        try
+        {
+            var w = new Tessera.Editor.MainWindow.MainWindow(Directory.GetFiles(_project.RootPath, "*.gameproj").Single()) { Width = 1400, Height = 820 };
+            _window = w;
+            T Field<T>(string n) => (T)w.GetType().GetField(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(w)!;
+            object? Call(string n, params object[] a) => w.GetType().GetMethod(n, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, a);
+            w.Show();
+            for (int i = 0; i < 100 && Field<EditorSession?>("_session") is null; i++) await Task.Delay(50);
+            var (session, store, work) = (Field<EditorSession>("_session"), Field<EffectStore>("_effects"), Field<EffectWorkspace>("_effectWorkspace"));
+            work.AddPreset(ParticlePresets.All.First(p => p.Id == "fire"));
+            var id = work.Selected!;
+            session.CreateObject("Keep", null);
+            int objects = session.Scene.Objects.Count;
+            Call("EditEffect", id);
+            store.Edit(id, "Rate", e => e.Emission.Rate = 7);
+            await Task.Delay(50);
+
+            w.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+            w.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            Assert.NotEqual(7, store.Get(id)!.Emission.Rate.Max);
+            Assert.Equal(objects, session.Scene.Objects.Count); // neither key reached the scene
+            w.KeyPressQwerty(PhysicalKey.Y, RawInputModifiers.Control);
+            Assert.Equal(7, store.Get(id)!.Emission.Rate.Max);
+            Assert.Equal(true, w.GetType().GetProperty("HasUnsavedChanges", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(w));
+            w.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
+            Assert.Equal(7, OnDisk(id).Emission.Rate.Max);
+            Assert.False(store.IsDirty);
+
+            var duration = Named<TextBox>(work.ModulesView, "Duration"); // still being typed while Ctrl+S is pressed
+            duration.Focus();
+            duration.Text = "3";
+            w.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
+            Assert.Equal(3, OnDisk(id).Main.Duration);
+        }
+        finally { Environment.SetEnvironmentVariable("FRANKENSTEIN_SETTINGS", old); }
+    }
+}
+
+internal static class EffectTestExtensions
+{
+    /// <summary>The grids with settings (two columns), also in folded cards.</summary>
+    public static IEnumerable<Grid> GetLogicalDescendantsOfGrids(this Control root) =>
+        Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(root).OfType<Grid>().Where(g => g.ColumnDefinitions.Count == 2 && g.ColumnDefinitions[0].Width.Value == 104);
+}

@@ -53,7 +53,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -68,6 +68,7 @@
         { "if": { "properties": { "type": { "const": "SpriteAnimator" } } }, "then": { "$ref": "#/$defs/SpriteAnimator" } },
         { "if": { "properties": { "type": { "const": "Tilemap" } } }, "then": { "$ref": "#/$defs/Tilemap" } },
         { "if": { "properties": { "type": { "const": "ParticleEmitter2D" } } }, "then": { "$ref": "#/$defs/ParticleEmitter2D" } },
+        { "if": { "properties": { "type": { "const": "ParticleSystem2D" } } }, "then": { "$ref": "#/$defs/ParticleSystem2D" } },
         { "if": { "properties": { "type": { "const": "PlatformerController2D" } } }, "then": { "$ref": "#/$defs/PlatformerController2D" } },
         { "if": { "properties": { "type": { "const": "TopDownController2D" } } }, "then": { "$ref": "#/$defs/TopDownController2D" } },
         { "if": { "properties": { "type": { "const": "CameraFollow2D" } } }, "then": { "$ref": "#/$defs/CameraFollow2D" } },
@@ -271,6 +272,25 @@
         "isTrigger": { "type": "boolean", "default": false },
         "collisionLayer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
         "visible": { "type": "boolean", "default": true }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "ParticleSystem2D": {
+      "description": "Plays a particle effect asset (Effects/<Name>.effect.json) at this object. The factors and the tint change the effect for this object only. See docs/ai/PARTICLE_EFFECTS.md.",
+      "properties": {
+        "type": {}, "id": {},
+        "effect": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the effect." },
+        "playOnStart": { "type": "boolean", "default": true },
+        "rateFactor": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
+        "sizeFactor": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
+        "speedFactor": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
+        "lifetimeFactor": { "type": "number", "minimum": 0.01, "maximum": 100, "default": 1 },
+        "tint": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "removeWhenDone": { "type": "boolean", "default": false, "description": "Remove the object when the effect is over." },
+        "layer": { "type": "integer", "default": 0 },
+        "order": { "type": "integer", "default": 1 }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

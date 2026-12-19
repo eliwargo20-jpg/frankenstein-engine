@@ -96,7 +96,7 @@ can run on many objects (each object gets its own `object` variables).
 ## Block categories
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
-Animation, Sound, Variables, Lists, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
 (custom blocks) and Debug (print). Run `tessera blocks` to list them all. UI and combat blocks arrive with
 those engine systems.
 

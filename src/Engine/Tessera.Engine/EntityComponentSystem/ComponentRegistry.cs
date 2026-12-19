@@ -130,6 +130,7 @@ public sealed class ComponentRegistry
         r.Register<Physics2D.CircleCollider2D>();
         r.Register<Tilemaps.Tilemap>();
         r.Register<Particles.ParticleEmitter2D>();
+        r.Register<Particles.ParticleSystem2D>();
         Animation.AnimationModule.Initialize(r); // SpriteAnimator + AssetDatabase document indexer for Animations/*.anim.json
         Gameplay.GameplayComponents.RegisterAll(r);
         VisualScripting.VisualScriptingModule.Initialize(r); // VisualScript + document indexer for VisualScripts/*.blocks.json

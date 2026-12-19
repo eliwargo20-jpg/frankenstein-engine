@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "particle-effects",
+  "name": "ParticleEffects",
+  "description": "Campfire, smoke, fireflies and explosions: particle effects controlled with blocks.",
+  "engineVersion": "0.2.0",
+  "startupScene": "night",
+  "window": {
+    "title": "ParticleEffects",
+    "width": 1280,
+    "height": 720,
+    "vsync": true,
+    "resizable": true
+  },
+  "physics": {
+    "gravity": [0, -20],
+    "fixedTimestep": 0.016667
+  }
+}

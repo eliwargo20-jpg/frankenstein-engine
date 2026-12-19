@@ -113,6 +113,8 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 ### Rendering (`Tessera.Rendering`)
 - `SpriteBatch` transforms quads on the CPU into a dynamic VBO (4096 quads per batch) and issues one draw call per texture change.
 - `SceneRenderer2D` sorts sprites by layer, order, then hierarchy order, and draws through the primary camera.
+- **Particles:** `ParticleSystem2D` compiles its effect file into a `ParticleProgram` and runs it in a pooled, fixed-step `ParticleSimulation`
+  on the CPU. Particles become quads in the same `RenderQueue2D`, with a mixing mode, and those outside the view are skipped.
 - **Text:** `TextRenderer` lays its text out with `TextLayout` and adds one sprite per letter to the same `RenderQueue2D`, so the game and
   the editor show the same thing. The letters come from a distance-field image, which stays sharp at any size. Text fixed to the screen
   is drawn last, in units where the screen is 10 high.

@@ -93,6 +93,9 @@ public sealed class BlockDefinition
     /// <summary>Input holding the seconds the script waits after <see cref="Execute"/> ("say … for 2 seconds"), or null.</summary>
     public string? WaitInput { get; init; }
 
+    /// <summary>The script waits after <see cref="Execute"/> for as long as this is true ("wait until effect is over"), or null.</summary>
+    public Func<BlockContext, BlockValue[], bool>? WaitWhile { get; init; }
+
     public bool IsStatement => Shape is BlockShape.Stack or BlockShape.CBlock or BlockShape.Cap;
     public bool IsExpression => Shape is BlockShape.Reporter or BlockShape.Boolean;
 
@@ -123,10 +126,11 @@ public static class BlockCategories
     public const string Code = "C# Blocks";
     public const string Sound = "Sound";
     public const string Motion3D = "3D Motion";
+    public const string Vfx = "VFX";
 
     /// <summary>Category order in the palette.</summary>
     public static readonly IReadOnlyList<string> Order =
-        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Animation, Sound, Variables, Lists, Mathematics, Scene, Functions, Code, Debug];
+        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Animation, Vfx, Sound, Variables, Lists, Mathematics, Scene, Functions, Code, Debug];
 
     private static readonly Dictionary<string, string> Colors = new()
     {
@@ -148,6 +152,7 @@ public static class BlockCategories
         [Code] = "#5C6BC0",
         [Sound] = "#C94FB0",
         [Motion3D] = "#2E8FA8",
+        [Vfx] = "#E0533A",
     };
 
     /// <summary>"#RRGGBB" color of a category (grey for unknown/plugin categories).</summary>

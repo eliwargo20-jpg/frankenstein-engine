@@ -315,6 +315,10 @@ public static class BlockCompiler
                     if (scope.Instant) WaitInInstant(path, $"\"{def.Id}\" pauses the script");
                     result = new CTimed(def, Args(node, def, scope), def.Inputs.ToList().FindIndex(i => i.Name == seconds)) { CanYield = true };
                     break;
+                case BlockControl.None when def.WaitWhile is not null:
+                    if (scope.Instant) WaitInInstant(path, $"\"{def.Id}\" pauses the script");
+                    result = new CWaitWhile(def, Args(node, def, scope)) { CanYield = true };
+                    break;
                 case BlockControl.None:
                     result = new CSimple(def, Args(node, def, scope));
                     break;

@@ -4,12 +4,12 @@
 ```bash
 dotnet test Tessera.sln
 ```
-659 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
+716 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (623): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
-  drafts and damaged project files.
-- `tests/Tessera.Editor.Tests` (36): the real editor views without a screen, with simulated clicks and drags. They cover editing
-  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, and the move, rotate and resize handles. **The rest of the editor is checked by hand** with
+- `tests/Tessera.Engine.Tests` (662): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+  drafts, damaged project files and particle effects. How effects look was checked in screenshots of the running game.
+- `tests/Tessera.Editor.Tests` (54): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, the move, rotate and resize handles, and particle effects (store, module cards, curves, gradients, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
   the list below.
 
 `tools/check.ps1` builds and tests a private copy.
@@ -30,7 +30,8 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 7. Text: add a Score Text, drag it, type two lines in the Inspector, make a list and pick it in a block.
 8. Logic ▸ Code: change a step, switch to Blocks and back, undo once, type a mistake and save: the mistake stays on screen and the saved script still works.
 9. Scene: drag a box around objects, turn and resize them (E, R), undo once, change one field for all in the Inspector, drag them onto a parent in the hierarchy.
-10. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
+10. Effects: add a preset, change a curve and a color, undo, drag the preview, put it into the scene, save, reopen. Delete a curve point with the Delete key: no object may disappear.
+11. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
 ## Installer
 Build it with `tools/build-installer.ps1`, then:

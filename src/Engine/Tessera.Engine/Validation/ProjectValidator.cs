@@ -87,6 +87,10 @@ public static class ProjectValidator
         Rendering3D.MaterialLibrary.ValidateProject(project, issues);
         issues.CurrentFile = null;
 
+        // Effects/*.effect.json: images and other effects they use.
+        Particles.ParticleEffectLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
         return new ValidationReport
         {
             ProjectPath = project.RootPath,
@@ -116,6 +120,7 @@ public static class ProjectValidator
             Animation.AnimationLibrary.ValidateScene(scene, issues);
             Tilemaps.Tilemap2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleEmitter2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
+            Particles.ParticleSystem2D.Validate(scene, issues);
             Gameplay.GameplayValidation.Validate(scene, issues);
             Rendering2D.TextValidation.Validate(scene, issues);
         }
@@ -132,7 +137,8 @@ public static class ProjectValidator
     private static void CheckStructure(GameProject project, IssueList issues)
     {
         foreach (var folder in GameProject.StandardFolders)
-            if (!Directory.Exists(Path.Combine(project.RootPath, folder)))
+            // Projects made before particle effects existed have no Effects folder; it is made with the first effect.
+            if (folder != Particles.ParticleEffect.Folder && !Directory.Exists(Path.Combine(project.RootPath, folder)))
                 issues.Warning(IssueCodes.MissingFolder, $"Standard folder '{folder}/' is missing.", hint: $"Create the folder '{folder}/'.");
 
         var scenesDir = Path.Combine(project.RootPath, GameProject.ScenesFolder);

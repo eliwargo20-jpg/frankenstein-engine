@@ -211,7 +211,7 @@ public sealed class HierarchyPanel : UserControl
     {
         var icon = obj.GetComponent<Camera>() is not null ? "◉"
             : obj.GetComponent<Tilemaps.Tilemap>() is not null ? "▦"
-            : obj.GetComponent<Particles.ParticleEmitter2D>() is not null ? "✦"
+            : obj.GetComponent<Particles.ParticleSystem2D>() is not null || obj.GetComponent<Particles.ParticleEmitter2D>() is not null ? "✦"
             : obj.GetComponent<SpriteRenderer>() is not null ? "▣" : "○";
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         panel.Children.Add(new TextBlock { Text = icon, Foreground = Tokens.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });

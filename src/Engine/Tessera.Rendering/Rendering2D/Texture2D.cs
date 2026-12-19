@@ -54,6 +54,13 @@ public sealed unsafe class Texture2D : IDisposable
         fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, TextureFilter.Linear) { IsDistanceField = true };
     }
 
+    /// <summary>Uploads the engine's built-in particle pictures.</summary>
+    public static Texture2D BuiltInParticles(GL gl)
+    {
+        fixed (byte* p = Tessera.Particles.ParticleShapes.Pixels)
+            return new Texture2D(gl, Tessera.Particles.ParticleShapes.Width, Tessera.Particles.ParticleShapes.Height, p, TextureFilter.Linear);
+    }
+
     public void Bind(int unit = 0)
     {
         _gl.ActiveTexture(TextureUnit.Texture0 + unit);
@@ -83,6 +90,7 @@ public sealed class TextureCache(GL gl, AssetDatabase assets) : IDisposable
         if (string.IsNullOrEmpty(assetId)) return null;
         if (_cache.TryGetValue(assetId, out var t)) return t;
         if (assetId == Tessera.Rendering2D.BuiltInFont.TextureId) return _cache[assetId] = Texture2D.BuiltInFont(gl);
+        if (assetId == Tessera.Particles.ParticleShapes.TextureId) return _cache[assetId] = Texture2D.BuiltInParticles(gl);
         var entry = assets.Get(assetId);
         Texture2D? tex = null;
         if (entry is null) Log.Warn("render", $"Texture asset '{assetId}' not found; drawing a solid quad instead.");

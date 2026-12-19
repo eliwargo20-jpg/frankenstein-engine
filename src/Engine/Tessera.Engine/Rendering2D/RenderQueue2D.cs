@@ -9,6 +9,9 @@ namespace Tessera.Rendering2D;
 /// <summary>Source region of a texture in pixels (origin top-left).</summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height);
 
+/// <summary>How a quad is mixed with what is behind it: covering it, adding light to it, or darkening it.</summary>
+public enum SpriteBlend { Alpha, Additive, Multiply }
+
 /// <summary>
 /// One textured quad to draw. Corners are world-space in order bottom-left, bottom-right, top-right, top-left.
 /// The texture region is either the whole texture (<see cref="Frame"/> = -1, <see cref="Source"/> = null), a sprite-sheet
@@ -22,6 +25,9 @@ public struct SpriteDraw
     public Vector2 C0, C1, C2, C3;
     public Color Color;
     public bool FlipX, FlipY;
+    public SpriteBlend Blend;
+    /// <summary>One of very many quads with their own colors (particles). The editor draws these together.</summary>
+    public bool Batched;
     /// <summary>Fixed to the screen: drawn above the world. Corners are in screen units (see <see cref="RenderQueue2D.ScreenHeight"/>).</summary>
     public bool Screen;
     public int Layer, Order;
@@ -57,6 +63,13 @@ public sealed partial class RenderQueue2D
     /// <summary>Asset database used by sources to resolve sprite-sheet metadata (may be null in tests).</summary>
     public AssetDatabase? Assets { get; set; }
 
+    /// <summary>The visible part of the world (left, bottom, right, top), so sources can leave out what nobody sees. Null = unknown.</summary>
+    public Vector4? View { get; set; }
+
+    /// <summary>True when nothing within <paramref name="radius"/> of <paramref name="center"/> is visible.</summary>
+    public bool IsOutsideView(Vector2 center, float radius) =>
+        View is { } v && (center.X + radius < v.X || center.Y + radius < v.Y || center.X - radius > v.Z || center.Y - radius > v.W);
+
     public void Clear()
     {
         _sprites.Clear();
@@ -86,8 +99,15 @@ public sealed partial class RenderQueue2D
     public void AddLine(Vector2 a, Vector2 b, Color color, float width = 0.04f) => _lines.Add(new DebugLine(a, b, color, width));
 
     /// <summary>Sorts world sprites before screen sprites, then by layer, then order, then insertion sequence.</summary>
-    public void Sort() => _sprites.Sort(static (a, b) =>
-        a.Screen != b.Screen ? a.Screen.CompareTo(b.Screen) : a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence));
+    public void Sort()
+    {
+        // Usually only few sources are out of order. Thousands of particles in one layer are then already sorted.
+        for (int i = 1; i < _sprites.Count; i++)
+            if (Compare(_sprites[i - 1], _sprites[i]) > 0) { _sprites.Sort(static (a, b) => Compare(a, b)); return; }
+    }
+
+    private static int Compare(in SpriteDraw a, in SpriteDraw b) =>
+        a.Screen != b.Screen ? a.Screen.CompareTo(b.Screen) : a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Sequence.CompareTo(b.Sequence);
 
     /// <summary>Clears the queue, collects every active <see cref="ISpriteSource2D"/> in hierarchy order, and sorts.</summary>
     public void Build(Scene scene)

@@ -52,6 +52,7 @@ public sealed class SceneRenderer2D : IDisposable
 
         _queue.Aspect = aspect;
         _queue.Projection3D = null;
+        _queue.View = ViewOf(viewProj);
         _queue.Build(scene);
         DebugOverlay?.Invoke(scene, _queue);
 
@@ -81,9 +82,25 @@ public sealed class SceneRenderer2D : IDisposable
         var camera = CameraMath.FindMainCamera(scene);
         _queue.Aspect = aspect;
         _queue.Projection3D = camera?.GameObject is { } o ? CameraMath.View(scene, o) * CameraMath.Projection(camera, aspect) : Matrix4x4.Identity;
+        _queue.View = null;
         _queue.Build(scene);
         _batch.ResetCounts();
         DrawScreenPass(aspect);
+    }
+
+    /// <summary>The smallest upright rectangle around what the camera sees (it can be turned).</summary>
+    private static Vector4? ViewOf(Matrix4x4 viewProjection)
+    {
+        if (!Matrix4x4.Invert(viewProjection, out var inverse)) return null;
+        Vector2 min = new(float.MaxValue), max = new(float.MinValue);
+        for (int i = 0; i < 4; i++)
+        {
+            var p = Vector4.Transform(new Vector4((i & 1) * 2 - 1, (i >> 1) * 2 - 1, 0, 1), inverse);
+            var at = new Vector2(p.X, p.Y) / p.W;
+            if (!float.IsFinite(at.X) || !float.IsFinite(at.Y)) return null;
+            (min, max) = (Vector2.Min(min, at), Vector2.Max(max, at));
+        }
+        return new Vector4(min, max.X, max.Y);
     }
 
     private void DrawScreenPass(float aspect)
@@ -111,8 +128,10 @@ public sealed class SceneRenderer2D : IDisposable
                 uv = new Vector4((r.X + ix) / tex.Width, (r.Y + iy) / tex.Height, (r.X + r.Width - ix) / tex.Width, (r.Y + r.Height - iy) / tex.Height);
             }
             corners[0] = d.C0; corners[1] = d.C1; corners[2] = d.C2; corners[3] = d.C3;
+            _batch.Blend = d.Blend;
             _batch.Draw(tex, corners, d.Color, uv, d.FlipX, d.FlipY);
         }
+        _batch.Blend = SpriteBlend.Alpha;
     }
 
     public void Dispose()
