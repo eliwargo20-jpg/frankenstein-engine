@@ -37,6 +37,18 @@ The schema explains every setting.
 A number setting can be a number, `{ "random": [0.5, 1.1] }`, a curve, or a random value between two curves. Curves have up to 32 keys
 with smooth, straight or step shapes; gradients have up to 16 colors and 16 opacity stops.
 
+## Layers (stacking)
+To play effects together, list them under `subEffects` with `when` set to `Together`:
+```json
+"subEffects": { "enabled": true, "effects": [
+  { "when": "Together", "effect": "fx-smoke", "behind": true },
+  { "when": "Together", "effect": "fx-sparks" }
+] }
+```
+Effects with `behind` are drawn first, then the effect itself, then the others in list order. The editor shows them as the **Layers** card;
+**Stack on …** and **Add Layer** add presets. A layer is an effect file of its own: changing it changes every effect that uses it.
+A layer that does not loop plays once, when the whole effect starts.
+
 ## Limits
 - The simulation runs on the **CPU**. There is no GPU simulation.
 - One effect has at most 20,000 particles. All effects of a game share one budget, so too many effects give fewer particles, not a freeze.

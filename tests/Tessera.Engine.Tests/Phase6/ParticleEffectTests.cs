@@ -325,6 +325,23 @@ public class ParticleEffectTests
     }
 
     [Fact]
+    public void AddedEffects_AreDrawnBehindOrInFront()
+    {
+        var lib = new ParticleEffectLibrary();
+        ParticleEffect Layer(ParticleShape shape) { var e = Plain(e => { e.Main.Lifetime = 100; e.Look.Shape = shape; }); Burst(e, 1); e.Main.Loop = false; lib.Put(e); return e; }
+        var (smoke, sparks, fire) = (Layer(ParticleShape.Ring), Layer(ParticleShape.Star), Layer(ParticleShape.Square));
+        fire.SubEffects.Enabled = true;
+        fire.SubEffects.Effects.Add(new SubEffect { When = SubEffectWhen.Together, Effect = new AssetRef(sparks.Id) });
+        fire.SubEffects.Effects.Add(new SubEffect { When = SubEffectWhen.Together, Effect = new AssetRef(smoke.Id), Behind = true });
+        fire = ParticleEffect.Deserialize(fire.Serialize(), new IssueList())!; // Behind is kept in the file
+        lib.Put(fire);
+        var q = new RenderQueue2D();
+        Play(fire, 0.1f, lib: lib).Draw(q);
+        q.Sort();
+        Assert.Equal(new[] { ParticleShape.Ring, ParticleShape.Square, ParticleShape.Star }.Select(s => ParticleShapes.RectOf(s)), q.Sprites.Select(s => s.Source!.Value));
+    }
+
+    [Fact]
     public void SceneColliders_StopParticles()
     {
         var scene = new Scene("s");

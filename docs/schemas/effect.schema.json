@@ -612,6 +612,10 @@
                     "$ref": "#/$defs/idOrNull",
                     "description": "Which effect to add."
                   },
+                  "behind": {
+                    "type": "boolean",
+                    "description": "Draws the added effect behind this one instead of in front."
+                  },
                   "count": {
                     "$ref": "#/$defs/value",
                     "description": "How many particles every time. From 0 to 1000."

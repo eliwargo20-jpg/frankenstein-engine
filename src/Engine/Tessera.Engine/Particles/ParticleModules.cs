@@ -127,6 +127,7 @@ public sealed class SubEffect : EffectPart
 {
     [EffectSetting("When", "Together: runs next to this effect. Birth, Death and Hit: starts where a particle appears, ends or hits something.")] public SubEffectWhen When { get; set; } = SubEffectWhen.Death;
     [EffectSetting("Effect", "Which effect to add.", AssetType = AssetType.ParticleEffect)] public AssetRef Effect { get; set; }
+    [EffectSetting("Behind", "Draws the added effect behind this one instead of in front.")] public bool Behind { get; set; }
     [EffectSetting("Particles", "How many particles every time.", Min = 0, Max = 1000, ShowWhen = "!When=Together")] public ParticleValue Count { get; set; } = 5;
     [EffectSetting("Chance", "1 = every time, 0.1 = one out of ten.", Min = 0, Max = 1, ShowWhen = "!When=Together")] public float Chance { get; set; } = 1;
     [EffectSetting("Keep speed", "How much of the particle's movement the new ones get.", Min = -1, Max = 1, ShowWhen = "!When=Together")] public float InheritVelocity { get; set; }

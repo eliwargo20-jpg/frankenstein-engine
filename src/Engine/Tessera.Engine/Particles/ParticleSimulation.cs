@@ -391,16 +391,17 @@ public sealed class ParticleSimulation
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    /// <summary>Adds the particles to the list of things to draw. Added effects are drawn in front.</summary>
+    /// <summary>Adds the particles to the list of things to draw. Added effects are drawn in front, or behind if they say so.</summary>
     /// <param name="queue">Receives the quads.</param>
     /// <param name="layer">Render layer.</param>
     /// <param name="order">Order inside the layer.</param>
     /// <param name="owner">The object that plays the effect.</param>
     public void Draw(RenderQueue2D queue, int layer = 0, int order = 0, GameObject? owner = null)
     {
+        foreach (var a in _added) if (a.Settings.Behind) a.Simulation.Draw(queue, layer, order, owner);
         if (Program.Effect.Trail.Enabled) DrawTrails(queue, layer, order, owner);
         if (!(Program.Effect.Trail is { Enabled: true, HideParticles: true })) DrawParticles(queue, layer, order, owner);
-        foreach (var a in _added) a.Simulation.Draw(queue, layer, order, owner);
+        foreach (var a in _added) if (!a.Settings.Behind) a.Simulation.Draw(queue, layer, order, owner);
     }
 
     private Color ColorOf(int i, float t, in Color tint)

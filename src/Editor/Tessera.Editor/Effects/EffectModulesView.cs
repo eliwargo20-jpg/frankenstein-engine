@@ -41,6 +41,10 @@ public sealed class EffectModulesView : UserControl
     }
 
     public string? EffectId => _id;
+    /// <summary>The user wants to see another effect, such as a layer of this one.</summary>
+    public event Action<string>? OpenRequested;
+    /// <summary>A layer was added.</summary>
+    public event Action? Stacked;
 
     public void Show(string? id)
     {
@@ -53,6 +57,7 @@ public sealed class EffectModulesView : UserControl
         _cards.Children.Clear();
         _refresh.Clear();
         if (_store.Get(_id) is not { } effect) return;
+        _cards.Children.Add(EffectLayers.Card(_store, effect, id => OpenRequested?.Invoke(id), () => Stacked?.Invoke()));
         foreach (var m in effect.Modules) _cards.Children.Add(Card(m));
         Refresh();
     }

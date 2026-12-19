@@ -52,6 +52,7 @@ public sealed class InspectorPanel : UserControl
         {
             _effects = value;
             _effectModules = value is null ? null : new EffectModulesView(value);
+            if (_effectModules is not null) _effectModules.OpenRequested += id => EditEffectRequested?.Invoke(id);
         }
     }
 

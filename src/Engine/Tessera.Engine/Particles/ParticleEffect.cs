@@ -242,6 +242,9 @@ public sealed class ParticleEffectLibrary
             issues.Warning(ParticleIssueCodes.EmitsNothing, $"'{e.Name}' makes no particles on its own.", "modules.emission", "Set \"Per second\" above 0 or add a burst under Emission. Blocks can also emit particles.");
     }
 
+    /// <summary>How many levels of effects an effect adds: 0 for none, 1 if it adds simple effects. <see cref="int.MaxValue"/> if it adds itself.</summary>
+    public int DepthOf(string id) => Get(id) is { } e ? DepthOf(e, []) : 0;
+
     private int DepthOf(ParticleEffect e, HashSet<string> path)
     {
         if (!path.Add(e.Id)) return int.MaxValue;

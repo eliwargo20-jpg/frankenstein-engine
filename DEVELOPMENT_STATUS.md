@@ -37,6 +37,7 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 | 29 presets | Done | `ParticlePresets` |
 | Open effects, undo, saving, recovery after a crash | Done | `src/Editor/Tessera.Editor/Effects/EffectStore.cs` (the only owner of edited effects) |
 | Module cards, in the Effects workspace and the Inspector | Done | `EffectModulesView`, made from the settings the engine describes |
+| Layers: stacking presets and effects | Done | `EffectLayers`, `EffectStore` (`Stack`, `MoveLayer`), `SubEffect.Behind` |
 | Curve and gradient editors | Done | `CurveEditor`, `GradientEditor` |
 | Effects workspace with preview | Done | `EffectWorkspace`, `EffectPreview` |
 | Selected effects play in the scene view | Done | `SceneViewport`, `ParticlePainter` |

@@ -124,6 +124,81 @@ public sealed class EffectEditorTests : IDisposable
         Assert.Equal("{ \"id\": ", File.ReadAllText(path));
     }
 
+    // ------------------------------------------------------------------------------------------------ layers
+
+    private static ParticlePreset Preset(string id) => ParticlePresets.All.First(p => p.Id == id);
+    private string[] Layers(string id) => EffectStore.LayersOf(_store.Get(id)!).Select(s => s is null ? "(self)" : _store.Get(s.Effect.Id)!.Name).ToArray();
+
+    [AvaloniaFact]
+    public void Stacking_AddsMovesAndRemovesLayers_WithUndo()
+    {
+        var id = AddPreset("fire").Id;
+        Assert.NotNull(_store.Stack(id, Preset("smoke")));
+        Assert.NotNull(_store.Stack(id, Preset("sparks")));
+        Assert.Equal(["(self)", "Smoke", "Sparks"], Layers(id)); // from back to front
+        _store.MoveLayer(id, 1, -1);
+        Assert.Equal(["Smoke", "(self)", "Sparks"], Layers(id));
+        _store.MoveLayer(id, 0, -1); // already at the back
+        _store.MoveLayer(id, 2, -1);
+        Assert.Equal(["Smoke", "Sparks", "(self)"], Layers(id));
+        _store.SaveAll();
+        Assert.Equal(2, OnDisk(id).SubEffects.Effects.Count(s => s.Behind));
+        _store.RemoveLayer(id, 0);
+        Assert.Equal(["Sparks", "(self)"], Layers(id));
+        Assert.Contains(_store.All, e => e.Name == "Smoke"); // only the layer is gone
+        _store.Undo(id);
+        Assert.Equal(["Smoke", "Sparks", "(self)"], Layers(id));
+    }
+
+    [AvaloniaFact]
+    public void EveryPreset_CanBeStacked_AndAllLayersPlay()
+    {
+        foreach (var p in ParticlePresets.All)
+        {
+            var id = AddPreset("fire").Id;
+            Assert.NotNull(_store.Stack(id, p));
+        }
+        var issues = new IssueList();
+        ParticleEffectLibrary.ValidateProject(_project, issues); // the stacks themselves are not saved yet
+        _store.SaveAll();
+        ParticleEffectLibrary.ValidateProject(_project, issues);
+        Assert.Empty(issues.Items);
+    }
+
+    [AvaloniaFact]
+    public void StackingInACircle_OrTooDeep_IsRefusedWithAReason()
+    {
+        var (a, b, c) = (AddPreset("fire").Id, AddPreset("smoke").Id, AddPreset("explosion").Id);
+        Assert.True(_store.Stack(a, b));
+        Assert.False(_store.Stack(b, a));
+        Assert.False(_store.Stack(a, a));
+        Assert.Contains("play itself", _store.WhyNotStack(b, a));
+        Assert.Contains("Too many", _store.WhyNotStack(b, c)); // fire > smoke > explosion > debris > smoke
+        Assert.Null(_store.Stack(b, Preset("explosion")));
+        Assert.True(_store.Stack(a, c));
+    }
+
+    [AvaloniaFact]
+    public void Workspace_StacksTheShownPreset_OnTheEffectBefore()
+    {
+        var work = Show(new EffectWorkspace(_store));
+        work.Select(Preset("fire"));
+        Assert.DoesNotContain(work.GetVisualDescendants().OfType<Button>(), b => b.IsVisible && (AutomationProperties.GetName(b) ?? "").StartsWith("Stack on"));
+        work.AddPreset(Preset("fire"));
+        var fire = work.Selected!;
+        work.Select(Preset("smoke"));
+        Dispatcher.UIThread.RunJobs();
+        Click(Named<Button>(work, "Stack on Fire"));
+        Assert.Equal(fire, work.Selected);
+        Assert.Equal(["(self)", "Smoke"], Layers(fire));
+        var modules = Show(work.Modules);
+        Click(Named<Button>(modules, "Move Smoke to the back"));
+        Assert.Equal(["Smoke", "(self)"], Layers(fire));
+        Dispatcher.UIThread.RunJobs();
+        Click(Named<Button>(modules, "Edit layer Smoke"));
+        Assert.Equal("Smoke", _store.Get(work.Selected)!.Name);
+    }
+
     // ------------------------------------------------------------------------------------------------ modules
 
     [AvaloniaFact]

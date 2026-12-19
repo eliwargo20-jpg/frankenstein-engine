@@ -20,10 +20,10 @@ public sealed class EffectWorkspace : UserControl
     private readonly EffectModulesView _modules;
     private readonly StackPanel _list = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBox _search = new() { Classes = { "field" }, Watermark = "Search effects and presets", Margin = new Thickness(8, 4) };
-    private readonly Button _add, _duplicate, _rename, _delete, _toScene;
+    private readonly Button _add, _stack, _duplicate, _rename, _delete, _toScene;
     private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _hint = new() { Classes = { "muted" }, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap };
-    private string? _effect;
+    private string? _effect, _last; // _last: the effect shown before a preset, which presets are stacked on
     private ParticlePreset? _preset;
 
     /// <summary>The right panel of this workspace.</summary>
@@ -70,6 +70,12 @@ public sealed class EffectWorkspace : UserControl
         _toScene = Text("Add to Scene", "Put an object with this effect into the open scene");
         _add = Text("Add to Project", "Copy this preset into your project, where you can change everything");
         _add.Classes.Add("accent");
+        _stack = Text("Stack", "");
+        _stack.MaxWidth = 190;
+        ToolTip.SetShowOnDisabled(_stack, true);
+        _stack.Click += (_, _) => StackPreset();
+        _modules.OpenRequested += Select;
+        _modules.Stacked += () => _preview.Canvas.Restart(); // layers that play once start now
         _duplicate.Click += (_, _) => { if (_effect is not null && _store.Duplicate(_effect) is { } e) Select(e.Id); };
         _rename.Click += async (_, _) => await RenameAsync();
         _delete.Click += async (_, _) => await DeleteAsync();
@@ -84,7 +90,7 @@ public sealed class EffectWorkspace : UserControl
         foreach (var c in new Control[] { heading, _search }) { DockPanel.SetDock(c, Dock.Top); left.Children.Add(c); }
         left.Children.Add(new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _add, _toScene, _duplicate, _rename, _delete } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _stack, _add, _toScene, _duplicate, _rename, _delete } };
         DockPanel.SetDock(actions, Dock.Right);
         var bar = new Border
         {
@@ -131,6 +137,7 @@ public sealed class EffectWorkspace : UserControl
     public void Select(string? id)
     {
         (_effect, _preset) = (_store.Get(id)?.Id, null);
+        _last = _effect;
         ShowSelection();
     }
 
@@ -145,6 +152,12 @@ public sealed class EffectWorkspace : UserControl
     public void AddPreset(ParticlePreset preset)
     {
         if (_store.Add(preset.Build(), preset.Name) is { } e) Select(e.Id);
+    }
+
+    /// <summary>Adds the shown preset as a layer of the effect that was selected before it.</summary>
+    public void StackPreset()
+    {
+        if (_preset is { } p && _store.Get(_last) is { } e && _store.Stack(e.Id, p) is not null) Select(e.Id);
     }
 
     private void OnListChanged()
@@ -166,7 +179,7 @@ public sealed class EffectWorkspace : UserControl
         else _preview.Canvas.Show(_store.Library, _effect, _store.Project);
         _modules.Show(_effect);
         _hint.IsVisible = _effect is null;
-        _hint.Text = _preset is not null ? $"{_preset.Description}\n\nPress \"Add to Project\" to use this preset and change it." : "Choose an effect on the left, or press + to make one.";
+        _hint.Text = _preset is not null ? $"{_preset.Description}\n\nPress \"Add to Project\" to use this preset and change it.{(_store.Get(_last) is { } last ? $"\n\nPress \"Stack on {last.Name}\" to play it together with that effect." : "")}" : "Choose an effect on the left, or press + to make one.";
         BuildList();
         ShowTitle();
         StateChanged?.Invoke();
@@ -177,6 +190,16 @@ public sealed class EffectWorkspace : UserControl
         _title.Text = _store.Get(_effect)?.Name ?? (_preset is { } p ? $"Preset: {p.Name}" : "No effect selected");
         _add.IsVisible = _preset is not null;
         _add.IsEnabled = _store.Project is not null;
+        var below = _preset is null ? null : _store.Get(_last);
+        _stack.IsVisible = below is not null;
+        if (below is not null)
+        {
+            var problem = _store.WhyNotStack(below.Id, _preset!);
+            _stack.Content = new TextBlock { Text = $"Stack on {below.Name}", TextTrimming = TextTrimming.CharacterEllipsis };
+            AutomationProperties.SetName(_stack, $"Stack on {below.Name}");
+            _stack.IsEnabled = problem is null;
+            ToolTip.SetTip(_stack, problem ?? $"Plays this preset together with '{below.Name}'");
+        }
         _toScene.IsVisible = _duplicate.IsVisible = _rename.IsVisible = _delete.IsVisible = _effect is not null;
     }
 
