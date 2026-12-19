@@ -110,6 +110,9 @@ public sealed class ParticlePainter
                 {
                     var r = SpriteSheet.Resolve(d, picture.Meta, picture.Image.Width, picture.Image.Height);
                     float l = r.X, t = r.Y, rr = r.X + r.Width, b = r.Y + r.Height;
+                    if (d.Part is { } part) (l, rr) = (l + r.Width * part.Left, l + r.Width * part.Right);
+                    if (d.FlipX) (l, rr) = (rr, l);
+                    if (d.FlipY) (t, b) = (b, t);
                     texture[v] = new(l, b); texture[v + 1] = new(rr, b); texture[v + 2] = new(rr, t); texture[v + 3] = new(l, t);
                 }
                 colors[v] = colors[v + 1] = colors[v + 2] = colors[v + 3] = new SKColor(d.Color.R8, d.Color.G8, d.Color.B8, d.Color.A8);
@@ -139,7 +142,7 @@ public sealed class ParticlePainter
             using var paint = new SKPaint { Color = SKColors.White, IsAntialias = false, FilterQuality = picture is { Smooth: false } ? SKFilterQuality.None : SKFilterQuality.Low };
             using var shader = picture?.Image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
             paint.Shader = shader;
-            paint.BlendMode = blend switch { SpriteBlend.Additive => SKBlendMode.Plus, SpriteBlend.Multiply => SKBlendMode.Multiply, _ => SKBlendMode.SrcOver };
+            paint.BlendMode = blend switch { SpriteBlend.Additive => SKBlendMode.Plus, SpriteBlend.Multiply => SKBlendMode.Multiply, SpriteBlend.Screen => SKBlendMode.Screen, _ => SKBlendMode.SrcOver };
             lease.SkCanvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);
             Measured(positions.Length / 4, Stopwatch.GetElapsedTime(began).TotalSeconds);
         }

@@ -18,20 +18,27 @@ Every module and setting that is left out has its default value. Play it from a 
 The component also has `playOnStart`, `rateFactor`, `sizeFactor`, `speedFactor`, `lifetimeFactor`, `tint`, `removeWhenDone`, `layer` and `order`.
 
 ## Modules
-All are under `modules`. Each one except `main` and `look` has `enabled`.
+All are under `modules`. Each one except `whole`, `main` and `look` has `enabled`.
 
 | Key | What it does |
 |---|---|
-| `main` | Duration, loop, start values (lifetime, speed, size, rotation, color), gravity, space, most particles, seed |
+| `whole` | Size, speed, amount, hue, color strength, brightness, opacity and tint of the effect **with everything it starts** |
+| `main` | Duration, loop, start values (lifetime, speed, size, rotation, color), gravity, space, taking over the object's speed, most particles, seed |
 | `emission` | Particles per second, per unit moved, and bursts |
-| `shape` | Where particles appear and where they fly |
-| `look` | Built-in picture or own image, sprite-sheet animation, mixing (alpha, additive, multiply), stretch, order |
-| `color`, `size`, `rotation`, `velocity`, `force` | Changes over the lifetime; wind, magnet, turbulence, air resistance |
-| `collision` | Hits scene colliders or a flat floor; bounce, friction, lost life, broadcast a message |
-| `trail` | A ribbon behind every particle |
-| `subEffects` | Other effects together with this one, or at birth, death or hit |
+| `shape` | Where particles appear and where they fly; circles, boxes, lines, cones, polygons, stars, spirals; at random or evenly in order |
+| `look` | Built-in picture or own image, sprite-sheet animation, mixing (alpha, additive, screen, multiply), stretch, mirroring, shifted picture, glow, shadow or outline, order |
+| `color`, `size`, `rotation`, `velocity`, `force` | Changes over the lifetime; flicker, pulse, size by speed, roll and wobble, speed limit, wind, magnet, whirl, turbulence, air resistance |
+| `collision` | Hits scene colliders or a flat floor; bounce, rough surface, friction, lost life, broadcast a message |
+| `trail` | A ribbon behind every particle, or one through all of them; waves, zigzag (lightning), soft edges, an image over its whole length, own mixing |
+| `subEffects` | Other effects together with this one, at birth, death or hit, or left behind all the time (`WhileAlive`) |
 
-The schema explains every setting.
+The schema explains every setting. Every setting has a card in the editor, and a test checks that each one changes what is drawn.
+
+## Finding and changing settings in the editor
+- **Search settings** above the cards shows only what matches, such as "glow" or "bounce".
+- **Drag the name of a number** left or right to change it (Shift: small steps). 100 pixels double it; a curve is scaled as a whole.
+- **Right-click a name** to reset it, and use **⋯** on a card to copy its settings to the same card of another effect.
+- Opening a layer keeps the whole effect playing while you change it. **In Whole Effect** switches that off, **Back** returns.
 
 ## Values
 A number setting can be a number, `{ "random": [0.5, 1.1] }`, a curve, or a random value between two curves. Curves have up to 32 keys
@@ -56,8 +63,13 @@ Effects with `behind` are drawn first, then the effect itself, then the others i
 **Stack on …** and **Add Layer** add presets. A layer is an effect file of its own: changing it changes every effect that uses it.
 A layer that does not loop plays once, when the whole effect starts.
 
+An entry can also have `shown`, `delay`, `offset`, `turn`, `size`, `speed`, `hue` and `tint`. They change the layer only here, not its file. In the
+editor they are the check box and **Adjust** in the Layers card. `whole` of the outer effect is applied on top of them.
+
 ## Limits
 - The simulation runs on the **CPU**. There is no GPU simulation.
+- Own shaders and materials do not exist. Pictures come from the built-in shapes or images, mixing from the four modes.
+- Soft ribbon edges draw every ribbon six times. Glow and shadow each draw every particle once more.
 - One effect has at most 20,000 particles. All effects of a game share one budget, so too many effects give fewer particles, not a freeze.
 - Effects can start others at most 3 levels deep, and not in a circle (TS1685).
 - A `seed` other than 0 gives the same picture every time.

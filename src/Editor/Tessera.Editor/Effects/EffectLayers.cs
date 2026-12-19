@@ -18,7 +18,9 @@ internal static class EffectLayers
     /// <param name="effect">The effect whose layers are shown.</param>
     /// <param name="open">Shows another effect.</param>
     /// <param name="stacked">Called after a layer was added.</param>
-    public static Control Card(EffectStore store, ParticleEffect effect, Action<string> open, Action stacked)
+    /// <param name="settings">The settings of a layer, or null while they are closed.</param>
+    /// <param name="adjust">Opens or closes the settings of a layer.</param>
+    public static Control Card(EffectStore store, ParticleEffect effect, Action<string> open, Action stacked, Func<SubEffect, Control?> settings, Action<SubEffect> adjust)
     {
         var id = effect.Id;
         var body = new StackPanel { Spacing = 3 };
@@ -58,6 +60,25 @@ internal static class EffectLayers
             buttons.Children.Add(Small("▼", $"Move {name} to the back", at > 0, () => store.MoveLayer(id, at, -1)));
             buttons.Children.Add(Small("✕", layer is null ? "This is the effect itself. Switch off Emission to hide it." : $"Remove layer {name}. The effect stays in your project.", layer is not null, () => store.RemoveLayer(id, at)));
             DockPanel.SetDock(buttons, Dock.Right);
+            var row = new DockPanel { Children = { buttons } };
+            Control? details = null;
+            if (layer is not null)
+            {
+                details = settings(layer);
+                buttons.Children.Insert(0, Small("Adjust", $"Move, turn, resize, recolor or delay {name} here, without changing the effect itself", true, () => adjust(layer)));
+                if (details is not null) ((Button)buttons.Children[0]).Background = Tokens.Selected;
+                int index = effect.SubEffects.Effects.IndexOf(layer);
+                var shown = new CheckBox { IsChecked = layer.Shown, MinWidth = 0, Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(shown, $"Show layer {name}");
+                ToolTip.SetTip(shown, $"Show or hide {name}, in the game too");
+                shown.IsCheckedChanged += (_, _) =>
+                {
+                    bool on = shown.IsChecked == true;
+                    store.Edit(id, on ? $"Show {name}" : $"Hide {name}", e => { if (e.SubEffects.Effects.ElementAtOrDefault(index) is { } s) s.Shown = on; });
+                };
+                DockPanel.SetDock(shown, Dock.Left);
+                row.Children.Add(shown);
+            }
             var kind = new TextBlock
             {
                 Text = layer is null ? "this effect" : other is null ? "" : other.Main.Loop ? "repeats" : "once",
@@ -75,7 +96,14 @@ internal static class EffectLayers
                 title = b;
             }
             else text.Margin = new Thickness(4, 3);
-            return new Border { BorderBrush = Tokens.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(2, 0), Child = new DockPanel { Children = { buttons, kind, title } } };
+            return new Border { BorderBrush = Tokens.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(2, 0), Child = Rows() };
+
+            Control Rows()
+            {
+                row.Children.Add(kind);
+                row.Children.Add(title);
+                return details is null ? row : new StackPanel { Children = { row, new Border { Padding = new Thickness(6, 0, 4, 4), Child = details } } };
+            }
         }
     }
 

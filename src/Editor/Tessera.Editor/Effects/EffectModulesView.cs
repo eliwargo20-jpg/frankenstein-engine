@@ -29,13 +29,18 @@ public sealed class EffectModulesView : UserControl
 
     private readonly EffectStore _store;
     private readonly StackPanel _cards = new();
+    private readonly TextBox _search = new() { Classes = { "field" }, Watermark = "Search settings, e.g. glow or bounce", Margin = new Thickness(8, 2, 8, 6) };
+    private static EffectModule? _copied;
+    private readonly HashSet<string> _adjusted = new(StringComparer.Ordinal); // layers whose settings are shown in the Layers card
     private readonly List<Action> _refresh = [];
     private string? _id;
 
     public EffectModulesView(EffectStore store)
     {
         _store = store;
-        Content = _cards;
+        AutomationProperties.SetName(_search, "Search settings");
+        _search.TextChanged += (_, _) => Rebuild();
+        Content = new StackPanel { Children = { _search, _cards } };
         store.Changed += (id, source) => { if (id == _id && !ReferenceEquals(source, this)) Rebuild(); };
         store.ListChanged += () => { if (_id is not null && store.Get(_id) is null) Show(null); };
     }
@@ -56,10 +61,37 @@ public sealed class EffectModulesView : UserControl
     {
         _cards.Children.Clear();
         _refresh.Clear();
+        _search.IsVisible = _store.Get(_id) is not null;
         if (_store.Get(_id) is not { } effect) return;
-        _cards.Children.Add(EffectLayers.Card(_store, effect, id => OpenRequested?.Invoke(id), () => Stacked?.Invoke()));
-        foreach (var m in effect.Modules) _cards.Children.Add(Card(m));
+        if (Filter.Length == 0) _cards.Children.Add(EffectLayers.Card(_store, effect, id => OpenRequested?.Invoke(id), () => Stacked?.Invoke(), LayerSettings, Adjust));
+        foreach (var m in effect.Modules) if (Filter.Length == 0 || Has(m.Title) || Found(m.GetType()).Any()) _cards.Children.Add(Card(m));
+        if (_cards.Children.Count == 0) _cards.Children.Add(new TextBlock { Text = "No setting found.", Classes = { "muted" }, FontSize = 12, Margin = new Thickness(12, 4) });
         Refresh();
+    }
+
+    private string Filter => (_search.Text ?? "").Trim();
+    private bool Has(string text) => text.Contains(Filter, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The settings that match the search box. Lists match when a setting of their entries does.</summary>
+    private IEnumerable<EffectSetting> Found(Type part) => EffectSetting.Of(part).Where(s => Has(s.Info.Label) || Has(s.Info.Help) || (typeof(IList).IsAssignableFrom(s.Type) && Found(s.Type.GetGenericArguments()[0]).Any()));
+
+    // ------------------------------------------------------------------------------------------------ layers
+
+    private static readonly string[] LayerKeys = ["when", "effect"]; // what "More effects" shows of a layer; the rest is in the Layers card
+
+    /// <summary>Opens or closes the settings of a layer in the Layers card.</summary>
+    private void Adjust(SubEffect layer)
+    {
+        if (!_adjusted.Remove(layer.Effect.Id ?? "")) _adjusted.Add(layer.Effect.Id ?? "");
+        Rebuild();
+    }
+
+    private Control? LayerSettings(SubEffect layer)
+    {
+        if (!_adjusted.Contains(layer.Effect.Id ?? "") || _store.Get(_id) is not { } effect) return null;
+        int index = effect.SubEffects.Effects.IndexOf(layer);
+        var body = new StackPanel();
+        AddSettings(body, layer, e => e.SubEffects.Effects.ElementAtOrDefault(index), $"subEffects.effects[{index}]", s => !LayerKeys.Contains(s.Key) && s.Key is not ("shown" or "behind"));
+        return body;
     }
 
     private void Refresh() { foreach (var r in _refresh) r(); }
@@ -89,7 +121,7 @@ public sealed class EffectModulesView : UserControl
         ToolTip.SetTip(fold, module.Help);
         void ShowFold()
         {
-            body.IsVisible = Unfolded.Contains(key);
+            body.IsVisible = Unfolded.Contains(key) || Filter.Length > 0;
             arrow.Text = body.IsVisible ? "▾" : "▸";
         }
         fold.Click += (_, _) => { if (!Unfolded.Remove(key)) Unfolded.Add(key); ShowFold(); };
@@ -99,6 +131,26 @@ public sealed class EffectModulesView : UserControl
         AutomationProperties.SetName(reset, $"Reset {module.Title}");
         ToolTip.SetTip(reset, "Set everything in this module back to the start values");
         reset.Click += (_, _) => { Edit($"Reset {module.Title}", e => { if (Now(e) is { } m) CopyDefaults(m); }); Rebuild(); };
+
+        var copy = new MenuItem { Header = "Copy these settings" };
+        copy.Click += (_, _) =>
+        {
+            if (_store.Get(_id) is not { } e || Now(e) is not { } m) return;
+            _copied = new ParticleEffect().Modules.First(x => x.Key == key);
+            _copied.CopyFrom(m);
+        };
+        var paste = new MenuItem { Header = "Paste settings" };
+        paste.Click += (_, _) =>
+        {
+            if (_copied is not { } from || from.Key != key) return;
+            Edit($"Paste {module.Title}", e => Now(e)?.CopyFrom(from));
+            Rebuild();
+        };
+        var menu = new MenuFlyout { Items = { copy, paste } };
+        menu.Opening += (_, _) => paste.IsEnabled = _copied?.Key == key;
+        var more = new Button { Classes = { "tool" }, Padding = new Thickness(5, 3), Content = "⋯", Flyout = menu };
+        AutomationProperties.SetName(more, $"Copy or paste {module.Title}");
+        ToolTip.SetTip(more, "Copy these settings to the same card of another effect");
 
         var header = new DockPanel();
         if (!module.Always)
@@ -118,10 +170,14 @@ public sealed class EffectModulesView : UserControl
         }
         DockPanel.SetDock(reset, Dock.Right);
         header.Children.Add(reset);
+        DockPanel.SetDock(more, Dock.Right);
+        header.Children.Add(more);
         header.Children.Add(fold);
 
         body.Children.Add(new TextBlock { Text = module.Help, Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap });
-        AddSettings(body, module, Now, key);
+        bool all = Filter.Length == 0 || Has(module.Title);
+        var found = Found(module.GetType()).ToHashSet();
+        AddSettings(body, module, Now, key, s => all || found.Contains(s));
         return new Border { Classes = { "card" }, Child = new StackPanel { Children = { header, body } } };
     }
 
@@ -144,26 +200,78 @@ public sealed class EffectModulesView : UserControl
         else s.Set(part, s.Get(fresh));
     }
 
-    private void AddSettings(StackPanel body, EffectPart part, Find find, string path)
+    private void AddSettings(StackPanel body, EffectPart part, Find find, string path, Func<EffectSetting, bool>? only = null)
     {
         var grid = InspectorPanel.Grid2();
         grid.ColumnDefinitions[0].Width = new GridLength(104);
         int row = 0;
         foreach (var s in EffectSetting.Of(part.GetType()))
         {
+            if (only?.Invoke(s) == false) continue;
             if (typeof(IList).IsAssignableFrom(s.Type)) { body.Children.Add(ListEditor(s, find, $"{path}.{s.Key}")); continue; }
             var editor = Editor(part, s, find, $"{path}.{s.Key}");
             AutomationProperties.SetName(editor, s.Info.Label);
-            var label = InspectorPanel.AddRow(grid, row++, s.Info.Label, editor, s.Info.Help + "\n\nRight-click to reset it.");
+            var label = InspectorPanel.AddRow(grid, row++, s.Info.Label, editor, s.Info.Help + (Draggable(s) ? "\n\nDrag left or right to change it. Hold Shift for small steps." : "") + "\n\nRight-click to reset it.");
             label.Background = Brushes.Transparent; // the whole label takes clicks
             var toDefault = new MenuItem { Header = $"Reset \"{s.Info.Label}\"" };
             toDefault.Click += (_, _) => { Edit($"Reset {s.Info.Label}", e => { if (find(e) is { } p) CopyDefault(s, p, Fresh(p)); }); Rebuild(); };
             label.ContextMenu = new ContextMenu { Items = { toDefault } };
-            if (s.Info.ShowWhen is not null)
-                _refresh.Add(() => { if (_store.Get(_id) is { } e && find(e) is { } p) label.IsVisible = editor.IsVisible = s.IsShown(p); });
+            if (Draggable(s)) MakeDraggable(label, s, find, $"{path}.{s.Key}");
+            bool layer = part is SubEffect && path.StartsWith("subEffects.effects", StringComparison.Ordinal) && only is null && !LayerKeys.Contains(s.Key);
+            if (s.Info.ShowWhen is not null || layer)
+                _refresh.Add(() => { if (_store.Get(_id) is { } e && find(e) is { } p) label.IsVisible = editor.IsVisible = s.IsShown(p) && !(layer && p is SubEffect { When: SubEffectWhen.Together }); });
         }
         if (row > 0) body.Children.Insert(Math.Min(1, body.Children.Count), grid);
     }
+
+    private static bool Draggable(EffectSetting s) => s.Type == typeof(float) || s.Type == typeof(int) || s.Type == typeof(ParticleValue);
+
+    /// <summary>Dragging the name of a number changes it. Curves are scaled as a whole. One drag is one undo step.</summary>
+    private void MakeDraggable(TextBlock label, EffectSetting s, Find find, string path)
+    {
+        label.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.SizeWestEast);
+        (double X, object Value, int Drag)? start = null;
+        label.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(label).Properties.IsLeftButtonPressed || _store.Get(_id) is not { } effect || find(effect) is not { } p) return;
+            start = (e.GetPosition(this).X, s.Get(p)!, ++_drags);
+            e.Pointer.Capture(label);
+            e.Handled = true;
+        };
+        label.PointerMoved += (_, e) =>
+        {
+            if (start is not { } from) return;
+            double by = (e.GetPosition(this).X - from.X) * (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? 0.1 : 1);
+            if (Dragged(from.Value, (float)by, s) is not { } value || _store.Get(_id) is not { } effect || find(effect) is not { } now || Equals(s.Get(now), value)) return;
+            Edit($"Change {s.Info.Label}", x => { if (find(x) is { } p) s.Set(p, value); }, $"{path}#{from.Drag}");
+        };
+        label.PointerReleased += (_, e) => { start = null; e.Pointer.Capture(null); };
+        label.PointerCaptureLost += (_, _) => start = null;
+    }
+
+    private static int _drags;
+
+    /// <summary>The value after dragging by some pixels. 100 pixels double a number, or go through a tenth of a small range when it is 0.</summary>
+    private static object? Dragged(object value, float pixels, EffectSetting s)
+    {
+        float Step(float v) => MathF.Max(MathF.Abs(v), High(s) <= 1 ? 0.5f : 1) * 0.01f;
+        float Move(float v, float step) => Limit(MathF.Round(v + pixels * step, 3), s);
+        switch (value)
+        {
+            case float f: return Move(f, Step(f));
+            case int i: return (int)MathF.Round(Limit(i + pixels * MathF.Max(Step(i), 0.1f), s));
+            case ParticleValue { Mode: ValueMode.Fixed } v: return (ParticleValue)Move(v.Min, Step(v.Min));
+            case ParticleValue { Mode: ValueMode.Random } v:
+                float step = Step(MathF.Max(MathF.Abs(v.Min), MathF.Abs(v.Max)));
+                return (ParticleValue)(Move(v.Min, step), Move(v.Max, step));
+            case ParticleValue { Curve: { } c } v:
+                float by = MathF.Pow(2, pixels / 100);
+                return v.Curve2 is { } c2 ? new ParticleValue(Scaled(c, by, s), Scaled(c2, by, s)) : new ParticleValue(Scaled(c, by, s));
+            default: return null;
+        }
+    }
+
+    private static ParticleCurve Scaled(ParticleCurve c, float by, EffectSetting s) => c.Times(by).Within(Low(s), High(s));
 
     /// <summary>Bursts and added effects: a small card for each entry.</summary>
     private Control ListEditor(EffectSetting s, Find find, string path)
@@ -211,7 +319,7 @@ public sealed class EffectModulesView : UserControl
             }
             case float:
             case int:
-                return Number(() => Convert.ToSingle(Now(), CultureInfo.InvariantCulture), f => Set(value is int ? (object)(int)MathF.Round(f) : f), s);
+                return Live(Number(() => Convert.ToSingle(Now(), CultureInfo.InvariantCulture), f => Set(value is int ? (object)(int)MathF.Round(f) : f), s), () => Convert.ToSingle(Now(), CultureInfo.InvariantCulture));
             case Enum:
             {
                 var names = Enum.GetNames(s.Type);
@@ -246,6 +354,13 @@ public sealed class EffectModulesView : UserControl
         }
     }
 
+    /// <summary>Keeps the text of a number up to date while the value is changed in another way.</summary>
+    private TextBox Live(TextBox box, Func<float> get)
+    {
+        _refresh.Add(() => { if (!box.IsFocused && InspectorPanel.FormatNumber(get()) is var text && box.Text != text) box.Text = text; });
+        return box;
+    }
+
     private static TextBox Number(Func<float> get, Action<float> set, EffectSetting s)
     {
         var box = new TextBox { Text = InspectorPanel.FormatNumber(get()), Classes = { "field" } };
@@ -265,7 +380,7 @@ public sealed class EffectModulesView : UserControl
         [(ValueMode.Fixed, "One number"), (ValueMode.Random, "Random between two numbers"), (ValueMode.Curve, "Changes over time"), (ValueMode.RandomCurve, "Random between two curves")];
 
     /// <summary>A number, two numbers or a curve, with a menu that switches between them.</summary>
-    private static Control ValueEditor(Func<ParticleValue> get, Action<ParticleValue> set, EffectSetting s)
+    private Control ValueEditor(Func<ParticleValue> get, Action<ParticleValue> set, EffectSetting s)
     {
         var field = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var menu = new MenuFlyout();
@@ -295,11 +410,11 @@ public sealed class EffectModulesView : UserControl
             switch (get().Mode)
             {
                 case ValueMode.Fixed:
-                    field.Content = Named(Number(() => get().Min, f => set(f), s), s.Info.Label);
+                    field.Content = Live(Named(Number(() => get().Min, f => set(f), s), s.Info.Label), () => get().Min);
                     break;
                 case ValueMode.Random:
-                    var lo = Named(Number(() => get().Min, f => set((f, get().Max)), s), $"{s.Info.Label}, from");
-                    var hi = Named(Number(() => get().Max, f => set((get().Min, f)), s), $"{s.Info.Label}, to");
+                    var lo = Live(Named(Number(() => get().Min, f => set((f, get().Max)), s), $"{s.Info.Label}, from"), () => get().Min);
+                    var hi = Live(Named(Number(() => get().Max, f => set((get().Min, f)), s), $"{s.Info.Label}, to"), () => get().Max);
                     var dash = new TextBlock { Text = "to", FontSize = 11, Foreground = Tokens.Muted, Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
                     Grid.SetColumn(dash, 1);
                     Grid.SetColumn(hi, 2);
@@ -307,6 +422,7 @@ public sealed class EffectModulesView : UserControl
                     break;
                 default:
                     var thumb = new CurveThumb(get) { Height = 22 };
+                    _refresh.Add(thumb.InvalidateVisual);
                     field.Content = Opens(thumb, () =>
                     {
                         var editor = new CurveEditor(get().Curve!, get().Curve2, Low(s), High(s));

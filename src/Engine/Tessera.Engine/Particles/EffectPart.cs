@@ -93,6 +93,13 @@ public abstract class EffectPart
         return o;
     }
 
+    /// <summary>Takes over all settings of another part of the same kind, also whether a module is switched on.</summary>
+    public void CopyFrom(EffectPart other)
+    {
+        if (other.GetType() != GetType()) throw new ArgumentException("Both parts must be of the same kind.", nameof(other));
+        Read(other.ToJson(), "", new IssueList());
+    }
+
     private protected virtual void WriteHead(JsonObject o) { }
     private protected virtual bool ReadHead(string key, JsonNode? node, string path, IssueList issues) => false;
 

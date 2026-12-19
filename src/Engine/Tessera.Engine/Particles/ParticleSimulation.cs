@@ -67,18 +67,36 @@ public sealed class ParticleSimulation
     private Vector2 _last;
     private bool _placed, _emitting, _held;
 
+    // What "Whole effect" and the settings of this layer change: here alone, and together with everything above.
+    private readonly ParticleStyle _own, _style;
+    private readonly float _layerDelay;
+    private float _drawScale = 1, _delta;
+    /// <summary>Seconds of the effect since the last step.</summary>
+    private float Ahead => _left * _style.Speed;
+
     public ParticleSimulation(ParticleProgram program, int seed = 1, ParticleTuning? tuning = null, ParticleBudget? budget = null)
+        : this(program, seed, tuning, budget, ParticleStyle.None, null) { }
+
+    private ParticleSimulation(ParticleProgram program, int seed, ParticleTuning? tuning, ParticleBudget? budget, in ParticleStyle outer, SubEffect? layer)
     {
+        _own = layer is null ? ParticleStyle.Of(program.Effect.Whole) : ParticleStyle.Of(program.Effect.Whole).In(ParticleStyle.Of(layer));
+        _style = _own.In(outer);
+        // More particles above already start more of these.
+        if (layer is { When: not SubEffectWhen.Together }) _style = _style with { Amount = _own.Amount };
+        _layerDelay = layer is { When: SubEffectWhen.Together } ? layer.Delay * _own.Speed : 0;
         Program = program;
         Seed = seed;
         _budget = budget;
-        Particles = new ParticleStore(program.Effect.Main.MaxParticles, program.Effect.Trail.Enabled);
+        Particles = new ParticleStore((int)Math.Clamp(program.Effect.Main.MaxParticles * MathF.Max(1, _style.Amount), 1, ParticleEffect.MaxParticles),
+            program.Effect.Trail is { Enabled: true, Connect: false }, program.Effect.Trail.Detail);
         (_c.Particles, _c.Events) = (Particles, _events);
         if (tuning is not null) _c.Tuning = tuning;
-        _added = program.Added.Select((a, i) => (a.Settings, new ParticleSimulation(a.Program, seed + 7919 * (i + 1), tuning, budget), a.Count)).ToArray();
+        var style = _style;
+        _added = program.Added.Select((a, i) => (a.Settings, new ParticleSimulation(a.Program, seed + 7919 * (i + 1), tuning, budget, style, a.Settings), a.Count)).ToArray();
         _events.WantBirth = _added.Any(a => a.Settings.When == SubEffectWhen.Birth);
         _events.WantDeath = _added.Any(a => a.Settings.When == SubEffectWhen.Death);
         _events.WantHit = _added.Any(a => a.Settings.When == SubEffectWhen.Hit);
+        _events.WantAlive = _added.Any(a => a.Settings.When == SubEffectWhen.WhileAlive);
         _rng = Scramble(seed);
     }
 
@@ -127,8 +145,8 @@ public sealed class ParticleSimulation
     {
         IsHeld = false;
         (_emitting, _round, _carry, _distanceCarry, _placed, IsPaused) = (true, 0, 0, 0, false, false);
-        _c.Time = 0;
-        _delay = Program.StartDelay.At(0, Next());
+        (_c.Time, _c.Born) = (0, 0);
+        _delay = Program.StartDelay.At(0, Next()) + _layerDelay;
         foreach (var a in _added) if (a.Settings.When == SubEffectWhen.Together) a.Simulation.Play();
         _prewarm = Program.Effect.Main is { Prewarm: true, Loop: true };
     }
@@ -204,17 +222,23 @@ public sealed class ParticleSimulation
         }
         if (main.Scaling != ParticleScaling.WithObject) scale = 1;
         (_c.Physics, _c.Owner) = (pose.Physics, pose.Owner);
+        w = _style.Place * w;
+        scale *= _style.Size;
         if (main.Space == ParticleSpace.World)
         {
             (_c.Emitter, _c.ToWorld, _c.Scale, _c.Center, _c.Down) = (w, Matrix3x2.Identity, scale, w.Translation, -Vector2.UnitY);
+            (_c.Units, _drawScale, _c.Turn) = (_style.Size, 1, _style.Turn);
         }
         else
         {
             (_c.Emitter, _c.ToWorld, _c.Scale, _c.Center) = (Matrix3x2.Identity, w, 1, Vector2.Zero);
+            (_c.Units, _drawScale, _c.Turn) = (1, w.IsIdentity ? 1 : scale, 0);
             // "Down" seen from the object, so rain still falls down when the cloud is turned.
             _c.Down = Matrix3x2.Invert(w, out var inverse) ? Safe(Vector2.TransformNormal(-Vector2.UnitY, inverse), -Vector2.UnitY) : -Vector2.UnitY;
         }
     }
+
+    private static float Enlarges(in Matrix3x2 m) => MathF.Sqrt(MathF.Abs(m.M11 * m.M22 - m.M12 * m.M21));
 
     private static Vector2 Safe(Vector2 v, Vector2 fallback) => v.LengthSquared() > 1e-12f ? Vector2.Normalize(v) : fallback;
 
@@ -225,27 +249,48 @@ public sealed class ParticleSimulation
         {
             _prewarm = false;
             var still = pose with { Physics = null };
-            int steps = (int)MathF.Min(600, Program.Effect.Main.Duration / StepTime);
+            int steps = (int)MathF.Min(600, Program.Effect.Main.Duration / (StepTime * _style.Speed));
             for (int i = 0; i < steps; i++) Step(still);
         }
         Place(pose);
         var at = pose.World.Translation;
         var moved = _placed ? at - _last : Vector2.Zero;
         (_last, _placed) = (at, true);
-        Live(StepTime);
-        if (_emitting) Emit(moved);
-        RunEvents();
+        _c.EmitterVelocity = Program.Effect.Main.Space == ParticleSpace.World ? moved / (StepTime * _style.Speed) : Vector2.Zero;
+        // A fast effect takes several steps at once, so it looks the same as a slow one.
+        int parts = Math.Max(1, (int)MathF.Ceiling(MathF.Min(_style.Speed, MaxSteps * 2) - 1e-4f));
+        float dt = StepTime * _style.Speed / parts;
+        for (int k = 0; k < parts; k++)
+        {
+            Live(dt);
+            if (_emitting) Emit(moved, moved.Length() / parts, dt);
+            RunEvents();
+            LiveAdded(dt);
+        }
+        foreach (var a in _added) if (a.Settings.When == SubEffectWhen.Together) a.Simulation.Step(pose);
+    }
+
+    /// <summary>Moves on the effects that are started by particles of this one, and those started by theirs.</summary>
+    private void LiveAdded(float dt)
+    {
         foreach (var a in _added)
         {
-            if (a.Settings.When == SubEffectWhen.Together) a.Simulation.Step(pose);
-            else { a.Simulation.PlaceLike(this); a.Simulation.Live(StepTime); a.Simulation.RunEvents(); }
+            if (a.Settings.When == SubEffectWhen.Together) continue;
+            var s = a.Simulation;
+            s.PlaceLike(this);
+            float own = dt * s._own.Speed;
+            s.Live(own);
+            s.RunEvents();
+            s.LiveAdded(own);
         }
     }
 
     private void PlaceLike(ParticleSimulation parent)
     {
         var (c, p) = (_c, parent._c);
-        (c.Physics, c.Owner, c.Emitter, c.ToWorld, c.Scale, c.Center, c.Down) = (p.Physics, p.Owner, p.Emitter, p.ToWorld, p.Scale, p.Center, p.Down);
+        (c.Physics, c.Owner, c.Emitter, c.ToWorld, c.Scale, c.Center, c.Down) = (p.Physics, p.Owner, p.Emitter, p.ToWorld, p.Scale * _own.Size, p.Center, p.Down);
+        (c.Units, c.EmitterVelocity, c.Turn) = (p.Units * _own.Size, Vector2.Zero, p.ToWorld.IsIdentity ? _style.Turn : 0);
+        _drawScale = p.ToWorld.IsIdentity ? 1 : Program.Effect.Main.Scaling == ParticleScaling.WithObject ? Enlarges(p.ToWorld) : parent._style.Size;
         foreach (var a in _added) if (a.Settings.When != SubEffectWhen.Together) a.Simulation.PlaceLike(this);
     }
 
@@ -253,7 +298,7 @@ public sealed class ParticleSimulation
     private void Live(float dt)
     {
         var p = Particles;
-        (_c.Delta, _c.Time) = (dt, _c.Time + dt);
+        (_c.Delta, _c.Time, _delta) = (dt, _c.Time + dt, dt);
         int keep = 0;
         for (int i = 0; i < p.Count; i++)
         {
@@ -271,17 +316,38 @@ public sealed class ParticleSimulation
         var steps = Program.Update;
         for (int i = 0; i < steps.Count; i++) steps[i].Run(_c, 0, keep);
         if (p.HasTrails) Remember(dt);
+        if (!_events.WantAlive) return;
+        // There is room for a part of them only, so every step begins with another one.
+        int first = (int)(Next() * keep), many = Math.Min(keep, _events.Items.Length * 3 / 4 - _events.Count);
+        for (int k = 0; k < many; k++)
+        {
+            int i = (first + k) % keep;
+            _events.Add(SubEffectWhen.WhileAlive, p.Position[i], p.Motion[i], p.StartColor[i]);
+        }
     }
 
     /// <summary>Adds a point to every ribbon at even intervals.</summary>
     private void Remember(float dt)
     {
-        const int n = ParticleStore.TrailPoints;
+        int n = Particles.Points;
         _trailTime += dt;
         float every = Program.Effect.Trail.Time / (n - 1);
         if (_trailTime < every) return;
-        _trailTime = every < dt ? 0 : _trailTime - every;
         var p = Particles;
+        if (every < dt)
+        {
+            // More points than steps: several of them lie between the last step and this one.
+            int many = Math.Min(n, (int)(_trailTime / every));
+            _trailTime = MathF.Min(every, _trailTime - many * every);
+            for (int i = 0; i < p.Count; i++)
+            {
+                Array.Copy(p.Trail, i * n, p.Trail, i * n + many, n - many);
+                for (int k = 0; k < many; k++) p.Trail[i * n + k] = p.Position[i] - p.Motion[i] * MathF.Min(_trailTime + k * every, p.Age[i]);
+                p.TrailCount[i] = (byte)Math.Min(n, p.TrailCount[i] + many);
+            }
+            return;
+        }
+        _trailTime -= every;
         for (int i = 0; i < p.Count; i++)
         {
             Array.Copy(p.Trail, i * n, p.Trail, i * n + 1, n - 1);
@@ -290,18 +356,18 @@ public sealed class ParticleSimulation
         }
     }
 
-    private void Emit(Vector2 moved)
+    private void Emit(Vector2 moved, float distance, float dt)
     {
-        if (_delay > 0) { _delay -= StepTime; return; }
+        if (_delay > 0) { _delay -= dt; return; }
         var main = Program.Effect.Main;
         _c.EmitterMoved = main.Space == ParticleSpace.World ? moved : Vector2.Zero;
         _c.Round = Math.Clamp(_round / main.Duration, 0, 1);
-        _carry += Program.Rate.At(_c.Round, Next()) * _c.Tuning.Rate * StepTime;
-        _distanceCarry += Program.RateOverDistance.At(_c.Round, Next()) * _c.Tuning.Rate * moved.Length();
-        int n = (int)MathF.Min(_carry, main.MaxParticles) + (int)MathF.Min(_distanceCarry, main.MaxParticles);
+        _carry += Program.Rate.At(_c.Round, Next()) * _c.Tuning.Rate * _style.Amount * dt;
+        _distanceCarry += Program.RateOverDistance.At(_c.Round, Next()) * _c.Tuning.Rate * _style.Amount * distance;
+        int n = (int)MathF.Min(_carry, Particles.Capacity) + (int)MathF.Min(_distanceCarry, Particles.Capacity);
         _carry -= MathF.Floor(_carry);
         _distanceCarry -= MathF.Floor(_distanceCarry);
-        float to = _round + StepTime;
+        float to = _round + dt;
         n += Bursts(_round, MathF.Min(to, main.Duration));
         if (to >= main.Duration - 1e-4f)
         {
@@ -325,7 +391,7 @@ public sealed class ParticleSimulation
                 float at = burst.Time + k * burst.Interval;
                 if (at >= to - 1e-5f) break;
                 if (at < from - 1e-5f) continue;
-                if (burst.Chance >= 1 || Next() < burst.Chance) n += (int)MathF.Round(Program.BurstCounts[b].At(_c.Round, Next()));
+                if (burst.Chance >= 1 || Next() < burst.Chance) n += (int)MathF.Round(Program.BurstCounts[b].At(_c.Round, Next()) * _style.Amount);
             }
         }
         return n;
@@ -360,10 +426,11 @@ public sealed class ParticleSimulation
                 var s = a.Simulation;
                 s.PlaceLike(this);
                 var home = s._c.Emitter;
-                (s._c.Emitter, s._c.EmitterMoved, s._c.Round) = (new Matrix3x2(home.M11, home.M12, home.M21, home.M22, position.X, position.Y), Vector2.Zero, 0);
+                (s._c.Emitter, s._c.EmitterMoved, s._c.Round) = (s._own.Place * new Matrix3x2(home.M11, home.M12, home.M21, home.M22, position.X, position.Y), Vector2.Zero, 0);
                 s._c.Inherited = velocity * a.Settings.InheritVelocity;
                 s._c.InheritedColor = a.Settings.InheritColor ? color : Color.White;
-                s.Spawn((int)MathF.Round(a.Count.At(0, Next())));
+                float count = a.Count.At(0, Next()) * s._style.Amount;
+                s.Spawn(when == SubEffectWhen.WhileAlive ? (int)(count * _delta + Next()) : (int)MathF.Round(count));
                 (s._c.Emitter, s._c.Inherited, s._c.InheritedColor) = (home, Vector2.Zero, Color.White);
             }
         }
@@ -400,10 +467,19 @@ public sealed class ParticleSimulation
     {
         foreach (var a in _added) if (a.Settings.Behind) a.Simulation.Draw(queue, layer, order, owner);
         if (Program.Effect.Trail.Enabled) DrawTrails(queue, layer, order, owner);
-        if (!(Program.Effect.Trail is { Enabled: true, HideParticles: true })) DrawParticles(queue, layer, order, owner);
+        if (!(Program.Effect.Trail is { Enabled: true, HideParticles: true }))
+        {
+            var look = Program.Effect.Look;
+            if (look.Shadow > 0) DrawParticles(queue, layer, order, owner, Picture.Shadow);
+            if (look.Glow > 0) DrawParticles(queue, layer, order, owner, Picture.Glow);
+            DrawParticles(queue, layer, order, owner, Picture.Particle);
+        }
         foreach (var a in _added) if (!a.Settings.Behind) a.Simulation.Draw(queue, layer, order, owner);
     }
 
+    private enum Picture { Shadow, Glow, Particle }
+
+    /// <summary>The color of a particle, before <see cref="ParticleStyle.Color"/>.</summary>
     private Color ColorOf(int i, float t, in Color tint)
     {
         var p = Particles;
@@ -417,10 +493,27 @@ public sealed class ParticleSimulation
         if (Program.SpeedColors is { } speeds)
         {
             var m = Program.Effect.Color;
-            var o = speeds[(int)(Math.Clamp((p.Motion[i].Length() - m.SpeedMin) / MathF.Max(0.001f, m.SpeedMax - m.SpeedMin), 0, 1) * ParticleGradient.Samples)];
+            var o = speeds[(int)(Math.Clamp((p.Motion[i].Length() / _c.Units - m.SpeedMin) / MathF.Max(0.001f, m.SpeedMax - m.SpeedMin), 0, 1) * ParticleGradient.Samples)];
             r *= o.R; g *= o.G; b *= o.B; a *= o.A;
         }
+        if (Program.Effect.Color is { Enabled: true, Flicker: > 0 } f)
+        {
+            float own = p.Random(i, 39);
+            a *= 1 - f.Flicker * ParticleShapes.Noise(p.Age[i] * f.FlickerSpeed + own * 97, own * 311);
+        }
         return new Color(r, g, b, a);
+    }
+
+    /// <summary>How much bigger than at its start a particle is, in width and height.</summary>
+    private Vector2 Growth(int i, float t)
+    {
+        var (p, m) = (Particles, Program.Effect.Size);
+        float r = p.Random(i, 31);
+        var size = new Vector2(Program.SizeX.At(t, r), Program.SizeY.At(t, r));
+        if (!m.Enabled) return size;
+        if (m.BySpeed) size *= 1 + (m.FastSize - 1) * Math.Clamp((p.Motion[i].Length() / _c.Units - m.SpeedMin) / MathF.Max(0.001f, m.SpeedMax - m.SpeedMin), 0, 1);
+        if (m.Pulse > 0) size *= 1 + m.Pulse * MathF.Sin((p.Age[i] * m.PulseSpeed + p.Random(i, 40)) * MathF.Tau);
+        return size;
     }
 
     private Color Tint()
@@ -429,48 +522,66 @@ public sealed class ParticleSimulation
         return new Color(look.Tint.R * t.R, look.Tint.G * t.G, look.Tint.B * t.B, look.Tint.A * t.A * look.Opacity);
     }
 
-    private void DrawParticles(RenderQueue2D queue, int layer, int order, GameObject? owner)
+    private void DrawParticles(RenderQueue2D queue, int layer, int order, GameObject? owner, Picture picture)
     {
         var (p, look, effect) = (Particles, Program.Effect.Look, Program.Effect);
         var tint = Tint();
         var world = _c.ToWorld;
-        bool own = !look.Texture.IsEmpty, local = !world.IsIdentity;
-        float turn = local ? MathF.Atan2(world.M12, world.M11) : 0;
-        float scale = local && effect.Main.Scaling == ParticleScaling.WithObject ? MathF.Sqrt(MathF.Abs(world.M11 * world.M22 - world.M12 * world.M21)) : 1;
+        bool glow = picture == Picture.Glow, own = !look.Texture.IsEmpty && !glow, local = !world.IsIdentity;
+        float turn = local ? MathF.Atan2(world.M12, world.M11) : _style.Turn;
+        float scale = _drawScale, wobble = effect.Rotation is { Enabled: true } spin ? spin.Wobble * MathF.PI / 180 : 0;
         var draw = new SpriteDraw
         {
-            TextureId = own ? look.Texture.Id : ParticleShapes.TextureId, Frame = look.FirstFrame, Source = own ? null : ParticleShapes.RectOf(look.Shape),
-            Layer = layer, Order = order, Owner = owner, Blend = look.Blend, Batched = true,
+            TextureId = own ? look.Texture.Id : ParticleShapes.TextureId, Frame = look.FirstFrame, Source = own ? null : ParticleShapes.RectOf(glow ? ParticleShape.SoftCircle : look.Shape),
+            Layer = layer, Order = order, Owner = owner, Batched = true,
+            Blend = picture switch { Picture.Shadow => SpriteBlend.Alpha, Picture.Glow => look.Blend == SpriteBlend.Screen ? SpriteBlend.Screen : SpriteBlend.Additive, _ => look.Blend },
         };
         for (int k = 0; k < p.Count; k++)
         {
             int i = look.Sort == ParticleSort.NewestInFront ? k : p.Count - 1 - k;
             float t = p.Age[i] / p.Lifetime[i];
-            draw.Color = ColorOf(i, t, tint);
+            var color = ColorOf(i, t, tint);
+            if (glow) color = new Color(color.R * look.GlowColor.R, color.G * look.GlowColor.G, color.B * look.GlowColor.B, color.A * look.GlowColor.A * look.Glow);
+            else if (picture == Picture.Shadow) color = look.ShadowColor with { A = look.ShadowColor.A * look.Shadow * color.A };
+            draw.Color = _style.Color.Apply(color);
             if (draw.Color.A < 0.002f) continue;
-            float r = p.Random(i, 31), w = p.Size[i] * Program.SizeX.At(t, r) * look.Aspect * scale, h = p.Size[i] * Program.SizeY.At(t, r) * scale;
+            var size = Growth(i, t) * (p.Size[i] * scale);
+            float w = size.X * Program.Aspect.At(t, p.Random(i, 34)), h = size.Y;
             if (w <= 1e-5f || h <= 1e-5f) continue;
             // Between two steps particles are drawn a little further along their way, so movement is smooth at any frame rate.
-            var at = p.Position[i] + p.Motion[i] * _left;
+            var at = p.Position[i] + p.Motion[i] * Ahead;
             float angle = p.Rotation[i] + turn;
+            if (wobble > 0) angle += wobble * MathF.Sin((p.Age[i] * effect.Rotation.WobbleSpeed + p.Random(i, 41)) * MathF.Tau);
             if (local) at = Vector2.Transform(at, world);
             if (look.Align && p.Motion[i].LengthSquared() > 1e-8f)
             {
                 var m = local ? Vector2.TransformNormal(p.Motion[i], world) : p.Motion[i];
-                angle = p.Rotation[i] + MathF.Atan2(m.Y, m.X);
+                angle += MathF.Atan2(m.Y, m.X) - turn;
                 w *= 1 + look.Stretch * 0.25f * m.Length();
             }
-            if (queue.IsOutsideView(at, (w + h) * 0.75f)) continue;
+            if (glow) w = h = MathF.Max(w, h) * look.GlowSize;
+            else if (picture == Picture.Shadow)
+            {
+                (w, h) = (w * look.ShadowSize, h * look.ShadowSize);
+                at += look.ShadowOffset * _c.Scale * scale;
+            }
+            if (queue.IsOutsideView(at, (w + h) * (0.75f + MathF.Abs(look.Pivot.X) + MathF.Abs(look.Pivot.Y)))) continue;
             var (sin, cos) = MathF.SinCos(angle);
             Vector2 x = new(cos * w * 0.5f, sin * w * 0.5f), y = new(-sin * h * 0.5f, cos * h * 0.5f);
+            if (!glow) at += (x * look.Pivot.X + y * look.Pivot.Y) * 2;
+            draw.FlipX = look.FlipX > 0 && p.Random(i, 36) < look.FlipX;
+            draw.FlipY = look.FlipY > 0 && p.Random(i, 37) < look.FlipY;
             draw.C0 = at - x - y; draw.C1 = at + x - y; draw.C2 = at + x + y; draw.C3 = at - x + y;
             if (own && look.Frames != FrameMode.One)
-                draw.Frame = look.FirstFrame + look.Frames switch
+            {
+                int start = look.RandomStart && look.Frames != FrameMode.Random ? (int)(p.Random(i, 32) * look.FrameCount) : 0;
+                draw.Frame = look.FirstFrame + (start + look.Frames switch
                 {
                     FrameMode.Random => (int)(p.Random(i, 32) * look.FrameCount),
-                    FrameMode.OverLifetime => Math.Min(look.FrameCount - 1, (int)(t * look.FrameCount)),
-                    _ => (int)(p.Age[i] * look.FramesPerSecond) % look.FrameCount,
-                };
+                    FrameMode.OverLifetime => (int)(MathF.Min(t, 0.99999f) * look.FrameCycles * look.FrameCount),
+                    _ => (int)(p.Age[i] * look.FramesPerSecond),
+                }) % look.FrameCount;
+            }
             queue.Add(draw);
         }
     }
@@ -481,10 +592,10 @@ public sealed class ParticleSimulation
     /// Rounds a ribbon where it turns, and leaves straight parts and sharp corners (bounces) as they are. X and Y are the place, Z is how
     /// far along the ribbon it is, from 0 to 1. A ribbon that is still growing also goes up to 1, so it always has its full shape.
     /// </summary>
-    private static int Smooth(ReadOnlySpan<Vector2> points, float along, Span<Vector3> result)
+    private static int Smooth(ReadOnlySpan<Vector2> points, int most, float along, Span<Vector3> result)
     {
         int last = points.Length - 1, n = 0;
-        float length = MathF.Min(ParticleStore.TrailPoints - 1, last - 1 + along);
+        float length = MathF.Min(most - 1, last - 1 + along);
         float Along(float k) => length < 1e-4f ? (k > 0 ? 1 : 0) : Math.Clamp((k < 1 ? k * along : k - 1 + along) / length, 0, 1);
         for (int k = 0; k < last; k++)
         {
@@ -519,49 +630,134 @@ public sealed class ParticleSimulation
         }
     }
 
+    private Vector3[] _ribbon = [], _bent = [];
+    private Color[] _ribbonColors = [];
+
     private void DrawTrails(RenderQueue2D queue, int layer, int order, GameObject? owner)
     {
-        const int n = ParticleStore.TrailPoints;
         var (p, trail) = (Particles, Program.Effect.Trail);
+        int n = p.Points;
         var tint = Tint();
         var world = _c.ToWorld;
         bool local = !world.IsIdentity, own = !trail.Texture.IsEmpty;
-        float scale = _c.Scale * (local && Program.Effect.Main.Scaling == ParticleScaling.WithObject ? MathF.Sqrt(MathF.Abs(world.M11 * world.M22 - world.M12 * world.M21)) : 1);
-        var draw = new SpriteDraw { TextureId = own ? trail.Texture.Id : null, Frame = -1, Layer = layer, Order = order, Owner = owner, Blend = Program.Effect.Look.Blend, Batched = true };
+        var draw = new SpriteDraw
+        {
+            TextureId = own ? trail.Texture.Id : null, Frame = -1, Layer = layer, Order = order, Owner = owner, Batched = true,
+            Blend = trail.OwnBlend ? trail.Blend : Program.Effect.Look.Blend,
+        };
+        if (trail.Connect) { Connect(queue, draw, tint); return; }
         Span<Vector2> points = stackalloc Vector2[n + 1];
-        Span<Vector3> smooth = stackalloc Vector3[n * RibbonSteps + 1];
+        if (_ribbon.Length < n * RibbonSteps + 1) _ribbon = new Vector3[n * RibbonSteps + 1];
         float every = trail.Time / (n - 1), along = Math.Clamp(_trailTime / every, 0, 1);
         for (int i = 0; i < p.Count; i++)
         {
             int count = p.TrailCount[i];
-            if (count == 0) continue;
-            points[0] = p.Position[i] + p.Motion[i] * _left;
+            if (count == 0 || (trail.Share < 1 && p.Random(i, 38) >= trail.Share)) continue;
+            points[0] = p.Position[i] + p.Motion[i] * Ahead;
             for (int k = 0; k < count; k++) points[k + 1] = p.Trail[i * n + k];
             if (count == n) points[n] = Vector2.Lerp(points[n], points[n - 1], along); // the end glides instead of jumping
             if (local) for (int k = 0; k <= count; k++) points[k] = Vector2.Transform(points[k], world);
-            var own1 = trail.ParticleColor ? ColorOf(i, p.Age[i] / p.Lifetime[i], tint) : tint;
-            if (own1.A < 0.002f) continue;
-            float r = p.Random(i, 33);
+            float t = p.Age[i] / p.Lifetime[i];
+            var color = trail.ParticleColor ? ColorOf(i, t, tint) : tint;
+            if (color.A < 0.002f) continue;
+            count = Smooth(points[..(count + 1)], n, along, _ribbon);
+            float width = (trail.FollowSize ? p.Size[i] * Growth(i, t).X : _c.Scale) * _drawScale;
+            DrawRibbon(queue, draw, _ribbon, count, color, null, width, p.Random(i, 33), p.Seed[i]);
+        }
+    }
+
+    /// <summary>One ribbon through all particles, from the newest to the oldest.</summary>
+    private void Connect(RenderQueue2D queue, SpriteDraw draw, in Color tint)
+    {
+        var (p, trail) = (Particles, Program.Effect.Trail);
+        int count = p.Count;
+        if (count < 2) return;
+        if (_ribbon.Length < count) _ribbon = new Vector3[p.Position.Length];
+        if (_ribbonColors.Length < count) _ribbonColors = new Color[p.Position.Length];
+        bool local = !_c.ToWorld.IsIdentity;
+        float size = 0;
+        for (int k = 0; k < count; k++)
+        {
+            int i = count - 1 - k;
+            float t = p.Age[i] / p.Lifetime[i];
+            var at = p.Position[i] + p.Motion[i] * Ahead;
+            if (local) at = Vector2.Transform(at, _c.ToWorld);
+            _ribbon[k] = new Vector3(at, k / (float)(count - 1));
+            _ribbonColors[k] = trail.ParticleColor ? ColorOf(i, t, tint) : tint;
+            size += p.Size[i] * Growth(i, t).X / count;
+        }
+        DrawRibbon(queue, draw, _ribbon, count, tint, _ribbonColors, (trail.FollowSize ? size : _c.Scale) * _drawScale, 0.5f, (uint)Seed);
+    }
+
+    /// <summary>Draws a ribbon along points (X and Y the place, Z from 0 to 1 along the ribbon).</summary>
+    private void DrawRibbon(RenderQueue2D queue, SpriteDraw draw, Vector3[] points, int count, in Color color, Color[]? colors, float scale, float random, uint seed)
+    {
+        var trail = Program.Effect.Trail;
+        bool image = draw.TextureId is not null && trail.ImageFit == RibbonImage.WholeRibbon;
+        if (trail.Wave > 0 || trail.Zigzag > 0)
+        {
+            count = Bend(points, count, seed); // may make _bent longer
+            points = _bent;
+        }
+        // Ribbons of different widths on top of each other look like one with soft edges.
+        int passes = trail.Softness > 0 ? 6 : 1;
+        for (int pass = 0; pass < passes; pass++)
+        {
+            float part = 1 - trail.Softness * pass / passes;
             Vector2 left = default, right = default;
-            count = Smooth(points[..(count + 1)], along, smooth) - 1;
-            for (int k = 0; k <= count; k++)
+            for (int k = 0; k < count; k++)
             {
                 // Neighbouring pieces share their corners, so the ribbon has no gaps.
-                var d3 = smooth[Math.Max(0, k - 1)] - smooth[Math.Min(count, k + 1)];
-                var (d, at) = (new Vector2(d3.X, d3.Y), new Vector2(smooth[k].X, smooth[k].Y));
+                var d3 = points[Math.Max(0, k - 1)] - points[Math.Min(count - 1, k + 1)];
+                var (d, at) = (new Vector2(d3.X, d3.Y), new Vector2(points[k].X, points[k].Y));
                 var side = d.LengthSquared() > 1e-10f ? Vector2.Normalize(new Vector2(-d.Y, d.X)) : Vector2.Zero;
-                float u = smooth[k].Z;
-                side *= Program.TrailWidth.At(u, r) * 0.5f * scale;
+                float u = points[k].Z;
+                side *= Program.TrailWidth.At(u, random) * 0.5f * scale * part;
                 var (l, q) = (at + side, at - side);
                 if (k > 0)
                 {
                     var c = Program.TrailColors![(int)(u * ParticleGradient.Samples)];
-                    draw.Color = new Color(own1.R * c.R, own1.G * c.G, own1.B * c.B, own1.A * c.A);
+                    var own = colors is null ? color : colors[Math.Min((int)(u * (Particles.Count - 1) + 0.5f), Particles.Count - 1)];
+                    draw.Color = _style.Color.Apply(new Color(own.R * c.R, own.G * c.G, own.B * c.B, own.A * c.A));
+                    if (passes > 1) draw.Color = draw.Color with { A = draw.Blend == SpriteBlend.Alpha ? 1 - MathF.Pow(1 - Math.Clamp(draw.Color.A, 0, 1), 1f / passes) : draw.Color.A / passes };
+                    if (image) draw.Part = (points[k - 1].Z, u);
                     (draw.C0, draw.C1, draw.C2, draw.C3) = (right, q, l, left);
-                    if (draw.Color.A >= 0.002f) queue.Add(draw);
+                    if (draw.Color.A >= 0.002f / passes) queue.Add(draw);
                 }
                 (left, right) = (l, q);
             }
         }
+    }
+
+    /// <summary>Adds waves and zigzag to a ribbon. The result is in <see cref="_bent"/>; returns its number of points.</summary>
+    private int Bend(Vector3[] points, int count, uint seed)
+    {
+        var trail = Program.Effect.Trail;
+        int knots = trail.Zigzag > 0 ? trail.Detail - 1 : 1; // the corners of the zigzag are always points of the ribbon
+        int wanted = Math.Max(count - 1, trail.Wave > 0 ? (int)(trail.WaveCount * 12) : 1), pieces = knots * ((wanted + knots - 1) / knots), n = pieces + 1;
+        if (_bent.Length < n) _bent = new Vector3[n];
+        float scale = _c.Scale * _drawScale, phase = ParticleStore.Hash(seed) - trail.WaveSpeed * _c.Time;
+        uint form = seed + (uint)(int)(_c.Time * trail.ZigzagSpeed) * 7919;
+        for (int k = 0, at = 0; k < n; k++)
+        {
+            float u = k / (float)pieces;
+            while (at < count - 2 && points[at + 1].Z < u) at++;
+            Vector3 a = points[at], b = points[at + 1];
+            var place = Vector3.Lerp(a, b, Math.Clamp((u - a.Z) / MathF.Max(1e-6f, b.Z - a.Z), 0, 1));
+            var d = new Vector2(a.X - b.X, a.Y - b.Y);
+            var side = d.LengthSquared() > 1e-10f ? Vector2.Normalize(new Vector2(-d.Y, d.X)) : Vector2.Zero;
+            float off = trail.Wave > 0 ? trail.Wave * MathF.Sin((u * trail.WaveCount + phase) * MathF.Tau) : 0;
+            if (trail.Zigzag > 0)
+            {
+                float x = u * knots;
+                int knot = Math.Min((int)(x + 1e-3f), knots - 1);
+                float from = ParticleStore.Hash(form + (uint)knot * 104729) * 2 - 1, to = ParticleStore.Hash(form + (uint)(knot + 1) * 104729) * 2 - 1;
+                off += trail.Zigzag * (from + (to - from) * Math.Clamp(x - knot, 0, 1));
+            }
+            // The ribbon stays fixed to its particle, and a connected one to its last particle too.
+            off *= Math.Clamp((trail.Connect ? MathF.Min(u, 1 - u) : u) * 6, 0, 1) * scale;
+            _bent[k] = new Vector3(place.X + side.X * off, place.Y + side.Y * off, u);
+        }
+        return n;
     }
 }

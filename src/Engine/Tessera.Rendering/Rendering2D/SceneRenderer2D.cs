@@ -127,6 +127,7 @@ public sealed class SceneRenderer2D : IDisposable
                 float ix = r.Width > 1 && !tex.IsDistanceField ? 0.5f : 0f, iy = r.Height > 1 && !tex.IsDistanceField ? 0.5f : 0f;
                 uv = new Vector4((r.X + ix) / tex.Width, (r.Y + iy) / tex.Height, (r.X + r.Width - ix) / tex.Width, (r.Y + r.Height - iy) / tex.Height);
             }
+            if (d.Part is { } part) uv = new Vector4(uv.X + (uv.Z - uv.X) * part.Left, uv.Y, uv.X + (uv.Z - uv.X) * part.Right, uv.W);
             corners[0] = d.C0; corners[1] = d.C1; corners[2] = d.C2; corners[3] = d.C3;
             _batch.Blend = d.Blend;
             _batch.Draw(tex, corners, d.Color, uv, d.FlipX, d.FlipY);

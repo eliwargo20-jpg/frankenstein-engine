@@ -9,8 +9,8 @@ namespace Tessera.Rendering2D;
 /// <summary>Source region of a texture in pixels (origin top-left).</summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height);
 
-/// <summary>How a quad is mixed with what is behind it: covering it, adding light to it, or darkening it.</summary>
-public enum SpriteBlend { Alpha, Additive, Multiply }
+/// <summary>How a quad is mixed with what is behind it: covering it, adding light to it, darkening it, or adding light that never burns out to white at once (Screen).</summary>
+public enum SpriteBlend { Alpha, Additive, Multiply, Screen }
 
 /// <summary>
 /// One textured quad to draw. Corners are world-space in order bottom-left, bottom-right, top-right, top-left.
@@ -22,6 +22,8 @@ public struct SpriteDraw
     public string? TextureId;
     public int Frame;
     public PixelRect? Source;
+    /// <summary>Which part of the region to use from left (0) to right (1), for pictures that go over several quads. Null = all of it.</summary>
+    public (float Left, float Right)? Part;
     public Vector2 C0, C1, C2, C3;
     public Color Color;
     public bool FlipX, FlipY;

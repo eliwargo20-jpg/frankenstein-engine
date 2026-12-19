@@ -24,6 +24,58 @@
     "modules": {
       "type": "object",
       "properties": {
+        "whole": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 100,
+              "description": "Makes everything bigger or smaller: particles, areas, movement and ribbons."
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 20,
+              "description": "2 plays everything twice as fast, 0.5 in slow motion."
+            },
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "2 makes twice as many particles, also in bursts."
+            },
+            "hue": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360,
+              "description": "Moves all colors around the color wheel, in degrees. White and gray stay as they are."
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "0 is gray, 1 leaves the colors alone, above 1 makes them stronger."
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "Above 1 is brighter, below 1 darker."
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "0 is invisible, 1 is as designed."
+            },
+            "tint": {
+              "$ref": "#/$defs/color",
+              "description": "Multiplied with all colors."
+            }
+          },
+          "description": "Changes this effect together with all its layers and added effects."
+        },
         "main": {
           "type": "object",
           "properties": {
@@ -61,6 +113,10 @@
               "$ref": "#/$defs/value",
               "description": "Starting angle in degrees. From -3600 to 3600."
             },
+            "startForward": {
+              "type": "boolean",
+              "description": "The starting angle is measured from the direction the particle flies in."
+            },
             "colorMode": {
               "enum": [
                 "OneColor",
@@ -84,6 +140,12 @@
             "gravity": {
               "$ref": "#/$defs/value",
               "description": "0 floats, 1 falls like a stone, below 0 rises. It doesn't depend on the gravity of the game. From -100 to 100."
+            },
+            "inheritSpeed": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10,
+              "description": "How much of the object's own movement new particles get. 1 flies along with it."
             },
             "space": {
               "enum": [
@@ -187,7 +249,9 @@
                 "EllipseEdge",
                 "Line",
                 "Cone",
-                "Donut"
+                "Donut",
+                "Polygon",
+                "Spiral"
               ],
               "description": "Point and round shapes send particles outwards; the others send them up. Turn the shape to change that."
             },
@@ -196,6 +260,24 @@
               "minimum": 0,
               "maximum": 1000,
               "description": "Size of the round area in units."
+            },
+            "corners": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 64,
+              "description": "3 is a triangle, 5 with some star depth is a star."
+            },
+            "starDepth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.95,
+              "description": "0 has straight sides, above 0 pulls their middle in."
+            },
+            "windings": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 50,
+              "description": "How often the spiral goes around."
             },
             "ringWidth": {
               "type": "number",
@@ -234,6 +316,26 @@
               "minimum": -3600,
               "maximum": 3600,
               "description": "Turns the area and the flight direction, in degrees."
+            },
+            "directionTurn": {
+              "type": "number",
+              "minimum": -3600,
+              "maximum": 3600,
+              "description": "Turns only the flight direction, in degrees. 180 sends round shapes inwards, 90 around."
+            },
+            "order": {
+              "enum": [
+                "Random",
+                "InOrder",
+                "BackAndForth"
+              ],
+              "description": "Random, or one after the other along the shape, to draw circles and lines."
+            },
+            "places": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "After so many particles it starts again. A burst with the same number is spread evenly."
             },
             "randomDirection": {
               "type": "number",
@@ -301,13 +403,24 @@
               "maximum": 240,
               "description": "Speed of the animation."
             },
+            "frameCycles": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1000,
+              "description": "How many times they play during the life."
+            },
+            "randomStart": {
+              "type": "boolean",
+              "description": "Every particle starts the animation at another frame."
+            },
             "blend": {
               "enum": [
                 "Alpha",
                 "Additive",
-                "Multiply"
+                "Multiply",
+                "Screen"
               ],
-              "description": "Alpha: normal. Additive: adds light, for fire and magic. Multiply: darkens what is behind."
+              "description": "Alpha: normal. Additive: adds light, for fire and magic. Screen: adds light, but keeps its color where much of it overlaps. Multiply: darkens what is behind."
             },
             "tint": {
               "$ref": "#/$defs/color",
@@ -320,10 +433,8 @@
               "description": "0 is invisible, 1 is solid."
             },
             "aspect": {
-              "type": "number",
-              "minimum": 0.01,
-              "maximum": 100,
-              "description": "Makes every particle wider (above 1) or narrower."
+              "$ref": "#/$defs/value",
+              "description": "Makes particles wider (above 1) or narrower. From 0 to 100."
             },
             "align": {
               "type": "boolean",
@@ -334,6 +445,58 @@
               "minimum": 0,
               "maximum": 100,
               "description": "Makes fast particles longer."
+            },
+            "pivot": {
+              "$ref": "#/$defs/vector2",
+              "description": "Moves the picture away from the particle's place, in particle sizes. It turns around that place."
+            },
+            "flipX": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Part of the particles that are mirrored left to right."
+            },
+            "flipY": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Part of the particles that are mirrored top to bottom."
+            },
+            "glow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Soft light around every particle. 0 is none."
+            },
+            "glowSize": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 50,
+              "description": "Compared with the particle."
+            },
+            "glowColor": {
+              "$ref": "#/$defs/color",
+              "description": "Multiplied with the color of the particle."
+            },
+            "shadow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The same picture in one color behind every particle. 0 is none."
+            },
+            "shadowColor": {
+              "$ref": "#/$defs/color",
+              "description": "Multiplied with the picture, so it colors the light built-in pictures fully."
+            },
+            "shadowOffset": {
+              "$ref": "#/$defs/vector2",
+              "description": "Where the shadow is, in units."
+            },
+            "shadowSize": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10,
+              "description": "Compared with the particle. Above 1 is an outline."
             },
             "sort": {
               "enum": [
@@ -374,6 +537,18 @@
               "minimum": 0,
               "maximum": 1000,
               "description": "Speed of the right end."
+            },
+            "flicker": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Lets every particle flicker on its own. 1 goes out completely."
+            },
+            "flickerSpeed": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 60,
+              "description": "Changes per second."
             }
           },
           "description": "Changes color and opacity while a particle lives. It is mixed with the start color."
@@ -395,6 +570,40 @@
             "sizeY": {
               "$ref": "#/$defs/value",
               "description": "Multiplies the start height. From 0 to 100."
+            },
+            "bySpeed": {
+              "type": "boolean",
+              "description": "Fast particles get another size."
+            },
+            "speedMin": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "At this speed the size does not change."
+            },
+            "speedMax": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "At this speed the size is multiplied fully."
+            },
+            "fastSize": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Multiplies the size of fast particles."
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Grows and shrinks again and again. 0.5 is up to half bigger and smaller."
+            },
+            "pulseSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "description": "How many times per second it pulses."
             }
           },
           "description": "Lets particles grow or shrink. 1 is the start size."
@@ -408,6 +617,24 @@
             "spin": {
               "$ref": "#/$defs/value",
               "description": "Degrees per second. Below 0 turns clockwise. From -7200 to 7200."
+            },
+            "roll": {
+              "type": "number",
+              "minimum": -3600,
+              "maximum": 3600,
+              "description": "Degrees for every unit moved, like a rolling ball."
+            },
+            "wobble": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360,
+              "description": "Swings to both sides by this many degrees."
+            },
+            "wobbleSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "description": "How many times per second it swings."
             }
           },
           "description": "Lets particles spin."
@@ -437,6 +664,18 @@
             "speedFactor": {
               "$ref": "#/$defs/value",
               "description": "1 keeps the speed, 0 stops, 2 doubles it. Use a curve to slow down or speed up. From -100 to 100."
+            },
+            "middle": {
+              "$ref": "#/$defs/vector2",
+              "description": "Moves the point for Outwards and Orbit away from the object."
+            },
+            "limit": {
+              "type": "boolean",
+              "description": "Keep particles below a speed."
+            },
+            "maxSpeed": {
+              "$ref": "#/$defs/value",
+              "description": "Units per second. From 0 to 10000."
             }
           },
           "description": "Extra movement on top of the start speed."
@@ -463,13 +702,25 @@
             },
             "magnetPosition": {
               "$ref": "#/$defs/vector2",
-              "description": "Where the magnet is, seen from the object."
+              "description": "Where the magnet and the whirl are, seen from the object."
             },
             "magnetRadius": {
               "type": "number",
               "minimum": 0,
               "maximum": 10000,
-              "description": "How far the magnet works, in units. 0 is everywhere."
+              "description": "How far the magnet and the whirl work, in units. 0 is everywhere."
+            },
+            "whirl": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "Pushes around the magnet's place, like water in a drain. Below 0 turns clockwise."
+            },
+            "swallow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Particles this close to the magnet's place disappear. 0 is never."
             },
             "noise": {
               "$ref": "#/$defs/value",
@@ -486,6 +737,12 @@
               "minimum": 0,
               "maximum": 100,
               "description": "How fast the swirls change."
+            },
+            "noiseDetail": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "Adds smaller swirls inside the big ones."
             },
             "drag": {
               "$ref": "#/$defs/value",
@@ -535,6 +792,12 @@
               "maximum": 1,
               "description": "How big particles are for hitting, as a part of their size."
             },
+            "roughness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "0 bounces like a mirror, 1 in any direction."
+            },
             "lifeLost": {
               "type": "number",
               "minimum": 0,
@@ -578,7 +841,83 @@
             },
             "texture": {
               "$ref": "#/$defs/idOrNull",
-              "description": "An image stretched along every part of the ribbon."
+              "description": "An image for the ribbon. Its left side is at the particle."
+            },
+            "imageFit": {
+              "enum": [
+                "EveryPart",
+                "WholeRibbon"
+              ],
+              "description": "Repeat the image in every part, or stretch it once over the whole ribbon."
+            },
+            "ownBlend": {
+              "type": "boolean",
+              "description": "Mix the ribbon in another way than the particles."
+            },
+            "blend": {
+              "enum": [
+                "Alpha",
+                "Additive",
+                "Multiply",
+                "Screen"
+              ],
+              "description": "The same choices as under Look."
+            },
+            "softness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "0 is sharp, 1 fades out to both sides."
+            },
+            "followSize": {
+              "type": "boolean",
+              "description": "Multiplies the width by the size of the particle."
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Part of the particles that have a ribbon."
+            },
+            "detail": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 64,
+              "description": "Points of a ribbon. More follow fast curves better, and cost more."
+            },
+            "wave": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "How far the ribbon swings to the sides, in units."
+            },
+            "waveCount": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 50,
+              "description": "Along the whole ribbon."
+            },
+            "waveSpeed": {
+              "type": "number",
+              "minimum": -60,
+              "maximum": 60,
+              "description": "How many waves run along it per second."
+            },
+            "zigzag": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Random corners to the sides, in units, for lightning."
+            },
+            "zigzagSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "description": "How many times per second it gets a new form."
+            },
+            "connect": {
+              "type": "boolean",
+              "description": "Draws one ribbon through all particles, from the newest to the oldest, instead of one behind each."
             },
             "hideParticles": {
               "type": "boolean",
@@ -604,13 +943,18 @@
                       "Together",
                       "Birth",
                       "Death",
-                      "Hit"
+                      "Hit",
+                      "WhileAlive"
                     ],
-                    "description": "Together: runs next to this effect. Birth, Death and Hit: starts where a particle appears, ends or hits something."
+                    "description": "Together: runs next to this effect. Birth, Death and Hit: starts where a particle appears, ends or hits something. While alive: every particle leaves it behind all the time."
                   },
                   "effect": {
                     "$ref": "#/$defs/idOrNull",
                     "description": "Which effect to add."
+                  },
+                  "shown": {
+                    "type": "boolean",
+                    "description": "Switch it off to leave this effect out without removing it."
                   },
                   "behind": {
                     "type": "boolean",
@@ -618,7 +962,7 @@
                   },
                   "count": {
                     "$ref": "#/$defs/value",
-                    "description": "How many particles every time. From 0 to 1000."
+                    "description": "How many particles every time. With While alive: particles per second. From 0 to 1000."
                   },
                   "chance": {
                     "type": "number",
@@ -635,6 +979,44 @@
                   "inheritColor": {
                     "type": "boolean",
                     "description": "New particles are tinted with the color of the old one."
+                  },
+                  "delay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600,
+                    "description": "Seconds it starts later than this effect."
+                  },
+                  "offset": {
+                    "$ref": "#/$defs/vector2",
+                    "description": "Moves it away from the middle."
+                  },
+                  "turn": {
+                    "type": "number",
+                    "minimum": -3600,
+                    "maximum": 3600,
+                    "description": "Turns it, in degrees."
+                  },
+                  "size": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100,
+                    "description": "Makes it bigger or smaller here."
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 20,
+                    "description": "Plays it faster or slower here."
+                  },
+                  "hue": {
+                    "type": "number",
+                    "minimum": -360,
+                    "maximum": 360,
+                    "description": "Moves its colors around the color wheel, in degrees."
+                  },
+                  "tint": {
+                    "$ref": "#/$defs/color",
+                    "description": "Multiplied with its colors. Its opacity counts too."
                   }
                 }
               },

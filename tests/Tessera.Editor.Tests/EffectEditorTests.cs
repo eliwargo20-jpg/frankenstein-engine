@@ -367,6 +367,133 @@ public sealed class EffectEditorTests : IDisposable
         Assert.Equal((3, 2), (bar.Gradient.Colors.Count, bar.Gradient.Alphas.Count));
     }
 
+    // ------------------------------------------------------------------------------------------------ fine adjustments
+
+    private EffectModulesView Cards(string id)
+    {
+        var view = Show(new EffectModulesView(_store));
+        view.Show(id);
+        Dispatcher.UIThread.RunJobs();
+        return view;
+    }
+
+    private static TextBlock Label(Visual root, string text) => root.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.Cursor is not null && t.IsEffectivelyVisible);
+
+    [AvaloniaFact]
+    public void Search_ShowsOnlySettingsThatMatch()
+    {
+        var view = Cards(AddPreset("fire").Id);
+        var search = Named<TextBox>(view, "Search settings");
+        search.Text = "glow";
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Named<TextBox>(view, "Glow"));
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBox>(), t => AutomationProperties.GetName(t) == "Duration");
+        search.Text = "zzz";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "No setting found.");
+        search.Text = "";
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Named<TextBox>(view, "Duration"));
+    }
+
+    [AvaloniaFact]
+    public void DraggingALabel_ChangesItsNumber_InOneUndoStep()
+    {
+        var id = AddPreset("fire").Id;
+        var view = Cards(id);
+        var label = Label(view, "Duration");
+        var at = label.TranslatePoint(new Point(5, 5), _window)!.Value;
+        _window.MouseDown(at, MouseButton.Left);
+        for (int i = 1; i <= 10; i++) _window.MouseMove(at + new Point(i * 5, 0));
+        _window.MouseUp(at + new Point(50, 0), MouseButton.Left);
+        Assert.Equal(7.5f, _store.Get(id)!.Main.Duration, 2); // 100 pixels double it
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("7.5", Named<TextBox>(view, "Duration").Text);
+        _window.MouseMove(at + new Point(200, 0)); // not held any more
+        Assert.Equal(7.5f, _store.Get(id)!.Main.Duration, 2);
+        _store.Undo(id);
+        Assert.Equal(5, _store.Get(id)!.Main.Duration);
+    }
+
+    [AvaloniaFact]
+    public void ModuleSettings_CanBeCopiedToAnotherEffect()
+    {
+        var (from, to) = (AddPreset("fire").Id, AddPreset("smoke").Id);
+        _store.Edit(from, "Look", e => (e.Look.Glow, e.Look.Opacity) = (0.7f, 0.4f));
+        void Pick(string id, string card, string item)
+        {
+            var button = Named<Button>(Cards(id), $"Copy or paste {card}");
+            var menu = (MenuFlyout)button.Flyout!;
+            menu.ShowAt(button);
+            Dispatcher.UIThread.RunJobs();
+            var entry = menu.Items.OfType<MenuItem>().First(m => (string)m.Header! == item);
+            if (entry.IsEnabled) entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            _window.Close();
+        }
+        Pick(from, "Look", "Copy these settings");
+        var main = _store.Get(to)!.Main.ToJson().ToJsonString();
+        Pick(to, "Main", "Paste settings"); // another card: nothing happens
+        Assert.Equal(main, _store.Get(to)!.Main.ToJson().ToJsonString());
+        Pick(to, "Look", "Paste settings");
+        Assert.Equal((0.7f, 0.4f), (_store.Get(to)!.Look.Glow, _store.Get(to)!.Look.Opacity));
+        _store.Undo(to);
+        Assert.Equal(0, _store.Get(to)!.Look.Glow);
+    }
+
+    [AvaloniaFact]
+    public void Layer_IsHiddenAndAdjustedInTheLayersCard_WithoutChangingItsEffect()
+    {
+        var fire = AddPreset("fire").Id;
+        _store.Stack(fire, ParticlePresets.All.First(p => p.Id == "smoke"));
+        var view = Cards(fire);
+        var smoke = _store.Get(fire)!.SubEffects.Effects[^1].Effect.Id!;
+        var before = _store.Get(smoke)!.Serialize();
+        SubEffect Layer() => _store.Get(fire)!.SubEffects.Effects[^1];
+
+        var shown = view.GetVisualDescendants().OfType<CheckBox>().First(c => AutomationProperties.GetName(c) == $"Show layer {_store.Get(smoke)!.Name}");
+        shown.IsChecked = false;
+        Assert.False(Layer().Shown);
+        shown.IsChecked = true;
+
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBox>(), t => AutomationProperties.GetName(t) == "Delay" && t.IsVisible);
+        Click(view.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Adjust"));
+        Dispatcher.UIThread.RunJobs();
+        var delay = Named<TextBox>(view, "Delay");
+        delay.Focus();
+        delay.Text = "1.5";
+        _window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(1.5f, Layer().Delay);
+        Assert.Equal(before, _store.Get(smoke)!.Serialize());
+    }
+
+    [AvaloniaFact]
+    public void OpeningALayer_KeepsTheWholeEffectPlaying_AndGoesBack()
+    {
+        var fire = AddPreset("fire").Id;
+        _store.Stack(fire, ParticlePresets.All.First(p => p.Id == "smoke"));
+        var smoke = _store.Get(fire)!.SubEffects.Effects[^1].Effect.Id!;
+        _window = new Window { Width = 1300, Height = 900 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,320") };
+        var work = new EffectWorkspace(_store);
+        Grid.SetColumn(work.Modules, 1);
+        grid.Children.Add(work);
+        grid.Children.Add(work.Modules);
+        _window.Content = grid;
+        _window.Show();
+        work.Select(fire);
+        Dispatcher.UIThread.RunJobs();
+        Click(Named<Button>(work.Modules, $"Edit layer {_store.Get(smoke)!.Name}"));
+        Dispatcher.UIThread.RunJobs();
+        var texts = work.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+        Assert.Contains(texts, t => t.Contains('▸'));
+        var back = work.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "← Back");
+        Assert.True(back.IsVisible);
+        Click(back);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(back.IsVisible);
+    }
+
     // ------------------------------------------------------------------------------------------------ preview and workspace
 
     [AvaloniaFact]

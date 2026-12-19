@@ -21,12 +21,17 @@
 - **Windows installer:** one setup file that needs no administrator rights or .NET. Start menu and desktop shortcuts, opening `.gameproj` files
   with a double-click, updates over an older version, and an uninstaller. Build it with `tools/build-installer.ps1`.
 - **Program icon** on the editor, its windows and games exported from it.
+- **Fine control over effects**: 67 new settings. A "Whole effect" card resizes, recolors, speeds up and fades an effect with all its
+  layers; every layer can be hidden, moved, turned, resized, recolored and delayed on its own; plus glow, shadows, Screen mixing, stars,
+  spirals, even spacing, whirl, speed limit, flicker, pulse, wobble, rough bounces, and wavy, zigzag, soft or connected ribbons.
+- **Faster effect editing**: search for a setting, drag its name to change it, copy a card to another effect, and change a layer while the
+  whole effect plays.
 - **Make your own effects with sliders**: Slash, Burst and Aura in the Effects workspace, with a live preview and "Surprise Me".
 - **Magic Slash** preset. Ribbons are now round where they curve, keep their tapered shape while they grow, and get wider with a scaled object.
   Fast orbits stay on their circle.
 - **Stacking presets**: play several presets and effects as layers of one effect, in front of or behind it, with undo.
 - **Particle effects**: an Effects workspace with a live preview (pause, step, speed, seed), 30 presets, a card for every module, and curve
-  and gradient editors. The cards are in the Inspector too, and selected effects play in the scene view. Files: `Effects/*.effect.json` played by the `ParticleSystem2D` component, with twelve modules,
+  and gradient editors. The cards are in the Inspector too, and selected effects play in the scene view. Files: `Effects/*.effect.json` played by the `ParticleSystem2D` component, with thirteen modules,
   curves, gradients, collisions, trails and effects that start other effects. 17 VFX blocks, validation, a schema and
   `examples/ParticleEffects`. It runs on the CPU. See `docs/ai/PARTICLE_EFFECTS.md`.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.

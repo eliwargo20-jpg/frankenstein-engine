@@ -80,6 +80,9 @@ public sealed class ParticleCurve
         return r;
     }
 
+    /// <summary>The same curve with all values multiplied.</summary>
+    public ParticleCurve Times(float factor) => new(_keys.Select(k => k with { Value = k.Value * factor, In = k.In * factor, Out = k.Out * factor }));
+
     /// <summary>
     /// This curve, or a tamer one that never leaves <paramref name="min"/>..<paramref name="max"/>. Steep handles can push a
     /// curve past its keys, and a file with such a curve would be refused.

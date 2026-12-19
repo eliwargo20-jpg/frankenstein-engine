@@ -20,9 +20,12 @@ public sealed class EffectWorkspace : UserControl
     private readonly EffectModulesView _modules;
     private readonly StackPanel _list = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBox _search = new() { Classes = { "field" }, Watermark = "Search effects and presets", Margin = new Thickness(8, 4) };
+    private readonly Button _back = Text("← Back", "Back to the whole effect");
     private readonly Button _add, _stack, _duplicate, _rename, _delete, _toScene;
     private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _hint = new() { Classes = { "muted" }, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap };
+    private string? _around; // the effect that a layer was opened from; it can go on playing while the layer is changed
+    private readonly ToggleButton _inWhole = new() { Content = "In Whole Effect", IsChecked = true, FontSize = 12, Padding = new Thickness(8, 4) };
     private string? _effect, _last; // _last: the effect shown before a preset, which presets are stacked on
     private ParticlePreset? _preset; // also what a maker makes, so it can be previewed, added and stacked like any preset
     private EffectMaker? _maker;
@@ -94,7 +97,18 @@ public sealed class EffectWorkspace : UserControl
         _stack.MaxWidth = 190;
         ToolTip.SetShowOnDisabled(_stack, true);
         _stack.Click += (_, _) => StackPreset();
-        _modules.OpenRequested += Select;
+        _modules.OpenRequested += id =>
+        {
+            // Going into a layer keeps the effect around it, going anywhere else does not.
+            var from = _around ?? _effect;
+            Select(id);
+            if (from is null || _effect is null || from == _effect || !Contains(from, _effect)) return;
+            _around = from;
+            ShowSelection();
+        };
+        ToolTip.SetTip(_inWhole, "Plays the effect this layer belongs to while you change the layer. Switch it off to see only the layer.");
+        _inWhole.IsCheckedChanged += (_, _) => ShowSelection();
+        _back.Click += (_, _) => Select(_around);
         _modules.Stacked += () => _preview.Canvas.Restart(); // layers that play once start now
         _duplicate.Click += (_, _) => { if (_effect is not null && _store.Duplicate(_effect) is { } e) Select(e.Id); };
         _rename.Click += async (_, _) => await RenameAsync();
@@ -110,7 +124,7 @@ public sealed class EffectWorkspace : UserControl
         foreach (var c in new Control[] { heading, _search }) { DockPanel.SetDock(c, Dock.Top); left.Children.Add(c); }
         left.Children.Add(new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _stack, _add, _toScene, _duplicate, _rename, _delete } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _back, _inWhole, _stack, _add, _toScene, _duplicate, _rename, _delete } };
         DockPanel.SetDock(actions, Dock.Right);
         var bar = new Border
         {
@@ -156,7 +170,7 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>Shows an effect of the project.</summary>
     public void Select(string? id)
     {
-        (_effect, _preset, _maker) = (_store.Get(id)?.Id, null, null);
+        (_effect, _preset, _maker, _around) = (_store.Get(id)?.Id, null, null, null);
         _last = _effect;
         ShowSelection();
     }
@@ -164,14 +178,14 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>Plays a preset without adding it to the project.</summary>
     public void Select(ParticlePreset preset)
     {
-        (_effect, _preset, _maker) = (null, preset, null);
+        (_effect, _preset, _maker, _around) = (null, preset, null, null);
         ShowSelection();
     }
 
     /// <summary>Shows the sliders of a maker and plays what it makes, without adding it to the project.</summary>
     public void Select(EffectMaker maker)
     {
-        (_effect, _maker) = (null, maker);
+        (_effect, _maker, _around) = (null, maker, null);
         _makerView.Show(maker);
         _preset = new ParticlePreset($"make:{maker.Name}", maker.Name, "", maker.Help, () => maker.Build(_makerView.EffectName));
         ShowSelection();
@@ -189,9 +203,14 @@ public sealed class EffectWorkspace : UserControl
         if (_preset is { } p && _store.Get(_last) is { } e && _store.Stack(e.Id, p) is not null) Select(e.Id);
     }
 
+    /// <summary>Whether <paramref name="id"/> is played by <paramref name="outer"/>, directly or through another effect.</summary>
+    private bool Contains(string outer, string id, int depth = 0) =>
+        depth <= ParticleProgram.MaxDepth && _store.Get(outer) is { } e && e.UsedEffects.Any(u => u == id || Contains(u, id, depth + 1));
+
     private void OnListChanged()
     {
         if (_effect is not null && _store.Get(_effect) is null) { Select((string?)null); return; }
+        if (_around is not null && _store.Get(_around) is null) { _around = null; ShowSelection(); return; }
         BuildList();
         ShowTitle();
     }
@@ -203,7 +222,7 @@ public sealed class EffectWorkspace : UserControl
             var (library, id) = Library(p);
             _preview.Canvas.Show(library, id, _store.Project);
         }
-        else _preview.Canvas.Show(_store.Library, _effect, _store.Project);
+        else _preview.Canvas.Show(_store.Library, _around is not null && _inWhole.IsChecked == true ? _around : _effect, _store.Project);
         _modules.Show(_effect);
         _hint.IsVisible = _effect is null && _maker is null;
         _makerView.IsVisible = _maker is not null;
@@ -225,6 +244,8 @@ public sealed class EffectWorkspace : UserControl
     {
         _title.Text = _store.Get(_effect)?.Name ?? (_maker is { } m ? $"New {m.Name.ToLowerInvariant()}" : _preset is { } p ? $"Preset: {p.Name}" : "No effect selected");
         _add.IsVisible = _preset is not null;
+        _back.IsVisible = _inWhole.IsVisible = _around is not null;
+        if (_store.Get(_around) is { } whole) _title.Text = $"{whole.Name} ▸ {_title.Text}";
         _add.IsEnabled = _store.Project is not null;
         var below = _preset is null ? null : _store.Get(_last);
         _stack.IsVisible = below is not null;

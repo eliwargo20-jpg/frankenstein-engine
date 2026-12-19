@@ -4,12 +4,12 @@
 ```bash
 dotnet test Tessera.sln
 ```
-765 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
+953 tests, all passing on 2026-12-19 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (704): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (887): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files and particle effects. How effects look was checked in screenshots of the running game.
-- `tests/Tessera.Editor.Tests` (61): the real editor views without a screen, with simulated clicks and drags. They cover editing
-  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, the move, rotate and resize handles, and particle effects (store, module cards, makers, layers, curves, gradients, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
+- `tests/Tessera.Editor.Tests` (66): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, the move, rotate and resize handles, and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
   the list below.
 
 `tools/check.ps1` builds and tests a private copy.

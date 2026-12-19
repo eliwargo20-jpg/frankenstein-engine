@@ -27,6 +27,7 @@ public sealed class ParticleEffect
     public string Name { get; set; } = "Effect";
     public string? RelativePath { get; set; }
 
+    public WholeModule Whole { get; } = new();
     public MainModule Main { get; } = new();
     public EmissionModule Emission { get; } = new() { Enabled = true };
     public ShapeModule Shape { get; } = new() { Enabled = true };
@@ -43,7 +44,7 @@ public sealed class ParticleEffect
     /// <summary>All modules in the order the Inspector shows them.</summary>
     public IReadOnlyList<EffectModule> Modules { get; }
 
-    public ParticleEffect() => Modules = [Main, Emission, Shape, Look, Color, Size, Rotation, Velocity, Force, Collision, Trail, SubEffects];
+    public ParticleEffect() => Modules = [Whole, Main, Emission, Shape, Look, Color, Size, Rotation, Velocity, Force, Collision, Trail, SubEffects];
 
     /// <summary>Reads an effect. Returns null when anything in it is wrong, so a damaged file is never half-read and then overwritten.</summary>
     public static ParticleEffect? Deserialize(string text, IssueList issues)

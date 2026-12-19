@@ -38,13 +38,14 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 | Makers: slash, burst and aura from a few sliders | Done | `EffectMakers` (engine), `EffectMakerView` |
 | Open effects, undo, saving, recovery after a crash | Done | `src/Editor/Tessera.Editor/Effects/EffectStore.cs` (the only owner of edited effects) |
 | Module cards, in the Effects workspace and the Inspector | Done | `EffectModulesView`, made from the settings the engine describes |
+| Whole-effect and per-layer adjustments | Done | `ParticleStyle` (engine), `WholeModule`, `SubEffect` |
 | Layers: stacking presets and effects | Done | `EffectLayers`, `EffectStore` (`Stack`, `MoveLayer`), `SubEffect.Behind` |
 | Curve and gradient editors | Done | `CurveEditor`, `GradientEditor` |
 | Effects workspace with preview | Done | `EffectWorkspace`, `EffectPreview` |
 | Selected effects play in the scene view | Done | `SceneViewport`, `ParticlePainter` |
 | VFX Graph, exposed parameters, materials and shaders, GPU simulation, profiler | **Not built** | |
 
-Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs` and `tests/Tessera.Editor.Tests/EffectEditorTests.cs`.
+Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSettingsTests.cs` (every setting must change the result) and `tests/Tessera.Editor.Tests/EffectEditorTests.cs`.
 
 ## Lists and text: where things are
 | Feature | Location |

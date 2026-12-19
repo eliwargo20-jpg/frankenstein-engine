@@ -36,18 +36,20 @@ public sealed unsafe class SpriteBatch : IDisposable
         uniform sampler2D uTexture;
         uniform bool uDistanceField;
         uniform bool uMultiply;
+        uniform bool uScreen;
         out vec4 FragColor;
         void main() {
             vec4 t = texture(uTexture, vUv);
             float soft = max(fwidth(t.r) * 0.7, 0.001); // about one screen pixel, whatever the size
             FragColor = uDistanceField ? vec4(vColor.rgb, vColor.a * smoothstep(0.5 - soft, 0.5 + soft, t.r)) : t * vColor;
             if (uMultiply) FragColor = vec4(mix(vec3(1.0), FragColor.rgb, FragColor.a), 1.0);
+            if (uScreen) FragColor.rgb = clamp(FragColor.rgb, 0.0, 1.0) * FragColor.a;
         }
         """;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo, _program;
-    private readonly int _viewProjLocation, _distanceFieldLocation, _multiplyLocation;
+    private readonly int _viewProjLocation, _distanceFieldLocation, _multiplyLocation, _screenLocation;
     private readonly float[] _vertices = new float[MaxQuads * 4 * FloatsPerVertex];
     private int _quadCount;
     private Texture2D? _currentTexture;
@@ -62,6 +64,7 @@ public sealed unsafe class SpriteBatch : IDisposable
         _viewProjLocation = _gl.GetUniformLocation(_program, "uViewProj");
         _distanceFieldLocation = _gl.GetUniformLocation(_program, "uDistanceField");
         _multiplyLocation = _gl.GetUniformLocation(_program, "uMultiply");
+        _screenLocation = _gl.GetUniformLocation(_program, "uScreen");
 
         _vao = _gl.GenVertexArray();
         _gl.BindVertexArray(_vao);
@@ -134,7 +137,9 @@ public sealed unsafe class SpriteBatch : IDisposable
     {
         _blend = blend;
         _gl.Uniform1(_multiplyLocation, blend == SpriteBlend.Multiply ? 1 : 0);
+        _gl.Uniform1(_screenLocation, blend == SpriteBlend.Screen ? 1 : 0);
         if (blend == SpriteBlend.Multiply) _gl.BlendFunc(BlendingFactor.DstColor, BlendingFactor.Zero);
+        else if (blend == SpriteBlend.Screen) _gl.BlendFunc(BlendingFactor.One, BlendingFactor.OneMinusSrcColor);
         else _gl.BlendFunc(BlendingFactor.SrcAlpha, blend == SpriteBlend.Additive ? BlendingFactor.One : BlendingFactor.OneMinusSrcAlpha);
     }
 
