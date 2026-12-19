@@ -6,3 +6,4 @@ TestResults/
 # Game build outputs inside projects
 **/Builds/*/
 **/.tessera/
+dist/

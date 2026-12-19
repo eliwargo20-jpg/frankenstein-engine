@@ -67,6 +67,15 @@ examples/                     Hand-written example projects (HelloTessera, Hello
 
 The code, the solution and the CLI are still called Tessera ([why](docs/decisions/0002-product-name-and-internal-names.md)).
 
+## Windows installer
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1
+```
+
+Writes `dist/FrankensteinEngine-Setup-<version>.exe`. It needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`) on the computer that builds it; the
+computer that installs it needs nothing.
+
 ## Documentation
 
 | Document | Contents |

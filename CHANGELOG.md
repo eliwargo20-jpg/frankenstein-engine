@@ -18,6 +18,8 @@
 - **Selecting several objects:** Ctrl or Shift + click, a box dragged in the scene view, or Ctrl+A. Move, delete, duplicate, re-parent and
   edit them together in the Inspector, each as one undo step. Fields whose values differ stay empty until you enter something.
 - **Rotate and resize handles** next to the move arrows, in 2D and 3D (toolbar, or W, E and R). Ctrl snaps, Escape takes a drag back.
+- **Windows installer:** one setup file that needs no administrator rights or .NET. Start menu and desktop shortcuts, opening `.gameproj` files
+  with a double-click, updates over an older version, and an uninstaller. Build it with `tools/build-installer.ps1`.
 - **Program icon** on the editor, its windows and games exported from it.
 - **Automated editor tests** (`tests/Tessera.Editor.Tests`) that click and draw in the real editor views.
 

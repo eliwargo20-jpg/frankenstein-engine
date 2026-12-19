@@ -50,6 +50,8 @@
 - **The navigation rail lists only tools that work.** There are no Animation, UI or Audio workspaces yet; materials are edited as files (see docs/ai/3D.md).
 
 ## Limitations
+- **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate. There is
+  no automatic update: install the newer version over the old one.
 - **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 9.
 - **Panels** can be resized and shown/hidden (View menu), and sizes persist. They can't be docked or rearranged yet.
 - **Undo** stores whole-scene snapshots. That's fine for scenes up to a few thousand objects; a command-based diff undo is planned before large-scene work.

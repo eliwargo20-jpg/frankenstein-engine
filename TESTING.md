@@ -32,6 +32,15 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 9. Scene: drag a box around objects, turn and resize them (E, R), undo once, change one field for all in the Inspector, drag them onto a parent in the hierarchy.
 10. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
+## Installer
+Build it with `tools/build-installer.ps1`, then:
+1. Install, open a sample from the home screen, open a `.gameproj` from Explorer.
+2. Install again over it while the editor is open: setup asks to close it, and a changed project can still be saved.
+3. Uninstall: shortcuts and program are gone, projects and settings are still there.
+
+Checked on 2026-12-19 with silent installs into a test folder: install, start with no .NET on the path, install over it, uninstall. The
+shortcuts, the sample list, opening from Explorer, an "all users" install and a second computer have not been tried.
+
 ## Acceptance tests from the specification
 | # | Workflow | State on 2026-12-19 |
 |---|---|---|

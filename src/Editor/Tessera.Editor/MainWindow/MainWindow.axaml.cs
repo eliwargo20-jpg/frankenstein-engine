@@ -757,7 +757,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { Log.Warn("editor", ex.Message); }
     }
 
-    /// <summary>The example projects of a source checkout (an installed editor has none, and the home screen then hides the section).</summary>
+    /// <summary>The example projects that come with the editor. Without them the home screen hides the section.</summary>
     private static IReadOnlyList<string> FindSamples()
     {
         var examples = FindDocsFolder() is { } docs ? Path.Combine(Path.GetDirectoryName(docs)!, "examples") : null;
@@ -765,12 +765,13 @@ public partial class MainWindow : Window
         return Directory.GetDirectories(examples).Where(d => Directory.GetFiles(d, "*" + EngineInfo.ProjectExtension).Length == 1).Order().ToList();
     }
 
+    /// <summary>The docs folder with the examples next to it: above the program in an installed editor, or in the source checkout.</summary>
     private static string? FindDocsFolder()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
             var docs = Path.Combine(d.FullName, "docs");
-            if (Directory.Exists(docs) && File.Exists(Path.Combine(d.FullName, "Tessera.sln"))) return docs;
+            if (Directory.Exists(docs) && Directory.Exists(Path.Combine(d.FullName, "examples"))) return docs;
         }
         return null;
     }
