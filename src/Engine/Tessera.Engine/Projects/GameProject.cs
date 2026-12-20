@@ -228,7 +228,9 @@ public sealed class GameProject
         issues.CurrentFile = relativePath;
         try
         {
-            return new SceneSerializer(null, ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(FullPath(relativePath)), issues);
+            var scene = new SceneSerializer(null, ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(FullPath(relativePath)), issues);
+            if (scene is not null) UpdatePrefabCopies(scene, issues);
+            return scene;
         }
         catch (IOException ex)
         {
@@ -236,6 +238,17 @@ public sealed class GameProject
             return null;
         }
         finally { issues.CurrentFile = null; }
+    }
+
+    /// <summary>
+    /// Brings the scene's prefab copies up to date with Prefabs/ (a prefab may have changed since the scene was saved).
+    /// Does nothing for a scene without prefab copies. Returns how many copies changed.
+    /// </summary>
+    public int UpdatePrefabCopies(Scene scene, IssueList issues)
+    {
+        if (!scene.Objects.Any(o => o.Prefab is not null)) return 0;
+        var library = Prefabs.PrefabLibrary.Load(RootPath, new IssueList(), ScriptComponentNames);
+        return Prefabs.PrefabSync.UpdateInstances(scene, library, issues);
     }
 
     /// <summary>Path where a scene is (or will be) stored.</summary>

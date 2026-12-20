@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tessera.dev/schemas/prefab.schema.json",
+  "title": "Prefab (Prefabs/*.prefab.json)",
+  "description": "A reusable group of objects. Scenes hold copies of it; see docs/ai/PREFABS.md.",
+  "type": "object",
+  "required": ["formatVersion", "id", "objects"],
+  "properties": {
+    "formatVersion": { "type": "integer", "minimum": 1 },
+    "id": { "$ref": "scene.schema.json#/$defs/id", "description": "Unique among the project's assets. Copies refer to it." },
+    "name": { "type": "string", "default": "Prefab" },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Exactly one object has no parent (the top object); every other object is its child or grandchild. Objects here must not have a \"prefab\" key (prefabs inside prefabs are not supported).",
+      "items": { "$ref": "scene.schema.json#/$defs/gameObject" }
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false
+}

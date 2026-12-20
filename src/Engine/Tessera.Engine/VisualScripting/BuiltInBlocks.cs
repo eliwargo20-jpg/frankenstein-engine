@@ -273,6 +273,14 @@ internal static class BuiltInBlocks
         yield return new("scene.spawnCopy", Scene, BlockShape.Stack, "spawn a copy of {object} at x {x} y {y}")
         { Inputs = [Obj("object", "Bullet"), Num("x"), Num("y")], Code = "Spawn(Find({object}), {x}, {y});", Description = "Copies the object (with its children). Copies run \"when I start as a copy\".",
           Execute = (c, a) => { if (c.Resolve(a[0]) is { } o) c.SpawnCopy(o, new Vector2((float)a[1].AsNumber(), (float)a[2].AsNumber())); } };
+        yield return new("scene.spawnPrefab", Scene, BlockShape.Stack, "add prefab {prefab} at x {x} y {y}")
+        { Inputs = [new("prefab", BlockType.Text, BlockValue.Text("Enemy")), Num("x"), Num("y")], Code = "Prefab.Spawn(Scene, {prefab}, {x}, {y});",
+          Description = "Adds a new copy of a prefab from your project at this place. Write the prefab's name. Its block scripts start like at the start of the game.",
+          Execute = (c, a) =>
+          {
+              if (Prefabs.Prefab.Spawn(c.Scene, a[0].AsText(), (float)a[1].AsNumber(), (float)a[2].AsNumber()) is null)
+                  c.WarnOnce("prefab:" + a[0].AsText(), $"There is no prefab named '{a[0].AsText()}', or the scene is full. Check the name under Assets > Prefabs.");
+          } };
         yield return new("scene.destroySelf", Scene, BlockShape.Cap, "delete this object") { Code = "Destroy(Self);", Execute = (c, _) => c.DestroySelf() };
         yield return new("scene.setActive", Scene, BlockShape.Stack, "set {object} active {active}")
         { Inputs = [Obj("object", "Door"), Bool("active", true)], Code = "Find({object}).Active = {active};", Description = "Shows/enables or hides/disables another object (and its children).",

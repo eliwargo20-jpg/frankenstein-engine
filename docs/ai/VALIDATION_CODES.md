@@ -189,6 +189,15 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 |---|---|
 | TS2101 | A `TextRenderer` text has characters the built-in font can't draw; they show as empty boxes (warning) |
 
+## Prefabs (TS22xx): [PREFABS.md](PREFABS.md)
+
+| Code | Meaning / fix |
+|---|---|
+| TS2201 | The prefab file can't be read (bad JSON, no id, newer format) |
+| TS2202 | Two prefabs (or a prefab and another asset) use the same id |
+| TS2203 | A scene object is a copy of a prefab that doesn't exist; it keeps its data (warning). Unlink it or restore the prefab |
+| TS2204 | A prefab needs exactly one top object and at least one object |
+
 ## C# scripts (TS19xx)
 
 The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).

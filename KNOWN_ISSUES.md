@@ -14,6 +14,14 @@
 - **A saved run** keeps map, player, weapons, enemies and items, but not shots, zones and status effects such as burning.
 - **No music**, and no gamepad aiming: the gamepad walks and fires, the mouse aims.
 
+## Assets and prefabs
+- **No prefabs inside prefabs.** A copy inside a prefab is saved as ordinary objects.
+- **Other scenes change when opened.** Applying to a prefab updates the open scene at once; other scenes are updated when they are opened, run or checked.
+- **Undo after renaming, duplicating or deleting an asset** is not possible from the editor's undo. Deleted assets go to `.tessera/trash/` and can be moved back by hand.
+- **"Used by"** finds uses in scenes, prefabs, effects, clips, block scripts and settings, not in C# scripts that load assets by name.
+- **Dragging a prefab** works into the 2D scene view only. In 3D, use **Place in Scene**.
+- **No folders** in the asset browser: it lists every asset with its folder and can search by folder name.
+
 ## Particle effects
 - **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
 - **Very heavy effects** run slower in the editor, and on computers without a graphics card only a part of their particles is drawn there. The preview says so, the scene view doesn't. Games draw all of them.

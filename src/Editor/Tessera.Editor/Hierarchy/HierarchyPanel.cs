@@ -213,10 +213,12 @@ public sealed class HierarchyPanel : UserControl
             : obj.GetComponent<Tilemaps.Tilemap>() is not null ? "▦"
             : obj.GetComponent<Particles.ParticleSystem2D>() is not null || obj.GetComponent<Particles.ParticleEmitter2D>() is not null ? "✦"
             : obj.GetComponent<SpriteRenderer>() is not null ? "▣" : "○";
+        var copyOf = obj.Prefab is not null && _session?.PrefabOf(obj) is var (prefab, _) ? prefab : null;
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        panel.Children.Add(new TextBlock { Text = icon, Foreground = Tokens.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = copyOf is not null ? "◆" : icon, Foreground = copyOf is not null ? Tokens.Accent : Tokens.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = obj.Name, Opacity = obj.Active ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center });
-        ToolTip.SetTip(panel, $"{obj.Name}\nid: {obj.Id}\n{string.Join(", ", obj.Components.Select(c => c.TypeName))}");
+        ToolTip.SetTip(panel, $"{obj.Name}\nid: {obj.Id}\n{string.Join(", ", obj.Components.Select(c => c.TypeName))}"
+            + (copyOf is not null ? $"\nCopy of prefab '{copyOf.Name}': it changes when the prefab changes." : obj.Prefab is not null ? "\nIts prefab is missing: it keeps its data." : ""));
         return panel;
     }
 
@@ -243,12 +245,25 @@ public sealed class HierarchyPanel : UserControl
         Item("Duplicate", () => _session?.Duplicate(Targets(obj)), "Ctrl+D");
         Item("Unparent", () => _session?.SetParent(Targets(obj), null)).IsEnabled = obj.ParentId is not null;
         menu.Items.Add(new Separator());
+        if (_session?.PrefabOf(obj) is var (prefab, _))
+        {
+            Item($"Apply Changes to Prefab '{prefab.Name}'", () => _session?.ApplyToPrefab(obj));
+            Item("Revert to Prefab", () => _session?.RevertToPrefab(obj));
+            Item("Unlink from Prefab", () => _session?.UnlinkFromPrefab(obj));
+            Item("Show Prefab in Assets", () => ShowPrefabRequested?.Invoke(prefab.Id));
+        }
+        else if (obj.Prefab is not null) Item("Unlink from Missing Prefab", () => _session?.UnlinkFromPrefab(obj));
+        else Item("Make Prefab", () => _session?.MakePrefab(obj));
+        menu.Items.Add(new Separator());
         Item("Move Up", () => Reorder(obj, -1));
         Item("Move Down", () => Reorder(obj, +1));
         menu.Items.Add(new Separator());
         Item("Delete", () => _session?.Delete(Targets(obj)), "Delete");
         return menu;
     }
+
+    /// <summary>Raised by "Show Prefab in Assets" with the prefab's id.</summary>
+    public event Action<string>? ShowPrefabRequested;
 
     /// <summary>Raised when the user asks to rename (the inspector focuses its name field).</summary>
     public event Action<GameObject>? RenameRequested;

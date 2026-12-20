@@ -126,7 +126,7 @@ public partial class MainWindow
         Viewport.Effects = Inspector.Effects = _effects;
         Inspector.EditEffectRequested += EditEffect;
         _effects.Changed += (_, _) => UpdateState();
-        _effects.ListChanged += () => { if (!_reloadingEffects) Bottom.RefreshAssets(rescan: false); UpdateState(); };
+        _effects.ListChanged += () => { if (!_reloadingEffects) Bottom.Assets.Refresh(rescan: false); UpdateState(); };
         _effectWorkspace.StateChanged += UpdateState;
         _effectWorkspace.AskName = name => Dialogs.Prompt(this, "Rename effect", "Name", name);
         _effectWorkspace.AskDelete = async e =>

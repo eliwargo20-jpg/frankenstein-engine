@@ -4,9 +4,9 @@
 
 A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
 
-- a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, console and play mode,
+- a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, asset browser, prefabs, console and play mode,
 - an OpenGL runtime (Silk.NET),
-- a documented, Git-friendly JSON project format (`.gameproj`, `*.scene.json`, `.meta`),
+- a documented, Git-friendly JSON project format (`.gameproj`, `*.scene.json`, `*.prefab.json`, `.meta`),
 - a CLI that AI coding agents can use to create, validate, inspect, run and build games without the editor,
 - Scratch-style **block** programming and C# scripting that share one engine API (C# blocks, blocks callable from C#).
 

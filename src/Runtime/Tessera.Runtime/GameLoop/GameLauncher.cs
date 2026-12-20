@@ -108,6 +108,7 @@ public static class GameLauncher
             scene = new Serialization.SceneSerializer(null, project.ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(options.SceneFile), sceneIssues);
             if (scene is not null)
             {
+                project.UpdatePrefabCopies(scene, sceneIssues);
                 ProjectValidator.ValidateSceneContent(scene, Path.GetFileName(options.SceneFile), project.Assets, sceneIssues);
                 // Only the played scene matters here (it may be unsaved or newer than its file). Problems in scene files
                 // on disk and the startupScene setting are reported as warnings instead of blocking play.

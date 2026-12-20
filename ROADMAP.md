@@ -11,7 +11,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 5 Code mode (done) | Grammar and parser over the block document; edit the same program as blocks or code |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
 | **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler. Rotating physics bodies (replace or extend the current solver), capsule colliders |
-| 7 Content tools | Asset browser, prefabs, animation editor, UI designer, audio tools |
+| 7 Content tools | Animation editor, UI designer, audio tools, asset folders, prefabs inside prefabs (asset browser and prefabs are done) |
 | 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
 | 10 Polish and expansion | Tutorials, extension API, accessibility review, skeletal animation |

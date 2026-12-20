@@ -28,6 +28,9 @@ public sealed class GameObject
     /// <summary>Free-form tag for grouping/lookup (e.g. "Player", "Enemy").</summary>
     public string Tag { get; set; } = "";
 
+    /// <summary>Set when this object is part of a copy of a prefab: which prefab, which of its objects, and what was changed here.</summary>
+    public Prefabs.PrefabLink? Prefab { get; set; }
+
     /// <summary>Position of this object in the scene file's "objects" array when loaded from disk (-1 when created in code).</summary>
     public int SourceIndex { get; internal set; } = -1;
 

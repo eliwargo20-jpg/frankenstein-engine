@@ -64,6 +64,7 @@ public static class ProjectValidator
             try { scene = serializer.Deserialize(SafeFile.ReadAllTextLimited(project.FullPath(info.RelativePath)), issues); }
             catch (IOException ex) { issues.Error(IssueCodes.FileUnreadable, ex.Message); scene = null; }
             if (scene is null) continue;
+            project.UpdatePrefabCopies(scene, issues); // check what the game will run
             objectCount += scene.Objects.Count;
             ValidateSceneContent(scene, info.RelativePath, project.Assets, issues, registry ?? ComponentRegistry.Default);
         }
@@ -89,6 +90,10 @@ public static class ProjectValidator
 
         // Effects/*.effect.json: images and other effects they use.
         Particles.ParticleEffectLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
+        // Prefabs/*.prefab.json: their objects are checked like a scene's.
+        Prefabs.PrefabLibrary.ValidateProject(project, issues, registry);
         issues.CurrentFile = null;
 
         return new ValidationReport

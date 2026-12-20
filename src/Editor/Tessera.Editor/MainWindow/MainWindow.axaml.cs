@@ -57,7 +57,14 @@ public partial class MainWindow : Window
 
         Hierarchy.RenameRequested += _ => Inspector.FocusName();
         Bottom.ValidateRequested += ValidateProject;
-        Bottom.AssetsChanged += () => { Viewport.ReloadTextures(); Viewport3D.ReloadAssets(); Palette.Reload(); ReloadEffects(); Inspector.Rebuild(); };
+        Bottom.Assets.PlacePrefabRequested += prefab =>
+        {
+            if (_session is null) return;
+            Workspaces.SelectedItem = TabScene;
+            _session.PlacePrefab(prefab, Viewport.IsVisible && Viewport.Bounds.Width > 0 ? Viewport.ViewCenter : null);
+        };
+        Hierarchy.ShowPrefabRequested += id => { ShowBottom(); Bottom.ShowAssets(); Bottom.Assets.Show(id); };
+        Bottom.Assets.AssetsChanged += () => { Viewport.ReloadTextures(); Viewport3D.ReloadAssets(); Palette.Reload(); ReloadEffects(); Inspector.Rebuild(); };
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         _autosave.Interval = TimeSpan.FromSeconds(Math.Max(10, _settings.AutosaveSeconds));
@@ -195,7 +202,7 @@ public partial class MainWindow : Window
         };
         MenuSettings.Click += async (_, _) => await EditSettingsAsync();
         MenuValidate.Click += (_, _) => ValidateProject();
-        MenuImport.Click += async (_, _) => await Bottom.ImportAsync();
+        MenuImport.Click += async (_, _) => await Bottom.Assets.ImportAsync();
 
         MenuPlay.Click += (_, _) => Play();
         MenuPause.Click += (_, _) => _play.TogglePause();
@@ -384,6 +391,7 @@ public partial class MainWindow : Window
         {
             var issues = new IssueList();
             var recovered = new Serialization.SceneSerializer().Deserialize(File.ReadAllText(candidate.AutosavePath), issues);
+            if (recovered is not null) _session.Project.UpdatePrefabCopies(recovered, issues); // prefabs may have changed since
             if (recovered is not null) { _session.ReplaceScene(recovered, "Recover autosave"); Log.Info("editor", "Recovered unsaved changes. Save to keep them."); }
         }
         else if (answer == "Discard") _session.DiscardRecovery();
@@ -396,6 +404,7 @@ public partial class MainWindow : Window
         if (session is not null)
         {
             session.StateChanged += UpdateState;
+            session.PrefabFilesChanged += () => { Bottom.Assets.Refresh(rescan: false); Inspector.Rebuild(); };
             session.SelectionChanged += obj =>
             {
                 _blocks.RefreshSelectionState();

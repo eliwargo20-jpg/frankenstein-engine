@@ -110,7 +110,21 @@ public sealed class SceneViewport : Control
         _previewTimer.Tick += OnPreviewTick;
         Focusable = true;
         ClipToBounds = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = _session is not null && e.Data.Contains(AssetBrowser.AssetBrowserView.PrefabDragFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (_session is null || e.Data.Get(AssetBrowser.AssetBrowserView.PrefabDragFormat) is not string id || _session.Prefabs.Get(id) is not { } prefab) return;
+            _session.PlacePrefab(prefab, ToWorld(e.GetPosition(this)));
+            Focus();
+        });
     }
+
+    /// <summary>The world point at the middle of the view (where "Place in Scene" puts things).</summary>
+    public Vector2 ViewCenter => ToWorld(new AvPoint(Bounds.Width / 2, Bounds.Height / 2));
 
     /// <summary>Shown as a hint overlay (e.g. "3D view: Phase 5").</summary>
     public string? Banner { get; set; }

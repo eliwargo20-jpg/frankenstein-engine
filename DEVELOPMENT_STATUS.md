@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|
@@ -11,7 +11,7 @@ Updated 2026-12-19 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Done | Completion for C# scripts |
 | 6 2D engine | Mostly | Rotating physics bodies, VFX Graph, materials |
-| 7 Content tools | Started | Asset list only. No animation, UI or audio editors, no prefabs |
+| 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
 | 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
 | 10 Polish and expansion | Started | 3D runtime and plugin components exist. No tutorials |
@@ -78,6 +78,17 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Move, rotate and resize maths (2D and 3D) | `src/Editor/Tessera.Editor/SceneEditor/TransformDrag.cs` |
 | Handles and box selection | `SceneViewport.cs` and `SceneViewport3D.cs` in the same folder |
 | Tests | `tests/Tessera.Editor.Tests/SelectionTests.cs` |
+
+## Assets and prefabs: where things are
+| Feature | Location |
+|---|---|
+| Prefab files, copies, overrides, apply, revert, unlink | `src/Engine/Tessera.Engine/Prefabs/` (`Prefab.cs`, `PrefabSync.cs`) |
+| Rename, duplicate, trash, "used by" | `src/Engine/Tessera.Engine/AssetManagement/AssetFiles.cs` |
+| Prefab actions with undo (prefab files too) | `src/Editor/Tessera.Editor/ProjectManager/EditorSession.cs` |
+| Asset browser (search, filter, previews, place and drag prefabs) | `src/Editor/Tessera.Editor/AssetBrowser/AssetBrowserView.cs` |
+| Prefab bar in the Inspector, menu in the Hierarchy | `InspectorPanel.cs`, `HierarchyPanel.cs` |
+| Docs | `docs/ai/PREFABS.md`, `docs/schemas/prefab.schema.json` |
+| Tests | `tests/Tessera.Engine.Tests/Phase6/PrefabTests.cs`, `AssetFilesTests.cs`, `tests/Tessera.Editor.Tests/PrefabEditorTests.cs` |
 
 ## Next milestone
 **2D engine (Phase 6):** physics bodies and collision shapes that rotate, and capsule shapes.

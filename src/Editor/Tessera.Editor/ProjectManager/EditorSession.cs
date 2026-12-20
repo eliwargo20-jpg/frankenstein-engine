@@ -1,5 +1,7 @@
 using Tessera.Debugging;
+using Tessera.Core;
 using Tessera.EntityComponentSystem;
+using Tessera.Prefabs;
 using Tessera.Projects;
 using Tessera.SceneManagement;
 using Tessera.Serialization;
@@ -33,9 +35,12 @@ public sealed class EditorSession
         Scene = scene;
         Recovery = new RecoveryStore(project);
         _savedSnapshot = _serializer.Serialize(scene);
+        Prefabs = PrefabLibrary.Load(project.RootPath, new IssueList(), project.ScriptComponentNames);
     }
 
     public GameProject Project { get; }
+    /// <summary>The project's prefabs as they are on disk. Edits that change a prefab file keep it in step.</summary>
+    public PrefabLibrary Prefabs { get; private set; }
     public Scene Scene { get; private set; }
     public RecoveryStore Recovery { get; }
 
@@ -81,6 +86,8 @@ public sealed class EditorSession
     private long _dirtyCheckedVersion = -1;
     private bool _dirtyCached;
     private string? _batchBefore;
+    private Dictionary<GameObject, (string Json, GameObject? Root)>? _batchLinked;
+    private List<FileChange>? _fileChanges;
     private string[] _batchSelection = [];
     private string _batchDescription = "";
     private ChangeSource _batchSource;
@@ -110,6 +117,7 @@ public sealed class EditorSession
     {
         if (InBatch) EndBatch();
         _batchBefore = _serializer.Serialize(Scene);
+        _batchLinked = LinkedSnapshot();
         _batchSelection = SelectedIds();
         _batchDescription = description;
         _batchSource = source;
@@ -138,6 +146,8 @@ public sealed class EditorSession
     {
         if (_batchBefore is not { } before) return;
         _batchBefore = null;
+        RecordPrefabChanges(_batchLinked);
+        _batchLinked = null;
         var after = _serializer.Serialize(Scene);
         if (before == after) return;
         _undo.Push(new UndoStep(_batchDescription, before, after, _batchSelection, SelectedIds()), null);
@@ -158,6 +168,8 @@ public sealed class EditorSession
     public event Action<GameObject?>? SelectionChanged;
     /// <summary>Dirty flag or undo availability may have changed.</summary>
     public event Action? StateChanged;
+    /// <summary>Raised after prefab files were written, put back by undo/redo, or read again (the asset list follows).</summary>
+    public event Action? PrefabFilesChanged;
 
     /// <summary>Selects one object, or nothing.</summary>
     public void Select(GameObject? obj) => Select(obj is null ? [] : new[] { obj });
@@ -187,20 +199,37 @@ public sealed class EditorSession
         EndBatch(); // an edit during a drag is a step of its own
         var selectedBefore = SelectedIds();
         var before = _serializer.Serialize(Scene);
-        try { edit(); }
+        var linked = LinkedSnapshot();
+        _fileChanges = [];
+        try
+        {
+            edit();
+            RecordPrefabChanges(linked);
+        }
         catch (InvalidOperationException ex)
         {
             Log.Warn("editor", ex.Message);
+            RestoreFiles(_fileChanges, before: true);
+            _fileChanges = null;
             RestoreSnapshot(before, selectedBefore); // keep the scene consistent if the edit failed halfway
             return;
         }
+        var files = _fileChanges;
+        _fileChanges = null;
         var after = _serializer.Serialize(Scene);
-        if (before == after) return;
-        _undo.Push(new UndoStep(description, before, after, selectedBefore, SelectedIds()), coalesceKey, coalesceAlways);
+        if (before == after && files.Count == 0) return;
+        _undo.Push(new UndoStep(description, before, after, selectedBefore, SelectedIds(), files.Count > 0 ? files : null), files.Count > 0 ? null : coalesceKey, coalesceAlways);
         if (structural) SceneStructureChanged?.Invoke();
         ObjectChanged?.Invoke(Selected, source);
         _editVersion++; // invalidates the IsDirty cache
         StateChanged?.Invoke();
+        if (files.Count > 0) NotifyPrefabFiles();
+    }
+
+    private void NotifyPrefabFiles()
+    {
+        Project.Assets.Refresh(new IssueList(), createMissingMeta: false);
+        PrefabFilesChanged?.Invoke();
     }
 
     /// <summary>Tells views that the selected object changed without a new edit (e.g. at the end of a paint stroke).</summary>
@@ -211,7 +240,9 @@ public sealed class EditorSession
         EndBatch();
         var step = _undo.Undo();
         if (step is null) return;
+        if (step.Files is { } files) { RestoreFiles(files, before: true); ReloadPrefabLibrary(); }
         RestoreSnapshot(step.Before, step.SelectedBefore);
+        if (step.Files is not null) NotifyPrefabFiles();
         Log.Info("editor", $"Undo: {step.Description}");
     }
 
@@ -220,7 +251,9 @@ public sealed class EditorSession
         EndBatch();
         var step = _undo.Redo();
         if (step is null) return;
+        if (step.Files is { } files) { RestoreFiles(files, before: false); ReloadPrefabLibrary(); }
         RestoreSnapshot(step.After, step.SelectedAfter);
+        if (step.Files is not null) NotifyPrefabFiles();
         Log.Info("editor", $"Redo: {step.Description}");
     }
 
@@ -376,10 +409,158 @@ public sealed class EditorSession
         if (roots.Count == 0) return;
         Execute($"Re-parent {Title(roots)}", () => { foreach (var o in roots) Scene.SetParent(o.Id, parentId); }, ChangeSource.Hierarchy, structural: true);
     }
+
+    // ------------------------------------------------------------------------------------------------- prefabs
+
+    private Dictionary<GameObject, (string Json, GameObject? Root)>? LinkedSnapshot()
+    {
+        Dictionary<GameObject, (string, GameObject?)>? result = null;
+        foreach (var o in Scene.Objects)
+            if (o.Prefab is not null) (result ??= [])[o] = (_serializer.ObjectToJson(o).ToJsonString(), PrefabSync.InstanceRootOf(o, Prefabs));
+        return result;
+    }
+
+    /// <summary>Marks what an edit changed on prefab copies as changes of those copies, so prefab updates keep them.</summary>
+    private void RecordPrefabChanges(Dictionary<GameObject, (string Json, GameObject? Root)>? before)
+    {
+        var roots = new HashSet<GameObject>();
+        foreach (var o in Scene.Objects)
+        {
+            if (o.Prefab is null) continue;
+            if (before is not null && before.TryGetValue(o, out var b) && b.Json == _serializer.ObjectToJson(o).ToJsonString()) continue;
+            if (PrefabSync.InstanceRootOf(o, Prefabs) is { } r) roots.Add(r);
+        }
+        if (before is not null)
+            foreach (var (o, (_, root)) in before)
+                if (o.Scene != Scene && root?.Scene == Scene) roots.Add(root); // a part of a copy was deleted
+        if (roots.Count > 0) PrefabSync.RecordOverrides(Scene, Prefabs, roots);
+    }
+
+    private static void RestoreFiles(IReadOnlyList<FileChange>? files, bool before)
+    {
+        if (files is null) return;
+        foreach (var f in before ? files.Reverse() : files)
+        {
+            var content = before ? f.Before : f.After;
+            try
+            {
+                if (content is null) { if (File.Exists(f.FullPath)) File.Delete(f.FullPath); }
+                else SafeFile.WriteAllText(f.FullPath, content);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Error("editor", $"Could not put back {Path.GetFileName(f.FullPath)}: {ex.Message}");
+            }
+        }
+    }
+
+    private void ReloadPrefabLibrary() => Prefabs = PrefabLibrary.Load(Project.RootPath, new IssueList(), Project.ScriptComponentNames);
+
+    /// <summary>Saves a prefab file as part of the current edit, so undo puts the old file back.</summary>
+    private void SavePrefab(Prefab prefab)
+    {
+        string? full = prefab.RelativePath is { } rel ? Project.FullPath(rel) : null;
+        var old = full is not null && File.Exists(full) ? File.ReadAllText(full) : null;
+        try { Prefabs.Save(prefab, Project); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ReloadPrefabLibrary(); // the prefab in memory may already be changed; take it from disk again
+            throw new InvalidOperationException($"Could not save prefab '{prefab.Name}': {ex.Message}");
+        }
+        full = Project.FullPath(prefab.RelativePath!);
+        (_fileChanges ??= []).Add(new FileChange(full, old, File.ReadAllText(full)));
+    }
+
+    /// <summary>A prefab name that no other prefab has ("Enemy", "Enemy 2", ...).</summary>
+    public string UniquePrefabName(string name)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? "Prefab" : name.Trim();
+        bool Taken(string n) => Prefabs.All.Any(p => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase));
+        if (!Taken(name)) return name;
+        for (int i = 2; ; i++) if (!Taken($"{name} {i}")) return $"{name} {i}";
+    }
+
+    /// <summary>Makes a prefab from the object and its children (saved in Prefabs/) and turns them into a copy of it.</summary>
+    public Prefab? MakePrefab(GameObject obj)
+    {
+        Prefab? made = null;
+        Execute($"Make prefab {obj.Name}", () =>
+        {
+            made = PrefabSync.CreateFrom(Scene, obj, UniquePrefabName(obj.Name));
+            SavePrefab(made);
+        }, ChangeSource.Hierarchy, structural: true);
+        if (made?.RelativePath is { } rel) Log.Info("editor", $"Made prefab '{made.Name}' ({rel}). Copies of it change when you change it.");
+        return made?.RelativePath is null ? null : made;
+    }
+
+    /// <summary>Adds a copy of a prefab, at a world position (or where the prefab was made) and selects it.</summary>
+    public GameObject? PlacePrefab(Prefab prefab, System.Numerics.Vector2? at, string? parentId = null)
+    {
+        GameObject? top = null;
+        Execute($"Add {prefab.Name}", () =>
+        {
+            top = PrefabSync.Instantiate(prefab, Scene, parentId, at);
+            if (top is not null) SetSelection([top]);
+        }, structural: true);
+        SelectionChanged?.Invoke(Selected);
+        return top;
+    }
+
+    /// <summary>The prefab an object's copy comes from, with the copy's top object; null when it is not a copy or the prefab is gone.</summary>
+    public (Prefab Prefab, GameObject Root)? PrefabOf(GameObject obj)
+    {
+        if (obj.Prefab is null || PrefabSync.InstanceRootOf(obj, Prefabs) is not { } root || Prefabs.Get(root.Prefab!.PrefabId) is not { } prefab) return null;
+        return (prefab, root);
+    }
+
+    /// <summary>Writes the copy's changes into its prefab file and updates the other copies in this scene.</summary>
+    public void ApplyToPrefab(GameObject obj)
+    {
+        if (PrefabOf(obj) is not var (prefab, root)) return;
+        int others = 0;
+        Execute($"Apply {root.Name} to prefab {prefab.Name}", () =>
+        {
+            PrefabSync.ApplyToPrefab(Scene, root, prefab);
+            SavePrefab(prefab);
+            others = PrefabSync.UpdateInstances(Scene, Prefabs, new IssueList(), prefab.Id);
+        }, structural: true);
+        Log.Info("editor", $"Saved prefab '{prefab.Name}'. {others} other cop{(others == 1 ? "y" : "ies")} in this scene changed; other scenes change when they are opened.");
+    }
+
+    /// <summary>Removes the copy's own changes so it matches its prefab again.</summary>
+    public void RevertToPrefab(GameObject obj)
+    {
+        if (PrefabOf(obj) is not var (prefab, root)) return;
+        Execute($"Revert {root.Name} to prefab", () => PrefabSync.Revert(Scene, root, prefab), structural: true);
+    }
+
+    /// <summary>Turns a copy into ordinary objects that no longer follow their prefab.</summary>
+    public void UnlinkFromPrefab(GameObject obj)
+    {
+        var root = PrefabSync.InstanceRootOf(obj, Prefabs);
+        if (root is null) return;
+        Execute($"Unlink {root.Name} from prefab", () => PrefabSync.Unlink(Scene, root), structural: true);
+    }
+
+    /// <summary>
+    /// Reads Prefabs/ again after files changed outside an edit (asset browser, another program) and brings this scene's
+    /// copies up to date as one undo step.
+    /// </summary>
+    public void ReloadPrefabs()
+    {
+        ReloadPrefabLibrary();
+        if (Scene.Objects.Any(o => o.Prefab is not null))
+            Execute("Update prefab copies", () => PrefabSync.UpdateInstances(Scene, Prefabs, new IssueList()), structural: true);
+        PrefabFilesChanged?.Invoke();
+    }
 }
 
 /// <summary>One undoable change, stored as before/after scene snapshots (simple and always consistent).</summary>
-public sealed record UndoStep(string Description, string Before, string After, IReadOnlyList<string>? SelectedBefore = null, IReadOnlyList<string>? SelectedAfter = null);
+public sealed record UndoStep(string Description, string Before, string After, IReadOnlyList<string>? SelectedBefore = null, IReadOnlyList<string>? SelectedAfter = null,
+    IReadOnlyList<FileChange>? Files = null);
+
+/// <summary>A project file an undoable edit wrote (e.g. a prefab). Null content means the file did not exist.</summary>
+public sealed record FileChange(string FullPath, string? Before, string? After);
 
 /// <summary>Bounded undo/redo history with coalescing of rapid repeated edits.</summary>
 public sealed class UndoStack

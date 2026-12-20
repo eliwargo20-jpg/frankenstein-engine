@@ -27,6 +27,22 @@
     "vector3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
     "color": { "type": "string", "pattern": "^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", "description": "\"#RRGGBB\" or \"#RRGGBBAA\"." },
 
+    "prefabLink": {
+      "type": "object",
+      "description": "Marks the object as part of a copy of a prefab (see docs/ai/PREFABS.md). Not allowed inside prefab files.",
+      "required": ["id", "object"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Id of the prefab (Prefabs/*.prefab.json)." },
+        "object": { "$ref": "#/$defs/id", "description": "Id of the matching object inside the prefab." },
+        "overrides": {
+          "type": "array", "items": { "type": "string" }, "uniqueItems": true,
+          "description": "The copy's own changes, kept when the prefab changes: \"name\", \"active\", \"tag\", \"Type.property\", \"Type#2.property\", \"-Type\" (removed component) and, on the top object, \"-object:<prefab object id>\" (removed object)."
+        },
+        "added": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true, "description": "Ids of components the copy added itself." }
+      },
+      "additionalProperties": false
+    },
+
     "gameObject": {
       "type": "object",
       "required": ["id", "components"],
@@ -36,6 +52,7 @@
         "active": { "type": "boolean", "default": true, "description": "Inactive objects and their children are not updated or drawn." },
         "tag": { "type": "string", "default": "" },
         "parent": { "$ref": "#/$defs/idOrNull", "description": "Id of the parent object in the same scene, or null for a root object. Cycles are errors." },
+        "prefab": { "$ref": "#/$defs/prefabLink" },
         "components": {
           "type": "array",
           "description": "Must contain exactly one Transform. Each non-multiple component type may appear once.",

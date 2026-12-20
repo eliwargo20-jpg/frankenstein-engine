@@ -14,7 +14,7 @@ namespace Tessera.Serialization;
 public sealed class SceneSerializer
 {
     private static readonly string[] SceneKeys = ["formatVersion", "id", "name", "dimension", "objects"];
-    private static readonly string[] ObjectKeys = ["id", "name", "active", "tag", "parent", "components"];
+    private static readonly string[] ObjectKeys = ["id", "name", "active", "tag", "parent", "prefab", "components"];
 
     private readonly ComponentRegistry _registry;
     private readonly IReadOnlySet<string>? _scriptComponents;
@@ -60,6 +60,7 @@ public sealed class SceneSerializer
         };
         if (!string.IsNullOrEmpty(o.Tag)) json["tag"] = o.Tag;
         json["parent"] = o.ParentId;
+        if (o.Prefab is { } link) json["prefab"] = link.ToJson();
         json["components"] = comps;
         return json;
     }
@@ -160,6 +161,8 @@ public sealed class SceneSerializer
         };
         if (oj.TryGetPropertyValue("parent", out var pNode) && pNode is not null)
             parentId = Json.ReadId(oj, "parent", path, issues, required: false);
+        if (oj.TryGetPropertyValue("prefab", out var linkNode) && linkNode is not null)
+            obj.Prefab = Prefabs.PrefabLink.FromJson(linkNode, $"{path}.prefab", issues);
 
         var label = $"'{name}'";
         if (!oj.TryGetPropertyValue("components", out var cNode) || cNode is null)
@@ -208,7 +211,8 @@ public sealed class SceneSerializer
         return obj;
     }
 
-    private Component? ReadComponent(JsonObject cj, string path, IssueList issues, string objLabel)
+    /// <summary>Reads one component from its JSON (unknown types become <see cref="Scripting.MissingComponent"/>).</summary>
+    public Component? ReadComponent(JsonObject cj, string path, IssueList issues, string objLabel)
     {
         var typeName = Json.ReadString(cj, "type", path, issues, required: true);
         if (typeName is null) return null;
@@ -318,14 +322,24 @@ public sealed class SceneSerializer
         {
             var json = ObjectToJson(src);
             json["id"] = map[src.Id];
+            var newComponentIds = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var cj in json["components"]!.AsArray().OfType<JsonObject>())
             {
-                cj["id"] = Ids.New();
+                var newId = Ids.New();
+                if (cj["id"] is JsonValue oldId && oldId.TryGetValue<string>(out var old)) newComponentIds[old] = newId;
+                cj["id"] = newId;
                 foreach (var (k, v) in cj.ToList())
                     if (v is JsonValue sv && sv.TryGetValue<string>(out var s) && map.TryGetValue(s, out var remapped) && k is not "type")
                         cj[k] = remapped;
             }
             var clone = ReadObject(json, "", issues, [], out _)!;
+            // A copy of a prefab copy is a prefab copy too; components added to it keep counting as added.
+            if (clone.Prefab is { } link)
+                foreach (var added in link.Added.ToList())
+                {
+                    link.Added.Remove(added);
+                    if (newComponentIds.TryGetValue(added, out var renamed)) link.Added.Add(renamed);
+                }
             foreach (var cc in clone.Components) cc.SourceIndex = -1; // clones are not in any file yet
             clone.ParentId = src.ParentId is not null && map.TryGetValue(src.ParentId, out var np) ? np : src.ParentId;
             result.Add(clone);

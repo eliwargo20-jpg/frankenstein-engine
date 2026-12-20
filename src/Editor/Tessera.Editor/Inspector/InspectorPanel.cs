@@ -182,9 +182,56 @@ public sealed class InspectorPanel : UserControl
         if (all.Count > 1) { BuildShared(obj, all); return; }
 
         _content.Children.Add(BuildObjectHeader(obj));
+        if (obj.Prefab is not null) _content.Children.Add(BuildPrefabBar(obj));
         foreach (var comp in obj.Components.ToList()) _content.Children.Add(BuildComponentCard([obj], [comp]));
         _content.Children.Add(AddComponentButton([obj]));
     }
+
+    /// <summary>Shows which prefab a copy comes from, how many of its own changes it has, and Apply / Revert / Unlink.</summary>
+    private Control BuildPrefabBar(GameObject obj)
+    {
+        var session = _session!;
+        var panel = new StackPanel { Spacing = 6 };
+        var card = new Border { Classes = { "card" }, BorderBrush = Tokens.Accent, Child = panel };
+        Button Make(string label, string tip, Action action, bool enabled = true)
+        {
+            var b = new Button { Content = label, FontSize = 12, Padding = new Thickness(10, 2), IsEnabled = enabled };
+            ToolTip.SetTip(b, tip);
+            b.Click += (_, _) => action();
+            return b;
+        }
+        if (session.PrefabOf(obj) is not var (prefab, root))
+        {
+            panel.Children.Add(new TextBlock { Text = "◆ Copy of a missing prefab", FontWeight = FontWeight.SemiBold, Foreground = Tokens.Warning });
+            panel.Children.Add(new TextBlock { Text = "Its prefab file was deleted or cannot be read. The objects keep their data.", Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(Make("Unlink", "Make these ordinary objects.", () => session.UnlinkFromPrefab(obj)));
+            return card;
+        }
+        var changes = Tessera.Prefabs.PrefabSync.CountChanges(session.Scene, root);
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"◆ Prefab: {prefab.Name}" + (root == obj ? "" : $"  (part of {root.Name})"),
+            FontWeight = FontWeight.SemiBold, Foreground = Tokens.Accent, TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = changes == 0 ? "Same as the prefab. Change the prefab and every copy changes."
+                 : $"{changes} change{(changes == 1 ? "" : "s")} of its own (kept when the prefab changes).",
+            Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new WrapPanel
+        {
+            Children =
+            {
+                Make("Apply to Prefab", "Save this copy's changes into the prefab, so every copy gets them.", () => session.ApplyToPrefab(obj), changes > 0),
+                Spaced(Make("Revert", "Throw away this copy's own changes so it matches the prefab.", () => session.RevertToPrefab(obj), changes > 0)),
+                Spaced(Make("Unlink", "Make this copy ordinary objects that no longer follow the prefab.", () => session.UnlinkFromPrefab(obj))),
+            },
+        });
+        return card;
+    }
+
+    private static Control Spaced(Control c) { c.Margin = new Thickness(6, 0, 0, 0); return c; }
 
     // ------------------------------------------------------------------------------------------------- several objects
 

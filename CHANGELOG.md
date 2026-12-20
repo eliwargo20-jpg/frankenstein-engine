@@ -3,6 +3,11 @@
 ## Unreleased: 0.2.0, Frankenstein Engine
 
 ### Added
+- **Prefabs:** right-click an object → Make Prefab, then drag it from Assets into the scene as often as you like. Change one copy and
+  Apply to Prefab to change them all; each copy keeps its own place and its own changes (Revert, Unlink). Undo also puts the prefab file
+  back. New block `add prefab … at x … y …` and `Prefab.Spawn` in C#. See `docs/ai/PREFABS.md`.
+- **Asset browser:** search, filter by kind, picture previews, a "Used by" list, and Rename, Duplicate, Delete (to `.tessera/trash`) and
+  Show in Folder that keep every reference working.
 - **Crimson Circle**, a complete example game: a top-down survivor roguelite with weapons, enemies, bosses, seeded maps, upgrades,
   evolutions, permanent progress and saved runs. Its weapons, enemies and upgrades are objects you can change in the Inspector.
 - **Scripted mouse position:** `--input "MouseAt=640x360@0-90"`.

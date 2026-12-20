@@ -10,9 +10,10 @@ MyGame/
   Scenes/*.scene.json      scenes
   Assets/**                images, audio, models; each with a <file>.meta sidecar
   Effects/*.effect.json    particle effects, see PARTICLE_EFFECTS.md
+  Prefabs/*.prefab.json    prefabs (reusable objects), see PREFABS.md
   Objects/ Scripts/ VisualScripts/ Animations/ UI/ Materials/ Settings/   (used by later phases)
   Builds/                  build output (git-ignored)
-  .tessera/                engine-managed: backups/, autosave/, play/ (git-ignored, safe to delete)
+  .tessera/                engine-managed: backups/, autosave/, play/, trash/ (assets deleted in the editor) (git-ignored)
 ```
 
 ## Stable ids
