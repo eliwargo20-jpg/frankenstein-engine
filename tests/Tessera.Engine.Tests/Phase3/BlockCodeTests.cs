@@ -63,7 +63,7 @@ public class BlockCodeTests
 
             if (d.Category == BlockCategories.Functions) continue;
             var example = BlockCode.Example(d);
-            var code = "var score = 0\nvar items = []\n" + (d.Shape == BlockShape.Hat ? example
+            var code = "var score = 0\nvar items = []\nvar table = {\"coins\": 1}\n" + (d.Shape == BlockShape.Hat ? example
                 : $"when gameStarts {{\n{(d.IsStatement ? example : $"score = {example}")}\n}}");
             var r = BlockCode.Parse(code);
             Assert.True(r.Document is not null && !r.HasErrors, $"{d.Id}: {code}\n{string.Join("\n", r.Issues)}");

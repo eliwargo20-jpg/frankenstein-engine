@@ -1,5 +1,9 @@
 # Code mode: block scripts as text
 
+> **The editor no longer shows this text form (2026-12-20).** Games are made with blocks only. The text form stays in the engine for
+> the command line (`tessera code`) and AI tools, and an unsaved text draft from an older editor comes back as blocks when it still
+> reads as a program. Dictionaries are written like `var inventory = {"sword": 1, "coins": 50}`.
+
 A block script can be edited as blocks or as code. Both are views of the same file, `VisualScripts/<Name>.blocks.json`
 ([VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md)). The code itself is never stored: it is printed from the blocks, and what you type is read
 back into them. Anything the code can't say correctly is an error; nothing is dropped.

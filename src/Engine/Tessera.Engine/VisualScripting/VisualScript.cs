@@ -78,14 +78,15 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         queue.AddBubble(_bubble, top, scene);
     }
 
-    /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown, or when only one of the two is a list.</summary>
+    /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown, or when the value is a list or dictionary and the variable is not the same kind (or the other way round).</summary>
     public bool SetVariable(string name, BlockValue value)
     {
+        static BlockType Container(BlockValue v) => v.IsContainer ? v.Type : BlockType.None;
         if (_program is null || _context is null) return false;
         for (int i = 0; i < _program.ObjectVariables.Count; i++)
             if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                if (_context.ObjectVars[i].Type == BlockType.List != (value.Type == BlockType.List)) return false;
+                if (Container(_context.ObjectVars[i]) != Container(value)) return false;
                 _context.ObjectVars[i] = value.Fresh();
                 return true;
             }
@@ -94,7 +95,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         {
             var vars = shared.Get(scope);
             if (!vars.TryGetValue(name, out var old)) continue;
-            if (old.Type == BlockType.List != (value.Type == BlockType.List)) return false;
+            if (Container(old) != Container(value)) return false;
             vars[name] = value.Fresh();
             return true;
         }

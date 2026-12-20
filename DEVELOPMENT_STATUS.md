@@ -6,10 +6,10 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 |---|---|---|
 | 0 Architecture and planning | Done | |
 | 1 Application shell | Done | Panels resize, hide and have presets, but can't be docked or detached |
-| 2 Block editor | Mostly | Renaming and deleting variables and lists, checkboxes that show them on screen. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
+| 2 Block editor | Mostly | Renaming and deleting variables, lists and dictionaries, checkboxes that show them on screen. Vectors, dictionaries and "for each" were added on 2026-12-20. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
-| 5 Code mode | Done | Completion for C# scripts |
+| 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
 | 6 2D engine | Mostly | Rotating physics bodies, VFX Graph, materials |
 | 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
 | 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
@@ -67,9 +67,18 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 |---|---|
 | Language and grammar | [docs/ai/CODE_MODE.md](docs/ai/CODE_MODE.md) |
 | Reading and writing code | `src/Engine/Tessera.Engine/VisualScripting/` (`BlockCodeLexer`, `BlockCodeParser`, `BlockCodePrinter`) |
-| Code view, switching, drafts | `src/Editor/Tessera.Editor/VisualScriptEditor/` (`BlockCodeView`, `BlockWorkspace`) |
+| Old text drafts coming back as blocks | `src/Editor/Tessera.Editor/VisualScriptEditor/BlockWorkspace.cs` (`RestoreDraft`) |
 | Command line | `src/CLI/Tessera.Cli/ProjectCommands/BlockCommands.cs` |
-| Tests | `tests/Tessera.Engine.Tests/Phase3/BlockCodeTests.cs`, `tests/Tessera.Editor.Tests/BlockCodeUiTests.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase3/BlockCodeTests.cs`, `tests/Tessera.Editor.Tests/BlockOnlyEditorTests.cs` |
+
+## Block language additions (2026-12-20): where things are
+| Feature | Location |
+|---|---|
+| Vector values and blocks | `BlockValue.cs` (`Vector`, `AsVector`), `BuiltInVectorBlocks.cs` in `src/Engine/Tessera.Engine/VisualScripting/` |
+| Dictionary variables and blocks | `BlockDictionary.cs`, `BuiltInDictionaryBlocks.cs`, `BlockScriptDocument.cs` (saving) in the same folder |
+| "For each item in list" | `BuiltInListBlocks.cs` (`lists.forEach`), `BlockCompiler.cs`, `BlockRuntime.cs` (`CForEach`) |
+| Palette, Make a Dictionary | `src/Editor/Tessera.Editor/VisualScriptEditor/` (`BlockPalette`, `BlockWorkspace`, `BlockCanvas`) |
+| Tests, including a game made only of blocks | `tests/Tessera.Engine.Tests/Phase3/BlockLanguageTests.cs`, `tests/Tessera.Editor.Tests/BlockOnlyEditorTests.cs` |
 
 ## Scene editor: where things are
 | Feature | Location |

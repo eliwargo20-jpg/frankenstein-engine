@@ -6,7 +6,6 @@ Reviewed 2026-12-18 from the license metadata and files inside the installed NuG
 | Package | Version | Used for | License in the package |
 |---|---|---|---|
 | Avalonia (and Desktop, Fluent theme, ColorPicker, Inter font) | 11.2.3 | Editor UI | MIT |
-| Avalonia.AvaloniaEdit | 11.1.0 | Code editor | MIT |
 | SkiaSharp, HarfBuzzSharp (through Avalonia) | 2.88.9, 7.3.0.3 | UI drawing and text | MIT |
 | ANGLE natives (through Avalonia) | 2.1.22045 | UI graphics on Windows | BSD-style license file |
 | Silk.NET (OpenGL, Windowing, Input, OpenAL) | 2.22.0 | Game window, graphics, input, sound | MIT |
@@ -33,3 +32,5 @@ The game font is an image made from Inter by `tools/make_font_atlas.py`. Its lic
 
 ## Platforms
 Only Windows 11 x64 has been run. The libraries also publish Linux and macOS binaries, but nothing here has been tested there.
+
+Removed on 2026-12-20: Avalonia.AvaloniaEdit 11.1.0 (MIT). It was only used by the text code editor, which the editor no longer has.

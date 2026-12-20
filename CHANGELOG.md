@@ -2,7 +2,20 @@
 
 ## Unreleased: 0.2.0, Frankenstein Engine
 
+### Changed: games are made with blocks only
+- **The editor has no text code any more.** The Code workspace (C# editor) and the switch between blocks and code are gone. Nothing
+  is lost: C# files in `Scripts/` still load and run in trusted projects as extensions, and the text form of block scripts stays in
+  the engine for `tessera code` and AI tools. An unsaved text draft from before comes back as blocks when it still reads as a program;
+  otherwise it stays in `.tessera/autosave/files`. The "C# Blocks" category is now "Extension Blocks".
+- Removed the Avalonia.AvaloniaEdit package, which only the code editor used.
+- Audit, stack review and phased plan for the block-only engine: `docs/AUDIT_2026-12-20_BLOCK_ONLY.md`.
+
 ### Added
+- **Vectors:** x, y, z values with blocks to make them, take them apart, add, subtract, scale, measure, turn into a direction, find
+  angles, and get or set positions. Text such as `3, 4` works where a vector is wanted.
+- **Dictionaries:** variables that store values by name (Make a Dictionary), with set, change, get, has, remove, clear, size and
+  "put the keys in a list". Saved in the script as a JSON object.
+- **For each item in list:** a loop block that visits every item of a list, safely even when the list changes inside the loop.
 - **Prefabs:** right-click an object → Make Prefab, then drag it from Assets into the scene as often as you like. Change one copy and
   Apply to Prefab to change them all; each copy keeps its own place and its own changes (Revert, Unlink). Undo also puts the prefab file
   back. New block `add prefab … at x … y …` and `Prefab.Spawn` in C#. See `docs/ai/PREFABS.md`.

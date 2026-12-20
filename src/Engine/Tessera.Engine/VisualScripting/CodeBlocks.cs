@@ -7,7 +7,7 @@ using Tessera.Validation;
 namespace Tessera.VisualScripting;
 
 /// <summary>
-/// Turns public static methods marked <see cref="BlockAttribute"/> into block definitions ("C# Blocks" category). Ids are
+/// Turns public static methods marked <see cref="BlockAttribute"/> into block definitions ("Extension Blocks" category). Ids are
 /// <c>code.&lt;Class&gt;.&lt;Method&gt;</c>. Invalid methods are reported (TS1905) and skipped; nothing is invoked here.
 /// </summary>
 public static partial class CodeBlocks

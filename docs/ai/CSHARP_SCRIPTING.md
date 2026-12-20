@@ -20,7 +20,7 @@ is trusted:
 |---|---|
 | CLI, permanently | `tessera trust <project>` (undo: `tessera trust <project> --revoke`) |
 | CLI, one run | `tessera run <project> --trust-scripts` |
-| Editor | Answer "Trust and Run Scripts" when opening the project, or press "Trust this project…" in the Code workspace |
+| Editor | Answer "Trust and Run Extensions" when opening the project |
 
 Projects created in the editor are trusted automatically. `tessera new` does not trust a project. Trust is stored per user
 in `%APPDATA%/Tessera/trusted-projects.json`; the `TESSERA_TRUST_FILE` environment variable points it elsewhere.
@@ -90,7 +90,7 @@ public static class CoinRules
 ```
 
 - The block id is `code.<Class>.<Method>`, for example `code.CoinRules.Message`. `[Block(..., Id = "x")]` replaces the
-  method part. These blocks are in the "C# Blocks" palette category.
+  method part. These blocks are in the "Extension Blocks" palette category.
 - Every parameter appears in the label as `{name}`. Parameter types:
 
   | C# type | Block input |
@@ -133,7 +133,6 @@ tessera compile <project> [--json]       compile only (never runs code): errors 
 tessera trust <project> [--revoke]
 tessera run <project> --trust-scripts
 tessera blocks --project <project>       include the C# blocks (trusted projects only)
-FrankensteinEngine --render-code <project> --file Scripts/Bob.cs --out code.png    picture of the code view with errors
 ```
 
 Compiler problems are **TS1901** (error) and **TS1902** (warning). Their location is written as `line N, column M`; in
@@ -142,13 +141,10 @@ Compiler problems are **TS1901** (error) and **TS1902** (warning). Their locatio
 
 ## In the editor
 
-The Code workspace lists `Scripts/`. It shows C# with syntax highlighting and checks your code as you type, drawing red
-(error) and yellow (warning) underlines. Click a compiler message to jump to its line.
-
-- **New Script** creates a component or blocks file from a template.
-- **Save & Apply** (F7) saves, compiles and reloads the scripts. The scene, inspector and block palette update without
-  reopening the project. If the scripts don't compile, the previous version stays loaded.
-- The last entry in the file list, "(blocks) generated C#", shows the C# equivalent of the open block script (read-only).
+Since 2026-12-20 the editor has no C# view: games are made with blocks, and C# is an extension layer that a programmer edits in
+another editor. When a project with C# opens, the editor compiles `Scripts/` (after the trust question) and writes compiler problems to
+the console. C# components then show in the Inspector and `[Block]` methods in the "Extension Blocks" palette category. Reopen the
+project to load changed C# files.
 
 ## Example
 

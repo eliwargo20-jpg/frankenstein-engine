@@ -17,6 +17,10 @@ public enum BlockType
     None,
     /// <summary>The contents of a list variable. Only list blocks take one; everywhere else a list becomes text.</summary>
     List,
+    /// <summary>An x, y, z direction or position. Text such as "3, 4" or "(3, 4, 0)" also works where a vector is wanted.</summary>
+    Vector,
+    /// <summary>The contents of a dictionary variable: values found by a name (key). Only dictionary blocks take one.</summary>
+    Dictionary,
 }
 
 /// <summary>
@@ -26,7 +30,7 @@ public enum BlockType
 public readonly struct BlockValue : IEquatable<BlockValue>
 {
     private readonly double _number;
-    private readonly object? _ref; // string, GameObject or BlockList
+    private readonly object? _ref; // string, GameObject, BlockList, BlockDictionary or a boxed Vector3
 
     private BlockValue(BlockType type, double number, object? reference)
     {
@@ -49,6 +53,15 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     public static BlockValue Object(GameObject? o) => o is null ? Nothing : new(BlockType.Object, 0, o);
 
     public static BlockValue List(BlockList list) => new(BlockType.List, 0, list);
+    public static BlockValue Dictionary(BlockDictionary dictionary) => new(BlockType.Dictionary, 0, dictionary);
+    public static BlockValue Vector(System.Numerics.Vector3 v) => new(BlockType.Vector, 0,
+        new System.Numerics.Vector3(Finite(v.X), Finite(v.Y), Finite(v.Z)));
+    public static BlockValue Vector(double x, double y, double z = 0) => Vector(new System.Numerics.Vector3((float)x, (float)y, (float)z));
+
+    private static float Finite(float f) => float.IsFinite(f) ? f : 0;
+
+    /// <summary>True for lists and dictionaries, which only their own blocks change.</summary>
+    public bool IsContainer => Type is BlockType.List or BlockType.Dictionary;
 
     /// <summary>Numeric view: numbers as-is, text parsed (invariant culture, 0 when not a number), booleans 1/0.</summary>
     public double AsNumber() => Type switch
@@ -65,7 +78,8 @@ public readonly struct BlockValue : IEquatable<BlockValue>
         BlockType.Text => (string)_ref!,
         BlockType.Boolean => _number != 0 ? "true" : "false",
         BlockType.Object => ((GameObject)_ref!).Name,
-        BlockType.List => _ref!.ToString()!,
+        BlockType.List or BlockType.Dictionary => _ref!.ToString()!,
+        BlockType.Vector => FormatVector((System.Numerics.Vector3)_ref!),
         _ => "",
     };
 
@@ -76,6 +90,8 @@ public readonly struct BlockValue : IEquatable<BlockValue>
         BlockType.Text => (string)_ref! is var s && s.Length > 0 && !s.Equals("false", StringComparison.OrdinalIgnoreCase) && s != "0",
         BlockType.Object => true,
         BlockType.List => ((BlockList)_ref!).Count > 0,
+        BlockType.Dictionary => ((BlockDictionary)_ref!).Count > 0,
+        BlockType.Vector => (System.Numerics.Vector3)_ref! != System.Numerics.Vector3.Zero,
         _ => false,
     };
 
@@ -85,8 +101,43 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     /// <summary>The list, if this value holds one.</summary>
     public BlockList? AsList() => Type == BlockType.List ? (BlockList)_ref! : null;
 
-    /// <summary>The value itself, or an independent copy when it is a list (used for defaults).</summary>
-    internal BlockValue Fresh() => AsList() is { } l ? List(l.Copy()) : this;
+    /// <summary>The dictionary, if this value holds one.</summary>
+    public BlockDictionary? AsDictionary() => Type == BlockType.Dictionary ? (BlockDictionary)_ref! : null;
+
+    /// <summary>
+    /// Vector view: vectors as-is; text "x, y" or "(x, y, z)"; an object gives its position; anything else is (0, 0, 0).
+    /// </summary>
+    public System.Numerics.Vector3 AsVector()
+    {
+        switch (Type)
+        {
+            case BlockType.Vector: return (System.Numerics.Vector3)_ref!;
+            case BlockType.Object: return ((GameObject)_ref!).Transform?.Position ?? default;
+            case BlockType.Text: return TryParseVector((string)_ref!, out var v) ? v : default;
+            default: return default;
+        }
+    }
+
+    /// <summary>Reads "x, y" or "x, y, z", with or without brackets.</summary>
+    public static bool TryParseVector(string text, out System.Numerics.Vector3 vector)
+    {
+        vector = default;
+        var parts = text.Trim().TrimStart('(').TrimEnd(')').Split(',');
+        if (parts.Length is < 2 or > 3) return false;
+        var v = new float[3];
+        for (int i = 0; i < parts.Length; i++)
+            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || !float.IsFinite(v[i])) return false;
+        vector = new(v[0], v[1], v[2]);
+        return true;
+    }
+
+    /// <summary>The value itself, or an independent copy when it is a list or dictionary (used for defaults).</summary>
+    internal BlockValue Fresh() => AsList() is { } l ? List(l.Copy()) : AsDictionary() is { } d ? Dictionary(d.Copy()) : this;
+
+    /// <summary>"(x, y)" when z is 0, otherwise "(x, y, z)".</summary>
+    public static string FormatVector(System.Numerics.Vector3 v) =>
+        v.Z == 0 ? $"({FormatNumber(Math.Round(v.X, 4))}, {FormatNumber(Math.Round(v.Y, 4))})"
+                 : $"({FormatNumber(Math.Round(v.X, 4))}, {FormatNumber(Math.Round(v.Y, 4))}, {FormatNumber(Math.Round(v.Z, 4))})";
 
     /// <summary>True when the value is a number, or text that parses as a number.</summary>
     public bool IsNumeric => Type is BlockType.Number or BlockType.Boolean ||
@@ -102,6 +153,7 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     public static bool LooseEquals(BlockValue a, BlockValue b)
     {
         if (a.Type == BlockType.Object || b.Type == BlockType.Object) return ReferenceEquals(a.AsObject(), b.AsObject());
+        if (a.Type == BlockType.Vector || b.Type == BlockType.Vector) return System.Numerics.Vector3.Distance(a.AsVector(), b.AsVector()) < 1e-4f;
         if (a.IsNumeric && b.IsNumeric) return a.AsNumber() == b.AsNumber();
         return string.Equals(a.AsText(), b.AsText(), StringComparison.OrdinalIgnoreCase);
     }

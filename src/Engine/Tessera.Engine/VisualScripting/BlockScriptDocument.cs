@@ -62,9 +62,12 @@ public sealed class BlockVariable
 {
     public string Name { get; set; } = "";
     public VariableScope Scope { get; set; }
-    /// <summary>Start value. A list here makes the variable a list variable.</summary>
+    /// <summary>Start value. A list here makes the variable a list variable; a dictionary makes it a dictionary variable.</summary>
     public BlockValue Default { get; set; } = BlockValue.Zero;
     public bool IsList => Default.Type == BlockType.List;
+    public bool IsDictionary => Default.Type == BlockType.Dictionary;
+    /// <summary>List, Dictionary, or None for a variable that holds one value.</summary>
+    public BlockType Container => Default.IsContainer ? Default.Type : BlockType.None;
 }
 
 public sealed record BlockParameter(string Name, BlockType Type);
@@ -215,7 +218,12 @@ public sealed class BlockScriptDocument
             if (Enum.TryParse<VariableScope>(scope, true, out var sc)) v.Scope = sc;
             else issues.Error(IssueCodes.InvalidValue, $"Unknown variable scope \"{scope}\".", Json.Join(p, "scope"), "Use \"object\", \"scene\" or \"global\".");
             if (o.TryGetPropertyValue("default", out var d) && d is not null)
-                v.Default = (d is JsonArray items ? ReadList(items, Json.Join(p, "default")) : ReadLiteral(d, Json.Join(p, "default"))) ?? BlockValue.Zero;
+                v.Default = (d switch
+                {
+                    JsonArray items => ReadList(items, Json.Join(p, "default")),
+                    JsonObject entries => ReadDictionary(entries, Json.Join(p, "default")),
+                    _ => ReadLiteral(d, Json.Join(p, "default")),
+                }) ?? BlockValue.Zero;
             return v;
         }
 
@@ -227,6 +235,16 @@ public sealed class BlockScriptDocument
             for (int i = 0; i < items.Count && i < BlockList.MaxItems; i++)
                 if (ReadLiteral(items[i], $"{p}[{i}]") is { } v) values.Add(v);
             return BlockValue.List(new BlockList(values));
+        }
+
+        private BlockValue ReadDictionary(JsonObject entries, string p)
+        {
+            if (entries.Count > BlockDictionary.MaxItems)
+                issues.Error(VisualScriptIssueCodes.TooLarge, $"A dictionary can hold at most {BlockDictionary.MaxItems} keys.", p, "Remove some keys.");
+            var dict = new BlockDictionary();
+            foreach (var (key, value) in entries.Take(BlockDictionary.MaxItems))
+                if (ReadLiteral(value, Json.JoinKey(p, key)) is { } v) dict.Set(key, v);
+            return BlockValue.Dictionary(dict);
         }
 
         private BlockFunction? ReadFunction(JsonObject o, string p)
@@ -260,7 +278,7 @@ public sealed class BlockScriptDocument
         {
             var t = Json.ReadString(o, key, p, issues, required: false);
             if (t is null) return fallback;
-            if (Enum.TryParse<BlockType>(t, true, out var bt) && bt is not (BlockType.Object or BlockType.List)) return bt;
+            if (Enum.TryParse<BlockType>(t, true, out var bt) && bt is not (BlockType.Object or BlockType.List or BlockType.Dictionary or BlockType.Vector)) return bt;
             issues.Error(IssueCodes.InvalidValue, $"Unknown type \"{t}\".", Json.Join(p, key), "Use \"number\", \"text\", \"boolean\", \"any\" (or \"none\" for \"returns\").");
             return fallback;
         }
@@ -507,7 +525,9 @@ public sealed class BlockScriptDocument
     {
         var o = new JsonObject { ["name"] = v.Name };
         if (v.Scope != VariableScope.Object) o["scope"] = v.Scope.ToString().ToLowerInvariant();
-        o["default"] = v.Default.AsList() is { } list ? new JsonArray(list.Items.Select(LiteralJson).ToArray()) : LiteralJson(v.Default);
+        o["default"] = v.Default.AsList() is { } list ? new JsonArray(list.Items.Select(LiteralJson).ToArray())
+            : v.Default.AsDictionary() is { } dict ? new JsonObject(dict.Items.Select(e => new KeyValuePair<string, JsonNode?>(e.Key, LiteralJson(e.Value))))
+            : LiteralJson(v.Default);
         return o;
     }
 

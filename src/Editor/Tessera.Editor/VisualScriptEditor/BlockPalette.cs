@@ -38,7 +38,7 @@ public sealed class BlockPalette : Control
 
     /// <summary>Categories that beginners don't see until they turn on Advanced Mode. Scripts that use them still work.</summary>
     public static readonly IReadOnlySet<string> AdvancedCategories =
-        new HashSet<string> { BlockCategories.Physics, BlockCategories.Motion3D, BlockCategories.Code };
+        new HashSet<string> { BlockCategories.Physics, BlockCategories.Motion3D, BlockCategories.Dictionaries, BlockCategories.Vectors, BlockCategories.Code };
 
     private bool _showAdvanced = true;
     public bool ShowAdvanced
@@ -82,6 +82,8 @@ public sealed class BlockPalette : Control
                 {
                     BlockCategories.Variables => "  (use 'Make a Variable' above)",
                     BlockCategories.Lists => "  (use 'Make a List' above)",
+                    BlockCategories.Dictionaries => "  (use 'Make a Dictionary' above)",
+                    BlockCategories.Code => "  (none: this project has no C# extensions)",
                     _ => "  (use 'Make a Block' above)",
                 }, null, null, y, ""));
                 y += 24;
@@ -113,7 +115,7 @@ public sealed class BlockPalette : Control
             var items = new List<(BlockNode, string)>();
             if (category == BlockCategories.Variables)
             {
-                var names = Document is null ? [] : Document.Variables.Where(v => !v.IsList).Select(v => v.Name).ToList();
+                var names = Document is null ? [] : Document.Variables.Where(v => v.Container == BlockType.None).Select(v => v.Name).ToList();
                 foreach (var name in names.Take(40))
                 {
                     var get = new BlockNode("variables.get");
@@ -128,21 +130,34 @@ public sealed class BlockPalette : Control
                         items.Add((n, BlockLibrary.Default.Get(id)?.Description ?? ""));
                     }
             }
-            else if (category == BlockCategories.Lists)
+            else if (category is BlockCategories.Lists or BlockCategories.Dictionaries)
             {
-                // Like variables: the blocks appear once the script has a list to use them on.
+                // Like variables: the blocks appear once the script has a list (or dictionary) to use them on.
+                var kind = category == BlockCategories.Lists ? BlockType.List : BlockType.Dictionary;
+                var mine = Document is null ? [] : Document.Variables.Where(v => v.Container == kind).Select(v => v.Name).ToList();
                 var lists = Document is null ? [] : Document.Variables.Where(v => v.IsList).Select(v => v.Name).ToList();
-                foreach (var name in lists.Take(40))
+                var plain = Document is null ? [] : Document.Variables.Where(v => v.Container == BlockType.None).Select(v => v.Name).ToList();
+                foreach (var name in mine.Take(40))
                 {
                     var get = new BlockNode("variables.get");
                     get.Inputs["variable"] = new BlockArg(BlockValue.Text(name));
-                    items.Add((get, $"Everything in list '{name}' as one text."));
+                    items.Add((get, kind == BlockType.List ? $"Everything in list '{name}' as one text." : $"Everything in dictionary '{name}' as one text."));
                 }
-                if (lists.Count > 0 && byCategory.TryGetValue(category, out var listBlocks))
-                    foreach (var d in listBlocks)
+                if (mine.Count > 0 && byCategory.TryGetValue(category, out var containerBlocks))
+                    foreach (var d in containerBlocks)
                     {
                         var n = new BlockNode(d.Id);
-                        foreach (var input in d.Inputs.Where(i => i.Kind == InputKind.List)) n.Inputs[input.Name] = new BlockArg(BlockValue.Text(lists[0]));
+                        foreach (var input in d.Inputs)
+                        {
+                            var pick = input.Kind switch
+                            {
+                                InputKind.List => lists.FirstOrDefault(),
+                                InputKind.Dictionary => mine.FirstOrDefault(),
+                                InputKind.Variable => plain.FirstOrDefault(),
+                                _ => null,
+                            };
+                            if (pick is not null) n.Inputs[input.Name] = new BlockArg(BlockValue.Text(pick));
+                        }
                         items.Add((n, d.Description));
                     }
             }

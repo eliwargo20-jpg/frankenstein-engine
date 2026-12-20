@@ -13,7 +13,7 @@ namespace Tessera.Editor.MainWindow;
 public partial class MainWindow
 {
     /// <summary>Places the navigation rail can go. Every entry is a working tool; tools that don't exist yet are not listed.</summary>
-    private enum Destination { Home, Scene, Logic, Effects, Code, Assets, Testing, Export, Settings }
+    private enum Destination { Home, Scene, Logic, Effects, Assets, Testing, Export, Settings }
 
     private readonly Dictionary<Destination, Button> _rail = new();
 
@@ -42,7 +42,6 @@ public partial class MainWindow
         Add(Destination.Scene, "Scene", Icons.Scene, "Place and edit the objects in your game.");
         Add(Destination.Logic, "Logic", Icons.Logic, "Make things happen by snapping blocks together.");
         Add(Destination.Effects, "Effects", Icons.Effects, "Fire, smoke, sparks and magic: make and change particle effects.");
-        Add(Destination.Code, "Code", Icons.Code, "Write C# scripts.");
         Add(Destination.Assets, "Assets", Icons.Assets, "Pictures, sounds and other files in your game.");
         Add(Destination.Testing, "Testing", Icons.Validate, "Check the whole project for problems.");
         Add(Destination.Export, "Export", Icons.Export, "Turn the project into a game, or pack it to share.");
@@ -59,7 +58,6 @@ public partial class MainWindow
             case Destination.Scene: Workspaces.SelectedItem = TabScene; break;
             case Destination.Logic: Workspaces.SelectedItem = TabBlocks; break;
             case Destination.Effects: Workspaces.SelectedItem = TabEffects; break;
-            case Destination.Code: Workspaces.SelectedItem = TabCode; break;
             case Destination.Assets: ShowBottom(); Bottom.ShowAssets(); break;
             case Destination.Testing: ShowBottom(); ValidateProject(); break;
             case Destination.Export: _ = ExportAsync(); break;
@@ -73,13 +71,12 @@ public partial class MainWindow
         var current = _session is null || _showHome ? Destination.Home
             : Workspaces.SelectedItem == TabBlocks ? Destination.Logic
             : Workspaces.SelectedItem == TabEffects ? Destination.Effects
-            : Workspaces.SelectedItem == TabCode ? Destination.Code : Destination.Scene;
+            : Destination.Scene;
         foreach (var (d, b) in _rail)
         {
             b.Classes.Set("selected", d == current);
             b.IsEnabled = _session is not null || d == Destination.Home;
         }
-        _rail[Destination.Code].IsVisible = _settings.AdvancedMode || current == Destination.Code;
     }
 
     private void ShowBottom()
@@ -94,7 +91,6 @@ public partial class MainWindow
     private void SetAdvanced(bool advanced)
     {
         _settings.AdvancedMode = advanced;
-        if (!advanced && Workspaces.SelectedItem == TabCode) Workspaces.SelectedItem = TabScene;
         ApplyMode();
         _settings.Save();
         UpdateState();
@@ -204,7 +200,6 @@ public partial class MainWindow
                 new("Layout: Debugging", "", () => SetLayout(true, true, true, 380)),
                 new("Close Project", "", () => _ = CloseProjectAsync()),
             ]);
-            if (_settings.AdvancedMode) list.Add(new("Go to Code", "", () => Navigate(Destination.Code)));
             foreach (var t in Tessera.Editor.Hierarchy.ObjectTemplates.All)
                 list.Add(new($"Create {t.Label}", "create", () => { Navigate(Destination.Scene); t.Create(session, session.Selected?.ParentId); }));
             foreach (var e in _effects.All)
@@ -311,7 +306,7 @@ public partial class MainWindow
 
     // ================================================================================================ autosave and drafts
 
-    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _code.IsDirty || _effects.IsDirty;
+    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _effects.IsDirty;
 
     private void AutosaveAll()
     {
@@ -327,7 +322,6 @@ public partial class MainWindow
         {
             var drafts = new DraftStore(_session.Project);
             _blocks.SaveDrafts(drafts);
-            _code.SaveDrafts(drafts);
             _effects.SaveDrafts(drafts);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Autosave of scripts and effects failed: {ex.Message}"); }
@@ -348,7 +342,8 @@ public partial class MainWindow
         if (answer != "Recover") return;
         foreach (var d in drafts)
         {
-            if (d.RelativePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) _code.RestoreDraft(d);
+            if (d.RelativePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                Log.Warn("editor", $"{d.RelativePath} is a C# file, and C# is no longer edited in the editor. Its unsaved text was left in {EngineInfo.InternalFolder}/autosave/files.");
             else if (!(d.RelativePath.EndsWith(ParticleEffect.FileExtension, StringComparison.OrdinalIgnoreCase) ? _effects.RestoreDraft(d) : _blocks.RestoreDraft(d))) Log.Error("editor", $"The autosave of {d.RelativePath} is damaged. It was left in {EngineInfo.InternalFolder}/autosave/files.");
         }
         Log.Info("editor", $"Recovered {drafts.Count} file(s). Save to keep them.");

@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using Tessera.Editor.CodeEditor;
 using Tessera.Editor.ProjectManager;
 using Tessera.Projects;
 using Tessera.SceneManagement;
@@ -14,8 +13,6 @@ namespace Tessera.Editor.VisualScriptEditor;
 /// Renders an editor workspace to a PNG and exits, so people and AI agents can check how scripts look without driving the UI:
 /// <list type="bullet">
 /// <item><c>FrankensteinEngine --render-blocks &lt;project&gt; --out file.png [--script id]</c>: the Visual Scripts workspace.</item>
-/// <item><c>FrankensteinEngine --render-code &lt;project&gt; --out file.png [--file Scripts/X.cs]</c>: the Code workspace with
-/// compiler errors (nothing is run).</item>
 /// </list>
 /// Exit code 0 on success, 1 when the project, script or file cannot be found.
 /// </summary>
@@ -27,7 +24,6 @@ public static class BlockSnapshot
     {
         string? Value(string name) => Array.IndexOf(args, name) is var k && k >= 0 && k + 1 < args.Length ? args[k + 1] : null;
         if (Value("--render-blocks") is { } blocks) return new Options("blocks", blocks, Value("--out") ?? "blocks.png", Value("--script"));
-        if (Value("--render-code") is { } code) return new Options("code", code, Value("--out") ?? "code.png", Value("--file"));
         if (Value("--render-scene") is { } sceneProject) return new Options("scene", sceneProject, Value("--out") ?? "scene.png", Value("--select"));
         return null;
     }
@@ -72,14 +68,6 @@ public static class BlockSnapshot
             content = view;
             status = () => $"scene '{session.Scene.Name}', {session.Scene.Dimension}";
         }
-        else if (options.Workspace == "code")
-        {
-            var code = new CodeWorkspace();
-            code.Attach(session);
-            if (options.Item is { } file && !code.OpenFileByPath(file)) { Fail($"No script '{file}'. Scripts: {string.Join(", ", code.FileNames)}"); return window; }
-            content = code;
-            status = () => code.StatusText;
-        }
         else
         {
             var blocks = new BlockWorkspace();
@@ -91,7 +79,7 @@ public static class BlockSnapshot
         window.Content = content;
         window.Opened += async (_, _) =>
         {
-            await Task.Delay(options.Workspace == "code" ? 2500 : 400); // the code view compiles in the background first
+            await Task.Delay(400);
             var size = new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height);
             using var bmp = new RenderTargetBitmap(size, new Vector(96, 96));
             bmp.Render(content);

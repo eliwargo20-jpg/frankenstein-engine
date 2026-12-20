@@ -245,7 +245,7 @@ public static class BlockCodeGenerator
 
         private string Expr(BlockNode parent, BlockDefinition def, string input)
         {
-            if (def.FindInput(input)?.Kind == InputKind.List)
+            if (def.FindInput(input)?.Kind is InputKind.List or InputKind.Dictionary)
                 return parent.Inputs.TryGetValue(input, out var l) && l.Literal is { } name ? Camel(name.AsText()) : "list";
             if (parent.Inputs.TryGetValue(input, out var a)) return Arg(a);
             return Literal(def.FindInput(input)?.Default ?? BlockValue.Zero);

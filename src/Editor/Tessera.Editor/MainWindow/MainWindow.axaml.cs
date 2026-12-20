@@ -10,7 +10,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Tessera.Core;
 using Tessera.Debugging;
-using Tessera.Editor.CodeEditor;
 using Tessera.Editor.Debugger;
 using Tessera.Editor.Effects;
 using Tessera.Editor.Inspector;
@@ -33,7 +32,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _autosave = new();
     private EditorSession? _session;
     private readonly BlockWorkspace _blocks = new();
-    private readonly CodeWorkspace _code = new();
     private readonly EffectStore _effects = new();
     private readonly EffectWorkspace _effectWorkspace;
     private bool _closingConfirmed;
@@ -132,7 +130,6 @@ public partial class MainWindow : Window
         BtnAdvanced.Click += (_, _) => SetAdvanced(!_settings.AdvancedMode);
         Workspaces.SelectionChanged += (_, _) =>
         {
-            if (Workspaces.SelectedItem == TabCode) _code.RefreshGenerated();
             if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
             if (Workspaces.SelectedItem == TabScene) Inspector.Rebuild(); // effects may have been added or removed
             UpdateState();
@@ -218,7 +215,7 @@ public partial class MainWindow : Window
         };
         MenuLogo.Content = Logo.Make(22);
         MenuAbout.Click += async (_, _) => await Dialogs.About(this, $"About {EngineInfo.ProductName}",
-            $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n{EngineInfo.Notice}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine with Scratch-style block programming, C# scripting and an AI-friendly project format.");
+            $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n{EngineInfo.Notice}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine where every game is made with blocks, with an AI-friendly project format.");
 
         _home.NewRequested += async id => await NewProjectAsync(id);
         _home.OpenRequested += async () => await BrowseOpenProjectAsync();
@@ -231,16 +228,7 @@ public partial class MainWindow : Window
     private void SetupWorkspaces()
     {
         TabBlocks.Content = _blocks;
-        TabCode.Content = _code;
         SetupEffects();
-        _code.GeneratedCode = _blocks.GeneratedCode;
-        _code.StateChanged += UpdateState;
-        _code.ScriptsReloaded += () =>
-        {
-            _session?.ReloadTypes();
-            Inspector.Rebuild();
-            _blocks.RefreshBlocks();
-        };
         _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
     }
@@ -312,13 +300,13 @@ public partial class MainWindow : Window
         if (files.Count == 0) return;
         if (!Scripting.ScriptTrust.IsTrusted(project.RootPath))
         {
-            var answer = await Dialogs.Ask(this, "C# scripts in this project",
-                $"'{project.Name}' contains {files.Count} C# script file(s) (Scripts/).\n\n{Scripting.ScriptTrust.Explanation}\n\n" +
-                "Trust this project and run its scripts? If you don't, the project opens normally, but C# components and C# blocks do nothing until you trust it (Code workspace).",
-                "Trust and Run Scripts", "Open Without Running Scripts");
-            if (answer != "Trust and Run Scripts")
+            var answer = await Dialogs.Ask(this, "C# extensions in this project",
+                $"'{project.Name}' contains {files.Count} C# extension file(s) (Scripts/). Games are made with blocks; extensions add components and blocks written by a programmer.\n\n{Scripting.ScriptTrust.Explanation}\n\n" +
+                "Trust this project and run its extensions? If you don't, the project opens normally, but their components and blocks do nothing. You are asked again the next time you open it.",
+                "Trust and Run Extensions", "Open Without Running Them");
+            if (answer != "Trust and Run Extensions")
             {
-                Log.Info("code", "Opened without running C# scripts. Trust the project in the Code workspace to run them.");
+                Log.Info("code", "Opened without running the C# extensions. Open the project again to trust it.");
                 return;
             }
             Scripting.ScriptTrust.Trust(project.RootPath);
@@ -327,7 +315,7 @@ public partial class MainWindow : Window
         var ok = Scripting.ScriptHost.CompileAndLoad(project.RootPath, trusted: true, issues);
         foreach (var i in issues.Items.Where(i => i.Severity != IssueSeverity.Info))
             Log.Write(i.Severity == IssueSeverity.Error ? LogLevel.Error : LogLevel.Warning, "code", i.ToString());
-        if (!ok) Log.Error("code", "The C# scripts don't compile, so they are not loaded. Fix the errors in the Code workspace and press Save & Apply.");
+        if (!ok) Log.Error("code", "The C# extensions don't compile, so they are not loaded. The errors above name the files in Scripts/.");
     }
 
     private async Task BrowseOpenProjectAsync()
@@ -413,7 +401,6 @@ public partial class MainWindow : Window
             };
         }
         _blocks.Attach(session);
-        _code.Attach(session);
         _effects.Attach(session?.Project);
         _effectWorkspace.Reload();
         Hierarchy.Attach(session);
@@ -443,7 +430,6 @@ public partial class MainWindow : Window
         var parts = new List<string>();
         if (_session.IsDirty) parts.Add($"scene '{_session.Scene.Name}'");
         if (_blocks.IsDirty) parts.Add("block scripts");
-        if (_code.IsDirty) parts.Add("C# scripts");
         if (_effects.IsDirty) parts.Add("effects");
         var what = string.Join(" and ", parts);
         var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
@@ -452,7 +438,6 @@ public partial class MainWindow : Window
         {
             _session.DiscardRecovery();
             _blocks.DiscardChanges();
-            _code.DiscardChanges();
             _effects.DiscardChanges();
             SaveDrafts(); // nothing is unsaved any more, so this removes their drafts
             return true;
@@ -465,7 +450,6 @@ public partial class MainWindow : Window
         if (_session is null) return;
         InspectorPanel.CommitPendingEdit();
         _blocks.SaveAll();
-        _code.SaveAll(apply: false);
         _effects.SaveAll();
         SaveDrafts(); // removes the drafts of what was saved; a script that could not be written keeps its draft
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
@@ -553,7 +537,6 @@ public partial class MainWindow : Window
                 _effects.SaveAll();
             }
             Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
-            if (_code.IsDirty) _code.SaveAll(apply: false);
             _play.Play(_session, debugPhysics: _settings.ShowAllColliders, trustScripts: Scripting.ScriptHost.Current is not null);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -634,7 +617,6 @@ public partial class MainWindow : Window
             _ => false,
         };
         if (e.Handled || inText || _session is null || _showHome) return;
-        if (Workspaces.SelectedItem == TabCode) return; // the code editor handles its own undo, delete and shortcuts
         if (e.Source is IOwnsKeys && !ctrl) return; // such as Delete on a point of a curve
         if (Workspaces.SelectedItem == TabEffects)
         {
@@ -646,7 +628,6 @@ public partial class MainWindow : Window
             };
             return;
         }
-        if (Workspaces.SelectedItem == TabBlocks && _blocks.CodeMode) return; // so does the code view of a block script
         if (Workspaces.SelectedItem == TabBlocks)
         {
             _ = (e.Key, ctrl, shift) switch

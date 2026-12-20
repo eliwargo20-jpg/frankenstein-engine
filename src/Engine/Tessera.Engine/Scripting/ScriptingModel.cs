@@ -4,7 +4,7 @@ using Tessera.EntityComponentSystem;
 namespace Tessera.Scripting;
 
 /// <summary>
-/// Marks a public static method in a project C# script as a block. It appears in the "C# Blocks" palette category and can be
+/// Marks a public static method in a project C# script as a block. It appears in the "Extension Blocks" palette category and can be
 /// used in block scripts like any built-in block.
 /// <list type="bullet">
 /// <item>The label names the parameters in braces: <c>[Block("heal by {amount}")]</c> on <c>static void Heal(GameObject self, float amount)</c>.</item>

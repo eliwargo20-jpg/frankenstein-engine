@@ -4,12 +4,14 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1050 tests, all passing on 2026-12-20 (Windows 11, .NET SDK 8.0.428).
+1073 tests, all passing on 2026-12-20 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (903): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
-  drafts, damaged project files, particle effects, prefabs and asset file actions. How effects look was checked in screenshots of the running game.
-- `tests/Tessera.Editor.Tests` (70): the real editor views without a screen, with simulated clicks and drags. They cover editing
-  and choosing values on blocks, deleting a block, text in the scene view, typing in code mode, selecting several objects, the move, rotate and resize handles, prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
+- `tests/Tessera.Engine.Tests` (931): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+  drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
+  small game made only of blocks. How effects look was checked in screenshots of the running game.
+- `tests/Tessera.Editor.Tests` (65): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
+  Make a Dictionary, old text drafts coming back as blocks), selecting several objects, the move, rotate and resize handles, prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
   the list below.
 
 - `tests/CrimsonCircle.Tests` (77): plays the example game through keys and mouse without a window: its 20 acceptance points, every
@@ -55,7 +57,7 @@ shortcuts, the sample list, opening from Explorer, an "all users" install and a 
 | 5 | Variable: create, change, display | Automated (the text follows the variable), and seen in a running and an exported game |
 | 6 | Broadcast received by another script | Automated |
 | 7 | Clone lifecycle | Automated |
-| 8 | Block and code mode stay in sync | Automated: every block, all examples and templates, 1,500 random programs, 2,400 damaged texts, and typing in the editor view |
+| 8 | Block and code mode stay in sync | Automated: every block, all examples and templates, 1,500 random programs, 2,400 damaged texts, and old text drafts in the editor (the editor no longer shows code) |
 | 9 | Exported game runs without the editor | Passed on this computer (Windows). Games exported by a self-contained copy run without .NET; those from a development build need it. Not tried on a clean computer |
 | 10 | Damaged project file | Passed by hand and automated |
 | 11 | Many objects and a profiler | **Not done:** frame statistics exist, a profiler does not |

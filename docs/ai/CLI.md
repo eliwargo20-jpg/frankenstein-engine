@@ -41,7 +41,6 @@ tessera compile <project> [--json]
 tessera trust <project> [--revoke]
 tessera run <project> --trust-scripts ...
 tessera blocks --project <project>
-FrankensteinEngine --render-code <project> --file Scripts/Name.cs --out code.png
 ```
 
 - `compile` compiles `Scripts/**/*.cs` and prints the errors. It never runs project code. Exit code 1 means there are
@@ -51,7 +50,7 @@ FrankensteinEngine --render-code <project> --file Scripts/Name.cs --out code.png
   access to the computer, so only trust code you wrote or reviewed.
 - `run --trust-scripts` runs the scripts once without adding the project to the trusted list. Without trust, `run` stops
   with TS1903 when the project has scripts.
-- `blocks --project` adds the project's `[Block]` methods (category "C# Blocks") when the project is trusted.
+- `blocks --project` adds the project's `[Block]` methods (category "Extension Blocks") when the project is trusted.
 
 See [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md).
 
@@ -60,7 +59,6 @@ See [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md).
 ```
 FrankensteinEngine --render-scene <project> [--select "<object name or id>"] --out scene.png
 FrankensteinEngine --render-blocks <project> [--script <id>] --out blocks.png
-FrankensteinEngine --render-code <project> [--file Scripts/Name.cs] --out code.png
 ```
 
 Draws one editor view of the project's startup scene to a PNG and exits. The 2D or 3D scene view shows the

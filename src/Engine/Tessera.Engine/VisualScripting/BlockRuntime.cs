@@ -533,6 +533,54 @@ internal sealed class CLoop : CStmt
     }
 }
 
+/// <summary>
+/// "for each item in list": sets the item variable to every item in turn and runs the body. It walks a copy of the list
+/// taken when the loop starts, so adding or deleting items inside the loop can't make it skip items or never end.
+/// Outside instant functions every turn waits one frame, like "repeat".
+/// </summary>
+internal sealed class CForEach : CStmt
+{
+    private readonly VarRef _item;
+    private readonly VarRef _list;
+    private readonly CSeq _body;
+    private readonly bool _yieldEachRepeat;
+
+    public CForEach(VarRef item, VarRef list, CSeq body, bool instant)
+    {
+        _item = item; _list = list; _body = body;
+        _yieldEachRepeat = !instant;
+        CanYield = _yieldEachRepeat || body.CanYield;
+    }
+
+    private BlockValue[] Items(BlockContext c) => _list.Get(c).AsList()?.Items.ToArray() ?? [];
+
+    public override void Exec(BlockContext c)
+    {
+        Count(c);
+        foreach (var item in Items(c))
+        {
+            Count(c);
+            _item.Set(c, item);
+            _body.Exec(c);
+            if (Unwinding(c)) return;
+        }
+    }
+
+    public override IEnumerator<object?> Run(BlockContext c)
+    {
+        Count(c);
+        foreach (var item in Items(c))
+        {
+            Count(c);
+            _item.Set(c, item);
+            if (_body.CanYield) yield return _body.Run(c);
+            else _body.Exec(c);
+            if (Unwinding(c)) yield break;
+            if (_yieldEachRepeat) yield return NextFrameSignal.Instance;
+        }
+    }
+}
+
 internal sealed class CWait(CExpr seconds) : CStmt
 {
     public override void Exec(BlockContext c) { } // never reached: CanYield is true
@@ -583,18 +631,24 @@ internal readonly record struct VarRef(VariableScope Scope, int Slot, string Nam
 
 internal sealed class CGetVar(VarRef v) : CExpr
 {
-    // A list used as a value is its text at this moment, so nothing outside the list blocks can change it.
-    public override BlockValue Eval(BlockContext c) => v.Get(c) is var x && x.Type == BlockType.List ? BlockValue.Text(x.AsText()) : x;
+    // A list or dictionary used as a value is its text at this moment, so nothing outside its own blocks can change it.
+    public override BlockValue Eval(BlockContext c) => v.Get(c) is var x && x.IsContainer ? BlockValue.Text(x.AsText()) : x;
 }
 
-/// <summary>The {list} argument of a list block: the list itself, or a warning when another script stores a plain value under this name.</summary>
-internal sealed class CGetList(VarRef v) : CExpr
+/// <summary>
+/// The {list} or {dictionary} argument of a list or dictionary block: the container itself, or a warning when another
+/// script stores something else under this name.
+/// </summary>
+internal sealed class CGetContainer(VarRef v, BlockType want) : CExpr
 {
     public override BlockValue Eval(BlockContext c)
     {
         var value = v.Get(c);
-        if (value.Type != BlockType.List)
-            c.WarnOnce("list:" + v.Name, $"'{v.Name}' is a list here, but another script uses it as a plain variable. Rename one of them.");
+        if (value.Type != want)
+        {
+            var kind = want == BlockType.List ? "list" : "dictionary";
+            c.WarnOnce(kind + ":" + v.Name, $"'{v.Name}' is a {kind} here, but another script uses it as something else. Rename one of them.");
+        }
         return value;
     }
 }

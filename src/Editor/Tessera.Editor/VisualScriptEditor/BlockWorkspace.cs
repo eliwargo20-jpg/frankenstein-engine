@@ -21,7 +21,7 @@ namespace Tessera.Editor.VisualScriptEditor;
 /// <summary>
 /// The Visual Scripts workspace: script picker, block palette with search, the block canvas, variables and custom blocks,
 /// per-script undo/redo, live validation with problems mapped onto blocks, and saving to VisualScripts/*.blocks.json.
-/// The same program can be edited as blocks or as code; the <see cref="BlockScriptDocument"/> is what both show.
+/// Programs are made only with blocks; the <see cref="BlockScriptDocument"/> is the program.
 /// </summary>
 public sealed class BlockWorkspace : UserControl
 {
@@ -32,9 +32,7 @@ public sealed class BlockWorkspace : UserControl
         /// <summary>The program differs from the saved file.</summary>
         public bool Changed;
         public string Saved = "";
-        /// <summary>Text from code mode that can't be read yet. <see cref="Doc"/> stays at the last version that worked.</summary>
-        public string? BrokenCode;
-        public bool Dirty => Changed || BrokenCode is not null;
+        public bool Dirty => Changed;
     }
 
     private readonly List<OpenScript> _scripts = new();
@@ -54,21 +52,11 @@ public sealed class BlockWorkspace : UserControl
     private readonly TextBox _fieldEditor = new() { IsVisible = false, FontSize = 12, Padding = new Thickness(4, 1), MinHeight = 0, MinWidth = 40 };
     private readonly AvCanvas _overlay = new();
     private LInput? _editing;
-    private readonly Button _attach, _save, _format;
-    private readonly Control[] _blockTools;
+    private readonly Button _attach, _save;
     private readonly DockPanel _paletteDock;
     private readonly Panel _canvasHost;
-    private readonly ToggleButton _blocksMode = new() { Content = "Blocks", Padding = new Thickness(10, 3), FontSize = 12, IsChecked = true };
-    private readonly ToggleButton _codeMode = new() { Content = "Code", Padding = new Thickness(10, 3), FontSize = 12 };
-    private List<BlockCodeIssue> _codeIssues = new();
-    private string? _beforeCode;
-    private BlockScriptDocument? _codeStart;
 
     public BlockCanvas Canvas { get; } = new();
-    public BlockCodeView Code { get; } = new() { IsVisible = false };
-
-    /// <summary>The open script is shown as code instead of blocks.</summary>
-    public bool CodeMode { get; private set; }
 
     /// <summary>Raised when dirty state, the open script or its content changes.</summary>
     public event Action? StateChanged;
@@ -88,13 +76,7 @@ public sealed class BlockWorkspace : UserControl
     /// <summary>Autosaves unsaved scripts as drafts, and removes the drafts of scripts that no longer have unsaved changes.</summary>
     public void SaveDrafts(DraftStore drafts)
     {
-        Code.Flush();
-        foreach (var s in _scripts)
-        {
-            var rel = s.Doc.RelativePath!;
-            Draft(rel, s.Changed ? s.Doc.Serialize() : null);
-            Draft(rel + CodeDraft, s.BrokenCode);
-        }
+        foreach (var s in _scripts) Draft(s.Doc.RelativePath!, s.Changed ? s.Doc.Serialize() : null);
 
         void Draft(string path, string? text)
         {
@@ -103,7 +85,7 @@ public sealed class BlockWorkspace : UserControl
         }
     }
 
-    /// <summary>Ending of the drafts that hold unfinished code instead of a program.</summary>
+    /// <summary>Ending of drafts that older versions wrote for scripts edited as text.</summary>
     private const string CodeDraft = ".code";
 
     /// <summary>Puts a recovered draft back as an unsaved, undoable edit. Returns false if it cannot be read.</summary>
@@ -111,10 +93,15 @@ public sealed class BlockWorkspace : UserControl
     {
         if (draft.RelativePath.EndsWith(CodeDraft, StringComparison.OrdinalIgnoreCase))
         {
+            // Scripts are no longer edited as text. Text that still reads as a program comes back as blocks; text with a
+            // mistake in it can't, so the caller leaves the draft file where it is.
             var of = _scripts.FirstOrDefault(s => string.Equals(s.Doc.RelativePath + CodeDraft, draft.RelativePath, StringComparison.OrdinalIgnoreCase));
-            if (of is null) return false;
-            of.BrokenCode = draft.Text;
-            _drafted.Add(draft.RelativePath);
+            if (of is null || BlockCode.Parse(draft.Text, of.Doc) is not { HasErrors: false, Document: { } parsed }) return false;
+            parsed.RelativePath = of.Doc.RelativePath;
+            of.Undo.Push(new UndoStep("Recover autosave", of.Doc.Serialize(), parsed.Serialize(), null), null);
+            of.Doc = parsed;
+            of.Changed = true;
+            _drafted.Add(of.Doc.RelativePath!);
             Open(of);
             return true;
         }
@@ -151,17 +138,6 @@ public sealed class BlockWorkspace : UserControl
         cleanUp.Click += (_, _) => CleanUp();
         var resetView = ToolButton("100%", "Reset zoom and scroll");
         resetView.Click += (_, _) => Canvas.ResetView();
-        _format = ToolButton("Format", "Tidy the code: indentation, names of inputs and spaces (Ctrl+Z undoes it)");
-        _format.IsVisible = false;
-        _format.Click += (_, _) => FormatCode();
-        _blockTools = [rename, comment, cleanUp, resetView];
-        ToolTip.SetTip(_blocksMode, "Edit this script as blocks");
-        ToolTip.SetTip(_codeMode, "Edit the same script as text");
-        _blocksMode.Click += (_, _) => SetCodeMode(false);
-        _codeMode.Click += (_, _) => SetCodeMode(true);
-        Code.Edited += ApplyCode;
-        Code.Typed += () => StateChanged?.Invoke();
-        Code.RevertRequested += RevertCode;
         _scriptBox.SelectionChanged += (_, _) =>
         {
             if (_suppressCombo) return;
@@ -170,18 +146,20 @@ public sealed class BlockWorkspace : UserControl
         var toolbar = new WrapPanel // wraps on narrow windows, so no button is ever cut off
         {
             Margin = new Thickness(8, 6, 2, 2),
-            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, _blocksMode, _codeMode, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _format, _status },
+            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _status },
         };
         foreach (var c in toolbar.Children) c.Margin = new Thickness(0, 0, 6, 4);
 
         // ---------- palette
         var makeVar = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
-        makeVar.Click += async (_, _) => await MakeVariableAsync(list: false);
+        makeVar.Click += async (_, _) => await MakeVariableAsync(BlockType.None);
         var makeList = ToolButton("Make a List", "Create a list: a variable that holds many values, such as an inventory or high scores");
-        makeList.Click += async (_, _) => await MakeVariableAsync(list: true);
+        makeList.Click += async (_, _) => await MakeVariableAsync(BlockType.List);
+        var makeDict = ToolButton("Make a Dictionary", "Create a dictionary: values found by a name, such as how many of each item the player has");
+        makeDict.Click += async (_, _) => await MakeVariableAsync(BlockType.Dictionary);
         var makeBlock = ToolButton("Make a Block", "Create a custom block with parameters and an optional result");
         makeBlock.Click += async (_, _) => await MakeBlockAsync();
-        foreach (var b in new[] { makeVar, makeList, makeBlock }) b.Margin = new Thickness(0, 0, 6, 4);
+        foreach (var b in new[] { makeVar, makeList, makeDict, makeBlock }) b.Margin = new Thickness(0, 0, 6, 4);
         var categories = new WrapPanel { Margin = new Thickness(6, 0, 6, 4) };
         foreach (var c in BlockCategories.Order)
         {
@@ -211,7 +189,7 @@ public sealed class BlockWorkspace : UserControl
             Children =
             {
                 _search,
-                new WrapPanel { Margin = new Thickness(8, 0, 2, 0), Children = { makeVar, makeList, makeBlock } }, // wraps in a narrow palette
+                new WrapPanel { Margin = new Thickness(8, 0, 2, 0), Children = { makeVar, makeList, makeDict, makeBlock } }, // wraps in a narrow palette
                 categories,
             },
         };
@@ -233,8 +211,7 @@ public sealed class BlockWorkspace : UserControl
         _problemList.SelectionChanged += (_, _) =>
         {
             if (_problemList.SelectedIndex is not (>= 0 and var i)) return;
-            if (CodeMode) { if (i < _codeIssues.Count) Code.GoTo(_codeIssues[i].Line, _codeIssues[i].Column); }
-            else if (i < _problems.Count && _problems[i].Node is { } n) Canvas.Reveal(n);
+            if (i < _problems.Count && _problems[i].Node is { } n) Canvas.Reveal(n);
         };
         var problemsHeader = new TextBlock { Text = "Problems in this script", Foreground = Tokens.Muted, FontSize = 11, Margin = new Thickness(8, 4, 8, 2) };
         var problemsPanel = new DockPanel { Background = Tokens.Background };
@@ -244,7 +221,7 @@ public sealed class BlockWorkspace : UserControl
         var center = new DockPanel();
         DockPanel.SetDock(problemsPanel, Dock.Bottom);
         center.Children.Add(problemsPanel);
-        center.Children.Add(new Panel { Children = { canvasHost, Code } });
+        center.Children.Add(canvasHost);
 
         var body = new DockPanel();
         DockPanel.SetDock(paletteDock, Dock.Left);
@@ -275,17 +252,16 @@ public sealed class BlockWorkspace : UserControl
 
     // ================================================================================================ session / files
 
-    public bool IsDirty => _scripts.Any(s => s.Dirty) || Code.HasPendingEdit;
+    public bool IsDirty => _scripts.Any(s => s.Dirty);
     public BlockScriptDocument? Current => _current?.Doc;
-    public bool CanUndo => CodeMode ? Code.CanUndo : _current?.Undo.CanUndo == true;
-    public bool CanRedo => CodeMode ? Code.CanRedo : _current?.Undo.CanRedo == true;
+    public bool CanUndo => _current?.Undo.CanUndo == true;
+    public bool CanRedo => _current?.Undo.CanRedo == true;
 
     public void Attach(EditorSession? session)
     {
         _session = session;
         _scripts.Clear();
         _current = null;
-        ShowMode(code: false);
         if (session is not null)
         {
             var issues = new IssueList();
@@ -309,12 +285,8 @@ public sealed class BlockWorkspace : UserControl
     private void Open(OpenScript? script)
     {
         CancelField();
-        FinishCode();
         _current = script;
         _before = null;
-        bool asCode = script is not null && (script.BrokenCode is not null || CodeMode && Showable(script.Doc));
-        if (asCode != CodeMode) ShowMode(asCode);
-        if (asCode) StartCode();
         Canvas.SetDocument(script?.Doc);
         _palette.SetDocument(script?.Doc);
         RefreshCombo();
@@ -348,10 +320,7 @@ public sealed class BlockWorkspace : UserControl
     {
         if (_session is null) return true;
         CommitField();
-        Code.Flush();
         bool ok = true, wrote = false;
-        foreach (var s in _scripts.Where(s => s.BrokenCode is not null))
-            Log.Warn("blocks", $"The code of '{s.Doc.Name}' has a mistake, so {(s.Changed ? "its last working version is saved" : "the saved file stays as it is")}. Your text stays open and unsaved until the mistake is fixed.");
         foreach (var s in _scripts.Where(s => s.Changed))
         {
             try
@@ -382,11 +351,8 @@ public sealed class BlockWorkspace : UserControl
 
     public void DiscardChanges()
     {
-        Code.Flush();
-        _beforeCode = null;
         foreach (var s in _scripts.Where(s => s.Dirty).ToList())
         {
-            s.BrokenCode = null;
             var doc = BlockScriptDocument.Deserialize(s.Saved, new IssueList());
             if (doc is null) continue;
             doc.RelativePath = s.Doc.RelativePath;
@@ -482,12 +448,12 @@ public sealed class BlockWorkspace : UserControl
 
     public void Undo()
     {
-        if (CodeMode) Code.Undo(); else Restore(_current?.Undo.Undo(), before: true);
+        Restore(_current?.Undo.Undo(), before: true);
     }
 
     public void Redo()
     {
-        if (CodeMode) Code.Redo(); else Restore(_current?.Undo.Redo(), before: false);
+        Restore(_current?.Undo.Redo(), before: false);
     }
 
     private void Restore(UndoStep? step, bool before)
@@ -512,7 +478,6 @@ public sealed class BlockWorkspace : UserControl
     private void Revalidate()
     {
         _problems = new();
-        if (CodeMode) return; // code has its own problems, shown by ReadCode
         var map = new Dictionary<BlockNode, string>();
         if (_current is not null)
         {
@@ -550,14 +515,10 @@ public sealed class BlockWorkspace : UserControl
         bool has = _current is not null;
         _attach.IsEnabled = has && _session?.Selected is not null;
         _save.IsEnabled = IsDirty;
-        _format.IsEnabled = has && _current!.BrokenCode is null;
-        int errors = CodeMode ? _codeIssues.Count(i => i.Severity == IssueSeverity.Error) : _problems.Count(p => p.Issue.Severity == IssueSeverity.Error);
-        int warnings = (CodeMode ? _codeIssues.Count : _problems.Count) - errors;
-        _codeMode.IsEnabled = has;
+        int errors = _problems.Count(p => p.Issue.Severity == IssueSeverity.Error);
+        int warnings = _problems.Count - errors;
         _status.Text = !has ? (_session is null ? "" : "No block scripts yet: press New Script.")
             : $"{_current!.Doc.AllNodes().Count()} blocks · {errors} error(s) · {warnings} warning(s){(_current.Dirty ? " · unsaved" : "")}";
-        _blocksMode.IsChecked = !CodeMode;
-        _codeMode.IsChecked = CodeMode;
         StateChanged?.Invoke();
     }
 
@@ -568,150 +529,8 @@ public sealed class BlockWorkspace : UserControl
     {
         _palette.Rebuild();
         Canvas.Relayout();
-        if (CodeMode) ReadCode();
         Revalidate();
         UpdateState();
-    }
-
-    // ================================================================================================ code mode
-
-    /// <summary>
-    /// Switches between blocks and code. Going back to blocks needs code that can be read; with a mistake in it the code stays
-    /// open and says what to fix. Returns whether the asked view is shown.
-    /// </summary>
-    public bool SetCodeMode(bool code)
-    {
-        if (_current is { } script && code != CodeMode)
-        {
-            CommitField();
-            if (code && Showable(script.Doc))
-            {
-                ShowMode(code: true);
-                StartCode();
-                Code.FocusText();
-            }
-            else if (!code)
-            {
-                Code.Flush();
-                if (script.BrokenCode is null)
-                {
-                    FinishCode();
-                    ShowMode(code: false);
-                    Canvas.SetDocument(script.Doc);
-                    Revalidate();
-                }
-                else
-                {
-                    var first = _codeIssues.First(i => i.Severity == IssueSeverity.Error);
-                    Code.ShowMessage($"Fix line {first.Line} before going back to blocks: {first.Message}");
-                    Code.GoTo(first.Line, first.Column);
-                }
-            }
-        }
-        UpdateState(); // also puts the two buttons right when nothing changed
-        return CodeMode == code;
-    }
-
-    private static bool Showable(BlockScriptDocument doc)
-    {
-        if (BlockCode.CanShow(doc)) return true;
-        Log.Warn("blocks", $"'{doc.Name}' has parts that code can't show, so it can only be edited as blocks. Nothing was changed. Project validation (Ctrl+Shift+V) may name the damaged part.");
-        return false;
-    }
-
-    private void ShowMode(bool code)
-    {
-        CodeMode = code;
-        Code.IsVisible = _format.IsVisible = code;
-        _canvasHost.IsVisible = _paletteDock.IsVisible = !code;
-        foreach (var c in _blockTools) c.IsVisible = !code; // in code the name is the first line, and comments are //
-        if (!code) { Code.DropPendingEdit(); _codeIssues = new(); }
-    }
-
-    /// <summary>Puts the open script into the code view.</summary>
-    private void StartCode()
-    {
-        _codeStart = _current!.Doc;
-        _beforeCode = _codeStart.Serialize();
-        Code.Load(_current.BrokenCode ?? BlockCode.Print(_current.Doc));
-        ReadCode();
-    }
-
-    /// <summary>Ends editing as code: everything that was typed becomes one step of the script's undo history.</summary>
-    private void FinishCode()
-    {
-        if (!CodeMode || _current is null) return;
-        Code.Flush();
-        var after = _current.Doc.Serialize();
-        if (_beforeCode is not null && _beforeCode != after) _current.Undo.Push(new UndoStep("Edit code", _beforeCode, after, null), null);
-        _beforeCode = null;
-    }
-
-    private void ApplyCode()
-    {
-        if (!CodeMode || _current is null) return;
-        ReadCode();
-        RefreshCombo();
-        UpdateState();
-    }
-
-    /// <summary>Reads the text. Code without mistakes becomes the program; otherwise the program stays as it was and the text is kept.</summary>
-    private void ReadCode()
-    {
-        if (_current is not { } script) return;
-        var result = BlockCode.Parse(Code.Text, PlacesFor(script.Doc));
-        _codeIssues = result.Issues.ToList();
-        if (result.Document is { } doc)
-        {
-            script.BrokenCode = null;
-            if (!BlockCode.SameProgram(doc, script.Doc))
-            {
-                script.Doc = doc;
-                script.Changed = BlockScriptDocument.Deserialize(script.Saved, new IssueList()) is not { } saved || !BlockCode.SameProgram(saved, doc);
-                Canvas.SetDocument(doc);
-                _palette.SetDocument(doc);
-            }
-            Code.ShowMessage(null);
-        }
-        else
-        {
-            script.BrokenCode = Code.Text;
-            Code.ShowMessage($"Line {_codeIssues[0].Line} has a mistake. The blocks and the game keep the last version that worked.");
-        }
-        Code.Program = script.Doc;
-        Code.ShowIssues(_codeIssues);
-        _problemList.ItemsSource = _codeIssues.Count == 0
-            ? new List<string> { "No problems found." }
-            : _codeIssues.Select(i => $"{(i.Severity == IssueSeverity.Error ? "✖" : "⚠")} Line {i.Line}: {i.Message}{(i.Hint is { } h ? "  — " + h : "")}   {i.Code}").ToList();
-    }
-
-    /// <summary>
-    /// The program to take ids and positions from. It also holds what was deleted since code mode began, so cutting an event
-    /// and pasting it somewhere else (or undoing a deletion) does not lose its place on the canvas.
-    /// </summary>
-    private BlockScriptDocument PlacesFor(BlockScriptDocument now)
-    {
-        if (_codeStart is not { } start || start == now) return now;
-        var all = new BlockScriptDocument { Id = now.Id, Name = now.Name, RelativePath = now.RelativePath };
-        all.Scripts.AddRange(now.Scripts.Concat(start.Scripts.Where(s => now.Scripts.All(n => n.Id != s.Id))));
-        all.Functions.AddRange(now.Functions.Concat(start.Functions.Where(f => now.Functions.All(n => !string.Equals(n.Name, f.Name, StringComparison.OrdinalIgnoreCase)))));
-        all.Comments.AddRange(now.Comments.Concat(start.Comments.Where(c => now.Comments.All(n => n.Id != c.Id))));
-        return all;
-    }
-
-    private void FormatCode()
-    {
-        Code.Flush();
-        if (_current is null || _current.BrokenCode is not null) return;
-        Code.Replace(BlockCode.Print(_current.Doc));
-        Code.Flush();
-    }
-
-    private void RevertCode()
-    {
-        if (_current is null) return;
-        Code.Replace(BlockCode.Print(_current.Doc));
-        Code.Flush();
     }
 
     // ================================================================================================ fields
@@ -755,9 +574,12 @@ public sealed class BlockWorkspace : UserControl
         };
         if (field.IsVariable && options.Count == 0)
         {
-            Log.Info("blocks", field.IsList
-                ? "This script has no lists yet: press 'Make a List' in the palette."
-                : "This script has no variables yet: press 'Make a Variable' in the palette.");
+            Log.Info("blocks", field.Container switch
+            {
+                BlockType.List => "This script has no lists yet: press 'Make a List' in the palette.",
+                BlockType.Dictionary => "This script has no dictionaries yet: press 'Make a Dictionary' in the palette.",
+                _ => "This script has no variables yet: press 'Make a Variable' in the palette.",
+            });
             return;
         }
         flyout.ShowAt(Canvas, true);
@@ -842,28 +664,42 @@ public sealed class BlockWorkspace : UserControl
 
     // ================================================================================================ variables & custom blocks
 
-    private async Task MakeVariableAsync(bool list)
+    private async Task MakeVariableAsync(BlockType kind)
     {
         if (_current is null || TopLevel.GetTopLevel(this) is not Window owner) return;
-        var title = list ? "New list" : "New variable";
-        var name = (await MainWindow.Dialogs.Prompt(owner, title, list ? "List name" : "Variable name", list ? "items" : "score"))?.Trim();
+        var what = kind switch { BlockType.List => "list", BlockType.Dictionary => "dictionary", _ => "variable" };
+        var What = char.ToUpperInvariant(what[0]) + what[1..];
+        var title = $"New {what}";
+        var name = (await MainWindow.Dialogs.Prompt(owner, title, $"{What} name", kind switch { BlockType.List => "items", BlockType.Dictionary => "inventory", _ => "score" }))?.Trim();
         if (string.IsNullOrEmpty(name)) return;
         if (_current.Doc.Variables.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            await MainWindow.Dialogs.Ask(owner, title, $"A variable or list named '{name}' already exists in this script.", "OK");
+            await MainWindow.Dialogs.Ask(owner, title, $"A variable, list or dictionary named '{name}' already exists in this script.", "OK");
             return;
         }
-        var scope = await MainWindow.Dialogs.Ask(owner, list ? "List scope" : "Variable scope",
+        var scope = await MainWindow.Dialogs.Ask(owner, $"{What} scope",
             $"Who shares '{name}'?\n\nThis object: each object running the script has its own copy.\nScene: shared by every script in the scene (reset when the scene loads).\nGame: shared by the whole game.",
             "This object", "Scene", "Game", "Cancel");
         if (scope is null or "Cancel") return;
         var start = BlockValue.Number(0);
-        if (list)
+        if (kind == BlockType.List)
         {
             var items = await MainWindow.Dialogs.Prompt(owner, title, "First items, with commas between them (optional)", "");
             if (items is null) return;
-            start = BlockValue.List(new BlockList(items.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(i => double.TryParse(i, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? BlockValue.Number(n) : BlockValue.Text(i))));
+            start = BlockValue.List(new BlockList(items.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Parse)));
+        }
+        else if (kind == BlockType.Dictionary)
+        {
+            var items = await MainWindow.Dialogs.Prompt(owner, title, "First keys and values, like  sword: 1, coins: 50  (optional)", "");
+            if (items is null) return;
+            var dict = new BlockDictionary();
+            foreach (var entry in items.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var colon = entry.IndexOf(':');
+                var key = (colon < 0 ? entry : entry[..colon]).Trim();
+                if (key.Length > 0) dict.Set(key, colon < 0 ? BlockValue.Number(0) : Parse(entry[(colon + 1)..].Trim()));
+            }
+            start = BlockValue.Dictionary(dict);
         }
         var v = new BlockVariable
         {
@@ -871,9 +707,17 @@ public sealed class BlockWorkspace : UserControl
             Scope = scope switch { "Scene" => VariableScope.Scene, "Game" => VariableScope.Global, _ => VariableScope.Object },
             Default = start,
         };
-        Edit($"Make {(list ? "list" : "variable")} {name}", () => _current.Doc.Variables.Add(v));
+        Edit($"Make {what} {name}", () => _current.Doc.Variables.Add(v));
         _search.Text = "";
-        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(list ? BlockCategories.Lists : BlockCategories.Variables));
+        _paletteScroll.Offset = new Vector(0, _palette.OffsetOf(kind switch
+        {
+            BlockType.List => BlockCategories.Lists,
+            BlockType.Dictionary => BlockCategories.Dictionaries,
+            _ => BlockCategories.Variables,
+        }));
+
+        static BlockValue Parse(string s) =>
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? BlockValue.Number(n) : BlockValue.Text(s);
     }
 
     private async Task MakeBlockAsync()
@@ -941,18 +785,5 @@ public sealed class BlockWorkspace : UserControl
         fn.Parameters.AddRange(parameters);
         fn.Returns = result switch { "Number" => BlockType.Number, "Text" => BlockType.Text, "Boolean" => BlockType.Boolean, _ => BlockType.None };
         return true;
-    }
-
-    // ================================================================================================ code view
-
-    /// <summary>Read-only C# generated from the open script (the Code workspace shows it).</summary>
-    public string GeneratedCode()
-    {
-        if (_current is null) return "// No block script is open. Create one in the Visual Scripts workspace.";
-        try { return BlockCodeGenerator.Generate(_current.Doc); }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
-        {
-            return $"// Could not generate code: {ex.Message}";
-        }
     }
 }

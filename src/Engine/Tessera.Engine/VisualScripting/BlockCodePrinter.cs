@@ -79,6 +79,7 @@ public static partial class BlockCode
         BlockType.Number => v.AsNumber().ToString("R", CultureInfo.InvariantCulture),
         BlockType.Boolean => v.AsBool() ? "true" : "false",
         BlockType.List => "[" + string.Join(", ", v.AsList()!.Items.Select(Literal)) + "]",
+        BlockType.Dictionary => "{" + string.Join(", ", v.AsDictionary()!.Items.Select(e => Quote(e.Key) + ": " + Literal(e.Value))) + "}",
         _ => Quote(v.AsText()),
     };
 
@@ -294,7 +295,7 @@ public static partial class BlockCode
             bool single = names is { Count: 1 } && n.Inputs.Count == 1 && n.Inputs.ContainsKey(names[0]); // one input needs no name
             return "(" + string.Join(", ", n.Inputs.Select(i =>
             {
-                bool picksName = def?.FindInput(i.Key)?.Kind is InputKind.Variable or InputKind.List;
+                bool picksName = def?.FindInput(i.Key)?.Kind is InputKind.Variable or InputKind.List or InputKind.Dictionary;
                 var value = picksName && i.Value.Literal is { Type: BlockType.Text } t && t.AsText().Length > 0 ? Name(t.AsText())
                     : picksName && i.Value.Node is { Block: "variables.get" or "functions.parameter" } get ? Value(get, 0, asCall: true)
                     : Argument(i.Value, 0);

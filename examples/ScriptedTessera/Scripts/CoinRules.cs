@@ -1,4 +1,4 @@
-// C# methods marked [Block] appear in the block palette under "C# Blocks".
+// C# methods marked [Block] appear in the block palette under "Extension Blocks".
 // Coin.blocks.json uses both of these when a coin is collected.
 
 public static class CoinRules

@@ -425,7 +425,7 @@ public sealed class BlockCanvas : Control
         var rect = new Rect(ToScreen(field.Bounds.TopLeft), ToScreen(field.Bounds.BottomRight));
         if (field.IsVariable)
         {
-            ChoiceRequested?.Invoke(field, VariableNames(field.IsList), this.PointToScreen(rect.BottomLeft).ToPoint(1));
+            ChoiceRequested?.Invoke(field, VariableNames(field.Container), this.PointToScreen(rect.BottomLeft).ToPoint(1));
             return;
         }
         if (field.IsDropdown && field.Definition?.Options is { Count: > 0 } options)
@@ -441,10 +441,10 @@ public sealed class BlockCanvas : Control
         EditFieldRequested?.Invoke(field, rect);
     }
 
-    private IReadOnlyList<string> VariableNames(bool lists)
+    private IReadOnlyList<string> VariableNames(BlockType container)
     {
         if (_doc is null) return [];
-        return _doc.Variables.Concat(_doc.Functions.SelectMany(f => f.Locals)).Where(v => v.IsList == lists).Select(v => v.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return _doc.Variables.Concat(_doc.Functions.SelectMany(f => f.Locals)).Where(v => v.Container == container).Select(v => v.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Sets a literal input value (from the inline editor or a choice menu).</summary>

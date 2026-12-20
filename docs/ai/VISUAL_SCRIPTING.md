@@ -64,6 +64,25 @@ can run on many objects (each object gets its own `object` variables).
   - Anywhere else a list is used as its text, so `{ "var": "bag" }` in a "say" block shows its items.
   - `variables.set` and `variables.change` don't accept a list (error TS1803). Use `lists.clear`, `lists.add` and `lists.replace`.
   - A list holds at most 200,000 items.
+  - `lists.forEach` ("for each item in list") sets a plain variable to every item in turn and runs its `body` branch:
+    `{ "block": "lists.forEach", "inputs": { "variable": "item", "list": "bag" }, "branches": { "body": [ ... ] } }`.
+    It walks a copy of the list taken when it starts, so changing the list inside the loop can't make it skip items or never end.
+    Like `repeat`, each turn waits one frame unless it is inside an instant custom block. `logic.stop` ends it.
+- **Dictionaries** are variables whose `default` is an object: `{ "name": "inventory", "default": { "sword": 1, "coins": 50 } }`, or `{}`.
+  - Dictionary blocks name the dictionary as plain text: `{ "block": "dictionaries.set", "inputs": { "key": "coins", "value": 75, "dictionary": "inventory" } }`.
+  - Keys are text and ignore case ("Coins" and "coins" are one key); keys stay in the order they were added.
+  - Reading a key that isn't there gives empty text. `dictionaries.change` treats a missing key as 0.
+  - Values are numbers, texts or booleans. Dictionaries don't nest: a list or dictionary stored in one becomes text.
+  - `dictionaries.keys` puts the keys into a list, so `lists.forEach` can visit every key.
+  - `variables.set` and `variables.change` don't accept a dictionary (error TS1803). A dictionary holds at most 200,000 keys.
+- **Vectors** are x, y, z values for positions, directions and speeds (z is 0 in 2D games).
+  - Make one with `vectors.make`, or write it as text: `"3, 4"` or `"(3, 4, 0)"`. An object in a vector input means its position.
+  - Blocks: `vectors.make`, `vectors.part` (x, y or z), `vectors.add`, `vectors.subtract`, `vectors.scale`, `vectors.length`,
+    `vectors.normalize` (direction), `vectors.distance`, `vectors.angle`, `vectors.fromAngle`, `vectors.positionOf`,
+    `vectors.myPosition`, `vectors.goTo` and `vectors.moveBy`.
+  - A variable keeps a vector as a vector. A vector shows as text like `(3, 4)`.
+  - A vector block in a number or true/false input, or a number block in a vector input, is an error (TS1803): take a number out with
+    `vectors.part` or `vectors.length`.
 - **Custom blocks** (`functions`) take typed `params`.
   - Call one as a step with `{ "block": "functions.call", "function": "Take Damage", "inputs": { "amount": 5 } }`, or as a value when it has `"returns": "number" | "text" | "boolean" | "any"`.
   - `functions.return` ends it. `locals` are variables private to one call.
@@ -96,7 +115,7 @@ can run on many objects (each object gets its own `object` variables).
 ## Block categories
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
-Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
 (custom blocks) and Debug (print). Run `tessera blocks` to list them all. UI and combat blocks arrive with
 those engine systems.
 

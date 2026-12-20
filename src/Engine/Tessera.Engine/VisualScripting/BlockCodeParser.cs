@@ -80,7 +80,7 @@ public static partial class BlockCode
     public static string Example(BlockDefinition d)
     {
         var node = new BlockNode(d.Id);
-        foreach (var i in d.Inputs) node.Inputs[i.Name] = new BlockArg(i.Kind switch { InputKind.Variable => BlockValue.Text("score"), InputKind.List => BlockValue.Text("items"), _ => i.Default });
+        foreach (var i in d.Inputs) node.Inputs[i.Name] = new BlockArg(i.Kind switch { InputKind.Variable => BlockValue.Text("score"), InputKind.List => BlockValue.Text("items"), InputKind.Dictionary => BlockValue.Text("table"), _ => i.Default });
         var doc = new BlockScriptDocument { Name = "x" };
         if (d.Shape == BlockShape.Hat) doc.Scripts.Add(new BlockStack { Event = node });
         else if (d.IsStatement) doc.Scripts.Add(new BlockStack { Event = null, Body = { node } });
@@ -263,7 +263,7 @@ public static partial class BlockCode
                 case VisualScriptIssueCodes.UnknownVariable when issue.Message.Split('\'', 2) is [_, var rest] && rest.LastIndexOf('\'') is > 0 and var end:
                     name = rest[..end];
                     return Closest(_doc.Variables.Select(v => v.Name)) is { } v ? $"Did you mean {Name(v)}?"
-                        : $"Make it at the top of the script: var {Name(name)} = {(issue.Message.StartsWith("Unknown list", StringComparison.Ordinal) ? "[]" : "0")}";
+                        : $"Make it at the top of the script: var {Name(name)} = {(issue.Message.StartsWith("Unknown list", StringComparison.Ordinal) ? "[]" : issue.Message.StartsWith("Unknown dictionary", StringComparison.Ordinal) ? "{}" : "0")}";
                 case VisualScriptIssueCodes.UnknownVariable:
                     return "Write the name of a variable or list that is made at the top of the script with \"var\".";
                 case VisualScriptIssueCodes.UnknownBlock when at is not null && SuggestBlock(at.Text[(at.Text.LastIndexOf('.') + 1)..]) is { } b:
@@ -496,6 +496,20 @@ public static partial class BlockCode
                 }
                 Expect("]", "The list needs a \"]\" at its end.", "For example: var items = [\"key\", 3]");
                 v.Default = BlockValue.List(new BlockList(items));
+            }
+            else if (Cur.Is("{"))
+            {
+                Take();
+                var dict = new BlockDictionary();
+                while (!Cur.Is("}"))
+                {
+                    var key = StartValue().AsText();
+                    Expect(":", "A key needs a \":\" and then its value.", "For example: var inventory = {\"sword\": 1, \"coins\": 50}");
+                    if (!dict.Set(key, StartValue())) throw Error(Cur, $"A dictionary can hold at most {BlockDictionary.MaxItems} keys.", null, VisualScriptIssueCodes.TooLarge);
+                    if (!Accept(",")) break;
+                }
+                Expect("}", "The dictionary needs a \"}\" at its end.", "For example: var inventory = {\"sword\": 1, \"coins\": 50}");
+                v.Default = BlockValue.Dictionary(dict);
             }
             else v.Default = StartValue();
             return v;
@@ -979,7 +993,7 @@ public static partial class BlockCode
                     name = known[i].Name;
                 }
                 if (node.Inputs.ContainsKey(name)) throw Error(at, $"The input \"{name}\" is here twice.");
-                if (bare is not null && value?.Node is { } read && known?.FirstOrDefault(k => k.Name == name)?.Kind is InputKind.Variable or InputKind.List)
+                if (bare is not null && value?.Node is { } read && known?.FirstOrDefault(k => k.Name == name)?.Kind is InputKind.Variable or InputKind.List or InputKind.Dictionary)
                 {
                     if (!string.IsNullOrEmpty(read.Comment)) _stray.Add(read.Comment);
                     value = new BlockArg(BlockValue.Text(bare)); // the variable itself, not its value

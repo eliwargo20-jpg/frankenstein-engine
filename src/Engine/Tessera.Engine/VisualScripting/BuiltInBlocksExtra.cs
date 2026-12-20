@@ -21,9 +21,9 @@ internal static class BuiltInBlocksExtra
         return a;
     }
 
-    private static Vector3 Position3(BlockContext c) => c.Self.Scene is { } s ? s.GetWorldMatrix(c.Self).Translation : Vector3.Zero;
+    internal static Vector3 Position3(BlockContext c) => c.Self.Scene is { } s ? s.GetWorldMatrix(c.Self).Translation : Vector3.Zero;
 
-    private static void MoveBy3(BlockContext c, Vector3 delta)
+    internal static void MoveBy3(BlockContext c, Vector3 delta)
     {
         if (c.Transform is not { } t || !float.IsFinite(delta.X) || !float.IsFinite(delta.Y) || !float.IsFinite(delta.Z)) return;
         if (c.Scene.Find(c.Self.ParentId) is { } parent && Matrix4x4.Invert(c.Scene.GetWorldMatrix(parent), out var inv))

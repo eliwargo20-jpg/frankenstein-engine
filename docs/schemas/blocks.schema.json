@@ -41,8 +41,9 @@
         "scope": { "enum": ["object", "scene", "global"], "default": "object", "description": "object = one per object running the script; scene = shared by all scripts in the scene; global = shared by the whole game." },
         "default": {
           "default": 0,
-          "description": "Start value. An array makes the variable a list (use it with the lists.* blocks).",
-          "oneOf": [ { "$ref": "#/$defs/literal" }, { "type": "array", "items": { "$ref": "#/$defs/literal" }, "maxItems": 200000 } ]
+          "description": "Start value. An array makes the variable a list (use it with the lists.* blocks); an object makes it a dictionary (use it with the dictionaries.* blocks).",
+          "oneOf": [ { "$ref": "#/$defs/literal" }, { "type": "array", "items": { "$ref": "#/$defs/literal" }, "maxItems": 200000 },
+                     { "type": "object", "additionalProperties": { "$ref": "#/$defs/literal" }, "maxProperties": 200000 } ]
         }
       },
       "additionalProperties": false

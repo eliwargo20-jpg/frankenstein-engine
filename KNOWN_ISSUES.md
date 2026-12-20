@@ -54,7 +54,7 @@
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
-- **Code workspace not clicked through.** Highlighting, error underlines, compiler messages and the trust banner were checked with `--render-code` snapshots. Typing, Save & Apply, New Script and the trust prompt shown when opening a project build but have not been exercised by hand.
+- **No C# editor any more (2026-12-20).** Games are made with blocks only. C# files in `Scripts/` still load, compile and run in trusted projects, but are edited outside the editor. The trust question is asked when such a project opens; there is no other place to trust a project yet. An unsaved C# draft from an older editor is left in `.tessera/autosave/files` and the console says so.
 - **No code completion or C# debugger** (breakpoints, stepping). Errors show while you type; debugging is Phase 8.
 - **Trust is all or nothing per project folder.** Moving a project to another folder asks again. There is no sandbox: trusted scripts can do anything Tessera can.
 - **Unloading old script versions:** each Save & Apply loads a new assembly. Old ones are released when nothing references them, so memory can grow a little in a long session.
@@ -64,9 +64,12 @@
 ## Phase 3 status
 - **Block editor only partly clicked through.** Dragging a block from the palette, making a list, saving and recovery were tested by hand; editing and choosing values, undo and deleting by drag are automated. Snapping has not been checked on its own.
 - **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
-- **Code mode:** indentation and empty lines are not kept. Renaming something and moving it in the same edit can give it a new id and place on the canvas. A script
+- **Text form (command line only):** indentation and empty lines are not kept. Renaming something and moving it in the same edit can give it a new id and place on the canvas. A script
   with value blocks that hold nested steps (none of the built-in blocks do) can only be edited as blocks.
 - **Dropdown for long lists** (key names) is a plain scrolling list without search.
+- **Vectors and dictionaries (new):** custom block parameters can't be vectors or dictionaries yet, and lists and dictionaries hold
+  values only (no lists inside lists). Dictionary keys ignore case. The vector and dictionary blocks are in Advanced Mode.
+  The new blocks were checked by automated tests and an editor snapshot, not yet clicked through by hand.
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
