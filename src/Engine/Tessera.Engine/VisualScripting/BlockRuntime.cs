@@ -36,6 +36,19 @@ public sealed class BlockContext
     /// <summary>Statements executed by the current thread this frame (runaway-loop guard).</summary>
     internal int Steps;
 
+    private BlockDebugger? _debugger;
+    private bool _debuggerLooked;
+
+    /// <summary>The game's block debugger, or null when none is attached (the usual case: then blocks run with no checks).</summary>
+    internal BlockDebugger? Debugger
+    {
+        get
+        {
+            if (!_debuggerLooked && Game is { } g) { _debugger = g.Get<BlockDebugger>(); _debuggerLooked = true; }
+            return _debugger;
+        }
+    }
+
     public GameObject Self => Component.GameObject!;
     public Scene Scene => Self.Scene!;
     public GameServices? Game => Component.Game;
@@ -171,6 +184,16 @@ public sealed class SharedVariables
     internal BlockValue? Find(string name) =>
         _scene.TryGetValue(name, out var v) || _global.TryGetValue(name, out v) || _defaults.TryGetValue(name, out v) ? v : null;
 
+    /// <summary>Every scene or game variable a running script declared, with its current value (for the debugger).</summary>
+    internal IEnumerable<(string Name, BlockValue Value)> All(VariableScope scope)
+    {
+        var live = Get(scope);
+        foreach (var (name, value) in live) yield return (name, value);
+        if (scope == VariableScope.Scene)
+            foreach (var (name, value) in _defaults)
+                if (!_scene.ContainsKey(name) && !_global.ContainsKey(name)) yield return (name, value);
+    }
+
     /// <summary>Reads a scene or global variable (for tests, debugging and C# interop).</summary>
     public BlockValue Read(string name, VariableScope scope = VariableScope.Scene) => Get(scope).GetValueOrDefault(name, BlockValue.Zero);
 
@@ -224,6 +247,9 @@ internal sealed class BlockRuntimeException(string path, Exception inner) : Exce
     public string Path { get; } = path;
 }
 
+/// <summary>The game was stopped while a script was paused at a breakpoint: that script ends quietly.</summary>
+internal sealed class DebugStopException() : Exception("The game was stopped in the debugger.");
+
 /// <summary>A call frame of a custom block: parameter + local variable slots and the return state.</summary>
 internal sealed class Frame(int slots)
 {
@@ -251,6 +277,10 @@ internal sealed class ScriptThread
     public readonly Stack<Frame> Frames = new();
     public bool Stopped { get; private set; }
     public bool Done => Stopped || _stack.Count == 0;
+    /// <summary>The statement this thread ran last (kept only while a debugger is attached).</summary>
+    public CStmt? At;
+    /// <summary>True while the thread waits (seconds or "wait until").</summary>
+    public bool IsWaiting => _waitRemaining > 0 || _waitUntil is not null;
 
     public void Stop() => Stopped = true;
 
@@ -292,19 +322,26 @@ internal sealed class ScriptThread
                 }
             }
         }
+        catch (DebugStopException)
+        {
+            Stopped = true;
+        }
         catch (BlockBudgetException ex)
         {
             Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {Script.Path}): {ex.Message} The script was stopped.");
+            ctx.Debugger?.ReportError(ctx, At?.Path ?? Script.Path, ex.Message + " The script was stopped.");
             Stopped = true;
         }
         catch (BlockRuntimeException ex)
         {
             Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {ex.Path}): {ex.Message}. The script was stopped.");
+            ctx.Debugger?.ReportError(ctx, ex.Path, ex.Message + ". The script was stopped.");
             Stopped = true;
         }
         catch (Exception ex)
         {
             Log.Error("script", $"{ctx.Self.Name} ({ctx.Program.Document.Name}, {Script.Path}): {ex.Message}. The script was stopped.");
+            ctx.Debugger?.ReportError(ctx, At?.Path ?? Script.Path, ex.Message + ". The script was stopped.");
             Stopped = true;
         }
         finally { ctx.Thread = null; }
@@ -371,7 +408,7 @@ internal sealed class CCall(BlockDefinition def, CExpr[] args, string path) : CE
         var values = args.Length == 0 ? [] : new BlockValue[args.Length];
         for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
         try { return def.Evaluate!(c, values); }
-        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(path, ex); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(path, ex); }
     }
 }
 
@@ -385,7 +422,7 @@ internal sealed class CTimed(BlockDefinition def, CExpr[] args, int secondsIndex
         var values = new BlockValue[args.Length];
         for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
         try { def.Execute!(c, values); }
-        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
         var s = values[secondsIndex].AsNumber();
         yield return s > 0 ? new WaitSecondsSignal(s) : NextFrameSignal.Instance;
     }
@@ -406,7 +443,7 @@ internal sealed class CWaitWhile(BlockDefinition def, CExpr[] args) : CStmt
         var values = new BlockValue[args.Length];
         for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
         try { def.Execute!(c, values); }
-        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
         yield return new WaitUntilSignal(new Done(def, values));
     }
 }
@@ -419,7 +456,7 @@ internal sealed class CSimple(BlockDefinition def, CExpr[] args) : CStmt
         var values = args.Length == 0 ? [] : new BlockValue[args.Length];
         for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
         try { def.Execute!(c, values); }
-        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException) { throw new BlockRuntimeException(Path, ex); }
+        catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
     }
 }
 
@@ -430,8 +467,10 @@ internal sealed class CSeq : CStmt
 
     public override void Exec(BlockContext c)
     {
+        var debugger = c.Debugger;
         foreach (var s in Items)
         {
+            debugger?.Before(c, s);
             s.Exec(c);
             if (Unwinding(c)) return;
         }
@@ -439,8 +478,10 @@ internal sealed class CSeq : CStmt
 
     public override IEnumerator<object?> Run(BlockContext c)
     {
+        var debugger = c.Debugger;
         foreach (var s in Items)
         {
+            debugger?.Before(c, s);
             if (s.CanYield) yield return s.Run(c);
             else s.Exec(c);
             if (Unwinding(c)) yield break;

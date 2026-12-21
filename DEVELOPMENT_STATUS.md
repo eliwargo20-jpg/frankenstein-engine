@@ -12,7 +12,7 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
 | 6 2D engine | Mostly | Rotating physics bodies, VFX Graph, materials |
 | 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
-| 8 Debugging | Started | Console and problems list. No breakpoints, variable view or profiler |
+| 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
 | 10 Polish and expansion | Started | 3D runtime and plugin components exist. No tutorials |
 

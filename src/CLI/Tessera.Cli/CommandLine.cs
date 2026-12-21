@@ -18,7 +18,7 @@ public sealed class ParsedArgs
 
     /// <summary>Options that take a value; everything else starting with -- is a boolean flag.</summary>
     private static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category", "template", "language", "from" };
+        { "path", "project", "folder", "scene", "scene-file", "frames", "output", "type", "screenshot", "input", "fixed-dt", "script", "category", "template", "language", "from", "breakpoints-file" };
 
     public static ParsedArgs Parse(IEnumerable<string> args)
     {

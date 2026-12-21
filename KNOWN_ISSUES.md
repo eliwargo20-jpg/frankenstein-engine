@@ -56,6 +56,16 @@
 ## Phase 4 status
 - **No C# editor any more (2026-12-20).** Games are made with blocks only. C# files in `Scripts/` still load, compile and run in trusted projects, but are edited outside the editor. The trust question is asked when such a project opens; there is no other place to trust a project yet. An unsaved C# draft from an older editor is left in `.tessera/autosave/files` and the console says so.
 - **No code completion or C# debugger** (breakpoints, stepping). Errors show while you type; debugging is Phase 8.
+
+## Block debugger
+- **Breakpoints are not saved.** They last until the project is closed.
+- **Editing a script while the game runs** moves the editor's blocks but not the running game's: highlights and new breakpoints
+  point at the blocks as they were when the game started. Stop and play again after editing.
+- **Only statement blocks** can have a breakpoint (not event hats or value blocks).
+- **"Next Block" follows one script stack.** While the game is paused, nothing runs. Between two steps the rest of the game goes on
+  normally, so when the stepped block waits (for example "wait 1 seconds"), the game plays on until that script runs again.
+- **Variables show as text**, cut after 300 characters; lists and dictionaries are not expandable yet.
+- **C# extension code is not stepped through.** A C# block counts as one block.
 - **Trust is all or nothing per project folder.** Moving a project to another folder asks again. There is no sandbox: trusted scripts can do anything Tessera can.
 - **Unloading old script versions:** each Save & Apply loads a new assembly. Old ones are released when nothing references them, so memory can grow a little in a long session.
 - **Built games include the Roslyn compiler DLLs** (about 15 MB), although they run precompiled scripts.

@@ -18,6 +18,8 @@ public sealed class LaunchOptions
     public string? SceneFile { get; init; }
     /// <summary>Accept "pause", "resume", "stop" commands on standard input (editor play mode).</summary>
     public bool StdinControl { get; init; }
+    /// <summary>With <see cref="StdinControl"/>: a file of block breakpoints to set before the first frame (<c>[["scriptId","path"], ...]</c>).</summary>
+    public string? BreakpointsFile { get; init; }
     /// <summary>Quit after this many frames (automated tests / smoke runs). 0 = run until closed.</summary>
     public int MaxFrames { get; init; }
     /// <summary>Save a PNG of the last rendered frame here, then exit (after <see cref="MaxFrames"/>, default 30 frames).</summary>

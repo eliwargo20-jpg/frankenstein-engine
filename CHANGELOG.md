@@ -11,6 +11,10 @@
 - Audit, stack review and phased plan for the block-only engine: `docs/AUDIT_2026-12-20_BLOCK_ONLY.md`.
 
 ### Added
+- **Block debugger:** right-click a block → "Pause here" (F9) and the game stops right before it runs. Go on one block (F10, also
+  into custom blocks) or one frame (Shift+F10), or continue (F8). The new Debugger tab shows an object's variables (with scene and
+  game variables), the scripts that run now and the blocks that failed. While the game plays, running blocks are outlined in green,
+  the paused block in yellow and failed blocks in red with the message. See `docs/ai/BLOCK_DEBUGGER.md`.
 - **Vectors:** x, y, z values with blocks to make them, take them apart, add, subtract, scale, measure, turn into a direction, find
   angles, and get or set positions. Text such as `3, 4` works where a vector is wanted.
 - **Dictionaries:** variables that store values by name (Make a Dictionary), with set, change, get, has, remove, clear, size and

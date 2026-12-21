@@ -4,14 +4,16 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1073 tests, all passing on 2026-12-20 (Windows 11, .NET SDK 8.0.428).
+1093 tests, all passing on 2026-12-20 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (931): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (946): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
-  small game made only of blocks. How effects look was checked in screenshots of the running game.
-- `tests/Tessera.Editor.Tests` (65): the real editor views without a screen, with simulated clicks and drags. They cover editing
+  small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
+  scripts, variables, failed blocks, and its text channel to the editor). How effects look was checked in screenshots of the running game.
+- `tests/Tessera.Editor.Tests` (70): the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
-  Make a Dictionary, old text drafts coming back as blocks), selecting several objects, the move, rotate and resize handles, prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
+  Make a Dictionary, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
+  reports drawn on the blocks, the Debugger tab, selecting several objects, the move, rotate and resize handles, prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery). **The rest of the editor is checked by hand** with
   the list below.
 
 - `tests/CrimsonCircle.Tests` (77): plays the example game through keys and mouse without a window: its 20 acceptance points, every

@@ -5,7 +5,7 @@ namespace Tessera.Cli.RunCommands;
 
 /// <summary>
 /// tessera run &lt;project&gt; [--scene id] [--scene-file f] [--frames n] [--screenshot file.png] [--input script]
-/// [--debug-physics] [--fixed-dt seconds|--realtime] [--control-stdin]
+/// [--debug-physics] [--fixed-dt seconds|--realtime] [--control-stdin [--breakpoints-file f]]
 /// </summary>
 public static class RunCommand
 {
@@ -32,6 +32,7 @@ public static class RunCommand
             SceneFile = a.Get("scene-file"),
             MaxFrames = frames,
             StdinControl = a.Flag("control-stdin"),
+            BreakpointsFile = a.Get("breakpoints-file"),
             ScreenshotPath = a.Get("screenshot"),
             InputScript = input,
             DebugPhysics = a.Flag("debug-physics"),

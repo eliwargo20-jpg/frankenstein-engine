@@ -33,6 +33,10 @@ public sealed class BlockWorkspace : UserControl
         public bool Changed;
         public string Saved = "";
         public bool Dirty => Changed;
+        /// <summary>Blocks the game pauses at (kept with the blocks while they are moved; not saved in the file).</summary>
+        public readonly HashSet<BlockNode> Breakpoints = new(ReferenceEqualityComparer.Instance);
+        /// <summary>Where the breakpoints were in each undo snapshot, so undo and redo put them back on the same blocks.</summary>
+        public readonly Dictionary<string, string[]> BreakpointsAt = new();
     }
 
     private readonly List<OpenScript> _scripts = new();
@@ -240,8 +244,85 @@ public sealed class BlockWorkspace : UserControl
         Canvas.ChoiceRequested += ShowChoices;
         Canvas.ContextRequested += ShowContextMenu;
         Canvas.SelectionChanged += l => _help.Text = l?.Definition?.Description is { Length: > 0 } d ? d : _help.Text;
+        Canvas.IsBreakpoint = n => _current?.Breakpoints.Contains(n) == true;
         UpdateState();
     }
+
+    // ================================================================================================ debugger
+
+    /// <summary>Raised when a breakpoint is added or removed.</summary>
+    public event Action? BreakpointsChanged;
+
+    private Debugger.BlockDebugState? _debugState;
+
+    /// <summary>True when the block can have a breakpoint: a statement in a script or custom block (not a hat or a value).</summary>
+    public static bool CanBreak(LNode? l) => l?.Node is not null && l.IsStatement && l.ContainingList is not null;
+
+    /// <summary>Adds or removes the breakpoint on a block.</summary>
+    public void ToggleBreakpoint(LNode? l)
+    {
+        if (_current is null || !CanBreak(l)) return;
+        var n = l!.Node!;
+        if (!_current.Breakpoints.Remove(n)) _current.Breakpoints.Add(n);
+        _current.BreakpointsAt.Clear(); // older undo snapshots don't know this change: undo then keeps them by place
+        Log.Info("debug", _current.Breakpoints.Contains(n) ? "Breakpoint added: the game will pause right before this block runs." : "Breakpoint removed.");
+        Canvas.InvalidateVisual();
+        BreakpointsChanged?.Invoke();
+    }
+
+    /// <summary>Adds or removes the breakpoint on the selected block (F9).</summary>
+    public void ToggleBreakpointOnSelected() => ToggleBreakpoint(Canvas.Selected);
+
+    public void ClearBreakpoints()
+    {
+        foreach (var s in _scripts) { s.Breakpoints.Clear(); s.BreakpointsAt.Clear(); }
+        Canvas.InvalidateVisual();
+        BreakpointsChanged?.Invoke();
+    }
+
+    /// <summary>Every breakpoint, as the game finds it: script id and block path (paths of the saved scripts).</summary>
+    public IReadOnlyList<BlockLocation> Breakpoints()
+    {
+        var list = new List<BlockLocation>();
+        foreach (var s in _scripts)
+        {
+            if (s.Breakpoints.Count == 0) continue;
+            s.Doc.AssignPaths();
+            var alive = s.Doc.AllNodes().Where(s.Breakpoints.Contains).ToList();
+            s.Breakpoints.IntersectWith(alive); // forget deleted blocks
+            list.AddRange(alive.Select(n => new BlockLocation(s.Doc.Id, n.Path)));
+        }
+        return list;
+    }
+
+    /// <summary>Shows what the running game reports (null: no game) on the open script.</summary>
+    public void ShowDebugState(Debugger.BlockDebugState? state)
+    {
+        _debugState = state;
+        if (_current is null || state is null) { Canvas.DebugOverlay = null; return; }
+        var id = _current.Doc.Id;
+        var paused = state.Paused is { } p && p.Script == id ? p.Path : null;
+        var errors = new Dictionary<string, string>();
+        foreach (var e in state.Errors.Where(e => e.Script == id)) errors[e.Path] = e.Message;
+        Canvas.DebugOverlay = new BlockDebugOverlay(state.RunningPaths(id).ToHashSet(), paused, errors);
+    }
+
+    /// <summary>Opens a script and selects the block at a path. Returns false when either is missing.</summary>
+    public bool RevealBlock(string scriptId, string path)
+    {
+        if (!OpenScriptById(scriptId)) return false;
+        // Errors can point inside a block ("...body[0].inputs.x"): use the nearest block.
+        for (var p = path; !string.IsNullOrEmpty(p);)
+        {
+            if (Canvas.FindByPath(p) is { } n) { Canvas.Reveal(n); return true; }
+            int cut = Math.Max(p.LastIndexOf('.'), p.LastIndexOf('['));
+            p = cut > 0 ? p[..cut] : null;
+        }
+        return false;
+    }
+
+    /// <summary>The name of a script by id (the id itself when it isn't open).</summary>
+    public string ScriptName(string id) => _scripts.FirstOrDefault(s => s.Doc.Id == id)?.Doc.Name ?? id;
 
     private static Button ToolButton(string text, string tip)
     {
@@ -291,6 +372,7 @@ public sealed class BlockWorkspace : UserControl
         _palette.SetDocument(script?.Doc);
         RefreshCombo();
         Revalidate();
+        ShowDebugState(_debugState);
         UpdateState();
     }
 
@@ -435,6 +517,14 @@ public sealed class BlockWorkspace : UserControl
         var after = _current.Doc.Serialize();
         if (_before is not null && _before != after)
         {
+            if (_current.Breakpoints.Count > 0)
+            {
+                // Block paths are still those of the last check, i.e. of the document before this change.
+                if (_current.BreakpointsAt.Count > 2 * _current.Undo.Capacity) _current.BreakpointsAt.Clear();
+                _current.BreakpointsAt[_before] = _current.Breakpoints.Select(n => n.Path).ToArray();
+                _current.Doc.AssignPaths();
+                _current.BreakpointsAt[after] = _current.Breakpoints.Select(n => n.Path).ToArray();
+            }
             _current.Undo.Push(new UndoStep(description, _before, after, null), null);
             _current.Changed = after != _current.Saved;
             RefreshCombo();
@@ -462,6 +552,16 @@ public sealed class BlockWorkspace : UserControl
         var doc = BlockScriptDocument.Deserialize(before ? step.Before : step.After, new IssueList());
         if (doc is null) return;
         doc.RelativePath = _current.Doc.RelativePath;
+        // Undo makes new blocks from the saved text: put breakpoints back on the same blocks.
+        var text = before ? step.Before : step.After;
+        _current.Doc.AssignPaths();
+        var breakPaths = (_current.BreakpointsAt.TryGetValue(text, out var known) ? known : _current.Breakpoints.Select(n => n.Path)).ToHashSet();
+        _current.Breakpoints.Clear();
+        if (breakPaths.Count > 0)
+        {
+            doc.AssignPaths();
+            foreach (var n in doc.AllNodes()) if (breakPaths.Contains(n.Path)) _current.Breakpoints.Add(n);
+        }
         _current.Doc = doc;
         _current.Changed = doc.Serialize() != _current.Saved;
         Canvas.SetDocument(doc);
@@ -604,6 +704,8 @@ public sealed class BlockWorkspace : UserControl
             Add(isHeader ? "Delete script  (Del)" : "Delete block  (Del)", Canvas.DeleteSelected);
             if (node.Node is { } n)
                 Add(string.IsNullOrEmpty(n.Comment) ? "Add comment…" : "Edit comment…", () => _ = EditBlockCommentAsync(n));
+            if (CanBreak(node))
+                Add(_current.Breakpoints.Contains(node.Node!) ? "Remove breakpoint  (F9)" : "Pause here when the game runs (breakpoint)  (F9)", () => ToggleBreakpoint(node));
             if (isHeader && stack is not null)
             {
                 bool collapsed = stack.Script?.Collapsed == true || stack.Function?.Collapsed == true;
@@ -626,6 +728,7 @@ public sealed class BlockWorkspace : UserControl
             Add("Add comment here…", () => _ = AddCommentAsync(null, world));
             Add("Clean up blocks", CleanUp);
             Add("Reset zoom", Canvas.ResetView);
+            if (_scripts.Any(s => s.Breakpoints.Count > 0)) Add("Remove all breakpoints", ClearBreakpoints);
         }
         menu.ShowAt(Canvas, true);
     }

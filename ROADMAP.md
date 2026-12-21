@@ -12,14 +12,14 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 4 Scene editor | Locking, editor-only visibility, a group command |
 | **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler. Rotating physics bodies (replace or extend the current solver), capsule colliders |
 | 7 Content tools | Animation editor, UI designer, audio tools, asset folders, prefabs inside prefabs (asset browser and prefabs are done) |
-| 8 Debugging | Breakpoints in blocks and C#, variable view, profiler, more automated editor UI tests |
+| 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
 | 10 Polish and expansion | Tutorials, extension API, accessibility review, skeletal animation |
 
 **Block-only engine plan.** [docs/AUDIT_2026-12-20_BLOCK_ONLY.md](docs/AUDIT_2026-12-20_BLOCK_ONLY.md) has the audit and the
 phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text code in the editor; vectors, dictionaries and
-"for each"; a game made only of blocks) is done. Next: a block debugger (breakpoints, stepping, variable view), then
-Box2D.NET for 2D physics with rotation and joints, and rebuilding Crimson Circle with blocks.
+"for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
+highlighting) is done. Next: Box2D.NET for 2D physics with rotation and joints, and rebuilding Crimson Circle with blocks.
 
 # History: the original Tessera phases
 

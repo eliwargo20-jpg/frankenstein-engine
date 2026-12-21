@@ -27,6 +27,11 @@ public sealed class PlayController
     public event Action<string, bool>? Output;
     /// <summary>The game process exited with this code (from any thread).</summary>
     public event Action<int>? Exited;
+    /// <summary>One block-debugger message from the game: the JSON after <c>[debug] </c> (from any thread).</summary>
+    public event Action<string>? DebugMessage;
+
+    /// <summary>Block breakpoints to set before the first frame of the next game.</summary>
+    public IReadOnlyList<Tessera.VisualScripting.BlockLocation> StartBreakpoints { get; set; } = [];
 
     /// <summary>Starts the game. <paramref name="debugPhysics"/> passes --debug-physics so collider outlines are drawn from the first frame.</summary>
     public void Play(EditorSession session, bool debugPhysics = false, bool trustScripts = false)
@@ -52,6 +57,10 @@ public sealed class PlayController
         foreach (var a in new[] { "--run-game", session.Project.RootPath, "--scene-file", sceneFile, "--control-stdin" })
             psi.ArgumentList.Add(a);
         if (debugPhysics) psi.ArgumentList.Add("--debug-physics");
+        var breakpointsFile = Path.Combine(playDir, "breakpoints.json");
+        SafeFile.WriteAllText(breakpointsFile, Tessera.VisualScripting.BlockDebugChannel.BreakpointsCommand(StartBreakpoints)["debug-breakpoints ".Length..]);
+        psi.ArgumentList.Add("--breakpoints-file");
+        psi.ArgumentList.Add(breakpointsFile);
         if (trustScripts) psi.ArgumentList.Add("--trust-scripts");
 
         _stopRequested = false;
@@ -60,6 +69,11 @@ public sealed class PlayController
         {
             if (e.Data is null) return;
             if (e.Data == "[ready]") { SetState(PlayState.Playing); return; }
+            if (e.Data.StartsWith(Tessera.VisualScripting.BlockDebugChannel.Prefix, StringComparison.Ordinal))
+            {
+                DebugMessage?.Invoke(e.Data[Tessera.VisualScripting.BlockDebugChannel.Prefix.Length..]);
+                return;
+            }
             Output?.Invoke(e.Data, e.Data.StartsWith("[error]") || e.Data.StartsWith("error "));
         };
         p.ErrorDataReceived += (_, e) => { if (e.Data is not null) Output?.Invoke(e.Data, true); };
@@ -83,6 +97,30 @@ public sealed class PlayController
         if (State == PlayState.Playing) { Send("pause"); SetState(PlayState.Paused); }
         else if (State == PlayState.Paused) { Send("resume"); SetState(PlayState.Playing); }
     }
+
+    /// <summary>Replaces the running game's block breakpoints.</summary>
+    public void SetBreakpoints(IEnumerable<Tessera.VisualScripting.BlockLocation> locations) =>
+        Send(Tessera.VisualScripting.BlockDebugChannel.BreakpointsCommand(locations));
+
+    /// <summary>Goes on after the game paused at a block.</summary>
+    public void ContinueFromBlock() => Send("debug-continue");
+
+    /// <summary>Runs the paused block and pauses before the next block of the same script.</summary>
+    public void StepBlock() => Send("debug-step");
+
+    /// <summary>
+    /// Runs one frame and pauses. While paused at a block, the rest of that frame runs and the game then stays paused.
+    /// </summary>
+    public void NextFrame(bool atBlock)
+    {
+        if (State == PlayState.Stopped || State == PlayState.Starting) return;
+        if (atBlock) { Send("pause"); Send("debug-continue"); SetState(PlayState.Paused); return; }
+        if (State == PlayState.Playing) { Send("pause"); SetState(PlayState.Paused); }
+        Send("frame");
+    }
+
+    /// <summary>Which object's variables the game reports (empty: none).</summary>
+    public void Watch(string objectId) => Send("debug-watch " + objectId);
 
     /// <summary>Asks the game to stop, killing it if it does not exit within 3 seconds.</summary>
     public async Task StopAsync()

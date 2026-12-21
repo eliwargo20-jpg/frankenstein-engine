@@ -159,3 +159,6 @@ block).
 ## Editor
 
 The Visual Scripts workspace edits these files: drag blocks from the palette, snap them under other blocks or into C-block slots, drop value blocks into inputs, and drop anything on the palette to delete it. Blocks with errors are outlined in red and listed under the canvas. To see a script as the editor shows it: `FrankensteinEngine --render-blocks <project> --script <id> --out file.png`.
+
+While the game plays, blocks that run now are outlined in green, the block the game is paused at in yellow, and blocks that failed
+in red with the message. Right-click a block → "Pause here" (or F9) sets a breakpoint. See [BLOCK_DEBUGGER.md](BLOCK_DEBUGGER.md).

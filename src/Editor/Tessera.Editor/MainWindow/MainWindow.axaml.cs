@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         SetupMenus();
         SetupWorkspaces();
         SetupPlayMode();
+        SetupDebugger();
         SetupNavigation();
         ApplyLayout();
         ApplyMode();
@@ -111,7 +112,7 @@ public partial class MainWindow : Window
         foreach (var (button, name) in new[] { (BtnSave, "Save"), (BtnUndo, "Undo"), (BtnRedo, "Redo"), (BtnPlay, "Play"), (BtnPause, "Pause or resume"),
                      (BtnStop, "Stop"), (BtnRestart, "Restart"), (BtnValidate, "Check project for problems") })
             Avalonia.Automation.AutomationProperties.SetName(button, name);
-        BtnPause.Click += (_, _) => _play.TogglePause();
+        BtnPause.Click += (_, _) => TogglePauseOrContinue();
         BtnStop.Click += async (_, _) => await _play.StopAsync();
         BtnRestart.Click += async (_, _) => await RestartAsync();
         BtnValidate.Click += (_, _) => ValidateProject();
@@ -202,7 +203,7 @@ public partial class MainWindow : Window
         MenuImport.Click += async (_, _) => await Bottom.Assets.ImportAsync();
 
         MenuPlay.Click += (_, _) => Play();
-        MenuPause.Click += (_, _) => _play.TogglePause();
+        MenuPause.Click += (_, _) => TogglePauseOrContinue();
         MenuStop.Click += async (_, _) => await _play.StopAsync();
         MenuRestart.Click += async (_, _) => await RestartAsync();
         MenuBuild.Click += async (_, _) => await BuildAsync();
@@ -537,6 +538,8 @@ public partial class MainWindow : Window
                 _effects.SaveAll();
             }
             Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
+            _play.StartBreakpoints = _blocks.Breakpoints();
+            if (_play.StartBreakpoints.Count > 0) Log.Info("play", $"{_play.StartBreakpoints.Count} breakpoint(s): the game pauses right before those blocks run.");
             _play.Play(_session, debugPhysics: _settings.ShowAllColliders, trustScripts: Scripting.ScriptHost.Current is not null);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -611,7 +614,10 @@ public partial class MainWindow : Window
             (Key.F5, false, false) => Handle(Play),
             (Key.F5, false, true) => Handle(() => _ = _play.StopAsync()),
             (Key.F5, true, true) => Handle(() => _ = RestartAsync()),
-            (Key.F6, _, _) => Handle(_play.TogglePause),
+            (Key.F6, _, _) => Handle(TogglePauseOrContinue),
+            (Key.F8, false, false) when _play.State != PlayState.Stopped => Handle(ContinueGame),
+            (Key.F10, false, false) when _play.State != PlayState.Stopped => Handle(StepBlock),
+            (Key.F10, false, true) when _play.State != PlayState.Stopped => Handle(NextFrame),
             (Key.B, true, false) => Handle(() => _ = BuildAsync()),
             (Key.V, true, true) => Handle(ValidateProject),
             _ => false,
@@ -635,6 +641,7 @@ public partial class MainWindow : Window
                 (Key.Z, true, false) => Handle(_blocks.Undo),
                 (Key.Y, true, false) or (Key.Z, true, true) => Handle(_blocks.Redo),
                 (Key.D, true, false) => Handle(_blocks.DuplicateSelected),
+                (Key.F9, false, false) => Handle(_blocks.ToggleBreakpointOnSelected),
                 (Key.Delete, false, false) or (Key.Back, false, false) => Handle(_blocks.DeleteSelected),
                 _ => false,
             };
@@ -708,14 +715,14 @@ public partial class MainWindow : Window
         BtnStop.IsEnabled = MenuStop.IsEnabled = state != PlayState.Stopped;
         BtnRestart.IsEnabled = MenuRestart.IsEnabled = state != PlayState.Stopped;
         BtnPause.Content = Icons.Make(state == PlayState.Paused ? Icons.Play : Icons.Pause);
-        PlayStatus.Text = state switch
+        PlayStatus.Text = _debug.Paused is not null && state != PlayState.Stopped ? "❚❚ Paused at a block" : state switch
         {
             PlayState.Starting => "Starting game…",
             PlayState.Playing => "● Playing",
             PlayState.Paused => "❚❚ Paused",
             _ => "",
         };
-        PlayStatus.Foreground = state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
+        PlayStatus.Foreground = _debug.Paused is not null && state != PlayState.Stopped ? Tokens.Warning : state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
         StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} objects";
         if (StatusText.Text is null or "No project open") SetStatus("Ready");
     }

@@ -21,7 +21,8 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 | `tessera version` | Engine version. |
 
 Advanced `run` options used by the editor: `--scene-file <file>` (play a scene file instead of the startup scene),
-`--control-stdin` (accept `pause`, `resume`, `stop` lines on standard input).
+`--control-stdin` (accept `pause`, `resume`, `frame` and `stop` lines on standard input, plus the block debugger commands in
+[BLOCK_DEBUGGER.md](BLOCK_DEBUGGER.md)), `--breakpoints-file <file>` (block breakpoints to set before the first frame).
 
 While a game runs, it prints `[info] stats: ...` lines every 5 seconds (fps, frame times, managed heap, sprites,
 draw calls). F3 prints them on demand.

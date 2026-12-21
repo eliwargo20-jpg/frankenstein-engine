@@ -73,6 +73,17 @@ public sealed class BlockCanvas : Control
         Relayout();
     }
 
+    /// <summary>True for blocks with a breakpoint (a red dot is drawn next to them). Set by the workspace.</summary>
+    public Func<BlockNode, bool>? IsBreakpoint { get; set; }
+
+    /// <summary>What the running game reports for this script, drawn over the blocks; null when no game runs.</summary>
+    public BlockDebugOverlay? DebugOverlay
+    {
+        get => _debug;
+        set { _debug = value; InvalidateVisual(); }
+    }
+    private BlockDebugOverlay? _debug;
+
     public void SetErrors(Dictionary<BlockNode, string> errors)
     {
         _errors = errors;
@@ -211,9 +222,54 @@ public sealed class BlockCanvas : Control
             ctx.DrawText(Text("not under an event: never runs", 10, Tokens.Muted), new Point(s.Bounds.X, s.Bounds.Y - 14));
         }
         foreach (var b in s.Blocks) Layout.Paint(ctx, b, IsError, Selected);
+        foreach (var b in s.Blocks) PaintDebug(ctx, b);
         foreach (var b in s.Blocks) PaintComments(ctx, b);
         if (s.Header?.Node?.Comment is { Length: > 0 } hc) PaintNote(ctx, hc, new Point(s.Header.Bounds.Right + 12, s.Header.Bounds.Y + 6), 160);
     }
+
+    private static readonly IPen RunningPen = new Pen(Tokens.Success, 3);
+    private static readonly IPen PausedPen = new Pen(Tokens.Warning, 4);
+    private static readonly IPen FailedPen = new Pen(Tokens.Error, 3);
+
+    /// <summary>Breakpoint dots, and outlines for blocks that run, the block the game is paused at and blocks that failed.</summary>
+    private void PaintDebug(DrawingContext ctx, LNode l)
+    {
+        if (l.Node is { } n)
+        {
+            if (IsBreakpoint?.Invoke(n) == true)
+            {
+                var c = new Point(l.Bounds.X - 9, l.Bounds.Y + Math.Min(l.Bounds.Height, BlockLayout.RowHeight) / 2);
+                ctx.DrawEllipse(Tokens.Error, new Pen(Tokens.Text, 1), c, 5, 5);
+            }
+            if (_debug is { } d && n.Path.Length > 0)
+            {
+                if (d.Paused == n.Path)
+                {
+                    ctx.DrawGeometry(null, PausedPen, BlockLayout.Outline(l));
+                    PaintTag(ctx, "Paused here", new Point(l.Bounds.Right + 8, l.Bounds.Y + 4), Tokens.Warning);
+                }
+                else if (d.Errors.TryGetValue(n.Path, out var message))
+                {
+                    ctx.DrawGeometry(null, FailedPen, BlockLayout.Outline(l));
+                    PaintTag(ctx, message, new Point(l.Bounds.Right + 8, l.Bounds.Y + 4), Tokens.Error);
+                }
+                else if (d.Running.Contains(n.Path)) ctx.DrawGeometry(null, RunningPen, BlockLayout.Outline(l));
+            }
+        }
+        foreach (var br in l.Branches) foreach (var b in br.Blocks) PaintDebug(ctx, b);
+    }
+
+    private static void PaintTag(DrawingContext ctx, string text, Point at, IBrush brush)
+    {
+        var ft = Text(text, 11, Tokens.Background);
+        ft.MaxTextWidth = 260;
+        var r = new Rect(at.X, at.Y, Math.Min(260, ft.Width) + 12, ft.Height + 6);
+        ctx.DrawRectangle(brush, null, r, 3, 3);
+        ctx.DrawText(ft, new Point(at.X + 6, at.Y + 3));
+    }
+
+    /// <summary>Finds the block at a path such as "scripts[0].body[2]" (paths are assigned when the script is checked).</summary>
+    public BlockNode? FindByPath(string path) => _doc?.AllNodes().FirstOrDefault(n => n.Path == path);
 
     private void PaintComments(DrawingContext ctx, LNode l)
     {
@@ -707,3 +763,9 @@ public sealed class BlockCanvas : Control
         else if (e.Key == Key.Escape && _drag != DragKind.None) { Drop(dropOutside: _paletteDrag); e.Handled = true; }
     }
 }
+
+/// <summary>What the running game reports about one script, by block path.</summary>
+/// <param name="Running">Blocks that running script stacks ran last.</param>
+/// <param name="Paused">The block the game is paused at, if it is in this script.</param>
+/// <param name="Errors">Blocks that failed, with the message.</param>
+public sealed record BlockDebugOverlay(IReadOnlySet<string> Running, string? Paused, IReadOnlyDictionary<string, string> Errors);

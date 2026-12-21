@@ -29,6 +29,19 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
     public AssetRef Script { get; set; }
 
+    /// <summary>The running script stacks, for the debugger.</summary>
+    internal IEnumerable<ScriptThread> DebugThreads => _threads.Where(t => !t.Done);
+
+    /// <summary>Id and name of the block script, or null when it isn't running.</summary>
+    internal BlockScriptDocument? DebugDocument => _program?.Document;
+
+    /// <summary>This object's variables of this script, for the debugger.</summary>
+    internal IEnumerable<(string Name, BlockValue Value)> DebugVariables()
+    {
+        if (_program is null || _context is null) yield break;
+        for (int i = 0; i < _program.ObjectVariables.Count; i++) yield return (_program.ObjectVariables[i].Name, _context.ObjectVars[i]);
+    }
+
     /// <summary>True for objects created by "spawn a copy of": they run "when I start as a copy" instead of "when game starts".</summary>
     public bool IsCopy { get; internal set; }
 

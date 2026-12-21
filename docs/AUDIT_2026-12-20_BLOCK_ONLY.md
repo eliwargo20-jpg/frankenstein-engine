@@ -144,6 +144,19 @@ All seven acceptance points pass:
    broadcasts "finished"; a second object hears it and records the win.
 7. All 1073 tests pass (engine 931, editor 65, Crimson Circle 77). Old scripts load unchanged.
 
-Not done in this milestone: colors and enums as value types, events that carry values, custom-block parameters of vector or
+## Milestone 2 result: block debugger (2026-12-20)
+
+1. Breakpoints on statement blocks (right-click → "Pause here", F9), kept through edits, undo and redo, sent to the game before its
+   first frame and whenever they change.
+2. The game pauses right before the block, mid-frame; its window stays alive and the editor shows the block and the Debugger tab.
+3. Next Block (also into custom blocks), Next Frame and Continue; stopping while paused ends the game cleanly.
+4. Variables of a chosen or paused object, with scene and game variables, including vectors, lists and dictionaries.
+5. Running blocks highlighted; failed blocks marked with their message and listed.
+6. Tested: 15 engine tests, 5 editor tests, a scripted run of a real game process through the whole protocol, and a check by hand
+   in the editor. All 1093 tests pass (engine 946, editor 70, Crimson Circle 77).
+
+Not done: saving breakpoints, conditional breakpoints, expandable lists and dictionaries in the variable view, stepping through C#.
+
+Not done in milestone 1: colors and enums as value types, events that carry values, custom-block parameters of vector or
 dictionary type, and the docs the specification asks for that don't exist yet (RENDERING.md, PHYSICS.md, EXPORTING.md).
 

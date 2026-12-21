@@ -46,6 +46,10 @@ public sealed class GameWindowHost : IDisposable
     private readonly double _frameStep;
     private bool _debugPhysics;
     private bool _closed;
+    private bool _stopping;
+    private bool _stepFrame;
+    private readonly VisualScripting.BlockDebugger? _debugger;
+    private readonly VisualScripting.BlockDebugChannel? _debugChannel;
 
     public GameWindowHost(PreparedGame game, LaunchOptions options)
     {
@@ -65,6 +69,27 @@ public sealed class GameWindowHost : IDisposable
         _runner = new SceneRunner(game.Scene, services);
         var ws = game.Project.Settings.Window;
         _baseTitle = string.IsNullOrWhiteSpace(ws.Title) ? game.Project.Name : ws.Title;
+        if (options.StdinControl)
+        {
+            // Started by the editor: block breakpoints, stepping and live variables over standard input and output.
+            _debugger = new VisualScripting.BlockDebugger { WhilePaused = PumpWhilePaused };
+            if (options.BreakpointsFile is { } file)
+            {
+                try { _debugger.SetBreakpoints(VisualScripting.BlockDebugChannel.ParseBreakpoints(File.ReadAllText(file))); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("debug", $"Could not read the breakpoints file: {ex.Message}"); }
+            }
+            services.Register(_debugger);
+            _debugChannel = new VisualScripting.BlockDebugChannel(_debugger, () => _runner.Scene, line =>
+            {
+                lock (Console.Out) { Console.Out.WriteLine(line); Console.Out.Flush(); }
+            });
+            _debugger.Paused += p =>
+            {
+                _window!.Title = _baseTitle + " (Paused at a block)";
+                Log.Info("debug", $"Paused at a block of '{p.ScriptName}' on '{p.ObjectName}' ({p.Reason}).");
+            };
+            _debugger.Resumed += () => _window!.Title = _runner.Paused ? _baseTitle + " (Paused)" : _baseTitle;
+        }
         var wo = WindowOptions.Default with
         {
             Title = _baseTitle,
@@ -121,7 +146,7 @@ public sealed class GameWindowHost : IDisposable
             try
             {
                 string? line;
-                while ((line = Console.In.ReadLine()) is not null) _commands.Enqueue(line.Trim().ToLowerInvariant());
+                while ((line = Console.In.ReadLine()) is not null) _commands.Enqueue(line.Trim());
                 _commands.Enqueue("stop"); // parent closed the pipe: shut down
             }
             catch (IOException) { _commands.Enqueue("stop"); }
@@ -177,24 +202,68 @@ public sealed class GameWindowHost : IDisposable
     private void OnUpdate(double dt)
     {
         while (_commands.TryDequeue(out var cmd))
-        {
-            switch (cmd)
-            {
-                case "pause": _runner.Paused = true; _window.Title = _baseTitle + " (Paused)"; Log.Info("runtime", "Paused."); break;
-                case "resume": _runner.Paused = false; _window.Title = _baseTitle; Log.Info("runtime", "Resumed."); break;
-                case "stop": Log.Info("runtime", "Stop requested."); _window.Close(); return;
-                case "": break;
-                default: Log.Warn("runtime", $"Unknown command '{cmd}'. Use pause, resume or stop."); break;
-            }
-        }
+            if (!HandleCommand(cmd)) return;
         _inputAdapter.BeginFrame();   // gamepads polled and the simulated script applied for this frame
-        _runner.Update((float)(_frameStep > 0 ? _frameStep : dt)); // components read Game.Input
+        var step = (float)(_frameStep > 0 ? _frameStep : dt);
+        if (_stepFrame && _runner.Paused)
+        {
+            // "Next frame" while paused: exactly one update, then paused again.
+            _runner.Paused = false;
+            _runner.Update(step);
+            _runner.Paused = true;
+        }
+        else _runner.Update(step); // components read Game.Input
+        _stepFrame = false;
         _inputAdapter.EndFrame();     // clears pressed/released edges and scroll, advances the script frame
+        _debugChannel?.AfterFrame(dt);
+    }
+
+    /// <summary>Runs one command from the editor. Returns false when the game is stopping.</summary>
+    private bool HandleCommand(string cmd)
+    {
+        if (_debugChannel?.Handle(cmd) == true) return true;
+        switch (cmd.ToLowerInvariant())
+        {
+            case "pause": _runner.Paused = true; _window.Title = _baseTitle + " (Paused)"; Log.Info("runtime", "Paused."); break;
+            case "resume": _runner.Paused = false; _window.Title = _baseTitle; Log.Info("runtime", "Resumed."); break;
+            case "frame": if (_runner.Paused) _stepFrame = true; break;
+            case "stop": Log.Info("runtime", "Stop requested."); _stopping = true; _window.Close(); return false;
+            case "": break;
+            default: Log.Warn("runtime", $"Unknown command '{cmd}'. Use pause, resume, frame or stop."); break;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps the window alive while a block script is paused at a breakpoint, in the middle of a frame: reads commands,
+    /// handles window events and redraws the frozen scene. Returns false when the game is stopping.
+    /// </summary>
+    private bool PumpWhilePaused()
+    {
+        while (_commands.TryDequeue(out var cmd))
+            if (!HandleCommand(cmd)) return false;
+        if (_stopping || _window.IsClosing) return false;
+        _window.DoEvents();
+        if (_stopping || _window.IsClosing) return false;
+        if (_renderer is not null)
+        {
+            Draw();
+            _window.GLContext?.SwapBuffers();
+        }
+        _debugChannel?.AfterFrame(0.016);
+        Thread.Sleep(15);
+        return true;
     }
 
     private void OnRender(double dt)
     {
         _stats.Record(dt);
+        Draw();
+        AfterDraw();
+    }
+
+    private void Draw()
+    {
         if (_renderer3D is not null)
         {
             _renderer3D.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y,
@@ -203,8 +272,12 @@ public sealed class GameWindowHost : IDisposable
         }
         else
             _renderer!.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
+    }
+
+    private void AfterDraw()
+    {
         if (_options.StatsIntervalSeconds > 0 && _stats.ShouldReport(TimeSpan.FromSeconds(_options.StatsIntervalSeconds)))
-            Log.Info("stats", $"{_stats} | {_renderer.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls");
+            Log.Info("stats", $"{_stats} | {_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls");
         var maxFrames = _options.MaxFrames > 0 ? _options.MaxFrames : _options.ScreenshotPath is not null ? 30 : 0;
         if (maxFrames > 0 && _stats.FrameCount >= maxFrames)
         {
@@ -216,7 +289,7 @@ public sealed class GameWindowHost : IDisposable
             Log.Info("runtime", $"Simulated {_runner.UpdateCount} updates, {_runner.FixedStepCount} fixed steps, {_runner.GameTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s of game time.");
             Log.Info("runtime", _renderer3D is not null
                 ? $"Rendered {_stats.FrameCount} frames ({_renderer3D.LastTriangles} triangles, {_renderer3D.LastDrawCalls} draw calls in last frame). Exiting (--frames)."
-                : $"Rendered {_stats.FrameCount} frames ({_renderer.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
+                : $"Rendered {_stats.FrameCount} frames ({_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
             _window.Close();
         }
     }
