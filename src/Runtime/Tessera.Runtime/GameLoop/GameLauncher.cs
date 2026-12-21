@@ -166,6 +166,8 @@ public static class GameLauncher
         LogIssues("input", inputIssues);
         services.Input = new Input.ActionInput(inputState, inputMap);
 
+        services.Register<Rendering2D.IImagePixels>(new Tessera.Rendering.Rendering2D.ImagePixelCache(project.Assets)); // for "touching color?"
+
         // Always present at play time: objects with physics can be spawned later, and gameplay code may raycast.
         services.Physics2D = new Physics2D.PhysicsWorld2D(scene, settings.Physics.Gravity);
 

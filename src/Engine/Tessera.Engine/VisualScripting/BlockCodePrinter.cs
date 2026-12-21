@@ -114,7 +114,7 @@ public static partial class BlockCode
         }
 
         private void Variable(BlockVariable v) =>
-            Line((v.Scope switch { VariableScope.Scene => "scene ", VariableScope.Global => "global ", _ => "" }) + $"var {Name(v.Name)} = {Literal(v.Default)}");
+            Line((v.Scope switch { VariableScope.Scene => "scene ", VariableScope.Global => "global ", _ => "" }) + $"var {Name(v.Name)} = {Literal(v.Default)}" + (v.Show ? " shown" : ""));
 
         private static string TypeName(BlockType t) => t.ToString().ToLowerInvariant();
 

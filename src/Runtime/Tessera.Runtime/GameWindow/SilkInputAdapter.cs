@@ -79,7 +79,7 @@ public sealed class SilkInputAdapter : IDisposable
     public void Detach()
     {
         if (_context is not null) _context.ConnectionChanged -= OnConnectionChanged;
-        foreach (var kb in _keyboards) { kb.KeyDown -= OnKeyDown; kb.KeyUp -= OnKeyUp; }
+        foreach (var kb in _keyboards) { kb.KeyDown -= OnKeyDown; kb.KeyUp -= OnKeyUp; kb.KeyChar -= OnKeyChar; }
         foreach (var m in _mice) { m.MouseDown -= OnMouseDown; m.MouseUp -= OnMouseUp; m.MouseMove -= OnMouseMove; m.Scroll -= OnScroll; }
         _keyboards.Clear();
         _mice.Clear();
@@ -125,7 +125,7 @@ public sealed class SilkInputAdapter : IDisposable
     {
         if (!connected)
         {
-            if (device is IKeyboard kb && _keyboards.Remove(kb)) { kb.KeyDown -= OnKeyDown; kb.KeyUp -= OnKeyUp; }
+            if (device is IKeyboard kb && _keyboards.Remove(kb)) { kb.KeyDown -= OnKeyDown; kb.KeyUp -= OnKeyUp; kb.KeyChar -= OnKeyChar; }
             if (device is IMouse m && _mice.Remove(m)) { m.MouseDown -= OnMouseDown; m.MouseUp -= OnMouseUp; m.MouseMove -= OnMouseMove; m.Scroll -= OnScroll; }
             return;
         }
@@ -140,6 +140,7 @@ public sealed class SilkInputAdapter : IDisposable
         _keyboards.Add(kb);
         kb.KeyDown += OnKeyDown;
         kb.KeyUp += OnKeyUp;
+        kb.KeyChar += OnKeyChar;
     }
 
     private void Hook(IMouse m)
@@ -155,6 +156,8 @@ public sealed class SilkInputAdapter : IDisposable
 
     private void OnKeyDown(IKeyboard _, SilkKey key, int scancode) => State.SetKey(MapKey(key), true);
     private void OnKeyUp(IKeyboard _, SilkKey key, int scancode) => State.SetKey(MapKey(key), false);
+
+    private void OnKeyChar(IKeyboard _, char c) => State.AddText(c.ToString());
 
     private void OnMouseDown(IMouse _, SilkMouseButton button)
     {

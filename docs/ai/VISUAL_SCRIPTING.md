@@ -57,6 +57,9 @@ can run on many objects (each object gets its own `object` variables).
   - `global`: shared by the whole game.
 
   Names ignore case.
+- **Showing a value:** `"show": true` on a variable, list or dictionary shows it in a box on the screen from the start of the game.
+  `variables.show`, `variables.hide`, `lists.show`, `lists.hide`, `dictionaries.show` and `dictionaries.hide` switch it while the game
+  runs. Local variables of a custom block can't be shown (TS1803). Copies start with their object variables hidden.
 - **Lists** are variables whose `default` is an array: `{ "name": "bag", "default": ["key", 3] }`, or `[]` for an empty one.
   - List blocks name the list as plain text: `{ "block": "lists.add", "inputs": { "item": "coin", "list": "bag" } }`.
   - The first item is number 1. Reading an item that doesn't exist gives empty text; replacing or deleting one does nothing.
@@ -91,7 +94,7 @@ can run on many objects (each object gets its own `object` variables).
 
 ## How scripts run
 
-- **Waiting:** `logic.wait`, `logic.waitUntil` and `text.sayFor` pause only this script; the game keeps running.
+- **Waiting:** `logic.wait`, `logic.waitUntil`, `text.sayFor`, `text.thinkFor` and `input.ask` pause only this script; the game keeps running.
 - **Loops:** `logic.repeat`, `logic.repeatUntil` and `logic.forever` take **one frame per repeat**, like Scratch. A `forever` loop that moves an object animates it smoothly.
 - **Instant custom blocks:** custom blocks marked `"instant": true`, and every custom block that returns a value, run instantly: their loops don't wait between repeats. In exchange they cannot contain `wait` or `forever`, or call a custom block that waits (error TS1810).
 - **Runaway protection:** a script that runs more than 200,000 blocks in one frame without waiting, or recurses more than 256 levels deep, is stopped with an error. The game keeps running.
@@ -124,11 +127,25 @@ Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's *
 ## Showing text
 
 - **Speech bubble:** `text.say` shows one above the object until it says something else (empty text removes it).
-  `text.sayFor` shows it for some seconds and waits. No component is needed.
+  `text.sayFor` shows it for some seconds and waits. `text.think` and `text.thinkFor` show a thought bubble. No component is needed.
 - **Text in the scene:** add a `TextRenderer` component ([COMPONENTS.md](COMPONENTS.md)). `{name}` in its text shows a variable and
   follows it while the game runs, so a score display needs no blocks: `"Score: {score}"`.
 - **Changing it:** `text.set`, `text.setSize` and `text.setColor` change this object's text; `text.setOf` another object's.
   `text.get` reads what an object shows. `graphics.show` and `graphics.hide` work on texts too.
+
+## Asking the player
+
+`input.ask` (`question`) opens a box at the bottom of the screen and waits until the player presses Enter; `input.answer` is what was
+typed last, shared by the whole game. Several questions come one after the other. While a question is open, keys except Escape don't
+reach the game's key blocks and actions.
+
+## Graphic effects and colors
+
+- `graphics.setEffect` and `graphics.changeEffect` (`effect`, `amount`): `color` (200 is a full turn), `fisheye`, `whirl` (degrees),
+  `pixelate`, `mosaic`, `brightness` (-100 to 100) and `ghost` (100 is invisible). `graphics.clearEffects` turns all off. They need a
+  `SpriteRenderer`, only change how it is drawn and are not saved with the scene. Copies start with the effects of the original.
+- `graphics.isTouchingColor` (`color` as `"#RRGGBB"`): the sprite's picture is over that color of another sprite, a tilemap or the
+  camera's background. It looks at pixels, so for walls and enemies colliders and tags are faster and more exact.
 
 ## Check and view
 

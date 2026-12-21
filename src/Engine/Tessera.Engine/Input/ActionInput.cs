@@ -18,11 +18,12 @@ namespace Tessera.Input;
 /// </list>
 /// Allocation free per query (except the first warning for an unknown name).
 /// </summary>
-public sealed class ActionInput : IInput
+public sealed class ActionInput : IInput, ITextInput
 {
     private readonly HashSet<string> _warnedActions = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _warnedAxes = new(StringComparer.OrdinalIgnoreCase);
     private InputMap _map;
+    private long _capturedUntil = -1;
 
     /// <summary>Combines raw <paramref name="state"/> with the named bindings of <paramref name="map"/>.</summary>
     public ActionInput(InputState state, InputMap map)
@@ -52,14 +53,27 @@ public sealed class ActionInput : IInput
     /// </summary>
     public int Gamepad { get; set; } = -1;
 
+    // ---- Typing --------------------------------------------------------------------------------------------------
+
+    /// <summary>Escape always reaches the game, so a pause menu still opens.</summary>
+    private bool IsCaptured(Key key) => State.FrameIndex <= _capturedUntil && key != Key.Escape;
+    /// <inheritdoc/>
+    public string TypedText => State.TypedText;
+    /// <inheritdoc/>
+    public void CaptureKeyboard() => _capturedUntil = State.FrameIndex + 1;
+    /// <inheritdoc/>
+    public bool IsTextKeyDown(Key key) => State.IsKeyDown(key);
+    /// <inheritdoc/>
+    public bool WasTextKeyPressed(Key key) => State.WasKeyPressed(key);
+
     // ---- Raw (delegated) ---------------------------------------------------------------------------------------
 
     /// <inheritdoc/>
-    public bool IsKeyDown(Key key) => State.IsKeyDown(key);
+    public bool IsKeyDown(Key key) => !IsCaptured(key) && State.IsKeyDown(key);
     /// <inheritdoc/>
-    public bool WasKeyPressed(Key key) => State.WasKeyPressed(key);
+    public bool WasKeyPressed(Key key) => !IsCaptured(key) && State.WasKeyPressed(key);
     /// <inheritdoc/>
-    public bool WasKeyReleased(Key key) => State.WasKeyReleased(key);
+    public bool WasKeyReleased(Key key) => !IsCaptured(key) && State.WasKeyReleased(key);
     /// <inheritdoc/>
     public bool IsMouseDown(MouseButton button) => State.IsMouseDown(button);
     /// <inheritdoc/>
@@ -98,7 +112,7 @@ public sealed class ActionInput : IInput
 
     private bool AnyDown(InputAction a)
     {
-        foreach (var k in a.Keys) if (State.IsKeyDown(k)) return true;
+        foreach (var k in a.Keys) if (IsKeyDown(k)) return true;
         foreach (var m in a.MouseButtons) if (State.IsMouseDown(m)) return true;
         foreach (var b in a.GamepadButtons) if (PadQuery(b, 0)) return true;
         return false;
@@ -106,7 +120,7 @@ public sealed class ActionInput : IInput
 
     private bool AnyPressed(InputAction a)
     {
-        foreach (var k in a.Keys) if (State.WasKeyPressed(k)) return true;
+        foreach (var k in a.Keys) if (WasKeyPressed(k)) return true;
         foreach (var m in a.MouseButtons) if (State.WasMousePressed(m)) return true;
         foreach (var b in a.GamepadButtons) if (PadQuery(b, 1)) return true;
         return false;
@@ -114,7 +128,7 @@ public sealed class ActionInput : IInput
 
     private bool AnyReleased(InputAction a)
     {
-        foreach (var k in a.Keys) if (State.WasKeyReleased(k)) return true;
+        foreach (var k in a.Keys) if (WasKeyReleased(k)) return true;
         foreach (var m in a.MouseButtons) if (State.WasMouseReleased(m)) return true;
         foreach (var b in a.GamepadButtons) if (PadQuery(b, 2)) return true;
         return false;
@@ -160,8 +174,8 @@ public sealed class ActionInput : IInput
         }
 
         float keyboard = 0f;
-        foreach (var k in a.PositiveKeys) if (State.IsKeyDown(k)) { keyboard += 1f; break; }
-        foreach (var k in a.NegativeKeys) if (State.IsKeyDown(k)) { keyboard -= 1f; break; }
+        foreach (var k in a.PositiveKeys) if (IsKeyDown(k)) { keyboard += 1f; break; }
+        foreach (var k in a.NegativeKeys) if (IsKeyDown(k)) { keyboard -= 1f; break; }
 
         float pad = 0f;
         if (a.GamepadAxis is { } ga)

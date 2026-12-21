@@ -37,11 +37,47 @@ public sealed unsafe class SpriteBatch : IDisposable
         uniform bool uDistanceField;
         uniform bool uMultiply;
         uniform bool uScreen;
+        // Graphic effects of one sprite (see SpriteEffects). uRegion is its part of the texture: left, top, right, bottom.
+        uniform bool uEffects;
+        uniform vec4 uRegion;
+        uniform vec2 uPixels;
+        uniform float uHue, uFisheye, uWhirl, uPixelate, uMosaic, uBrightness;
         out vec4 FragColor;
+
+        vec2 distort(vec2 uv) {
+            vec2 size = uRegion.zw - uRegion.xy;
+            vec2 p = (uv - uRegion.xy) / size;
+            if (uMosaic > 1.0) p = fract(p * uMosaic);
+            if (uPixelate > 0.0) {
+                vec2 cells = max(uPixels / uPixelate, vec2(1.0));
+                p = min((floor(p * cells) + 0.5) / cells, vec2(1.0));
+            }
+            vec2 d = p - 0.5;
+            float inside = max(1.0 - length(d) * 2.0, 0.0), turn = uWhirl * inside * inside;
+            d = vec2(cos(turn) * d.x - sin(turn) * d.y, sin(turn) * d.x + cos(turn) * d.y);
+            float r = length(d) * 2.0;
+            if (uFisheye != 1.0 && r > 0.0) d *= pow(min(r, 1.0), uFisheye) * max(r, 1.0) / r;
+            return uRegion.xy + clamp(d + 0.5, 0.0, 1.0) * size;
+        }
+
+        vec3 recolor(vec3 c) {
+            if (uHue != 0.0) {
+                float v = max(c.r, max(c.g, c.b)), d = v - min(c.r, min(c.g, c.b));
+                float h = d <= 0.0 ? 0.0 : (v == c.r ? (c.g - c.b) / d : v == c.g ? 2.0 + (c.b - c.r) / d : 4.0 + (c.r - c.g) / d) / 6.0;
+                float s = v <= 0.0 ? 0.0 : d / v;
+                if (v < 0.11) { h = 0.0; s = 1.0; v = 0.11; }
+                else if (s < 0.09) { h = 0.0; s = 0.09; }
+                vec3 k = mod(vec3(5.0, 3.0, 1.0) + (h + uHue) * 6.0, 6.0);
+                c = v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
+            }
+            return clamp(c + uBrightness, 0.0, 1.0);
+        }
+
         void main() {
-            vec4 t = texture(uTexture, vUv);
+            vec4 t = texture(uTexture, uEffects ? distort(vUv) : vUv);
             float soft = max(fwidth(t.r) * 0.7, 0.001); // about one screen pixel, whatever the size
             FragColor = uDistanceField ? vec4(vColor.rgb, vColor.a * smoothstep(0.5 - soft, 0.5 + soft, t.r)) : t * vColor;
+            if (uEffects) FragColor.rgb = recolor(FragColor.rgb);
             if (uMultiply) FragColor = vec4(mix(vec3(1.0), FragColor.rgb, FragColor.a), 1.0);
             if (uScreen) FragColor.rgb = clamp(FragColor.rgb, 0.0, 1.0) * FragColor.a;
         }
@@ -51,6 +87,10 @@ public sealed unsafe class SpriteBatch : IDisposable
     private readonly uint _vao, _vbo, _ebo, _program;
     private readonly int _viewProjLocation, _distanceFieldLocation, _multiplyLocation, _screenLocation;
     private readonly float[] _vertices = new float[MaxQuads * 4 * FloatsPerVertex];
+    private readonly int _effectsLocation, _regionLocation, _pixelsLocation, _hueLocation, _fisheyeLocation, _whirlLocation, _pixelateLocation, _mosaicLocation, _brightnessLocation;
+    private SpriteEffects? _effects;
+    private Vector4 _region;
+    private Vector2 _pixels;
     private int _quadCount;
     private Texture2D? _currentTexture;
     private SpriteBlend _blend;
@@ -65,6 +105,15 @@ public sealed unsafe class SpriteBatch : IDisposable
         _distanceFieldLocation = _gl.GetUniformLocation(_program, "uDistanceField");
         _multiplyLocation = _gl.GetUniformLocation(_program, "uMultiply");
         _screenLocation = _gl.GetUniformLocation(_program, "uScreen");
+        _effectsLocation = _gl.GetUniformLocation(_program, "uEffects");
+        _regionLocation = _gl.GetUniformLocation(_program, "uRegion");
+        _pixelsLocation = _gl.GetUniformLocation(_program, "uPixels");
+        _hueLocation = _gl.GetUniformLocation(_program, "uHue");
+        _fisheyeLocation = _gl.GetUniformLocation(_program, "uFisheye");
+        _whirlLocation = _gl.GetUniformLocation(_program, "uWhirl");
+        _pixelateLocation = _gl.GetUniformLocation(_program, "uPixelate");
+        _mosaicLocation = _gl.GetUniformLocation(_program, "uMosaic");
+        _brightnessLocation = _gl.GetUniformLocation(_program, "uBrightness");
 
         _vao = _gl.GenVertexArray();
         _gl.BindVertexArray(_vao);
@@ -131,6 +180,27 @@ public sealed unsafe class SpriteBatch : IDisposable
             Flush();
             ApplyBlend(value);
         }
+    }
+
+    /// <summary>
+    /// Graphic effects for the next quads, or null for none. <paramref name="region"/> is the part of the texture they show
+    /// and <paramref name="pixels"/> its size in pixels. Sprites with different effects need a draw call each.
+    /// </summary>
+    public void SetEffects(SpriteEffects? effects, Vector4 region, Vector2 pixels)
+    {
+        if (effects is null ? _effects is null : effects == _effects && region == _region && pixels == _pixels) return;
+        Flush();
+        (_effects, _region, _pixels) = (effects, region, pixels);
+        _gl.Uniform1(_effectsLocation, effects is null ? 0 : 1);
+        if (effects is null) return;
+        _gl.Uniform4(_regionLocation, region.X, region.Y, region.Z, region.W);
+        _gl.Uniform2(_pixelsLocation, pixels.X, pixels.Y);
+        _gl.Uniform1(_hueLocation, effects.HueShift);
+        _gl.Uniform1(_fisheyeLocation, effects.FisheyePower);
+        _gl.Uniform1(_whirlLocation, effects.WhirlRadians);
+        _gl.Uniform1(_pixelateLocation, effects.PixelSize);
+        _gl.Uniform1(_mosaicLocation, effects.MosaicCount);
+        _gl.Uniform1(_brightnessLocation, effects.Lightness);
     }
 
     private void ApplyBlend(SpriteBlend blend)

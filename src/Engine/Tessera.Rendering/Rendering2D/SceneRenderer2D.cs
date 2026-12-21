@@ -130,9 +130,11 @@ public sealed class SceneRenderer2D : IDisposable
             if (d.Part is { } part) uv = new Vector4(uv.X + (uv.Z - uv.X) * part.Left, uv.Y, uv.X + (uv.Z - uv.X) * part.Right, uv.W);
             corners[0] = d.C0; corners[1] = d.C1; corners[2] = d.C2; corners[3] = d.C3;
             _batch.Blend = d.Blend;
+            _batch.SetEffects(d.Effects, uv, tex is null ? Vector2.One : new Vector2((uv.Z - uv.X) * tex.Width, (uv.W - uv.Y) * tex.Height));
             _batch.Draw(tex, corners, d.Color, uv, d.FlipX, d.FlipY);
         }
         _batch.Blend = SpriteBlend.Alpha;
+        _batch.SetEffects(null, default, default);
     }
 
     public void Dispose()

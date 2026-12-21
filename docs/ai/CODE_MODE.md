@@ -48,7 +48,7 @@ when message("coin") {
 | Code | Meaning |
 |---|---|
 | `script "Name"`, `description "..."` | Name and description |
-| `var x = 0` | Variable of each object. `scene var` is shared by the scene, `global var` by the whole game |
+| `var x = 0` | Variable of each object. `scene var` is shared by the scene, `global var` by the whole game. `shown` at the end (`var x = 0 shown`) shows it on the screen |
 | `var bag = ["key", 3]` | List |
 | `when gameStarts { }` | Event. Inputs go in brackets: `when keyPressed("Space") { }` |
 | `define walk(direction: number, why) { }` | Custom block. Types are `number`, `text`, `boolean` and `any` (when left out) |

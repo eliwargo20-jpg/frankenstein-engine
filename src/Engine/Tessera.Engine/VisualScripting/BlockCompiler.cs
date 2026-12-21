@@ -297,6 +297,21 @@ public static class BlockCompiler
                     result = v is null ? null : new CSetVar(v.Value, value, def.Control == BlockControl.ChangeVariable);
                     break;
                 }
+                case BlockControl.ShowVariable:
+                case BlockControl.HideVariable:
+                {
+                    var input = def.Inputs[0];
+                    var want = input.Kind switch { InputKind.List => BlockType.List, InputKind.Dictionary => BlockType.Dictionary, _ => BlockType.None };
+                    var v = ResolveVariable(node, scope, input.Name, want: want);
+                    if (v is { IsLocal: true })
+                    {
+                        issues.Error(VisualScriptIssueCodes.TypeMismatch, $"'{v.Value.Name}' only exists inside this custom block, so it can't be shown on the screen.",
+                            Serialization.Json.JoinKey(Path(path, "inputs"), input.Name), "Choose one of the script's own variables.");
+                        return null;
+                    }
+                    result = v is null ? null : new CShowVar(v.Value, def.Control == BlockControl.ShowVariable);
+                    break;
+                }
                 case BlockControl.CallFunction:
                 {
                     var invoke = ResolveCall(node, scope);

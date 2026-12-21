@@ -6,8 +6,8 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 |---|---|---|
 | 0 Architecture and planning | Done | |
 | 1 Application shell | Done | Panels resize, hide and have presets, but can't be docked or detached |
-| 2 Block editor | Mostly | Renaming and deleting variables, lists and dictionaries, checkboxes that show them on screen. Vectors, dictionaries and "for each" were added on 2026-12-20. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
-| 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
+| 2 Block editor | Mostly | Custom blocks belong to one script. Renaming, deleting and showing variables was added on 2026-12-21; vectors, dictionaries and "for each" on 2026-12-20. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
+| 3 Program runtime | Mostly | Sound effects such as pitch. Think, ask and answer, touching color and graphic effects were added on 2026-12-21 |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
 | 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Missing: VFX Graph, materials |
@@ -79,6 +79,18 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | "For each item in list" | `BuiltInListBlocks.cs` (`lists.forEach`), `BlockCompiler.cs`, `BlockRuntime.cs` (`CForEach`) |
 | Palette, Make a Dictionary | `src/Editor/Tessera.Editor/VisualScriptEditor/` (`BlockPalette`, `BlockWorkspace`, `BlockCanvas`) |
 | Tests, including a game made only of blocks | `tests/Tessera.Engine.Tests/Phase3/BlockLanguageTests.cs`, `tests/Tessera.Editor.Tests/BlockOnlyEditorTests.cs` |
+
+## Variable tools and Scratch blocks (2026-12-21): where things are
+| Feature | Location |
+|---|---|
+| Rename and find uses | `src/Engine/Tessera.Engine/VisualScripting/VariableTools.cs` |
+| Menu, dialogs, checkbox | `src/Editor/Tessera.Editor/VisualScriptEditor/` (`BlockWorkspace.Variables.cs`, `BlockPalette.cs`) |
+| Values shown on the screen | `VisualScripting/VariableMonitors.cs`, `Rendering2D/RenderQueue2D.Overlays.cs` in `src/Engine/Tessera.Engine/` |
+| Think, ask, answer, effect and color blocks | `VisualScripting/BuiltInScratchBlocks.cs`, `VisualScripting/AskPrompt.cs` in the same project |
+| Typing in games | `ITextInput` in `Input/InputContracts.cs`, `ActionInput.cs` |
+| Graphic effects | `Rendering2D/SpriteEffects.cs`; the shader is in `src/Engine/Tessera.Rendering/Rendering2D/SpriteBatch.cs` |
+| Touching color | `Rendering2D/ColorTouch.cs`; pictures are read by `ImagePixelCache` in `Tessera.Rendering` |
+| Tests | `tests/Tessera.Engine.Tests/Phase3/ScratchBlockTests.cs`, `tests/Tessera.Editor.Tests/VariableToolsEditorTests.cs` |
 
 ## Scene editor: where things are
 | Feature | Location |

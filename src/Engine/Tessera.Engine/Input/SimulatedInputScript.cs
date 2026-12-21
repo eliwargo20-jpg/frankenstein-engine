@@ -16,6 +16,8 @@ public enum SimulatedInputKind
     GamepadAxis,
     /// <summary>The mouse pointer at a place in the window ("MouseAt=640x360", pixels from the top-left corner).</summary>
     MousePosition,
+    /// <summary>Text typed on the keyboard, one character per frame from the start of each range ("Type=hello").</summary>
+    Text,
 }
 
 /// <summary>An inclusive frame range [Start, End] of a simulated input entry.</summary>
@@ -46,6 +48,8 @@ public sealed class SimulatedInputEntry
     public float Value { get; }
     /// <summary>Where the mouse pointer is while held (<see cref="SimulatedInputKind.MousePosition"/> only).</summary>
     public System.Numerics.Vector2 Position { get; internal init; }
+    /// <summary>The characters to type (<see cref="SimulatedInputKind.Text"/> only).</summary>
+    public string Text { get; internal init; } = "";
     /// <summary>Canonical name as written by <see cref="SimulatedInputScript.ToString"/> ("Space", "MouseLeft", "GamepadA", "GamepadLeftX=0.5").</summary>
     public string Name { get; }
     /// <summary>Frame ranges (inclusive) during which the input is held.</summary>
@@ -67,7 +71,8 @@ public sealed class SimulatedInputEntry
 /// Entries are separated by ';' (or new lines). Each entry is <c>&lt;input&gt;@&lt;frames&gt;</c>; frames are a
 /// frame number or an inclusive range "start-end", several separated by ','. Inputs are key names (see
 /// <see cref="Key"/>), MouseLeft/MouseRight/MouseMiddle, Gamepad&lt;Button&gt; (gamepad 0, e.g. GamepadStart) or
-/// Gamepad&lt;Axis&gt;=&lt;value&gt; (e.g. GamepadLeftY=1, stick Y positive up), or MouseAt=&lt;x&gt;x&lt;y&gt; for the pointer. Names are case-insensitive. Frame 0 is the
+/// Gamepad&lt;Axis&gt;=&lt;value&gt; (e.g. GamepadLeftY=1, stick Y positive up), or MouseAt=&lt;x&gt;x&lt;y&gt; for the pointer, or
+/// Type=&lt;text&gt; to type a text from that frame on, one character per frame (the text can't contain ';' or '@'). Names are case-insensitive. Frame 0 is the
 /// first frame of the game.
 /// <para>
 /// <see cref="Apply"/> only reports changes (press when a range starts, release when it ends), so real devices keep
@@ -154,7 +159,7 @@ public sealed class SimulatedInputScript
 
             if (!byName.TryGetValue(canonical, out var entry))
             {
-                entry = new SimulatedInputEntry(kind, code, value, canonical) { Position = position };
+                entry = new SimulatedInputEntry(kind, code, value, canonical) { Position = position, Text = kind == SimulatedInputKind.Text ? canonical[5..] : "" };
                 byName[canonical] = entry;
                 entries.Add(entry);
             }
@@ -180,7 +185,7 @@ public sealed class SimulatedInputScript
     private static bool TryParseInput(string text, out SimulatedInputKind kind, out int code, out float value, out System.Numerics.Vector2 position, out string canonical, out string? error)
     {
         kind = default; code = 0; value = 1f; position = default; canonical = ""; error = null;
-        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA), Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1) or MouseAt=<x>x<y> (e.g. MouseAt=640x360).";
+        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA), Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1), MouseAt=<x>x<y> (e.g. MouseAt=640x360) or Type=<text> (e.g. Type=hello).";
 
         if (text.StartsWith("MouseAt", StringComparison.OrdinalIgnoreCase))
         {
@@ -194,6 +199,14 @@ public sealed class SimulatedInputScript
             kind = SimulatedInputKind.MousePosition;
             position = new System.Numerics.Vector2(px, py);
             canonical = string.Create(CultureInfo.InvariantCulture, $"MouseAt={px:0.###}x{py:0.###}");
+            return true;
+        }
+
+        if (text.StartsWith("Type=", StringComparison.OrdinalIgnoreCase))
+        {
+            if (text.Length == 5) { error = "there is no text after 'Type='. Write e.g. 'Type=hello@30'."; return false; }
+            kind = SimulatedInputKind.Text;
+            canonical = "Type=" + text[5..];
             return true;
         }
 
@@ -299,6 +312,12 @@ public sealed class SimulatedInputScript
         {
             var held = e.IsHeldAt(frame);
             if (held && e.Kind == SimulatedInputKind.MousePosition) state.SetMousePosition(e.Position); // every frame: the real mouse may move
+            if (e.Kind == SimulatedInputKind.Text)
+            {
+                foreach (var r in e.Ranges)
+                    if (frame >= r.Start && frame - r.Start < e.Text.Length) state.AddText(e.Text.Substring((int)(frame - r.Start), 1));
+                continue;
+            }
             if (held == e.Applied) continue;
             e.Applied = held;
             switch (e.Kind)

@@ -54,6 +54,22 @@ public interface IInput
     float GetAxis(string axis);
 }
 
+/// <summary>
+/// Typing, for text boxes in the game. While something is being typed, the keyboard is captured: the normal queries and
+/// actions of <see cref="IInput"/> don't see the keys, so typing "a" doesn't move the player. Escape still gets through.
+/// </summary>
+public interface ITextInput
+{
+    /// <summary>Characters typed this frame, in order, with the keyboard layout and Shift applied.</summary>
+    string TypedText { get; }
+    /// <summary>Keeps the keyboard for typing for this frame and the next. Call it every frame while typing.</summary>
+    void CaptureKeyboard();
+    /// <summary>Like <see cref="IInput.IsKeyDown"/>, also while the keyboard is captured.</summary>
+    bool IsTextKeyDown(Key key);
+    /// <summary>Like <see cref="IInput.WasKeyPressed"/>, also while the keyboard is captured.</summary>
+    bool WasTextKeyPressed(Key key);
+}
+
 /// <summary>Input that reports nothing pressed (edit mode, headless runs).</summary>
 public sealed class NullInput : IInput
 {

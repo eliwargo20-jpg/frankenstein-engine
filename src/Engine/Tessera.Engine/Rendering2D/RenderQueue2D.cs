@@ -28,6 +28,8 @@ public struct SpriteDraw
     public Color Color;
     public bool FlipX, FlipY;
     public SpriteBlend Blend;
+    /// <summary>Graphic effects the renderer applies to the picture, or null. The ghost effect is already in <see cref="Color"/>.</summary>
+    public SpriteEffects? Effects;
     /// <summary>One of very many quads with their own colors (particles). The editor draws these together.</summary>
     public bool Batched;
     /// <summary>Fixed to the screen: drawn above the world. Corners are in screen units (see <see cref="RenderQueue2D.ScreenHeight"/>).</summary>
@@ -77,6 +79,7 @@ public sealed partial class RenderQueue2D
         _sprites.Clear();
         _lines.Clear();
         _sequence = 0;
+        ResetOverlays();
     }
 
     public void Add(SpriteDraw draw)
@@ -87,14 +90,14 @@ public sealed partial class RenderQueue2D
 
     /// <summary>Adds a quad for a rectangle of <paramref name="size"/> with <paramref name="pivot"/>, transformed by <paramref name="world"/>.</summary>
     public void AddQuad(Matrix4x4 world, Vector2 size, Vector2 pivot, string? textureId, int frame, Color color,
-        int layer, int order, GameObject? owner, bool flipX = false, bool flipY = false, PixelRect? source = null)
+        int layer, int order, GameObject? owner, bool flipX = false, bool flipY = false, PixelRect? source = null, SpriteEffects? effects = null)
     {
         Span<Vector2> c = stackalloc Vector2[4];
         CameraMath.SpriteCorners(world, size, pivot, c);
         Add(new SpriteDraw
         {
             TextureId = textureId, Frame = frame, Source = source, C0 = c[0], C1 = c[1], C2 = c[2], C3 = c[3],
-            Color = color, FlipX = flipX, FlipY = flipY, Layer = layer, Order = order, Owner = owner,
+            Color = color, FlipX = flipX, FlipY = flipY, Layer = layer, Order = order, Owner = owner, Effects = effects,
         });
     }
 

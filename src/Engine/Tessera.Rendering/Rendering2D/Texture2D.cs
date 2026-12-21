@@ -75,6 +75,26 @@ public sealed unsafe class Texture2D : IDisposable
     }
 }
 
+/// <summary>Decodes texture assets for game logic ("touching color?"), without the graphics card. Each image is read once.</summary>
+public sealed class ImagePixelCache(AssetDatabase assets) : Tessera.Rendering2D.IImagePixels
+{
+    private readonly Dictionary<string, Tessera.Rendering2D.ImagePixels?> _cache = new(StringComparer.Ordinal);
+
+    public Tessera.Rendering2D.ImagePixels? Get(string assetId)
+    {
+        if (_cache.TryGetValue(assetId, out var pixels)) return pixels;
+        if (assets.Get(assetId) is { } entry)
+            try
+            {
+                using var stream = File.OpenRead(entry.FullPath);
+                var img = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+                pixels = new Tessera.Rendering2D.ImagePixels(img.Width, img.Height, img.Data);
+            }
+            catch (Exception ex) { Log.Error("render", $"Failed to read the pixels of '{entry.RelativePath}': {ex.Message}"); }
+        return _cache[assetId] = pixels;
+    }
+}
+
 /// <summary>
 /// Loads textures on first use and keeps them for the lifetime of the cache (asset caching). Failed loads are logged
 /// once and remembered so a broken asset does not stall every frame.

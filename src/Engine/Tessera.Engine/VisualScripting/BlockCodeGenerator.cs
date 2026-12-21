@@ -204,6 +204,13 @@ public static class BlockCodeGenerator
                 case BlockControl.ChangeVariable:
                     Line($"{VarName(n)} += {Expr(n, def, "amount")};");
                     return;
+                case BlockControl.ShowVariable:
+                case BlockControl.HideVariable:
+                {
+                    var name = n.Inputs.TryGetValue(def.Inputs[0].Name, out var shown) && shown.Literal is { } lit ? Camel(lit.AsText()) : "variable";
+                    Line($"{(def.Control == BlockControl.ShowVariable ? "ShowOnScreen" : "HideFromScreen")}(nameof({name}));");
+                    return;
+                }
                 case BlockControl.CallFunction:
                 {
                     var call = Call(n);

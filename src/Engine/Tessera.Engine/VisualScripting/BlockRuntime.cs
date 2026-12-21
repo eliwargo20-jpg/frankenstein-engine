@@ -27,12 +27,19 @@ public sealed class BlockContext
         Component = component;
         Program = program;
         ObjectVars = new BlockValue[program.ObjectVariables.Count];
-        for (int i = 0; i < ObjectVars.Length; i++) ObjectVars[i] = program.ObjectVariables[i].Default.Fresh();
+        ObjectShown = new bool[ObjectVars.Length];
+        for (int i = 0; i < ObjectVars.Length; i++)
+        {
+            ObjectVars[i] = program.ObjectVariables[i].Default.Fresh();
+            ObjectShown[i] = program.ObjectVariables[i].Show && !component.IsCopy; // like Scratch: copies would fill the screen with boxes
+        }
     }
 
     public VisualScript Component { get; }
     internal CompiledBlockScript Program { get; }
     internal BlockValue[] ObjectVars { get; }
+    /// <summary>Which of <see cref="ObjectVars"/> are shown on the screen.</summary>
+    internal bool[] ObjectShown { get; }
     internal ScriptThread? Thread { get; set; }
     /// <summary>Statements executed by the current thread this frame (runaway-loop guard).</summary>
     internal int Steps;
@@ -211,7 +218,25 @@ public sealed class SharedVariables
     internal void Declare(CompiledBlockScript program)
     {
         foreach (var (name, value) in program.SharedDefaults) _defaults.TryAdd(name, value);
+        // Only the first time: an object that appears later must not bring back a box the game has hidden.
+        foreach (var v in program.Document.Variables)
+            if (v.Scope != VariableScope.Object && v.Show && _shownOnce.Add((v.Scope, v.Name.ToLowerInvariant()))) Show(v.Scope, v.Name, true);
     }
+
+    private readonly HashSet<(VariableScope, string)> _shownOnce = new();
+    private readonly List<(VariableScope Scope, string Name)> _shown = new();
+
+    /// <summary>Shows or hides a scene or game variable on the screen.</summary>
+    internal void Show(VariableScope scope, string name, bool show)
+    {
+        int i = _shown.FindIndex(s => s.Scope == scope && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (show && i < 0) _shown.Add((scope, name));
+        else if (!show && i >= 0) _shown.RemoveAt(i);
+    }
+
+    /// <summary>The scene and game variables shown on the screen, with their current values.</summary>
+    internal IEnumerable<(string Name, BlockValue Value)> Shown() =>
+        _shown.Select(s => (s.Name, Get(s.Scope).TryGetValue(s.Name, out var v) || _defaults.TryGetValue(s.Name, out v) ? v : BlockValue.Zero));
 
     /// <summary>Current value of a scene variable, else a game variable, or null when no running script declares the name.</summary>
     internal BlockValue? Find(string name) =>

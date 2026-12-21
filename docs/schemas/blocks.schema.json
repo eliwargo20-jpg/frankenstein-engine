@@ -44,7 +44,8 @@
           "description": "Start value. An array makes the variable a list (use it with the lists.* blocks); an object makes it a dictionary (use it with the dictionaries.* blocks).",
           "oneOf": [ { "$ref": "#/$defs/literal" }, { "type": "array", "items": { "$ref": "#/$defs/literal" }, "maxItems": 200000 },
                      { "type": "object", "additionalProperties": { "$ref": "#/$defs/literal" }, "maxProperties": 200000 } ]
-        }
+        },
+        "show": { "type": "boolean", "default": false, "description": "Show the value in a box on the screen from the start of the game. The blocks variables.show and variables.hide change it while the game runs." }
       },
       "additionalProperties": false
     },

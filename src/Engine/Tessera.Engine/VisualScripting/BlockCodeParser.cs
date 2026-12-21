@@ -483,7 +483,17 @@ public static partial class BlockCode
             Expect("var", "\"var\" is needed here.", "For example: global var score = 0");
             var v = new BlockVariable { Scope = scope, Name = Declared("variable") };
             _where[v] = (at.Line, at.Column);
-            if (!Accept("=")) return v;
+            if (Accept("=")) v.Default = VariableStart();
+            if (Cur is { Kind: Kind.Name, Text: "shown", NewLine: false }) // not a keyword: it stays usable as a name
+            {
+                Take();
+                v.Show = true;
+            }
+            return v;
+        }
+
+        private BlockValue VariableStart()
+        {
             if (Cur.Is("["))
             {
                 Take();
@@ -495,9 +505,9 @@ public static partial class BlockCode
                     if (!Accept(",")) break;
                 }
                 Expect("]", "The list needs a \"]\" at its end.", "For example: var items = [\"key\", 3]");
-                v.Default = BlockValue.List(new BlockList(items));
+                return BlockValue.List(new BlockList(items));
             }
-            else if (Cur.Is("{"))
+            if (Cur.Is("{"))
             {
                 Take();
                 var dict = new BlockDictionary();
@@ -509,10 +519,9 @@ public static partial class BlockCode
                     if (!Accept(",")) break;
                 }
                 Expect("}", "The dictionary needs a \"}\" at its end.", "For example: var inventory = {\"sword\": 1, \"coins\": 50}");
-                v.Default = BlockValue.Dictionary(dict);
+                return BlockValue.Dictionary(dict);
             }
-            else v.Default = StartValue();
-            return v;
+            return StartValue();
         }
 
         private BlockValue StartValue()

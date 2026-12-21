@@ -99,7 +99,7 @@ public sealed partial class RenderQueue2D
     private static readonly Color BubbleFill = Color.FromBytes(0xF4, 0xF7, 0xFA), BubbleText = Color.FromBytes(0x10, 0x17, 0x22);
 
     /// <summary>Adds a speech bubble whose tail points at a world position. It has the same size on screen at any zoom and stays inside the view.</summary>
-    internal void AddBubble(string text, Vector3 above, Scene scene)
+    internal void AddBubble(string text, Vector3 above, Scene scene, bool thinking = false)
     {
         if (WorldPlacement(Matrix4x4.CreateTranslation(above)) is not { } placed) return;
         bool flat = Projection3D is null;
@@ -119,7 +119,14 @@ public sealed partial class RenderQueue2D
         var at = Matrix4x4.CreateTranslation(center.X, center.Y, 0);
         var middle = new Vector2(0.5f, 0.5f);
         AddPanel(at, -box / 2, box, 0.25f * unit, BubbleFill, layer, 0, null);
-        if (Math.Abs(tip.X - center.X) < box.X / 2 - 0.3f * unit && center.Y - box.Y / 2 > tip.Y)
+        if (thinking)
+        {
+            // Two small dots towards the object instead of a tail.
+            float bottom = center.Y - box.Y / 2, from = Math.Clamp(tip.X, center.X - box.X / 2 + 0.3f * unit, center.X + box.X / 2 - 0.3f * unit);
+            foreach (var (down, radius) in new[] { (0.03f, 0.11f), (0.2f, 0.06f) })
+                AddPanel(Matrix4x4.CreateTranslation(from, bottom - down * unit, 0), new Vector2(-radius * unit), new Vector2(2 * radius * unit), radius * unit, BubbleFill, layer, 0, null);
+        }
+        else if (Math.Abs(tip.X - center.X) < box.X / 2 - 0.3f * unit && center.Y - box.Y / 2 > tip.Y)
             AddText(TextLayout.Create("▼", 0.42f * unit), Matrix4x4.CreateTranslation(tip.X, center.Y - box.Y / 2 - 0.02f * unit, 0), middle, BubbleFill, layer, 0, null);
         AddText(layout, at, middle, BubbleText, layer, 1, null);
     }

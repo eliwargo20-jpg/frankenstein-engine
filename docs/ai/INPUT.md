@@ -128,6 +128,8 @@ Right@0-90; Space@20-24, 60; MouseLeft@30; GamepadA@100-110; GamepadLeftX=-1@120
   `GamepadStart`), `Gamepad<Axis>=<value>` (e.g. `GamepadLeftY=1`, sticks −1..1 with Y up, triggers 0..1), or
   `MouseAt=<x>x<y>` (e.g. `MouseAt=900x200`): the mouse pointer in window pixels from the top-left corner. It stays
   there when the range ends.
+  `Type=<text>` types a text from that frame on, one character per frame (e.g. `Type=hello@30; Enter@40`), for "ask" boxes. The
+  text can't contain `;` or `@`.
   Names are case-insensitive. Repeated inputs are merged.
 - The input is pressed in the first frame of a range (so `WasPressed` fires) and released in the frame after it ends.
   Real devices keep working alongside the script.

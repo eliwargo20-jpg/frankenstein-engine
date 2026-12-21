@@ -13,7 +13,11 @@ namespace Tessera.Editor.VisualScriptEditor;
 /// </summary>
 public sealed class BlockPalette : Control
 {
-    private sealed record Entry(string? Header, BlockNode? Template, LNode? Layout, double Y, string Help);
+    /// <param name="Variable">Name of the variable, list or dictionary the entry stands for: it has a checkbox and a menu.</param>
+    private sealed record Entry(string? Header, BlockNode? Template, LNode? Layout, double Y, string Help, BlockVariable? Variable = null)
+    {
+        public Rect Check => new(10, Layout!.Bounds.Center.Y - 7.5, 15, 15);
+    }
 
     private readonly List<Entry> _entries = new();
     private readonly Dictionary<string, double> _categoryY = new(StringComparer.Ordinal);
@@ -26,6 +30,10 @@ public sealed class BlockPalette : Control
 
     /// <summary>Raised when a block is pressed: (copy of the template, pointer event).</summary>
     public event Action<BlockNode, PointerPressedEventArgs>? DragStarted;
+    /// <summary>Raised when the checkbox of a variable, list or dictionary is clicked (its name).</summary>
+    public event Action<string>? ShowToggled;
+    /// <summary>Raised when a variable, list or dictionary is right-clicked (its name).</summary>
+    public event Action<string>? VariableMenuRequested;
     /// <summary>Raised with the description of the block under the pointer (or null).</summary>
     public event Action<string?>? HelpChanged;
 
@@ -72,8 +80,10 @@ public sealed class BlockPalette : Control
             {
                 var l = Layout.Build(node);
                 double top = l.Shape == BlockShape.Hat ? y + BlockLayout.HatBump : y;
-                BlockLayout.Place(l, 10, top);
-                _entries.Add(new Entry(null, node, l, y, help));
+                var variable = node.Block == "variables.get" && node.Inputs.TryGetValue("variable", out var named)
+                    ? Document?.Variables.FirstOrDefault(v => v.Name == named.Literal?.AsText()) : null;
+                BlockLayout.Place(l, variable is null ? 10 : 33, top);
+                _entries.Add(new Entry(null, node, l, y, help, variable));
                 y = l.Bounds.Bottom + 10;
             }
             if (visible.Count == 0)
@@ -116,14 +126,14 @@ public sealed class BlockPalette : Control
             if (category == BlockCategories.Variables)
             {
                 var names = Document is null ? [] : Document.Variables.Where(v => v.Container == BlockType.None).Select(v => v.Name).ToList();
-                foreach (var name in names.Take(40))
+                foreach (var name in names.Take(200))
                 {
                     var get = new BlockNode("variables.get");
                     get.Inputs["variable"] = new BlockArg(BlockValue.Text(name));
-                    items.Add((get, $"The value of variable '{name}'."));
+                    items.Add((get, $"The value of variable '{name}'. The checkbox shows it on the screen while the game runs. Right-click to rename or delete it."));
                 }
                 if (names.Count > 0)
-                    foreach (var id in new[] { "variables.set", "variables.change" })
+                    foreach (var id in new[] { "variables.set", "variables.change", "variables.show", "variables.hide" })
                     {
                         var n = new BlockNode(id);
                         n.Inputs["variable"] = new BlockArg(BlockValue.Text(names[0]));
@@ -137,11 +147,11 @@ public sealed class BlockPalette : Control
                 var mine = Document is null ? [] : Document.Variables.Where(v => v.Container == kind).Select(v => v.Name).ToList();
                 var lists = Document is null ? [] : Document.Variables.Where(v => v.IsList).Select(v => v.Name).ToList();
                 var plain = Document is null ? [] : Document.Variables.Where(v => v.Container == BlockType.None).Select(v => v.Name).ToList();
-                foreach (var name in mine.Take(40))
+                foreach (var name in mine.Take(200))
                 {
                     var get = new BlockNode("variables.get");
                     get.Inputs["variable"] = new BlockArg(BlockValue.Text(name));
-                    items.Add((get, kind == BlockType.List ? $"Everything in list '{name}' as one text." : $"Everything in dictionary '{name}' as one text."));
+                    items.Add((get, (kind == BlockType.List ? $"Everything in list '{name}' as one text." : $"Everything in dictionary '{name}' as one text.") + " The checkbox shows it on the screen while the game runs. Right-click to rename or delete it."));
                 }
                 if (mine.Count > 0 && byCategory.TryGetValue(category, out var containerBlocks))
                     foreach (var d in containerBlocks)
@@ -197,17 +207,47 @@ public sealed class BlockPalette : Control
                     isCategory ? Brushes.White : Tokens.Muted);
                 ctx.DrawText(ft, new Point(isCategory ? 28 : 10, e.Y));
             }
-            else if (e.Layout is { } l) Layout.Paint(ctx, l);
+            else if (e.Layout is { } l)
+            {
+                Layout.Paint(ctx, l);
+                if (e.Variable is { } v) PaintCheck(ctx, e.Check, v.Show);
+            }
         }
     }
+
+    private static void PaintCheck(DrawingContext ctx, Rect r, bool on)
+    {
+        ctx.DrawRectangle(on ? Tokens.Text : Tokens.Background, new Pen(Tokens.Muted, 1.2), r, 3, 3);
+        if (!on) return;
+        var pen = new Pen(Tokens.Background, 2, lineCap: PenLineCap.Round);
+        ctx.DrawLine(pen, new Point(r.X + 3.5, r.Y + 8), new Point(r.X + 6.5, r.Y + 11));
+        ctx.DrawLine(pen, new Point(r.X + 6.5, r.Y + 11), new Point(r.X + 11.5, r.Y + 4.5));
+    }
+
+    private Entry? HitCheck(Point p) => _entries.FirstOrDefault(e => e.Variable is not null && e.Check.Inflate(4).Contains(p));
+
+    /// <summary>Where a variable's checkbox and block are, for tests. Null when the palette doesn't show it.</summary>
+    public (Rect Check, Rect Block)? VariableAt(string name) => _entries.FirstOrDefault(e => e.Variable?.Name == name) is { } e ? (e.Check, e.Layout!.Bounds) : null;
 
     private Entry? Hit(Point p) => _entries.FirstOrDefault(e => e.Layout is { } l && l.Bounds.Contains(p));
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        if (Hit(e.GetPosition(this)) is { Template: { } t })
+        var properties = e.GetCurrentPoint(this).Properties;
+        var check = HitCheck(e.GetPosition(this));
+        if (properties.IsRightButtonPressed && (check ?? Hit(e.GetPosition(this))) is { Variable: { } v })
+        {
+            VariableMenuRequested?.Invoke(v.Name);
+            e.Handled = true;
+        }
+        if (!properties.IsLeftButtonPressed) return;
+        if (check is not null)
+        {
+            ShowToggled?.Invoke(check.Variable!.Name);
+            e.Handled = true;
+        }
+        else if (Hit(e.GetPosition(this)) is { Template: { } t })
         {
             DragStarted?.Invoke(t.Clone(), e);
             e.Handled = true;
@@ -217,7 +257,7 @@ public sealed class BlockPalette : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        var hit = Hit(e.GetPosition(this));
+        var hit = HitCheck(e.GetPosition(this)) ?? Hit(e.GetPosition(this));
         HelpChanged?.Invoke(hit?.Help);
         Cursor = hit is null ? Cursor.Default : new Cursor(StandardCursorType.Hand);
     }

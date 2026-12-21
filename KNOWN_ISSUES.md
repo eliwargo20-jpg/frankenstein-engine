@@ -35,7 +35,15 @@
 - **One built-in font.** Latin, Greek and Cyrillic letters and common symbols. No Chinese, Japanese, Korean, Arabic or emoji, and no own fonts yet.
 - **Text in 3D scenes** always faces the camera, keeps its size on screen and is drawn over objects in front of it.
 - **"Make a List" splits the first items at commas,** so an item can't contain one there. Adding it with a block, or in the file, works.
-- **Variables and lists can't be renamed or deleted in the editor.** Edit `variables` in the `.blocks.json` file while the editor is closed.
+- **Renaming a variable changes `{name}` only in the texts of the open scene** and in "set text" blocks. Other scenes, prefabs and C# scripts keep the old name.
+- **Renaming in several scripts makes one undo step in each script,** plus one in the scene when texts changed.
+- **Copies don't show their object variables on the screen** unless they run a "show variable" block. The boxes can't be moved.
+
+## Scratch blocks: differences from Scratch
+- **"Touching color" samples up to 48 × 48 points of the sprite,** so it can miss very small spots of color. It sees sprites, tilemaps and the
+  camera's background, not particles or texts, and ignores the shape changes of fisheye, whirl, pixelate and mosaic.
+- **Fisheye, whirl, pixelate and mosaic need a sprite with a picture.** A sprite with color or shape effects is a draw call of its own.
+- **"Ask" types what the keyboard sends as characters.** Input methods that compose characters (Chinese, Japanese, Korean) and gamepads can't type an answer.
 
 ## Phase 2 status
 - **Editor tools only partly clicked through.** Tile painting, palette selection and stroke undo were tested by hand. The slice-settings panel, input-map and physics dialogs, create-menu presets and inspector Add buttons build and open but have not been exercised interactively.

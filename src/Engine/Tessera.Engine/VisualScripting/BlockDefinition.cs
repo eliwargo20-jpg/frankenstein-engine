@@ -47,6 +47,7 @@ public enum BlockControl
     If, IfElse, Repeat, RepeatUntil, Forever, Wait, WaitUntil, Stop, ForEach,
     GetVariable, SetVariable, ChangeVariable,
     CallFunction, Return, GetParameter,
+    ShowVariable, HideVariable,
 }
 
 /// <summary>Events that start scripts (hat blocks).</summary>

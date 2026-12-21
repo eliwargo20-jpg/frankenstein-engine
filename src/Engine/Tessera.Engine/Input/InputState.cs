@@ -34,6 +34,7 @@ public sealed class InputState : IInput
     private readonly ButtonSet[] _pads = new ButtonSet[MaxGamepads];
     private readonly float[] _axes = new float[MaxGamepads * PadAxisCount];
     private readonly bool[] _padConnected = new bool[MaxGamepads];
+    private readonly System.Text.StringBuilder _typed = new();
     private float _scroll;
 
     /// <summary>Creates an empty state (nothing held, mouse at 0,0, no gamepads connected).</summary>
@@ -53,6 +54,15 @@ public sealed class InputState : IInput
         if (key == Key.Unknown) return;
         _keys.Set((int)key, down);
     }
+
+    /// <summary>Reports typed characters (after the keyboard layout and Shift). Several in one frame are kept in order.</summary>
+    public void AddText(string text)
+    {
+        if (_typed.Length + text.Length <= 4096) _typed.Append(text);
+    }
+
+    /// <summary>Characters typed this frame.</summary>
+    public string TypedText => _typed.Length == 0 ? "" : _typed.ToString();
 
     /// <summary>Reports a mouse button going down or up. Invalid values are ignored.</summary>
     public void SetMouseButton(MouseButton button, bool down) => _mouse.Set((int)button, down);
@@ -127,6 +137,7 @@ public sealed class InputState : IInput
         _mouse.NextFrame();
         for (int i = 0; i < MaxGamepads; i++) _pads[i].NextFrame();
         _scroll = 0;
+        _typed.Clear();
         FrameIndex++;
     }
 

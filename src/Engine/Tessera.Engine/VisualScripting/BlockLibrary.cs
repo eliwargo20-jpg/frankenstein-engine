@@ -24,6 +24,7 @@ public sealed class BlockLibrary
         foreach (var d in BuiltInVectorBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInTextBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInEffectBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInScratchBlocks.All()) lib.Register(d);
         return lib;
     }
 

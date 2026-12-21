@@ -20,6 +20,13 @@
   `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
 
 ### Added
+- **Variable tools:** right-click a variable, list or dictionary (in the palette or in a block) to **rename** it, with every block
+  that uses it and `{name}` in the open scene's texts, or to **delete** it; if blocks still use it, the question says how many. When
+  other scripts share a scene or game variable, you choose whether they are renamed too. The **checkbox** next to a variable shows its value on the
+  screen while the game runs. New blocks: show and hide variable, list and dictionary.
+- **More Scratch blocks:** think, think for seconds, ask and wait, answer, touching color, change and set effect (color, fisheye,
+  whirl, pixelate, mosaic, brightness, ghost) and clear graphic effects. While a question is open, the keyboard types the answer and
+  doesn't control the game. `tessera run --input` can type text: `Type=hello@30`.
 - **More collision shapes and one-way platforms:** **CapsuleCollider2D** (a pill shape, good for characters: it slides over small
   steps where a box catches) and **PolygonCollider2D** (any outline, for slopes, ramps and rocks; dents are fine, the outline is
   split into convex pieces by itself). Shape a polygon in the Scene view: drag a corner, drag the dot in the middle of an edge to add

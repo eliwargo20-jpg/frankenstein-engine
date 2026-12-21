@@ -67,11 +67,15 @@ public sealed class SpriteRenderer : Component, Rendering2D.ISpriteSource2D
     [Property("Whether the sprite is drawn.")]
     public bool Visible { get; set; } = true;
 
+    /// <summary>Graphic effects while the game runs (color, whirl, ghost, …). Not saved with the scene.</summary>
+    public Rendering2D.SpriteEffects Effects { get; set; } = Rendering2D.SpriteEffects.None;
+
     /// <inheritdoc />
     public void CollectSprites(SceneManagement.Scene scene, GameObject owner, Rendering2D.RenderQueue2D queue)
     {
         if (!Visible) return;
-        queue.AddQuad(scene.GetWorldMatrix(owner), Size, Pivot, Sprite.Id, Frame, Color, Layer, Order, owner, FlipX, FlipY);
+        var color = Effects.Ghost == 0 ? Color : Color with { A = Color.A * Effects.Opacity };
+        queue.AddQuad(scene.GetWorldMatrix(owner), Size, Pivot, Sprite.Id, Frame, color, Layer, Order, owner, FlipX, FlipY, effects: Effects.ChangesPicture ? Effects : null);
     }
 }
 

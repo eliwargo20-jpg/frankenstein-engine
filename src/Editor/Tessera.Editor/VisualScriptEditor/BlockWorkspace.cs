@@ -23,7 +23,7 @@ namespace Tessera.Editor.VisualScriptEditor;
 /// per-script undo/redo, live validation with problems mapped onto blocks, and saving to VisualScripts/*.blocks.json.
 /// Programs are made only with blocks; the <see cref="BlockScriptDocument"/> is the program.
 /// </summary>
-public sealed class BlockWorkspace : UserControl
+public sealed partial class BlockWorkspace : UserControl
 {
     private sealed class OpenScript
     {
@@ -186,6 +186,8 @@ public sealed class BlockWorkspace : UserControl
         _search.TextChanged += (_, _) => _palette.SetFilter(_search.Text ?? "");
         _palette.HelpChanged += h => _help.Text = h ?? "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
         _palette.DragStarted += (template, e) => Canvas.StartPaletteDrag(template, e);
+        _palette.ShowToggled += name => { if (FindVariable(name) is { } v) ToggleShown(v); };
+        _palette.VariableMenuRequested += ShowVariableMenu;
         _help.Text = "Drag blocks onto the canvas. Drop blocks back here to delete them. Right-click blocks for more.";
         var paletteDock = _paletteDock = new DockPanel { Width = 290, Background = Tokens.BackgroundAlt };
         var top = new StackPanel
@@ -721,6 +723,9 @@ public sealed class BlockWorkspace : UserControl
                         () => Edit("Toggle instant", () => fn.Instant = !fn.Instant));
                 }
             }
+            if (node.Node?.Inputs.Values.Select(a => a.Literal).OfType<BlockValue>().Select(l => FindVariable(l.AsText())).FirstOrDefault(v => v is not null) is { } used
+                && VariableTools.Uses(_current.Doc, used.Name).Any(u => u.Node == node.Node))
+                foreach (var item in VariableMenuItems(used)) menu.Items.Add(item);
             if (node.Definition?.Description is { Length: > 0 } d) Add("Help: " + (d.Length > 60 ? d[..60] + "…" : d), () => _help.Text = d);
         }
         else

@@ -19,6 +19,7 @@ namespace Tessera.VisualScripting;
 public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
 {
     private string _bubble = "";
+    private bool _thinking;
     private double _bubbleSeconds;
     private readonly List<ScriptThread> _threads = new();
     private readonly Dictionary<GameObject, int> _touching = new();
@@ -69,16 +70,26 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     public string SpeechBubble => _bubble;
 
     /// <summary>Shows a speech bubble above the object until it says something else, or for some seconds. Empty text removes it.</summary>
-    public void Say(string text, double seconds = double.PositiveInfinity)
+    public void Say(string text, double seconds = double.PositiveInfinity) => Bubble(text, seconds, thinking: false);
+
+    /// <summary>Like <see cref="Say"/>, with a thought bubble.</summary>
+    public void Think(string text, double seconds = double.PositiveInfinity) => Bubble(text, seconds, thinking: true);
+
+    /// <summary>True when the bubble is a thought.</summary>
+    public bool IsThinking => _thinking && _bubble.Length > 0;
+
+    private void Bubble(string text, double seconds, bool thinking)
     {
         foreach (var other in GameObject?.GetComponents<VisualScript>() ?? []) other._bubble = ""; // one bubble per object
         _bubble = seconds > 0 ? text : "";
         _bubbleSeconds = seconds;
+        _thinking = thinking;
     }
 
     /// <inheritdoc />
     public void CollectSprites(Scene scene, GameObject owner, Rendering2D.RenderQueue2D queue)
     {
+        CollectOverlays(owner, queue);
         if (_bubble.Length == 0) return;
         var world = scene.GetWorldMatrix(owner);
         var top = world.Translation + new Vector3(0, queue.Projection3D is null ? 0.6f : 1.2f, 0);
@@ -88,7 +99,20 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             CameraMath.SpriteCorners(world, sprite.Size, sprite.Pivot, corners);
             top.Y = MathF.Max(MathF.Max(corners[0].Y, corners[1].Y), MathF.Max(corners[2].Y, corners[3].Y)) + 0.05f;
         }
-        queue.AddBubble(_bubble, top, scene);
+        queue.AddBubble(_bubble, top, scene, _thinking);
+    }
+
+    /// <summary>The boxes of variables shown on the screen, and the open question.</summary>
+    private void CollectOverlays(GameObject owner, Rendering2D.RenderQueue2D queue)
+    {
+        if (_program is null || _context is null || Game is not { } game) return;
+        if (queue.BeginOverlays())
+        {
+            foreach (var (name, value) in SharedVariables.For(game).Shown()) VariableMonitors.Add(queue, name, value);
+            game.Get<AskPrompt>()?.Draw(queue, game.Time.FrameCount);
+        }
+        for (int i = 0; i < _context.ObjectShown.Length; i++)
+            if (_context.ObjectShown[i]) VariableMonitors.Add(queue, $"{owner.Name}: {_program.ObjectVariables[i].Name}", _context.ObjectVars[i]);
     }
 
     /// <summary>Sets an object variable of this script instance (or a scene/game variable of that name). Returns false when unknown, or when the value is a list or dictionary and the variable is not the same kind (or the other way round).</summary>
@@ -193,6 +217,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     {
         if (_program is null || _context is null || Game is null) return;
         if (_bubble.Length > 0 && (_bubbleSeconds -= deltaTime) <= 0) _bubble = "";
+        Game.Get<AskPrompt>()?.Update(Game);
         var input = _context.Input;
         foreach (var s in _program.Stacks)
         {
@@ -277,6 +302,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         var clones = new SceneSerializer().CloneWithNewIds([template], scene);
         if (clones.Count == 0) return;
         var root = clones[0];
+        if (template.GetComponent<SpriteRenderer>() is { } original && root.GetComponent<SpriteRenderer>() is { } copy) copy.Effects = original.Effects; // not part of the saved object
         foreach (var c in clones)
         {
             scene.Add(c, c.ParentId);

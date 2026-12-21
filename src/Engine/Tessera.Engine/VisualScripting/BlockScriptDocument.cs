@@ -62,6 +62,8 @@ public sealed class BlockVariable
 {
     public string Name { get; set; } = "";
     public VariableScope Scope { get; set; }
+    /// <summary>Show the value in a box on the screen from the start of the game (the checkbox next to it in the palette).</summary>
+    public bool Show { get; set; }
     /// <summary>Start value. A list here makes the variable a list variable; a dictionary makes it a dictionary variable.</summary>
     public BlockValue Default { get; set; } = BlockValue.Zero;
     public bool IsList => Default.Type == BlockType.List;
@@ -132,7 +134,7 @@ public sealed class BlockScriptDocument
     public string? RelativePath { get; set; }
 
     private static readonly string[] DocKeys = ["formatVersion", "id", "name", "description", "variables", "functions", "scripts", "comments"];
-    private static readonly string[] VarKeys = ["name", "scope", "default"];
+    private static readonly string[] VarKeys = ["name", "scope", "default", "show"];
     private static readonly string[] FuncKeys = ["name", "params", "returns", "locals", "instant", "body", "position", "collapsed"];
     private static readonly string[] ParamKeys = ["name", "type"];
     private static readonly string[] ScriptKeys = ["id", "event", "body", "position", "collapsed"];
@@ -224,6 +226,7 @@ public sealed class BlockScriptDocument
                     JsonObject entries => ReadDictionary(entries, Json.Join(p, "default")),
                     _ => ReadLiteral(d, Json.Join(p, "default")),
                 }) ?? BlockValue.Zero;
+            v.Show = Json.ReadBool(o, "show", p, issues, false);
             return v;
         }
 
@@ -528,6 +531,7 @@ public sealed class BlockScriptDocument
         o["default"] = v.Default.AsList() is { } list ? new JsonArray(list.Items.Select(LiteralJson).ToArray())
             : v.Default.AsDictionary() is { } dict ? new JsonObject(dict.Items.Select(e => new KeyValuePair<string, JsonNode?>(e.Key, LiteralJson(e.Value))))
             : LiteralJson(v.Default);
+        if (v.Show) o["show"] = true;
         return o;
     }
 

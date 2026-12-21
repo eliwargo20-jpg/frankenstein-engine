@@ -7,7 +7,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 |---|---|
 | 0 Architecture and planning | Done |
 | 1 Application shell | Dockable and detachable panels |
-| 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
+| 2 Block editor, 3 Program runtime | Variable tools and the remaining Scratch blocks (think, ask and answer, touching color, graphic effects) are done (2026-12-21); sound effects such as pitch are left |
 | 5 Code mode | Removed from the editor on 2026-12-20: games are made with blocks only. The text form stays in the engine for the command line |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
 | **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler (Box2D with turning bodies, joints, capsules, polygons and one-way platforms is in since 2026-12-21) |
