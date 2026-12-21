@@ -18,7 +18,7 @@ public static class Physics2DIssueCodes
     public const string NestedRigidbody = "TS1554";
     /// <summary>info: a collider without its own Rigidbody2D sits under a moving body; it becomes part of that body (a compound shape).</summary>
     public const string ColliderUnderMovingBody = "TS1555";
-    /// <summary>info: a collider's object is rotated; 2D physics ignores rotation (boxes stay axis-aligned).</summary>
+    /// <summary>No longer reported (since 2026-12-20 colliders turn with their objects). Was: a collider's object is rotated.</summary>
     public const string RotationIgnored = "TS1556";
     /// <summary>warning: a collider is extremely large (over 100000 units) or far from the origin, which hurts precision.</summary>
     public const string HugeCollider = "TS1557";
@@ -28,4 +28,12 @@ public static class Physics2DIssueCodes
     public const string ContinuousHasNoEffect = "TS1559";
     /// <summary>warning: a non-trigger collider on a dynamic body overlaps static geometry at the start of the scene.</summary>
     public const string StartsOverlapping = "TS1560";
+    /// <summary>warning: a joint is on an object without a Dynamic or Kinematic Rigidbody2D, so it holds nothing.</summary>
+    public const string JointWithoutBody = "TS1561";
+    /// <summary>warning: a joint's "connectedBody" names an object that is not in the scene.</summary>
+    public const string JointTargetMissing = "TS1562";
+    /// <summary>error: a joint is connected to its own object.</summary>
+    public const string JointToItself = "TS1563";
+    /// <summary>info: a hinge or slider holds a Dynamic body with "canRotate" off, so it can't swing.</summary>
+    public const string JointBodyCannotTurn = "TS1564";
 }

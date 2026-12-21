@@ -16,10 +16,11 @@ public enum BodyType2D
 
 /// <summary>
 /// Makes an object part of the 2D physics simulation. Needs a BoxCollider2D or CircleCollider2D on the same object to
-/// collide. Simulated by Box2D, which moves the object's Transform (x/y position). Rotation is not simulated.
+/// collide. Simulated by Box2D, which moves the object's Transform (x/y position, and its z rotation when
+/// <see cref="CanRotate"/> is on or the body is Kinematic).
 /// </summary>
 [ComponentInfo("Rigidbody2D", Category = "Physics 2D",
-    Description = "Simulates the object with 2D physics (gravity, velocity, collisions). Needs a collider on the same object. Rotation is not simulated.")]
+    Description = "Simulates the object with 2D physics (gravity, velocity, collisions). Needs a collider on the same object. Turn on 'canRotate' to let it tip over and roll.")]
 public sealed class Rigidbody2D : Component
 {
     [Property("Dynamic (gravity + collisions), Kinematic (moved by velocity only) or Static.")]
@@ -40,10 +41,22 @@ public sealed class Rigidbody2D : Component
     [Property("Extra-careful collision checks against other moving bodies, for very fast objects such as bullets. (Walls and floors are always checked carefully.)")]
     public bool Continuous { get; set; }
 
+    [Property("Let bumps and pushes turn this object, so it can tip over and roll (crates, balls, wheels). Off: it stays upright, like a player character.")]
+    public bool CanRotate { get; set; }
+
+    [Property("Turning speed in degrees per second (counter-clockwise). Dynamic bodies need 'canRotate' to turn; Kinematic bodies always do.")]
+    public float AngularVelocity { get; set; }
+
+    [Property("Turning drag: how quickly spinning slows down by itself (0 = never).", Min = 0)]
+    public float AngularDamping { get; set; }
+
     // ---- runtime state (not serialized) ------------------------------------------------------------------------
 
     /// <summary>Force accumulated this step (cleared after each physics step).</summary>
     public Vector2 AccumulatedForce { get; internal set; }
+
+    /// <summary>Torque (twisting force, counter-clockwise positive) accumulated this step.</summary>
+    public float AccumulatedTorque { get; internal set; }
 
     /// <summary>True when the body touched a surface whose normal points mostly up during the last step.</summary>
     public bool IsGrounded { get; set; }
@@ -57,8 +70,15 @@ public sealed class Rigidbody2D : Component
     /// <summary>Instantly changes velocity by impulse / mass.</summary>
     public void AddImpulse(Vector2 impulse) => Velocity += impulse / MathF.Max(Mass, 0.0001f);
 
-    /// <summary>Clears accumulated force (called by the physics world after integrating).</summary>
-    public void ClearForces() => AccumulatedForce = Vector2.Zero;
+    /// <summary>Adds a twisting force for the next physics step (counter-clockwise positive). Needs <see cref="CanRotate"/>.</summary>
+    public void AddTorque(float torque) => AccumulatedTorque += torque;
+
+    /// <summary>Clears accumulated force and torque (called by the physics world after integrating).</summary>
+    public void ClearForces()
+    {
+        AccumulatedForce = Vector2.Zero;
+        AccumulatedTorque = 0;
+    }
 }
 
 /// <summary>Common collider settings.</summary>
@@ -80,9 +100,9 @@ public abstract class Collider2D : Component
     public float Bounciness { get; set; }
 }
 
-/// <summary>Axis-aligned box collider (scaled by the object's world scale; rotation is ignored in Phase 2).</summary>
+/// <summary>Box collider, scaled by the object's world scale and turned with the object.</summary>
 [ComponentInfo("BoxCollider2D", Category = "Physics 2D",
-    Description = "Axis-aligned box collision shape. Size is scaled by the object's scale; rotation is ignored.")]
+    Description = "Box collision shape. Size is scaled by the object's scale and the box turns with the object.")]
 public sealed class BoxCollider2D : Collider2D
 {
     [Property("Box width and height in local units.")]

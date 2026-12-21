@@ -451,8 +451,8 @@ public sealed class SceneViewport : Control
             if (sel.GetComponent<CameraFollow2D>() is { } follow) DrawFollowBounds(ctx, follow);
             foreach (var o in _session.Selection) if (o.Scene == scene) DrawSelection(ctx, scene, o, drawn.Contains(o));
             if (!CanPaint) DrawHandles(ctx);
-            if (_tool == SceneTool.Rotate && _session.Selection.Any(o => o.GetComponent<Collider2D>() is not null))
-                ctx.DrawText(Text("Only the picture turns: collision shapes always stay upright.", 11, HintBrush), new AvPoint(8, Bounds.Height - 38));
+            if (_tool == SceneTool.Rotate && _session.Selection.Any(o => o.GetComponent<Rigidbody2D>() is { BodyType: BodyType2D.Dynamic, CanRotate: false }))
+                ctx.DrawText(Text("Collision shapes turn too. In the game it keeps this angle; turn on Can Rotate in its Rigidbody2D to let it tip over and roll.", 11, HintBrush), new AvPoint(8, Bounds.Height - 38));
         }
         if (_drag == DragMode.Box && _moved) ctx.DrawRectangle(BoxBrush, BoxPen, new Rect(_dragStartScreen, _boxEnd).Normalize());
 
@@ -510,7 +510,8 @@ public sealed class SceneViewport : Control
     /// <summary>Adds the outlines of one object's colliders (and tilemap collision boxes) to the line queue.</summary>
     private void AddColliderLines(Scene scene, GameObject obj)
     {
-        PhysicsGeometry2D.GetFrame(scene, obj, out var pos, out var scale);
+        PhysicsDebugDraw.AddJoints(scene, _queue, obj);
+        PhysicsGeometry2D.GetFrame(scene, obj, out var pos, out var scale, out var angle);
         if (!PhysicsGeometry2D.IsFinite(pos)) return;
         var bodyColor = obj.GetComponent<Rigidbody2D>()?.BodyType switch
         {
@@ -523,9 +524,9 @@ public sealed class SceneViewport : Control
             if (comp is Collider2D col && PhysicsGeometry2D.TryGetShape(col, scale, out var isCircle, out var offset, out var halfExtents, out var radius))
             {
                 var color = col.IsTrigger ? PhysicsDebugDraw.TriggerColor : bodyColor;
-                var center = pos + offset;
+                var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
                 if (isCircle) PhysicsDebugDraw.AddCircle(_queue, center, radius, color);
-                else PhysicsDebugDraw.AddBox(_queue, center - halfExtents, center + halfExtents, color);
+                else PhysicsDebugDraw.AddTurnedBox(_queue, center, halfExtents, angle, color);
             }
             if (comp is IStaticColliderProvider2D provider)
             {

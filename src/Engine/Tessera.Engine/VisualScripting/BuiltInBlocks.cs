@@ -215,6 +215,73 @@ internal static class BuiltInBlocks
               return N(hit?.Distance ?? max);
           } };
 
+
+        // Turning
+        yield return new("physics.setCanRotate", Physics, BlockShape.Stack, "can turn {on}")
+        { Inputs = [Bool("on", true)], Code = "Body.CanRotate = {on};", Description = "On: bumps and pushes turn this object, so it can tip over and roll. Off: it stays at its angle.",
+          Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.CanRotate = a[0].AsBool(); } };
+        yield return new("physics.setTurnSpeed", Physics, BlockShape.Stack, "set turn speed to {speed}")
+        { Inputs = [Num("speed", 90)], Code = "Body.AngularVelocity = {speed};", Description = "Degrees per second, counter-clockwise (negative = clockwise). Dynamic bodies need 'can turn' on.",
+          Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.AngularVelocity = (float)a[0].AsNumber(); } };
+        yield return new("physics.twist", Physics, BlockShape.Stack, "twist with force {torque}")
+        { Inputs = [Num("torque", 10)], Code = "Body.AddTorque({torque});", Description = "A twisting push for the next physics step (counter-clockwise; negative = clockwise). Needs 'can turn' on.",
+          Execute = (c, a) => c.RequireBody()?.AddTorque((float)a[0].AsNumber()) };
+        yield return new("physics.turnSpeed", Physics, BlockShape.Reporter, "turn speed")
+        { ReturnType = BlockType.Number, Code = "Body.AngularVelocity", Evaluate = (c, _) => N(c.Body?.AngularVelocity ?? 0) };
+
+        // Joints
+        yield return new("physics.addHinge", Physics, BlockShape.Stack, "pin with a hinge to {object}")
+        { Inputs = [Obj("object")], Code = "AddHinge(Find({object}));", Description = "Pins this object at its middle so it swings around that point, joined to another object (empty = to the world). Turns on 'can turn'.",
+          Execute = (c, a) => { var t = c.Resolve(a[0]); if (c.AddJoint<HingeJoint2D>(t) is not null && c.Body is { } rb) rb.CanRotate = true; } };
+        yield return new("physics.addRope", Physics, BlockShape.Stack, "tie with a rope to {object} length {length}")
+        { Inputs = [Obj("object", "Player"), Num("length")], Code = "AddRope(Find({object}), {length});", Description = "A rope from this object's middle to another object's middle: it can go slack but never longer. Length 0 = the distance now.",
+          Execute = (c, a) =>
+          {
+              if (c.Resolve(a[0]) is not { } t) { c.WarnOnce("rope-target", "A rope needs an object to tie to."); return; }
+              if (c.AddJoint<DistanceJoint2D>(t) is { } j) { j.Rope = true; j.Length = (float)Math.Max(0, a[1].AsNumber()); }
+          } };
+        yield return new("physics.glueTo", Physics, BlockShape.Stack, "glue to {object}")
+        { Inputs = [Obj("object")], Code = "AddFixedJoint(Find({object}));", Description = "Glues this object to another (empty = to the world) so they move and turn as one.",
+          Execute = (c, a) => c.AddJoint<FixedJoint2D>(c.Resolve(a[0])) };
+        yield return new("physics.removeJoints", Physics, BlockShape.Stack, "remove joints")
+        { Code = "RemoveJoints();", Description = "Lets go of every hinge, rope and glue on this object.", Execute = (c, _) => c.RemoveJoints() };
+        yield return new("physics.setMotor", Physics, BlockShape.Stack, "set motor speed to {speed}")
+        { Inputs = [Num("speed", 90)], Code = "SetMotorSpeed({speed});", Description = "Turns on the motor of this object's hinges (degrees per second) and sliders (units per second). 0 holds it still.",
+          Execute = (c, a) =>
+          {
+              float speed = (float)a[0].AsNumber();
+              bool any = false;
+              foreach (var j in c.Self.GetComponents<Joint2D>())
+              {
+                  if (j is HingeJoint2D h) { h.UseMotor = true; h.MotorSpeed = speed; any = true; }
+                  else if (j is SliderJoint2D sl) { sl.UseMotor = true; sl.MotorSpeed = speed; any = true; }
+              }
+              if (!any) c.WarnOnce("motor", $"'{c.Self.Name}' has no hinge or slider, so 'set motor speed' does nothing.");
+          } };
+        yield return new("physics.jointBroken", Physics, BlockShape.Boolean, "joint broken?")
+        { ReturnType = BlockType.Boolean, Code = "JointBroken", Description = "True when a joint on this object snapped because it was pulled harder than its break force.",
+          Evaluate = (c, _) => B(c.Self.GetComponents<Joint2D>().Any(j => j.IsBroken)) };
+        yield return new("physics.hingeAngle", Physics, BlockShape.Reporter, "hinge angle")
+        { ReturnType = BlockType.Number, Code = "Hinge.CurrentAngle", Description = "How far this object's hinge has swung from where it started, in degrees.",
+          Evaluate = (c, _) => N(c.Self.GetComponent<HingeJoint2D>()?.CurrentAngle ?? 0) };
+
+        // Contacts: where and which way the hit came, in scripts started by a collision or touch
+        yield return new("physics.hitDirectionX", Physics, BlockShape.Reporter, "hit direction x")
+        { ReturnType = BlockType.Number, Code = "Contact.Normal.X", Description = "In a script started by a hit: which way the hit pushed this object (x part, -1..1). 0 elsewhere.",
+          Evaluate = (c, _) => N(c.EventContact?.Normal.X ?? 0) };
+        yield return new("physics.hitDirectionY", Physics, BlockShape.Reporter, "hit direction y")
+        { ReturnType = BlockType.Number, Code = "Contact.Normal.Y", Description = "In a script started by a hit: which way the hit pushed this object (y part; 1 = landed on top of it). 0 elsewhere.",
+          Evaluate = (c, _) => N(c.EventContact?.Normal.Y ?? 0) };
+        yield return new("physics.hitPointX", Physics, BlockShape.Reporter, "hit point x")
+        { ReturnType = BlockType.Number, Code = "Contact.Point.X", Description = "In a script started by a hit: where it happened (x). This object's x elsewhere.",
+          Evaluate = (c, _) => N(c.EventContact?.Point.X ?? c.Position.X) };
+        yield return new("physics.hitPointY", Physics, BlockShape.Reporter, "hit point y")
+        { ReturnType = BlockType.Number, Code = "Contact.Point.Y", Description = "In a script started by a hit: where it happened (y). This object's y elsewhere.",
+          Evaluate = (c, _) => N(c.EventContact?.Point.Y ?? c.Position.Y) };
+        yield return new("physics.hitSpeed", Physics, BlockShape.Reporter, "hit speed")
+        { ReturnType = BlockType.Number, Code = "Contact.RelativeVelocity.Length()", Description = "In a script started by a hit: how fast the two objects met. 0 elsewhere.",
+          Evaluate = (c, _) => N(c.EventContact?.RelativeVelocity.Length() ?? 0) };
+
         // ---- Input --------------------------------------------------------------------------------------------------
         yield return new("input.keyHeld", BlockCategories.Input, BlockShape.Boolean, "key {key} held?")
         { Inputs = [KeyIn("key")], ReturnType = BlockType.Boolean, Code = "Input.IsKeyDown(Key.{key})",

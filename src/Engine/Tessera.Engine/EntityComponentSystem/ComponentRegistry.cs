@@ -128,6 +128,10 @@ public sealed class ComponentRegistry
         r.Register<Physics2D.Rigidbody2D>();
         r.Register<Physics2D.BoxCollider2D>();
         r.Register<Physics2D.CircleCollider2D>();
+        r.Register<Physics2D.HingeJoint2D>();
+        r.Register<Physics2D.DistanceJoint2D>();
+        r.Register<Physics2D.FixedJoint2D>();
+        r.Register<Physics2D.SliderJoint2D>();
         r.Register<Tilemaps.Tilemap>();
         r.Register<Particles.ParticleEmitter2D>();
         r.Register<Particles.ParticleSystem2D>();

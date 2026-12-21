@@ -588,6 +588,21 @@ public class Phase2IntegrationTests
               { "type": "Transform", "id": "sun3d.t", "position": [40, 5, 0], "rotation": [-45, 30, 0] },
               { "type": "Light", "id": "sun3d.l", "lightType": "Spot", "color": "#FFEEDD", "intensity": 1.5, "range": 12, "spotAngle": 60, "castShadows": false },
               { "type": "CameraFollow3D", "id": "sun3d.f", "target": "box3d", "offset": [0, 4, 8], "smoothing": 3, "lookAtTarget": true } ] },
+            { "id": "swing", "name": "Swing", "components": [
+              { "type": "Transform", "id": "swing.t", "position": [20, 4, 0], "rotation": [0, 0, 30] },
+              { "type": "Rigidbody2D", "id": "swing.rb", "canRotate": true, "angularVelocity": 45, "angularDamping": 0.2 },
+              { "type": "BoxCollider2D", "id": "swing.col", "size": [2, 0.2] },
+              { "type": "HingeJoint2D", "id": "swing.hinge", "connectedBody": null, "anchor": [-1, 0], "collideConnected": false, "breakForce": 0,
+                "useMotor": true, "motorSpeed": 90, "maxMotorTorque": 50, "useLimits": true, "lowerAngle": -60, "upperAngle": 60 },
+              { "type": "DistanceJoint2D", "id": "swing.rope", "connectedBody": "lift", "anchor": [1, 0], "connectedAnchor": [0, 0.25],
+                "length": 0, "rope": true, "spring": 0, "damping": 0.5 } ] },
+            { "id": "piston", "name": "Piston", "components": [
+              { "type": "Transform", "id": "piston.t", "position": [24, 2, 0] },
+              { "type": "Rigidbody2D", "id": "piston.rb" },
+              { "type": "BoxCollider2D", "id": "piston.col", "size": [0.5, 0.5] },
+              { "type": "SliderJoint2D", "id": "piston.slide", "angle": 90, "useLimits": true, "lowerLimit": -1, "upperLimit": 1,
+                "useMotor": true, "motorSpeed": 0.5, "maxMotorForce": 40 },
+              { "type": "FixedJoint2D", "id": "piston.glue", "connectedBody": "swing", "breakForce": 500, "spring": 2, "damping": 0.3 } ] },
             { "id": "radio", "name": "Radio", "components": [
               { "type": "Transform", "id": "radio.t", "position": [2, 1, 0] },
               { "type": "AudioSource", "id": "radio.s", "clip": null, "volume": 0.5, "pitch": 1.5, "loop": true, "playOnStart": false, "spatial": true, "maxDistance": 12 },

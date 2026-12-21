@@ -220,9 +220,9 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         _subscribed = false;
     }
 
-    public override void OnCollisionEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag); }
+    public override void OnCollisionEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag, c); }
     public override void OnCollisionExit2D(Collision2D c) => Touch(c.Other, -1);
-    public override void OnTriggerEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag); }
+    public override void OnTriggerEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag, c); }
     public override void OnTriggerExit2D(Collision2D c) => Touch(c.Other, -1);
 
     internal void OnMessage(string message)
@@ -246,18 +246,18 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (n <= 0) _touching.Remove(other); else _touching[other] = n;
     }
 
-    private void StartAll(HatEvent hat, GameObject? other, string? tag)
+    private void StartAll(HatEvent hat, GameObject? other, string? tag, Collision2D? contact = null)
     {
         if (_program is null) return;
         foreach (var s in _program.Stacks)
         {
             if (s.Event != hat) continue;
             if (tag is not null && s.Argument.Length > 0 && !string.Equals(s.Argument, tag, StringComparison.OrdinalIgnoreCase)) continue;
-            Start(s, other, restart: false);
+            Start(s, other, restart: false, contact);
         }
     }
 
-    private void Start(CompiledStack stack, GameObject? other, bool restart)
+    private void Start(CompiledStack stack, GameObject? other, bool restart, Collision2D? contact = null)
     {
         if (_context is null) return;
         foreach (var t in _threads)
@@ -266,7 +266,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             if (!restart) return; // already running: like Scratch, don't start a second copy
             t.Stop();
         }
-        _threads.Add(new ScriptThread(stack, stack.Body.Run(_context), other));
+        _threads.Add(new ScriptThread(stack, stack.Body.Run(_context), other) { EventContact = contact });
     }
 
     /// <summary>Copies an object (and its children) into the scene at a world position; copies run "when I start as a copy".</summary>

@@ -67,12 +67,16 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1552 | error | Box collider size is zero, negative or not finite |
 | TS1553 | warning | Collider on an object with zero scale |
 | TS1554 | warning | Moving rigidbody nested under another moving rigidbody |
-| TS1555 | info | Collider without its own body under a moving body (moves with it) |
-| TS1556 | info | Collider on a rotated object (rotation is ignored) |
+| TS1555 | info | Collider without its own body under a moving body (becomes part of it) |
+| TS1556 | — | No longer reported (colliders turn with their objects since 2026-12-21) |
 | TS1557 | warning | Extremely large or far-away collider |
 | TS1558 | error | Non-finite physics value |
 | TS1559 | info | `continuous` on a non-dynamic body has no effect |
 | TS1560 | warning | Dynamic body starts inside static geometry |
+| TS1561 | warning | Joint on an object without a Dynamic or Kinematic Rigidbody2D |
+| TS1562 | warning | Joint connected to an object that isn't in the scene |
+| TS1563 | error | Joint connected to its own object |
+| TS1564 | info | Hinge on a Dynamic body with `canRotate` off (it can't swing) |
 
 ### Animation clips (`Animations/*.anim.json`): [ANIMATION.md](ANIMATION.md)
 | Code | Severity | Meaning |

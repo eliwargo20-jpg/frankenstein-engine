@@ -1182,7 +1182,8 @@ public class Physics2DDebugAndValidationTests
         Assert.Equal(IssueSeverity.Warning, Assertions.HasIssue(items, Physics2DIssueCodes.NestedRigidbody).Severity);
         Assert.Equal(IssueSeverity.Info, Assertions.HasIssue(items, Physics2DIssueCodes.ColliderUnderMovingBody).Severity);
         Assert.Contains("Squashed", Assertions.HasIssue(items, Physics2DIssueCodes.ZeroScaleCollider).Message);
-        Assert.Contains("Tilted", Assertions.HasIssue(items, Physics2DIssueCodes.RotationIgnored).Message);
+        // Colliders turn with their objects now, so a tilted collider is no longer worth a note.
+        Assert.DoesNotContain(items, i => i.Code == Physics2DIssueCodes.RotationIgnored);
         Assert.EndsWith(".continuous", Assertions.HasIssue(items, Physics2DIssueCodes.ContinuousHasNoEffect).JsonPath);
         Assert.Contains("Far", Assertions.HasIssue(items, Physics2DIssueCodes.HugeCollider).Message);
         var nonFinite = Assertions.HasIssue(items, Physics2DIssueCodes.NonFiniteValue);

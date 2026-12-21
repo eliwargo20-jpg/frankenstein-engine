@@ -43,7 +43,7 @@ New modules are added as folders or assemblies in their phases; see [ROADMAP.md]
 
 | Risk | Plan |
 |---|---|
-| 2D physics has no rotation | `PhysicsWorld2D` runs on Box2D since 2026-12-20; let bodies turn on Box2D and keep the component format (Phase 6) |
+| 2D physics has only boxes and circles | `PhysicsWorld2D` runs on Box2D with turning bodies and joints (`PhysicsWorld2D.Joints.cs`) since 2026-12-21; add capsule/polygon shapes the same way (Phase 6) |
 | Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
 | Mobile support of this stack is unproven | Trial on a device before planning on it |
 | C# scripts are not sandboxed | They run only in projects the user trusts; blocks are the safe default |

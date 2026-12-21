@@ -12,7 +12,7 @@
 
 ### Changed: 2D physics runs on Box2D
 - **Every project's 2D physics now runs on Box2D** (Box2D.NET 3.1, MIT, pure C#). Stacks of boxes settle, heavy bodies push light
-  ones, bouncing and friction follow Box2D's rules, and fast bodies don't pass through walls. Bodies still don't rotate.
+  ones, bouncing and friction follow Box2D's rules, and fast bodies don't pass through walls.
 - Static boxes and tilemap tiles are merged into outlines, so bodies slide across tile seams without catching.
 - What behaves differently: a collider without its own Rigidbody2D under a moving body is now part of that body and collides with the
   world (it used to follow the parent without blocking anything); `Rigidbody2D.velocity` on a moving platform is relative to the
@@ -20,6 +20,14 @@
   `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
 
 ### Added
+- **Turning physics and joints:** colliders now turn with their objects, everywhere (collisions, triggers, raycasts, overlap
+  checks, the F2 overlay and the editor). Turn on **Can Rotate** in a Rigidbody2D and Box2D lets it tip over and roll; it also has a
+  turning speed, turning drag and `AddTorque`. Kinematic bodies turn by their turning speed or by scripts. Four joints:
+  **HingeJoint2D** (motor, angle limits), **DistanceJoint2D** (stick, rope or spring), **FixedJoint2D** (glue) and
+  **SliderJoint2D** (limits, motor), each with an optional break force. New blocks: can turn, set turn speed, twist with force,
+  turn speed, pin with a hinge to, tie with a rope to, glue to, remove joints, set motor speed, joint broken?, hinge angle, and hit
+  direction x/y, hit point x/y and hit speed in scripts started by a collision or touch. Joint checks TS1561–TS1564.
+  Existing games are unchanged: Can Rotate is off by default, and no example scene had a turned collider.
 - **Update checking:** Help → Check for Updates looks for a newer Frankenstein Engine on the project's private GitHub Releases page
   with your own GitHub CLI sign-in (`gh`), and the editor checks by itself at most once a day (Help → Check for Updates
   Automatically). When a newer version is out, a bar offers Download and Install, Skip This Version or Later. Nothing is downloaded

@@ -232,6 +232,49 @@ public class VisualScriptingExecutionTests
     }
 
     [Fact]
+    public void CollisionScript_KnowsWhichWayAndWhereItWasHit()
+    {
+        var h = new BlockHarness();
+        h.WithPhysics();
+        var (ball, vs) = h.Spawn("Ball", """
+            { "formatVersion": 1, "id": "ball", "variables": [ { "name": "dy" }, { "name": "py" }, { "name": "speed" } ],
+              "scripts": [
+                { "id": "a", "event": { "block": "events.whenCollision", "inputs": { "tag": "Floor" } }, "body": [
+                  { "block": "variables.set", "inputs": { "variable": "dy", "value": { "block": "physics.hitDirectionY" } } },
+                  { "block": "variables.set", "inputs": { "variable": "py", "value": { "block": "physics.hitPointY" } } },
+                  { "block": "variables.set", "inputs": { "variable": "speed", "value": { "block": "physics.hitSpeed" } } } ] } ] }
+            """, new Vector2(0, 2));
+        ball.AddComponent(new Rigidbody2D());
+        ball.AddComponent(new BoxCollider2D());
+        var floor = h.Scene.CreateObject("Floor");
+        floor.Tag = "Floor";
+        floor.AddComponent(new BoxCollider2D { Size = new Vector2(10, 1) });
+        h.Frames(90);
+        Assert.Equal(1, vs.GetVariable("dy").AsNumber(), 3);       // pushed straight up: it landed on top
+        Assert.InRange(vs.GetVariable("py").AsNumber(), 0.4, 0.6); // on the floor's top surface
+        Assert.True(vs.GetVariable("speed").AsNumber() > 1);
+    }
+
+    [Fact]
+    public void JointBlocks_PinAndLetGo()
+    {
+        var h = new BlockHarness();
+        h.WithPhysics();
+        var (bar, vs) = h.Spawn("Bar", BlockHarness.Script("""
+            [ { "block": "physics.addHinge", "inputs": { "object": "" } },
+              { "block": "physics.setMotor", "inputs": { "speed": 90 } } ]
+            """, id: "bar"), new Vector2(0, 5));
+        bar.AddComponent(new Rigidbody2D { GravityScale = 0 });
+        bar.AddComponent(new BoxCollider2D { Size = new Vector2(2, 0.2f) });
+        h.Frames(61);
+        var hinge = bar.GetComponent<HingeJoint2D>();
+        Assert.NotNull(hinge);
+        Assert.True(bar.GetComponent<Rigidbody2D>()!.CanRotate);
+        Assert.InRange(bar.Transform!.Rotation.Z, 80f, 95f); // the motor turned it a quarter turn in a second
+        Assert.Equal(0f, bar.Transform.Position.Y - 5, 2);
+    }
+
+    [Fact]
     public void SpawnCopy_RunsCopyHat_NotGameStart()
     {
         var h = new BlockHarness();

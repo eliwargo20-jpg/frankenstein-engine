@@ -19,7 +19,8 @@ namespace Tessera.Physics2D;
 /// <see cref="BoxCollider2D"/>/<see cref="CircleCollider2D"/> components are its shapes, and so are solid colliders on its
 /// child objects that have no Rigidbody2D of their own. Colliders on objects without a Rigidbody2D (or with BodyType
 /// Static) are static, and so are the boxes returned by <see cref="IStaticColliderProvider2D"/> components (tilemaps).
-/// Rotation is not simulated: bodies keep a fixed rotation and boxes are always axis-aligned.</para>
+/// Boxes turn with their objects. A dynamic body turns only when <see cref="Rigidbody2D.CanRotate"/> is on (otherwise it
+/// keeps the rotation its Transform gives it); a kinematic body turns by its angular velocity or by scripts.</para>
 /// <para><b>Step order.</b> 1) gather bodies/shapes from the scene; 2) give them to Box2D: new or changed bodies and shapes,
 /// teleports made by scripts, velocities, forces, mass; touching static boxes are merged into smooth outlines so nothing
 /// catches on tile seams; 3) Box2D steps (<see cref="SolverIterations"/> sub-steps, continuous collision against static
@@ -45,6 +46,8 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         public bool Dynamic;
         public bool Continuous;
         public Vector2 Start, Pos, Vel, Disp;
+        public float StartAngle, Angle, Cos, Sin;   // radians; Cos/Sin of Angle
+        public bool Turns;                          // kinematic, or dynamic with CanRotate: Box2D may change its angle
         public float InvMass;
         public float MinHalf;
         public int FirstShape, ShapeCount;
@@ -63,8 +66,12 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         public bool NeedsAncestorCheck;
         public ShapeKind Kind;
         public bool Circle, Trigger;
-        public Vector2 Offset;    // relative to the body position; absolute center for static shapes
-        public Vector2 Half;
+        public Vector2 Offset;    // body shapes: in the body's frame (before its rotation); static shapes: world center
+        public float LocalAngle;  // body shapes: turn relative to the body; static shapes: world angle (radians)
+        public Vector2 LocalHalf; // box half size in its own frame
+        public Vector2 Half;      // world-aligned half size when !Rotated (sides swapped for quarter turns); LocalHalf otherwise
+        public bool Rotated;      // a box turned by something other than a whole quarter turn
+        public float Cos, Sin;    // of the shape's world angle when Rotated
         public float Radius;
         public int Layer;
         public float Friction, Bounce;
@@ -219,6 +226,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         SyncToBox2D(dt);
         b2World_Step(_b2, dt, Math.Clamp(SolverIterations, 1, 16));
         ReadFromBox2D();
+        ReadJoints();
         WriteBack();
         RememberPositions();
         ReadContacts();
@@ -284,7 +292,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 rb.GroundNormal = Vector2.Zero;
             }
 
-            PhysicsGeometry2D.GetFrame(Scene, obj, out var pos, out var scale);
+            PhysicsGeometry2D.GetFrame(Scene, obj, out var pos, out var scale, out var angle);
             if (!PhysicsGeometry2D.IsFinite(pos))
             {
                 WarnOnce(obj, $"'{obj.Name}' has a non-finite world position; it is ignored by physics.");
@@ -294,7 +302,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             int bodyIndex = -1;
             if (rb is not null && rb.BodyType != BodyType2D.Static)
             {
-                bodyIndex = AddBody(obj, tr, rb, pos);
+                bodyIndex = AddBody(obj, tr, rb, pos, angle);
             }
 
             for (int c = 0; c < _colliderBuffer.Count; c++)
@@ -311,7 +319,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 sh.Body = bodyIndex;
                 sh.IgnoreBody = -1;
                 sh.Circle = isCircle;
-                sh.Half = half;
+                sh.LocalHalf = half;
                 sh.Radius = radius;
                 sh.Trigger = col.IsTrigger;
                 sh.Layer = Math.Clamp(col.Layer, 0, 31);
@@ -322,6 +330,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                     ref var body = ref _bodies[bodyIndex];
                     sh.Kind = body.Dynamic ? ShapeKind.Dynamic : ShapeKind.Kinematic;
                     sh.Offset = offset;
+                    sh.LocalAngle = 0;
                     sh.NeedsAncestorCheck = false;
                     body.ShapeCount++;
                     if (!sh.Trigger)
@@ -333,7 +342,8 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 else
                 {
                     sh.Kind = ShapeKind.Static;
-                    sh.Offset = pos + offset;
+                    sh.Offset = pos + PhysicsGeometry2D.Rotate(offset, angle);
+                    sh.LocalAngle = angle;
                     sh.NeedsAncestorCheck = obj.ParentId is not null;
                     anyAncestorChecks |= sh.NeedsAncestorCheck;
                 }
@@ -404,14 +414,15 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 sh.Friction = Clamp01(ProviderFriction);
                 sh.Bounce = 0;
                 sh.Offset = sc.Center;
-                sh.Half = half;
+                sh.LocalAngle = 0;
+                sh.LocalHalf = half;
                 sh.Radius = 0;
                 UpdateShape(ref sh);
             }
         }
     }
 
-    private int AddBody(GameObject obj, Transform tr, Rigidbody2D rb, Vector2 pos)
+    private int AddBody(GameObject obj, Transform tr, Rigidbody2D rb, Vector2 pos, float angle)
     {
         if (_bodyCount == _bodies.Length) Array.Resize(ref _bodies, _bodyCount * 2);
         int index = _bodyCount++;
@@ -438,6 +449,11 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             Continuous = rb.Continuous,
             Start = pos,
             Pos = pos,
+            StartAngle = angle,
+            Angle = angle,
+            Cos = MathF.Cos(angle),
+            Sin = MathF.Sin(angle),
+            Turns = rb.BodyType == BodyType2D.Kinematic || rb.CanRotate,
             Vel = vel,
             InvMass = 1f / MathF.Max(mass, 0.0001f),
             MinHalf = float.MaxValue,
@@ -456,14 +472,36 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
 
     private void UpdateShape(ref Shape sh)
     {
-        sh.Center = sh.Body >= 0 ? _bodies[sh.Body].Pos + sh.Offset : sh.Offset;
-        sh.Min = sh.Center - sh.Half;
-        sh.Max = sh.Center + sh.Half;
+        if (sh.Body >= 0)
+        {
+            ref var body = ref _bodies[sh.Body];
+            Place(ref sh, body.Pos + PhysicsGeometry2D.Rotate(sh.Offset, body.Cos, body.Sin), body.Angle + sh.LocalAngle);
+        }
+        else Place(ref sh, sh.Offset, sh.LocalAngle);
+    }
+
+    /// <summary>Puts a shape at a world center and angle, and works out its bounds.</summary>
+    private static void Place(ref Shape sh, Vector2 center, float angle)
+    {
+        sh.Center = center;
+        if (sh.Circle)
+        {
+            sh.Half = new Vector2(sh.Radius);
+            sh.Rotated = false;
+            sh.Cos = 1;
+            sh.Sin = 0;
+        }
+        else PhysicsGeometry2D.Orient(sh.LocalHalf, angle, out sh.Half, out sh.Cos, out sh.Sin, out sh.Rotated);
+        var ext = sh.Rotated ? PhysicsGeometry2D.BoundsHalf(sh.Half, sh.Cos, sh.Sin) : sh.Half;
+        sh.Min = sh.Center - ext;
+        sh.Max = sh.Center + ext;
     }
 
     private void UpdateBodyShapes(int b)
     {
         ref var body = ref _bodies[b];
+        body.Cos = MathF.Cos(body.Angle);
+        body.Sin = MathF.Sin(body.Angle);
         int end = body.FirstShape + body.ShapeCount;
         for (int s = body.FirstShape; s < end; s++) UpdateShape(ref _shapes[s]);
     }
@@ -477,12 +515,50 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     /// <summary>Overlap test between two shapes; <paramref name="normal"/> points from B towards A, <paramref name="depth"/> &gt; 0 when overlapping.</summary>
     private static bool Collide(ref Shape a, ref Shape b, out Vector2 normal, out float depth)
     {
-        if (!a.Circle && !b.Circle) return BoxBox(a.Center, a.Half, b.Center, b.Half, out normal, out depth);
+        if (!a.Circle && !b.Circle)
+        {
+            if (!a.Rotated && !b.Rotated) return BoxBox(a.Center, a.Half, b.Center, b.Half, out normal, out depth);
+            return TurnedBoxBox(a.Center, a.Half, a.Cos, a.Sin, b.Center, b.Half, b.Cos, b.Sin, out normal, out depth);
+        }
         if (a.Circle && b.Circle) return CircleCircle(a.Center, a.Radius, b.Center, b.Radius, out normal, out depth);
-        if (a.Circle) return CircleBox(a.Center, a.Radius, b.Center, b.Half, out normal, out depth);
-        bool hit = CircleBox(b.Center, b.Radius, a.Center, a.Half, out normal, out depth);
+        if (a.Circle) return CircleTurnedBox(a.Center, a.Radius, ref b, out normal, out depth);
+        bool hit = CircleTurnedBox(b.Center, b.Radius, ref a, out normal, out depth);
         normal = -normal;
         return hit;
+    }
+
+    /// <summary>Circle vs a box shape that may be turned; normal from the box towards the circle.</summary>
+    private static bool CircleTurnedBox(Vector2 c, float r, ref Shape box, out Vector2 normal, out float depth)
+    {
+        if (!box.Rotated) return CircleBox(c, r, box.Center, box.Half, out normal, out depth);
+        var local = PhysicsGeometry2D.Rotate(c - box.Center, box.Cos, -box.Sin);
+        bool hit = CircleBox(local, r, Vector2.Zero, box.Half, out var n, out depth);
+        normal = PhysicsGeometry2D.Rotate(n, box.Cos, box.Sin);
+        return hit;
+    }
+
+    /// <summary>Separating-axis test of two turned boxes; normal from B towards A.</summary>
+    private static bool TurnedBoxBox(Vector2 ac, Vector2 ah, float acos, float asin, Vector2 bc, Vector2 bh, float bcos, float bsin,
+        out Vector2 normal, out float depth)
+    {
+        Span<Vector2> axes = [new(acos, asin), new(-asin, acos), new(bcos, bsin), new(-bsin, bcos)];
+        var d = ac - bc;
+        normal = default;
+        depth = float.MaxValue;
+        foreach (var n in axes)
+        {
+            float ra = ah.X * MathF.Abs(Vector2.Dot(axes[0], n)) + ah.Y * MathF.Abs(Vector2.Dot(axes[1], n));
+            float rb = bh.X * MathF.Abs(Vector2.Dot(axes[2], n)) + bh.Y * MathF.Abs(Vector2.Dot(axes[3], n));
+            float dist = Vector2.Dot(d, n);
+            float overlap = ra + rb - MathF.Abs(dist);
+            if (overlap <= 0) { normal = default; depth = 0; return false; }
+            if (overlap < depth)
+            {
+                depth = overlap;
+                normal = dist < 0 ? -n : n;
+            }
+        }
+        return true;
     }
 
     private static bool BoxBox(Vector2 ac, Vector2 ah, Vector2 bc, Vector2 bh, out Vector2 normal, out float depth)
@@ -545,6 +621,21 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         {
             ref var body = ref _bodies[b];
             if (body.Dynamic) body.Rb.Velocity = body.Vel;
+            var tr = body.Tr;
+            var parent = Scene.Find(body.Obj.ParentId);
+
+            float turn = body.Turns ? PhysicsGeometry2D.WrapAngle(body.Angle - body.StartAngle) : 0f;
+            if (turn != 0)
+            {
+                // A mirrored parent turns its children the other way.
+                if (parent is not null)
+                {
+                    var pm = Scene.GetWorldMatrix(parent);
+                    if (pm.M11 * pm.M22 - pm.M12 * pm.M21 < 0) turn = -turn;
+                }
+                tr.Rotation = tr.Rotation with { Z = tr.Rotation.Z + turn * (180f / MathF.PI) };
+            }
+
             var delta = body.Pos - body.Start;
             if (delta == Vector2.Zero) continue;
             if (!PhysicsGeometry2D.IsFinite(delta))
@@ -553,9 +644,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 body.Pos = body.Start;
                 continue;
             }
-            var tr = body.Tr;
             var local = tr.Position;
-            var parent = Scene.Find(body.Obj.ParentId);
             if (parent is null)
             {
                 tr.Position = new Vector3(local.X + delta.X, local.Y + delta.Y, local.Z);
@@ -596,11 +685,12 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         {
             ref var sh = ref _shapes[s];
             if (sh.Body >= 0 || sh.IgnoreBody < 0) continue;
-            var d = _bodies[sh.IgnoreBody].Pos - _bodies[sh.IgnoreBody].Start;
-            if (d == Vector2.Zero) continue;
-            sh.Center += d;
-            sh.Min += d;
-            sh.Max += d;
+            ref var parent = ref _bodies[sh.IgnoreBody];
+            float turn = parent.Angle - parent.StartAngle;
+            var d = parent.Pos - parent.Start;
+            if (d == Vector2.Zero && turn == 0) continue;
+            var center = parent.Pos + PhysicsGeometry2D.Rotate(sh.Offset - parent.Start, turn);
+            Place(ref sh, center, sh.LocalAngle + turn);
         }
     }
 
@@ -665,8 +755,8 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         var db = StepDisplacement(ref b);
         var rel = da - db;
         if (rel.LengthSquared() < 1e-12f) return false;
-        var ha = a.Circle ? new Vector2(a.Radius) : a.Half;
-        var hb = b.Circle ? new Vector2(b.Radius) : b.Half;
+        var ha = (a.Max - a.Min) * 0.5f; // bounds of turned boxes
+        var hb = (b.Max - b.Min) * 0.5f;
         var ext = ha + hb;
         var aStart = a.Center - da;
         var bStart = b.Center - db;
@@ -887,11 +977,21 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         {
             if (!RayCircle(origin, d, sh.Center, sh.Radius, out t, out n)) return;
         }
-        else
+        else if (!sh.Rotated)
         {
             if (!RayBox(origin, d, sh.Min, sh.Max, out var tIn, out var tOut, out n)) return;
             if (tOut < 0) return;
             if (tIn < 0) { t = 0; n = -d; } else t = tIn;
+        }
+        else
+        {
+            // Test in the box's own frame, then turn the normal back.
+            var lo = PhysicsGeometry2D.Rotate(origin - sh.Center, sh.Cos, -sh.Sin);
+            var ld = PhysicsGeometry2D.Rotate(d, sh.Cos, -sh.Sin);
+            if (!RayBox(lo, ld, -sh.Half, sh.Half, out var tIn, out var tOut, out n)) return;
+            if (tOut < 0) return;
+            if (tIn < 0) { t = 0; n = -d; }
+            else { t = tIn; n = PhysicsGeometry2D.Rotate(n, sh.Cos, sh.Sin); }
         }
         if (t > maxT || t >= best) return;
         if (!IsQueryable(ref sh, layerMask)) return;
@@ -975,7 +1075,9 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             if (sh.Trigger && !includeTriggers) continue;
             bool hit = sh.Circle
                 ? CircleBox(sh.Center, sh.Radius, center, half, out _, out var depth) && depth > 0
-                : sh.Min.X < max.X && sh.Max.X > min.X && sh.Min.Y < max.Y && sh.Max.Y > min.Y;
+                : sh.Rotated
+                    ? TurnedBoxBox(center, half, 1, 0, sh.Center, sh.Half, sh.Cos, sh.Sin, out _, out var turnedDepth) && turnedDepth > 0
+                    : sh.Min.X < max.X && sh.Max.X > min.X && sh.Min.Y < max.Y && sh.Max.Y > min.Y;
             if (hit && IsQueryable(ref sh, layerMask) && _resultSet.Add(sh.Obj)) results.Add(sh.Obj);
         }
         return results.Count;
@@ -1006,7 +1108,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             float depth;
             bool hit = sh.Circle
                 ? CircleCircle(center, radius, sh.Center, sh.Radius, out _, out depth)
-                : CircleBox(center, radius, sh.Center, sh.Half, out _, out depth);
+                : CircleTurnedBox(center, radius, ref sh, out _, out depth);
             if (hit && depth > 0 && IsQueryable(ref sh, layerMask) && _resultSet.Add(sh.Obj)) results.Add(sh.Obj);
         }
         return results.Count;

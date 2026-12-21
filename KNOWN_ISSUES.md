@@ -41,7 +41,7 @@
 - **Editor tools only partly clicked through.** Tile painting, palette selection and stroke undo were tested by hand. The slice-settings panel, input-map and physics dialogs, create-menu presets and inspector Add buttons build and open but have not been exercised interactively.
 - **Fast bodies without `continuous`** can still pass through other dynamic bodies when they move more than their own size per step. Set `continuous: true` on bullets.
 - **Undo stores whole-scene snapshots.** Tile strokes now cost two snapshots instead of three per mouse move, but very large maps (over about 256 × 256) still make each undo step big.
-- **Physics ignores rotation.** 2D physics runs on Box2D, but colliders are still axis-aligned boxes and circles and bodies don't rotate. The Rotate tool turns only the picture, and says so for objects with a collider. There are no capsule colliders.
+- **2D physics shapes are boxes and circles only.** They turn with their objects and bodies with Can Rotate tip over and roll (since 2026-12-21), but there are no capsule or polygon colliders and tilemaps stay upright. Turned static boxes are not merged into the smooth ground outline, so a body can catch slightly where a turned box meets an upright one. A joint pinned to a static object stays where it was made if a script later moves that object.
 - **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` can be imported but do not play. There are no audio editing tools.
 
 ## Phase 5 status

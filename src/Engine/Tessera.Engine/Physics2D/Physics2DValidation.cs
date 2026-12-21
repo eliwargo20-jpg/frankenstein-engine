@@ -47,14 +47,16 @@ public static class Physics2DValidation
                 if (comps[j] is Rigidbody2D r && rb is null) { rb = r; rbIndex = j; }
                 if (comps[j] is Collider2D) colliderCount++;
             }
+            CheckJoints(issues, scene, sceneFilePath, i, obj, rb);
             if (rb is null && colliderCount == 0) continue;
 
             Matrix4x4 world;
             Vector2 pos, scale;
+            float angle;
             try
             {
                 world = scene.GetWorldMatrix(obj);
-                PhysicsGeometry2D.GetFrame(scene, obj, out pos, out scale);
+                PhysicsGeometry2D.GetFrame(scene, obj, out pos, out scale, out angle);
             }
             catch (Exception) { continue; } // malformed hierarchy is reported by the scene validator
 
@@ -72,6 +74,8 @@ public static class Physics2DValidation
                 CheckFinite(issues, sceneFilePath, obj, rbPath + ".gravityScale", "gravityScale", rb.GravityScale);
                 CheckFinite(issues, sceneFilePath, obj, rbPath + ".mass", "mass", rb.Mass);
                 CheckFinite(issues, sceneFilePath, obj, rbPath + ".linearDamping", "linearDamping", rb.LinearDamping);
+                CheckFinite(issues, sceneFilePath, obj, rbPath + ".angularVelocity", "angularVelocity", rb.AngularVelocity);
+                CheckFinite(issues, sceneFilePath, obj, rbPath + ".angularDamping", "angularDamping", rb.AngularDamping);
 
                 if (rb.Continuous && rb.BodyType != BodyType2D.Dynamic)
                     Add(issues, IssueSeverity.Info, Physics2DIssueCodes.ContinuousHasNoEffect,
@@ -136,22 +140,21 @@ public static class Physics2DValidation
                     continue;
                 }
 
-                if (!PhysicsGeometry2D.TryGetShape(col, scale, out _, out var offset, out var half, out _)) continue;
+                if (!PhysicsGeometry2D.TryGetShape(col, scale, out bool isCircle, out var offset, out var half, out _)) continue;
 
-                var center = pos + offset;
+                var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
+                PhysicsGeometry2D.Orient(half, angle, out var alignedHalf, out var cos, out var sin, out bool turned);
+                turned &= !isCircle;
+                if (!turned && !isCircle) half = alignedHalf;
+                if (turned) half = PhysicsGeometry2D.BoundsHalf(half, cos, sin);
                 if (MathF.Max(half.X, half.Y) * 2 > HugeLimit || MathF.Abs(center.X) > HugeLimit || MathF.Abs(center.Y) > HugeLimit)
                     Add(issues, IssueSeverity.Warning, Physics2DIssueCodes.HugeCollider,
                         $"{col.TypeName} on '{obj.Name}' is very large or very far from the origin (center [{Fmt(center.X)}, {Fmt(center.Y)}], size [{Fmt(half.X * 2)}, {Fmt(half.Y * 2)}]). Float precision suffers beyond {HugeLimit} units.",
                         sceneFilePath, cPath,
                         "Keep levels within a few thousand units of the origin and split huge colliders into smaller ones.");
 
-                if (MathF.Abs(world.M12) > 1e-4f || MathF.Abs(world.M21) > 1e-4f)
-                    Add(issues, IssueSeverity.Info, Physics2DIssueCodes.RotationIgnored,
-                        $"{col.TypeName} on '{obj.Name}' is rotated, but 2D physics ignores rotation: the collider stays axis-aligned.",
-                        sceneFilePath, cPath,
-                        "Use rotation 0 on physics objects (rotate a child sprite instead), or accept the axis-aligned approximation.");
-
-                if (!col.IsTrigger && scene.IsActiveInHierarchy(obj))
+                // Turned boxes are left out of the "starts inside the ground" check, which compares upright boxes.
+                if (!col.IsTrigger && !turned && scene.IsActiveInHierarchy(obj))
                 {
                     if (movingBody) dynamicBoxes.Add((i, j, center - half, center + half));
                     else if (rb is null || rb.BodyType == BodyType2D.Static) staticBoxes.Add((center - half, center + half));
@@ -175,6 +178,38 @@ public static class Physics2DValidation
                     $"Move '{obj.Name}' so its collider rests on top of the ground instead of inside it.");
                 break;
             }
+        }
+    }
+
+    private static void CheckJoints(IssueList issues, Scene scene, string file, int index, GameObject obj, Rigidbody2D? rb)
+    {
+        var comps = obj.Components;
+        for (int j = 0; j < comps.Count; j++)
+        {
+            if (comps[j] is not Joint2D joint) continue;
+            var path = Serialization.JsonPaths.Component(scene, index, j);
+            string what = $"The {joint.TypeName} on '{obj.Name}'";
+            if (rb is null || rb.BodyType == BodyType2D.Static)
+                Add(issues, IssueSeverity.Warning, Physics2DIssueCodes.JointWithoutBody,
+                    $"{what} does nothing: a joint needs a Dynamic or Kinematic Rigidbody2D on the same object.",
+                    file, path, "Add a Rigidbody2D (Dynamic) and a collider to this object, or remove the joint.");
+            if (!joint.ConnectedBody.IsEmpty)
+            {
+                var target = scene.Find(joint.ConnectedBody.Id);
+                if (target is null)
+                    Add(issues, IssueSeverity.Warning, Physics2DIssueCodes.JointTargetMissing,
+                        $"{what} is connected to an object that isn't in this scene, so it holds nothing.",
+                        file, path + ".connectedBody", "Pick another object for \"connectedBody\", or leave it empty to pin it to the world.");
+                else if (ReferenceEquals(target, obj))
+                    Add(issues, IssueSeverity.Error, Physics2DIssueCodes.JointToItself,
+                        $"{what} is connected to '{obj.Name}' itself.",
+                        file, path + ".connectedBody", "Connect it to a different object, or leave \"connectedBody\" empty to pin it to the world.");
+            }
+            if (rb is { BodyType: BodyType2D.Dynamic, CanRotate: false } && joint is HingeJoint2D)
+                Add(issues, IssueSeverity.Info, Physics2DIssueCodes.JointBodyCannotTurn,
+                    $"{what} can't swing: the Rigidbody2D on '{obj.Name}' has 'canRotate' off, so it stays at the same angle.",
+                    file, path, "Turn on 'canRotate' in its Rigidbody2D to let it swing around the hinge.");
+            CheckFinite(issues, file, obj, path + ".anchor", "anchor", joint.Anchor);
         }
     }
 

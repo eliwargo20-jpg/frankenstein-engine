@@ -10,7 +10,7 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
-| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20. Missing: rotating bodies and joints, VFX Graph, materials |
+| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders and joints since 2026-12-21. Missing: capsule/polygon colliders, VFX Graph, materials |
 | 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
@@ -109,5 +109,18 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Docs | `docs/ai/PHYSICS2D.md` |
 | Tests | `tests/Tessera.Engine.Tests/Phase2/Box2DPhysicsTests.cs`, `Physics2DTests.cs`, `tests/Tessera.Editor.Tests/UpdateServiceTests.cs` |
 
+## Turning physics and joints (2026-12-21)
+| Feature | Location |
+|---|---|
+| Turning bodies and turned shapes (gathering, narrow phase, queries, write-back) | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.cs`, `PhysicsGeometry2D.cs` |
+| Turned bodies and shapes in Box2D, turning inertia, torque | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.Box2D.cs` |
+| Joint components | `src/Engine/Tessera.Engine/Physics2D/Joints2D.cs` |
+| Joints in Box2D (settings, breaking, reading back) | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.Joints.cs` |
+| Joint checks TS1561–TS1564 | `src/Engine/Tessera.Engine/Physics2D/Physics2DValidation.cs` |
+| Drawing turned shapes and joints (F2 overlay, editor) | `PhysicsDebugDraw.cs`, `src/Editor/Tessera.Editor/SceneEditor/SceneViewport.cs` |
+| Blocks (turning, joints, contacts) | `src/Engine/Tessera.Engine/VisualScripting/BuiltInBlocks.cs`, `BlockRuntime.cs` |
+| Docs | `docs/ai/PHYSICS2D.md`, `docs/schemas/scene.schema.json` |
+| Tests | `tests/Tessera.Engine.Tests/Phase2/RotationJointTests.cs`, `Phase3/VisualScriptingTests.cs` |
+
 ## Next milestone
-**2D engine (Phase 6):** physics bodies that rotate and joints, on Box2D, and capsule shapes.
+**2D engine (Phase 6):** capsule and polygon colliders, one-way platforms, then the VFX Graph with exposed parameters.

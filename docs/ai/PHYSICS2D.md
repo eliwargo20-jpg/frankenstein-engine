@@ -1,9 +1,11 @@
 # 2D physics (Physics2D)
 
-Tessera's 2D physics runs on **Box2D** (the Box2D.NET port, MIT, pure C#) since 2026-12-20, in every project. Bodies are
-**axis-aligned boxes and circles** that don't rotate yet; the components, callbacks and queries are the same as before.
+Tessera's 2D physics runs on **Box2D** (the Box2D.NET port, MIT, pure C#) since 2026-12-20, in every project. Shapes are
+**boxes and circles that turn with their objects**; bodies can tip over and roll (`canRotate`), and **joints** (hinge,
+distance/rope/spring, fixed, slider) tie them together (since 2026-12-21).
 Source: `src/Engine/Tessera.Engine/Physics2D/` (`PhysicsWorld2D.cs` gathers objects, runs triggers, callbacks and queries;
-`PhysicsWorld2D.Box2D.cs` is the bridge to Box2D; `StaticOutline2D.cs` merges static boxes into outlines).
+`PhysicsWorld2D.Box2D.cs` is the bridge to Box2D; `PhysicsWorld2D.Joints.cs` the joints; `Joints2D.cs` the joint
+components; `StaticOutline2D.cs` merges static boxes into outlines).
 
 ## Units and conventions
 
@@ -14,17 +16,28 @@ Source: `src/Engine/Tessera.Engine/Physics2D/` (`PhysicsWorld2D.cs` gathers obje
 | Gravity | units/s² | `physics.gravity` in the project file, default `[0, -20]` |
 | Mass | kg (relative) | only ratios matter (pushing, impulses) |
 | Force | kg·units/s² | `AddForce`, cleared after every step |
+| Angle, turn speed | degrees, degrees/s | counter-clockwise positive; `Transform.rotation.z`, `Rigidbody2D.angularVelocity` |
+| Torque | kg·units²/s² | `AddTorque`, counter-clockwise positive, cleared after every step |
 | Time step | s | `physics.fixedTimestep`, default 1/60 |
 
-Rotation is **ignored** by physics: boxes are always axis-aligned and objects never rotate. A rotated object keeps an
-axis-aligned collider of its unrotated size (validation reports TS1556). Scale is applied: box size × |world scale|,
-circle radius × max(|scale.x|, |scale.y|), offset × scale.
+Colliders **turn with their object** (its world rotation, `rotation.z`), for every body type and for static colliders.
+Scale is applied first: box size × |world scale|, circle radius × max(|scale.x|, |scale.y|), offset × scale, then the
+offset is turned by the object's angle. A box turned by a whole number of quarter turns is treated as upright.
+
+Who turns a body:
+
+| Body | Turns |
+|---|---|
+| Dynamic, `canRotate: false` (default) | Never by physics: it keeps the angle its Transform has (scripts may still set it). Right for characters. |
+| Dynamic, `canRotate: true` | Bumps, pushes, `AddTorque`, `angularVelocity` and joints turn it; its turning inertia comes from its shapes, scaled to its `mass`. Crates, balls, wheels. |
+| Kinematic | By `angularVelocity`, or by scripts turning the Transform (a turn made by a script is done with a turning speed, so what it touches is swept along). |
+| Static | Only by scripts (each change rebuilds that static shape). |
 
 ## Components
 
 ```jsonc
 { "type": "Rigidbody2D", "bodyType": "Dynamic", "mass": 1, "gravityScale": 1, "linearDamping": 0,
-  "velocity": [0, 0], "continuous": false }
+  "velocity": [0, 0], "continuous": false, "canRotate": false, "angularVelocity": 0, "angularDamping": 0 }
 { "type": "BoxCollider2D", "size": [1, 1], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 { "type": "CircleCollider2D", "radius": 0.5, "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 ```
@@ -110,6 +123,39 @@ Override on any component of either object:
 * Callbacks may destroy objects or create new ones. Exceptions are caught and logged (`physics` category); other
   listeners still run. Calling `Step` from a callback is ignored.
 
+## Joints
+
+A joint sits on an object with a **Dynamic or Kinematic Rigidbody2D** and ties it to `connectedBody` (an object id), or
+pins it to the world when `connectedBody` is null (or names an object without a moving body). Several joints may sit on
+one object. Anchors are in the object's own units (scaled and turned with it).
+
+```jsonc
+// shared by all four
+"connectedBody": null, "anchor": [0, 0], "collideConnected": false, "breakForce": 0
+{ "type": "HingeJoint2D", "useMotor": false, "motorSpeed": 90, "maxMotorTorque": 100,
+  "useLimits": false, "lowerAngle": -45, "upperAngle": 45 }
+{ "type": "DistanceJoint2D", "connectedAnchor": [0, 0], "length": 0, "rope": false, "spring": 0, "damping": 0.5 }
+{ "type": "FixedJoint2D", "spring": 0, "damping": 0.5 }
+{ "type": "SliderJoint2D", "angle": 0, "useLimits": false, "lowerLimit": -2, "upperLimit": 2,
+  "useMotor": false, "motorSpeed": 1, "maxMotorForce": 100 }
+```
+
+| Joint | What it does |
+|---|---|
+| HingeJoint2D | The object swings around `anchor` (doors, pendulums, wheels). Needs `canRotate` on a Dynamic body to swing. Motor in degrees/s; limits in degrees from where it started. `CurrentAngle` reads the swing. |
+| DistanceJoint2D | Keeps `anchor` and `connectedAnchor` (on the connected object, or a world point when there is none) `length` apart (0 = the distance at the start). `rope`: may go slack, never longer. `spring` > 0: bounces per second. |
+| FixedJoint2D | Glues the two together (`spring` > 0 makes the glue give a little). |
+| SliderJoint2D | Slides along a line at `angle` degrees (turned with the object) and doesn't turn. Limits and motor along the line; `CurrentPosition` reads the slide. |
+
+* The joint is made the first time physics sees it and remembers where both ends sit on their bodies. Changing a
+  setting (motor, limits, length, stiffness, `collideConnected`) applies to the existing joint; changing
+  `connectedBody` or an anchor makes it again from where the objects are at that moment (`Reattach()` does the same).
+* `breakForce` > 0: when the joint pulls harder than that, it breaks (`IsBroken`, logged). `Repair()` makes it hold
+  again from where the objects are. `CurrentForce` reads the last step's pull.
+* Pinned to a static object, a joint holds at the world point where it was made; it doesn't follow that object if a
+  script moves it later.
+* Removing the component (or the object) lets go.
+
 ## Queries
 
 ```csharp
@@ -146,11 +192,15 @@ IReadOnlyList<GameObject> inBox = physics?.OverlapBox(center, size, includeTrigg
 | TS1553 | warning | collider object has zero world scale (collider ignored) |
 | TS1554 | warning | moving Rigidbody2D nested inside another moving Rigidbody2D |
 | TS1555 | info | collider without Rigidbody2D under a moving body (it becomes part of that body) |
-| TS1556 | info | rotated collider (rotation ignored) |
+| TS1556 | — | no longer reported (colliders turn since 2026-12-21) |
 | TS1557 | warning | collider larger than / further than 100000 units (precision) |
 | TS1558 | error | non-finite physics value (velocity, offset, mass, …) |
 | TS1559 | info | `continuous` on a non-dynamic body has no effect |
-| TS1560 | warning | dynamic body starts inside static geometry |
+| TS1560 | warning | dynamic body starts inside static geometry (upright boxes only) |
+| TS1561 | warning | joint on an object without a Dynamic or Kinematic Rigidbody2D (it does nothing) |
+| TS1562 | warning | joint's `connectedBody` names an object that isn't in the scene |
+| TS1563 | error | joint connected to its own object |
+| TS1564 | info | hinge on a Dynamic body with `canRotate` off (it can't swing) |
 
 Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamping` are reported as TS1210 while loading.
 
@@ -179,8 +229,12 @@ Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamp
 
 ## Limitations
 
-* No rotation or angular velocity yet (Box2D can do it; the next step is to let bodies turn), no joints, polygons,
-  slopes from tilemaps, one-way platforms or layer collision matrix.
+* No polygons, capsules, slopes from tilemaps, one-way platforms or layer collision matrix. Tilemaps stay axis-aligned
+  (a rotated tilemap is reported as TS1658).
+* Turned static boxes are separate boxes, not part of the merged outline, so a body sliding from a turned box onto an
+  upright one can catch slightly on the seam.
+* A turned box that starts inside static geometry is not reported by TS1560 and is not pushed out before the first step
+  (Box2D separates it during the step).
 * A kinematic body pushing a dynamic body into a wall can squeeze it into the wall (no crushing callback).
 * Moving a static collider (no Rigidbody2D) by script works, but bodies on it are not carried, and each move rebuilds
   the static outline; use Kinematic.

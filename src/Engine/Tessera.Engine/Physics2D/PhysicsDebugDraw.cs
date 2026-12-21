@@ -12,7 +12,7 @@ namespace Tessera.Physics2D;
 /// colliders straight from the scene with the same shape math as the simulation.
 /// </summary>
 /// <remarks>
-/// Colors: static green, dynamic cyan, kinematic orange, triggers yellow (any body type). When a
+/// Colors: static green, dynamic cyan, kinematic orange, triggers yellow (any body type), joints pink. When a
 /// <see cref="PhysicsWorld2D"/> is passed, active contacts are also drawn as short red normal lines.
 /// </remarks>
 public static class PhysicsDebugDraw
@@ -25,6 +25,8 @@ public static class PhysicsDebugDraw
     public static readonly Color KinematicColor = new(1f, 0.6f, 0.1f);
     /// <summary>Outline color of triggers.</summary>
     public static readonly Color TriggerColor = new(1f, 0.92f, 0.2f);
+    /// <summary>Color of joints (anchors and what they connect to).</summary>
+    public static readonly Color JointColor = new(1f, 0.45f, 1f);
     /// <summary>Color of contact normals.</summary>
     public static readonly Color ContactColor = new(1f, 0.2f, 0.2f);
 
@@ -45,6 +47,9 @@ public static class PhysicsDebugDraw
         var providers = t_providerBuffer ??= new List<StaticCollider2D>(256);
         var objects = scene.Objects;
         for (int i = 0; i < objects.Count; i++)
+            if (objects[i].Active && scene.IsActiveInHierarchy(objects[i]) && objects[i].GetComponent<Joint2D>() is not null)
+                AddJoints(scene, queue, objects[i], lineWidth);
+        for (int i = 0; i < objects.Count; i++)
         {
             var obj = objects[i];
             if (!obj.Active) continue;
@@ -62,7 +67,7 @@ public static class PhysicsDebugDraw
 
             if (hasCollider)
             {
-                PhysicsGeometry2D.GetFrame(scene, obj, out var pos, out var scale);
+                PhysicsGeometry2D.GetFrame(scene, obj, out var pos, out var scale, out var angle);
                 if (!PhysicsGeometry2D.IsFinite(pos)) continue;
                 var bodyColor = rb?.BodyType switch
                 {
@@ -75,9 +80,9 @@ public static class PhysicsDebugDraw
                     if (comps[c] is not Collider2D col) continue;
                     if (!PhysicsGeometry2D.TryGetShape(col, scale, out var isCircle, out var offset, out var half, out var radius)) continue;
                     var color = col.IsTrigger ? TriggerColor : bodyColor;
-                    var center = pos + offset;
+                    var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
                     if (isCircle) AddCircle(queue, center, radius, color, lineWidth);
-                    else AddBox(queue, center - half, center + half, color, lineWidth);
+                    else AddTurnedBox(queue, center, half, angle, color, lineWidth);
                 }
             }
 
@@ -117,6 +122,53 @@ public static class PhysicsDebugDraw
         queue.AddLine(b, c, color, lineWidth);
         queue.AddLine(c, d, color, lineWidth);
         queue.AddLine(d, a, color, lineWidth);
+    }
+
+    /// <summary>
+    /// Adds the joints on <paramref name="obj"/>: a small circle at each anchor, a line to what it is connected to (or
+    /// to its world point), and for sliders the line it slides along.
+    /// </summary>
+    public static void AddJoints(Scene scene, RenderQueue2D queue, GameObject obj, float lineWidth = 0.04f)
+    {
+        var comps = obj.Components;
+        for (int c = 0; c < comps.Count; c++)
+        {
+            if (comps[c] is not Joint2D joint) continue;
+            var world = scene.GetWorldMatrix(obj);
+            var anchor = Vector2.Transform(joint.Anchor, world);
+            if (!PhysicsGeometry2D.IsFinite(anchor)) continue;
+            var color = joint.IsBroken ? JointColor with { A = 0.35f } : JointColor;
+            float r = MathF.Max(lineWidth * 3, 0.08f);
+            AddCircle(queue, anchor, r, color, lineWidth);
+            var target = joint.ConnectedBody.IsEmpty ? null : scene.Find(joint.ConnectedBody.Id);
+            Vector2? other = null;
+            if (joint is DistanceJoint2D d)
+                other = target is not null ? Vector2.Transform(d.ConnectedAnchor, scene.GetWorldMatrix(target)) : d.ConnectedAnchor;
+            else if (target is not null)
+                other = Vector2.Transform(Vector2.Zero, scene.GetWorldMatrix(target));
+            if (other is { } o && PhysicsGeometry2D.IsFinite(o))
+            {
+                queue.AddLine(anchor, o, color, lineWidth);
+                AddCircle(queue, o, r * 0.6f, color, lineWidth);
+            }
+            if (joint is SliderJoint2D s)
+            {
+                PhysicsGeometry2D.GetFrame(scene, obj, out _, out _, out var angle);
+                var dir = PhysicsGeometry2D.Rotate(Vector2.UnitX, angle + s.Angle * (MathF.PI / 180f));
+                float lo = s.UseLimits ? MathF.Min(s.LowerLimit, s.UpperLimit) : -1f;
+                float hi = s.UseLimits ? MathF.Max(s.LowerLimit, s.UpperLimit) : 1f;
+                if (float.IsFinite(lo) && float.IsFinite(hi)) queue.AddLine(anchor + dir * lo, anchor + dir * hi, color, lineWidth);
+            }
+        }
+    }
+
+    /// <summary>Adds the four edges of a box turned by <paramref name="angle"/> radians about its center.</summary>
+    public static void AddTurnedBox(RenderQueue2D queue, Vector2 center, Vector2 half, float angle, Color color, float lineWidth = 0.04f)
+    {
+        if (angle == 0) { AddBox(queue, center - half, center + half, color, lineWidth); return; }
+        Span<Vector2> c = stackalloc Vector2[4];
+        PhysicsGeometry2D.Corners(center, half, angle, c);
+        for (int i = 0; i < 4; i++) queue.AddLine(c[i], c[(i + 1) & 3], color, lineWidth);
     }
 
     /// <summary>Adds a circle outline as a <see cref="CircleSegments"/>-sided polygon.</summary>

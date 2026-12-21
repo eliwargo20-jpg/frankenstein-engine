@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -81,6 +81,10 @@
         { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
         { "if": { "properties": { "type": { "const": "CircleCollider2D" } } }, "then": { "$ref": "#/$defs/CircleCollider2D" } },
+        { "if": { "properties": { "type": { "const": "HingeJoint2D" } } }, "then": { "$ref": "#/$defs/HingeJoint2D" } },
+        { "if": { "properties": { "type": { "const": "DistanceJoint2D" } } }, "then": { "$ref": "#/$defs/DistanceJoint2D" } },
+        { "if": { "properties": { "type": { "const": "FixedJoint2D" } } }, "then": { "$ref": "#/$defs/FixedJoint2D" } },
+        { "if": { "properties": { "type": { "const": "SliderJoint2D" } } }, "then": { "$ref": "#/$defs/SliderJoint2D" } },
         { "if": { "properties": { "type": { "const": "VisualScript" } } }, "then": { "$ref": "#/$defs/VisualScript" } },
         { "if": { "properties": { "type": { "const": "SpriteAnimator" } } }, "then": { "$ref": "#/$defs/SpriteAnimator" } },
         { "if": { "properties": { "type": { "const": "Tilemap" } } }, "then": { "$ref": "#/$defs/Tilemap" } },
@@ -217,7 +221,7 @@
     },
 
     "Rigidbody2D": {
-      "description": "Simulates the object with 2D physics. Needs a collider on the same object. Rotation is not simulated.",
+      "description": "Simulates the object with 2D physics. Needs a collider on the same object. Dynamic bodies turn only with canRotate; Kinematic bodies turn by angularVelocity.",
       "properties": {
         "type": {}, "id": {},
         "bodyType": { "enum": ["Dynamic", "Kinematic", "Static"], "default": "Dynamic" },
@@ -225,14 +229,17 @@
         "gravityScale": { "type": "number", "default": 1, "description": "0 for top-down games." },
         "linearDamping": { "type": "number", "minimum": 0, "default": 0 },
         "velocity": { "$ref": "#/$defs/vector2", "default": [0, 0] },
-        "continuous": { "type": "boolean", "default": false }
+        "continuous": { "type": "boolean", "default": false },
+        "canRotate": { "type": "boolean", "default": false, "description": "Let bumps and pushes turn it (crates, balls, wheels). Off: it keeps its rotation." },
+        "angularVelocity": { "type": "number", "default": 0, "description": "Turning speed in degrees per second, counter-clockwise." },
+        "angularDamping": { "type": "number", "minimum": 0, "default": 0 }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
     },
 
     "BoxCollider2D": {
-      "description": "Axis-aligned box collision shape (scaled by the object's scale; rotation ignored).",
+      "description": "Box collision shape, scaled by the object's scale and turned with the object.",
       "properties": {
         "type": {}, "id": {},
         "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "default": [1, 1], "description": "Width and height, both > 0 (TS1552 otherwise)." },
@@ -412,6 +419,78 @@
         "scrollFactor": { "$ref": "#/$defs/vector2", "default": [0.5, 0.5] },
         "camera": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Camera object id; null = main camera." },
         "repeatWidth": { "type": "number", "minimum": 0, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "HingeJoint2D": {
+      "description": "Pins the object at 'anchor' so it only swings around it. Needs a Dynamic or Kinematic Rigidbody2D (Dynamic with canRotate to swing).",
+      "properties": {
+        "type": {}, "id": {},
+        "connectedBody": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the object it is joined to; null pins it to the world." },
+        "anchor": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "collideConnected": { "type": "boolean", "default": false },
+        "breakForce": { "type": "number", "minimum": 0, "default": 0, "description": "0 = never breaks." },
+        "useMotor": { "type": "boolean", "default": false },
+        "motorSpeed": { "type": "number", "default": 90, "description": "Degrees per second." },
+        "maxMotorTorque": { "type": "number", "minimum": 0, "default": 100 },
+        "useLimits": { "type": "boolean", "default": false },
+        "lowerAngle": { "type": "number", "default": -45 },
+        "upperAngle": { "type": "number", "default": 45 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "DistanceJoint2D": {
+      "description": "Keeps 'anchor' and 'connectedAnchor' a set distance apart: a stick, a rope (rope: true) or a spring (spring > 0).",
+      "properties": {
+        "type": {}, "id": {},
+        "connectedBody": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the object it is joined to; null pins it to the world." },
+        "anchor": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "collideConnected": { "type": "boolean", "default": false },
+        "breakForce": { "type": "number", "minimum": 0, "default": 0, "description": "0 = never breaks." },
+        "connectedAnchor": { "$ref": "#/$defs/vector2", "default": [0, 0], "description": "On the connected object, or a world point when connectedBody is null." },
+        "length": { "type": "number", "minimum": 0, "default": 0, "description": "0 = the distance when the game starts." },
+        "rope": { "type": "boolean", "default": false },
+        "spring": { "type": "number", "minimum": 0, "default": 0, "description": "Bounces per second; 0 = stiff." },
+        "damping": { "type": "number", "minimum": 0, "default": 0.5 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "FixedJoint2D": {
+      "description": "Glues the object to connectedBody (or the world) so they move and turn as one.",
+      "properties": {
+        "type": {}, "id": {},
+        "connectedBody": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the object it is joined to; null pins it to the world." },
+        "anchor": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "collideConnected": { "type": "boolean", "default": false },
+        "breakForce": { "type": "number", "minimum": 0, "default": 0, "description": "0 = never breaks." },
+        "spring": { "type": "number", "minimum": 0, "default": 0, "description": "Bounces per second; 0 = completely stiff." },
+        "damping": { "type": "number", "minimum": 0, "default": 0.5 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "SliderJoint2D": {
+      "description": "Lets the object slide along one line only (lifts, pistons, drawers); it doesn't turn.",
+      "properties": {
+        "type": {}, "id": {},
+        "connectedBody": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Id of the object it is joined to; null pins it to the world." },
+        "anchor": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "collideConnected": { "type": "boolean", "default": false },
+        "breakForce": { "type": "number", "minimum": 0, "default": 0, "description": "0 = never breaks." },
+        "angle": { "type": "number", "default": 0, "description": "Direction of the line in degrees, turned with the object." },
+        "useLimits": { "type": "boolean", "default": false },
+        "lowerLimit": { "type": "number", "default": -2 },
+        "upperLimit": { "type": "number", "default": 2 },
+        "useMotor": { "type": "boolean", "default": false },
+        "motorSpeed": { "type": "number", "default": 1 },
+        "maxMotorForce": { "type": "number", "minimum": 0, "default": 100 }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

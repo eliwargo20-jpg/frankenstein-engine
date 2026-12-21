@@ -1,4 +1,5 @@
 using System.Numerics;
+using Tessera.Core;
 using Tessera.Animation;
 using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
@@ -55,6 +56,8 @@ public sealed class BlockContext
     public IInput Input => Game?.Input ?? NullInput.Instance;
     /// <summary>The object that started the current script by a collision or touch, if any.</summary>
     public GameObject? EventOther => Thread?.EventOther;
+    /// <summary>The collision or touch that started the current script, if any (where and which way it was hit).</summary>
+    public Collision2D? EventContact => Thread?.EventContact;
 
     public EntityComponentSystem.Transform? Transform => Self.Transform;
     public Rigidbody2D? Body => Self.GetComponent<Rigidbody2D>();
@@ -143,6 +146,36 @@ public sealed class BlockContext
     public void Broadcast(string message) => BlockMessageBus.For(Game).Broadcast(message);
 
     public bool IsTouching(string tag) => Component.IsTouching(tag);
+
+    /// <summary>
+    /// Adds a joint from this object to <paramref name="target"/> (null = pinned to the world where this object is now).
+    /// Needs a Dynamic or Kinematic Rigidbody2D; warns and returns null otherwise.
+    /// </summary>
+    public T? AddJoint<T>(GameObject? target) where T : Joint2D, new()
+    {
+        if (RequireBody() is not { } rb) return null;
+        if (rb.BodyType == BodyType2D.Static)
+        {
+            WarnOnce("joint-static", $"'{Self.Name}' has a Static Rigidbody2D, so a joint can't move it. Make it Dynamic.");
+            return null;
+        }
+        if (ReferenceEquals(target, Self))
+        {
+            WarnOnce("joint-self", $"'{Self.Name}' can't be joined to itself.");
+            return null;
+        }
+        var joint = new T { ConnectedBody = target is null ? EntityRef.None : new EntityRef(target.Id) };
+        Self.AddComponent(joint);
+        return joint;
+    }
+
+    /// <summary>Removes every joint on this object. Returns how many were removed.</summary>
+    public int RemoveJoints()
+    {
+        var joints = Self.GetComponents<Joint2D>().ToList();
+        foreach (var j in joints) Self.RemoveComponent(j);
+        return joints.Count;
+    }
 
     public void SpawnCopy(GameObject template, Vector2 position) => Component.SpawnCopy(template, position);
 
@@ -274,6 +307,8 @@ internal sealed class ScriptThread
 
     public CompiledStack Script { get; }
     public GameObject? EventOther { get; }
+    /// <summary>The collision or touch that started this thread, if any.</summary>
+    public Collision2D? EventContact { get; init; }
     public readonly Stack<Frame> Frames = new();
     public bool Stopped { get; private set; }
     public bool Done => Stopped || _stack.Count == 0;

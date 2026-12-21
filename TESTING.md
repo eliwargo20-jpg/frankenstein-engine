@@ -4,13 +4,16 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1126 tests, all passing on 2026-12-20 (Windows 11, .NET SDK 8.0.428).
+1152 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (960): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (986): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
-  outlines, sliding across tile seams, stacks, bounce, pushing, walls, removing the floor, and releasing Box2D worlds). How effects look was checked in screenshots of the running game.
+  outlines, sliding across tile seams, stacks, bounce, pushing, walls, removing the floor, and releasing Box2D worlds), turning bodies and
+  turned colliders (toppling, rolling down a turned ramp, turned triggers and queries, torque, kinematic turning) and the four
+  joints (pendulum, limits, motors, rope, glue, slider, breaking and repairing, letting go) in `Phase2/RotationJointTests.cs`,
+  with the contact and joint blocks. A scene with all of them was run with `tessera run --debug-physics` and checked in screenshots. How effects look was checked in screenshots of the running game.
 - `tests/Tessera.Editor.Tests` (89): the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
