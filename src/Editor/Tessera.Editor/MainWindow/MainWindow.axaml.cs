@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         SetupWorkspaces();
         SetupPlayMode();
         SetupDebugger();
+        SetupUpdates();
         SetupNavigation();
         ApplyLayout();
         ApplyMode();

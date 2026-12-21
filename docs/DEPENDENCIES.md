@@ -14,6 +14,7 @@ Reviewed 2026-12-18 from the license metadata and files inside the installed NuG
 | NVorbis | 0.10.5 | OGG decoding | MIT |
 | **StbImageSharp, StbImageWriteSharp** | 2.30.15, 1.16.7 | Image reading and writing | **none stated in the package** |
 | Microsoft.CodeAnalysis.CSharp | 4.11.0 | C# scripts | MIT |
+| Box2D.NET | 3.1.654 | 2D physics (added 2026-12-20) | MIT |
 | **Inter SemiBold** (font, as an image) | 3.019 | Text in games | SIL Open Font License 1.1 |
 | xunit, Microsoft.NET.Test.Sdk, Avalonia.Headless.XUnit | 2.9.2, 17.12.0, 11.2.3 | Tests only | not reviewed (not distributed) |
 

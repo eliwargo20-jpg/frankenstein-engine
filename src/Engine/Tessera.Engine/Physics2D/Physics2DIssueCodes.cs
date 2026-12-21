@@ -16,7 +16,7 @@ public static class Physics2DIssueCodes
     public const string ZeroScaleCollider = "TS1553";
     /// <summary>warning: a Dynamic/Kinematic Rigidbody2D is a descendant of another Dynamic/Kinematic Rigidbody2D.</summary>
     public const string NestedRigidbody = "TS1554";
-    /// <summary>info: a collider without its own Rigidbody2D sits under a moving body; it acts as static geometry that follows the parent.</summary>
+    /// <summary>info: a collider without its own Rigidbody2D sits under a moving body; it becomes part of that body (a compound shape).</summary>
     public const string ColliderUnderMovingBody = "TS1555";
     /// <summary>info: a collider's object is rotated; 2D physics ignores rotation (boxes stay axis-aligned).</summary>
     public const string RotationIgnored = "TS1556";

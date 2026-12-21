@@ -855,7 +855,7 @@ public class Physics2DWorldTests
     }
 
     [Fact]
-    public void ColliderUnderMovingBody_DoesNotBlockItsOwnBody()
+    public void ColliderUnderMovingBody_IsPartOfThatBody()
     {
         var s = new Scene();
         Phys.Ground(s);
@@ -863,8 +863,9 @@ public class Physics2DWorldTests
         Phys.Box(s, "Feet", new Vector2(0, -0.6f), new Vector2(0.5f, 0.3f), parent: player.Id); // overlaps player's own box
         var w = new PhysicsWorld2D(s, Phys.G);
         Phys.Run(w, 120);
-        // The player is not blocked by its own (overlapping) child collider and lands normally.
-        Assert.True(Phys.Pos(player).Y < 1.01f);
+        // The child collider moves with the player and is part of its shape (it never blocks the player itself):
+        // the player lands on its feet, whose bottom is 0.75 below the player's centre.
+        Assert.InRange(Phys.Pos(player).Y, 1.23f, 1.26f);
     }
 
     // ------------------------------------------------------------------------------------------------ kinematic
@@ -909,11 +910,11 @@ public class Physics2DWorldTests
         var w = new PhysicsWorld2D(s, Phys.G);
         Phys.Rb(platform).Velocity = new Vector2(0, 3);
         Phys.Run(w, 60);
-        Assert.InRange(Phys.Pos(rider).Y - Phys.Pos(platform).Y, 0.749f, 0.752f);
+        Assert.InRange(Phys.Pos(rider).Y - Phys.Pos(platform).Y, 0.745f, 0.756f); // Box2D contacts are slightly soft
         Assert.True(Phys.Rb(rider).IsGrounded);
         Phys.Rb(platform).Velocity = new Vector2(0, -3);
         Phys.Run(w, 60);
-        Assert.InRange(Phys.Pos(rider).Y - Phys.Pos(platform).Y, 0.749f, 0.752f);
+        Assert.InRange(Phys.Pos(rider).Y - Phys.Pos(platform).Y, 0.745f, 0.756f); // Box2D contacts are slightly soft
         Assert.True(Phys.Rb(rider).IsGrounded);
     }
 
@@ -945,7 +946,8 @@ public class Physics2DWorldTests
 
         Phys.Rb(hero).LinearDamping = 1;
         Phys.Run(w, 60);
-        var expected = 2f * MathF.Pow(1f / (1f + Phys.Dt), 60);
+        // Box2D damps on each of its 4 sub-steps: v *= 1 / (1 + damping * dt / 4).
+        var expected = 2f * MathF.Pow(1f / (1f + Phys.Dt / 4f), 60 * 4);
         Assert.Equal(expected, Phys.Rb(hero).Velocity.Y, 3);
     }
 

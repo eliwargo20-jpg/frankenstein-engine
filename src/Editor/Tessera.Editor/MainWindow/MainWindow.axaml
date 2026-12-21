@@ -83,6 +83,9 @@
       </MenuItem>
       <MenuItem Header="_Help">
         <MenuItem x:Name="MenuDocs" Header="Documentation Folder" />
+        <MenuItem x:Name="MenuCheckUpdates" Header="Check for _Updates…" />
+        <MenuItem x:Name="MenuAutoUpdates" Header="Check for Updates Automatically" ToggleType="CheckBox" />
+        <Separator />
         <MenuItem x:Name="MenuAbout" Header="About Frankenstein Engine" />
       </MenuItem>
     </Menu>
@@ -115,6 +118,18 @@
           <TextBlock x:Name="PlayStatus" VerticalAlignment="Center" Classes="muted" FontSize="12" Margin="0,0,8,0" />
           <ToggleButton x:Name="BtnAdvanced" Content="Advanced" Padding="10,4" ToolTip.Tip="Show or hide the expert tools. Your project stays the same." />
           <Button x:Name="BtnValidate" Classes="tool" ToolTip.Tip="Validate project (Ctrl+Shift+V)" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Update bar: shown when a newer version is out -->
+    <Border x:Name="UpdateBar" DockPanel.Dock="Top" IsVisible="False" Background="{StaticResource TsPanel}" BorderBrush="{StaticResource TsBorder}" BorderThickness="0,0,0,1" Padding="10,4">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="UpdateText" VerticalAlignment="Center" FontSize="12" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button x:Name="BtnUpdateInstall" Content="Download and Install" Padding="10,3" ToolTip.Tip="Downloads the installer with your GitHub sign-in, then closes Frankenstein Engine and opens it." />
+          <Button x:Name="BtnUpdateSkip" Content="Skip This Version" Padding="10,3" ToolTip.Tip="Don't show this version again (Help → Check for Updates still finds it)." />
+          <Button x:Name="BtnUpdateLater" Content="Later" Padding="10,3" ToolTip.Tip="Hide this bar until the next time an update is found." />
         </StackPanel>
       </Grid>
     </Border>

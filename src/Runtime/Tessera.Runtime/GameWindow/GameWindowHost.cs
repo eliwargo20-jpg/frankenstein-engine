@@ -310,5 +310,9 @@ public sealed class GameWindowHost : IDisposable
         Log.Info("runtime", "Game closed.");
     }
 
-    public void Dispose() => _window.Dispose();
+    public void Dispose()
+    {
+        _window.Dispose();
+        (_runner.Services.Physics2D as IDisposable)?.Dispose(); // frees the Box2D world
+    }
 }

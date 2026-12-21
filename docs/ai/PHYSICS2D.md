@@ -1,8 +1,9 @@
 # 2D physics (Physics2D)
 
-Tessera's 2D physics is an arcade-style simulation of **axis-aligned boxes and circles** for platformers, top-down
-games and bullet hells. It favors stable, predictable movement over realistic rigid-body dynamics. Source:
-`src/Engine/Tessera.Engine/Physics2D/`.
+Tessera's 2D physics runs on **Box2D** (the Box2D.NET port, MIT, pure C#) since 2026-12-20, in every project. Bodies are
+**axis-aligned boxes and circles** that don't rotate yet; the components, callbacks and queries are the same as before.
+Source: `src/Engine/Tessera.Engine/Physics2D/` (`PhysicsWorld2D.cs` gathers objects, runs triggers, callbacks and queries;
+`PhysicsWorld2D.Box2D.cs` is the bridge to Box2D; `StaticOutline2D.cs` merges static boxes into outlines).
 
 ## Units and conventions
 
@@ -35,7 +36,7 @@ circle radius × max(|scale.x|, |scale.y|), offset × scale.
 | Rigidbody2D `Dynamic` + collider | Gravity, forces, collisions, pushed by kinematic bodies, carried by moving platforms. |
 | Rigidbody2D `Kinematic` + collider | Moves only by its `velocity` (or by scripts setting the transform). No gravity, never pushed, passes through statics. Pushes and carries dynamic bodies. |
 | Rigidbody2D without collider | Moves (gravity/velocity) but never collides (validation warning TS1551). |
-| Collider on a child of a moving body (no own Rigidbody2D) | Geometry that follows the parent; it never blocks its own parent body (TS1555 info). As a trigger (hitbox, ground sensor) it detects everything, including static colliders and static triggers. Put solid colliders on the body object itself (use `offset`) for compound shapes. |
+| Collider on a child of a moving body (no own Rigidbody2D) | A solid one becomes **part of the parent body** (a compound shape: it collides with the world and moves with the parent; TS1555 info). As a trigger (hitbox, ground sensor) it detects everything, including static colliders and static triggers. |
 | Tilemap / any `IStaticColliderProvider2D` | Its boxes are static colliders owned by that component. |
 
 Only objects that are **active in the hierarchy** take part. Objects can be created, destroyed, activated or
@@ -47,48 +48,44 @@ The runtime calls, per frame: `OnStart` → *N* × (`OnFixedUpdate` on all compo
 `OnUpdate` → `OnLateUpdate`. Inside `Step`:
 
 1. Gather bodies and colliders; reset `isGrounded`/`groundNormal`.
-2. Kinematic bodies move by `velocity × dt`.
-3. Dynamic bodies integrate (semi-implicit Euler): `v += (gravity × gravityScale + force / mass) × dt`, then
-   `v *= 1 / (1 + linearDamping × dt)`; forces are cleared.
-4. Each dynamic body: carried by the kinematic body it stood on last step; pushed out of anything it overlaps (e.g. a
-   kinematic body moved into it); then moved **X first, then Y** with swept box tests against static and kinematic
-   geometry (no snagging on tile seams). Velocity into a surface is removed (or reflected by `bounciness`) and friction
-   is applied.
-5. Dynamic–dynamic contacts: position correction split by inverse mass, restitution and friction impulses.
-6. Positions are written back to `Transform.position` (as **local** position for parented objects) and velocities to
-   `Rigidbody2D.velocity`.
-7. Trigger overlaps are detected, then Enter/Stay/Exit callbacks run.
+2. Copy them into the Box2D world: new bodies and shapes are made, removed ones destroyed, moved objects teleported,
+   and velocity, mass, gravity scale, damping and forces set. Static boxes (separate colliders and tilemap tiles alike)
+   are merged into outlines, so bodies slide across tile seams without catching; the outline is rebuilt only when a
+   static box changes. A dynamic body whose shape starts inside a static box is pushed out the shortest way first.
+3. Box2D steps once, with `SolverIterations` sub-steps (default 4, 1–16) and continuous collision against static
+   geometry.
+4. Positions are written back to `Transform.position` (as **local** position for parented objects) and velocities to
+   `Rigidbody2D.velocity`; contacts set `isGrounded` and give the collision callbacks.
+5. Trigger overlaps are detected along each body's path, then Enter/Stay/Exit callbacks run.
 
 ### Fast bodies
 
-A move larger than half a body's smallest size is split into sub-steps (a quarter for `continuous: true`), up to
-`MaxSubsteps` (128). Boxes are swept exactly against static/kinematic boxes, so even a box moving 10 units per step stops
-at a 0.1-unit wall. Use `continuous` for small fast bodies such as bullets. A `continuous` body is also swept against
-other **dynamic** bodies: if it would pass through one within a step, it is moved back to the first point of contact and
-the collision is resolved normally (the target is pushed and `OnCollisionEnter2D` fires). Bodies without `continuous`
-can still pass through other dynamic bodies when they move more than their own size per step.
+Every dynamic body is kept from passing through static geometry, however fast it moves. Turn on `continuous` (a Box2D
+"bullet") for small fast bodies that must also hit other moving bodies, such as bullets. Bodies without it can pass
+through other dynamic bodies when they move more than their own size per step.
 
 Triggers are tested along each body's path during the step, not only where it ends, so a fast body still hits a thin
 coin, checkpoint or kill zone it flies over.
 
 ### Friction and bounciness
 
-* Combined friction = `sqrt(a × b)`; combined bounciness = `max(a, b)`.
-* Friction is Coulomb-style: tangential speed drops by `friction × impact speed` per contact, so a box sliding at 5 u/s
-  on friction 0.5 under gravity 20 stops after ~1.25 units. A controller that **sets** `velocity.x` each fixed step
-  still walks at full speed on high-friction ground.
-* Against static/kinematic **walls** (contact normal mostly horizontal) no friction is applied by default, so players
-  don't stick to walls while pressing into them (`PhysicsWorld2D.WallFriction = true` changes this). Floors, ceilings
-  and dynamic–dynamic contacts always use friction.
+* Combined friction = `sqrt(a × b)`; combined bounciness = `max(a, b)` (Box2D's rules).
+* A controller that **sets** `velocity.x` each fixed step walks at full speed on any ground.
+* Against static/kinematic **walls**, a body that touched a wall and no floor in the last step gets no friction, so
+  players don't stick to walls while pressing into them (`PhysicsWorld2D.WallFriction = true` changes this).
 * Impacts slower than `BounceThreshold` (1 u/s) never bounce, so resting bodies settle.
+* `linearDamping` is applied on every sub-step, so it slows bodies slightly more than one step of `1 / (1 + d × dt)`.
 
 ### Grounding and moving platforms
 
-* `isGrounded` is true when, during the last step, the body touched something whose contact normal has `y > 0.7`
+* `isGrounded` is true when, at the end of the step, the body touches something whose contact normal has `y > 0.7`
   (slopes up to ~45°); `groundNormal` is that normal (zero when not grounded). Read it in `OnFixedUpdate`.
-* A dynamic body grounded on a **kinematic** body is moved by that body's displacement each step (velocity-driven or
-  transform-driven, e.g. a script tweening the platform's position; moves above `MaxCarryDistance` = 4 units count as
-  teleports and don't carry).
+* A dynamic body grounded on a **kinematic** body moves with it (velocity-driven or transform-driven, e.g. a script
+  tweening the platform's position; moves above `MaxCarryDistance` = 4 units count as teleports and don't carry).
+  Kinematic bodies push dynamic ones.
+* `Rigidbody2D.velocity` of a body standing on a moving platform is its speed **relative to the platform**, so a
+  controller that sets `velocity.x` walks on the platform the same way as on the ground. Jumping off keeps the
+  platform's speed.
 
 ## Callbacks
 
@@ -148,7 +145,7 @@ IReadOnlyList<GameObject> inBox = physics?.OverlapBox(center, size, includeTrigg
 | TS1552 | error | BoxCollider2D `size` not positive |
 | TS1553 | warning | collider object has zero world scale (collider ignored) |
 | TS1554 | warning | moving Rigidbody2D nested inside another moving Rigidbody2D |
-| TS1555 | info | collider without Rigidbody2D under a moving body (acts as attached static geometry) |
+| TS1555 | info | collider without Rigidbody2D under a moving body (it becomes part of that body) |
 | TS1556 | info | rotated collider (rotation ignored) |
 | TS1557 | warning | collider larger than / further than 100000 units (precision) |
 | TS1558 | error | non-finite physics value (velocity, offset, mass, …) |
@@ -163,7 +160,7 @@ Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamp
 * Gravity around `[0, -20]` to `[0, -40]`; jump by setting `velocity.y` (e.g. `sqrt(2 × g × height)`), not with forces.
 * Set horizontal `velocity.x` directly in `OnFixedUpdate`; use `isGrounded` for jumping and coyote time.
 * Give the player a box slightly narrower than a tile (0.8 × 0.9) so it fits through 1-tile gaps; tiles from a tilemap
-  or separate 1×1 boxes don't snag.
+  or separate 1×1 boxes are merged into one outline and don't snag.
 * Moving platforms: Kinematic Rigidbody2D + BoxCollider2D; move by `velocity` or by script.
 * One-way platforms are not built in yet (planned).
 
@@ -173,16 +170,21 @@ Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamp
 * Walls have no friction by default, so characters slide along them diagonally.
 
 **Bullet hells / many objects**
-* Make bullets **triggers** (trigger-only bodies skip collision resolution) or Kinematic, and detect hits with
-  `OnTriggerEnter2D`. The broadphase is a uniform spatial hash with reused buffers; performance tests cover 1000
+* Make bullets **triggers** or Kinematic, and detect hits with `OnTriggerEnter2D`. Performance tests cover 1000
   dynamic boxes and 2000 trigger bullets per step.
-* Keep objects near the origin and colliders reasonably sized; the broadphase cell size (`PhysicsWorld2D.CellSize`,
-  default 2 units) works best at 1–4× a typical object size.
+* Don't move static colliders (no Rigidbody2D) every frame: each change rebuilds the static outline. Use a Kinematic
+  body for anything that moves.
+* Keep objects near the origin and colliders reasonably sized. Triggers and queries use a grid whose cell size
+  (`PhysicsWorld2D.CellSize`, default 2 units) works best at 1–4× a typical object size.
 
-## Limitations (Phase 2)
+## Limitations
 
-* No rotation, angular velocity, joints, polygons, slopes from tilemaps, one-way platforms or layer collision matrix.
-* Dynamic–dynamic contacts are not swept (fast dynamic bodies can pass through each other).
+* No rotation or angular velocity yet (Box2D can do it; the next step is to let bodies turn), no joints, polygons,
+  slopes from tilemaps, one-way platforms or layer collision matrix.
 * A kinematic body pushing a dynamic body into a wall can squeeze it into the wall (no crushing callback).
-* Stacks of many dynamic boxes settle with a few millimetres of overlap (position slop).
-* Moving a static collider (no Rigidbody2D) by script works, but bodies on it are not carried; use Kinematic.
+* Moving a static collider (no Rigidbody2D) by script works, but bodies on it are not carried, and each move rebuilds
+  the static outline; use Kinematic.
+* The outline of static boxes is solid on one side: a body that starts inside a static box is pushed out the shortest
+  way, which can be the far side of a thin wall.
+* The Box2D world is released when the game stops (`PhysicsWorld2D.Dispose`); worlds that are never disposed are
+  released by the garbage collector.

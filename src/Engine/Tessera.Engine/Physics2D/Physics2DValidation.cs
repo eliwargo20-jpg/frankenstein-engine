@@ -91,9 +91,9 @@ public static class Physics2DValidation
             else if (FindMovingAncestor(scene, obj) is { } movingParent)
             {
                 Add(issues, IssueSeverity.Info, Physics2DIssueCodes.ColliderUnderMovingBody,
-                    $"'{obj.Name}' has a collider but no Rigidbody2D and is inside the moving body '{movingParent.Name}'. It acts as static geometry that follows its parent and never collides with '{movingParent.Name}'.",
+                    $"'{obj.Name}' has a collider but no Rigidbody2D and is inside the moving body '{movingParent.Name}'. It becomes part of '{movingParent.Name}': it moves with it and collides with the world as one body.",
                     sceneFilePath, objPath,
-                    $"To make it part of '{movingParent.Name}', put the collider on '{movingParent.Name}' itself (use 'offset'); to make it a trigger zone, set isTrigger.");
+                    $"That's fine for a body made of several shapes. To make it a hitbox or sensor instead, set isTrigger; to let it move on its own, give it a Rigidbody2D.");
             }
 
             bool movingBody = rb is not null && rb.BodyType == BodyType2D.Dynamic;

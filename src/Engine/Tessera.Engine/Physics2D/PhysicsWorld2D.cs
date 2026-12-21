@@ -5,35 +5,34 @@ using System.Runtime.CompilerServices;
 using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
 using Tessera.SceneManagement;
+using static Box2D.NET.B2Worlds;
 
 namespace Tessera.Physics2D;
 
 /// <summary>
-/// The 2D physics world of a playing scene: an arcade-style, platformer-quality simulation of axis-aligned boxes and
-/// circles. Bodies and colliders are discovered from the scene on every <see cref="Step"/>, so objects may be added,
-/// removed, activated or deactivated at any time.
+/// The 2D physics world of a playing scene, simulated by Box2D (v3.1, through Box2D.NET). Bodies and colliders are
+/// discovered from the scene on every <see cref="Step"/>, so objects may be added, removed, activated or deactivated at
+/// any time.
 /// </summary>
 /// <remarks>
 /// <para><b>Model.</b> An active object with a <see cref="Rigidbody2D"/> (Dynamic or Kinematic) is a body; its
-/// <see cref="BoxCollider2D"/>/<see cref="CircleCollider2D"/> components are its shapes. Colliders on objects without a
-/// Rigidbody2D (or with BodyType Static) are static, and so are the boxes returned by
-/// <see cref="IStaticColliderProvider2D"/> components (tilemaps). Rotation is ignored: boxes are always axis-aligned.</para>
-/// <para><b>Step order.</b> 1) gather bodies/shapes; 2) move kinematic bodies by their velocity; 3) integrate dynamic
-/// velocity (semi-implicit Euler: gravity·gravityScale + force/mass, then damping); 4) for every dynamic body: carry it
-/// with the kinematic body it stood on, push it out of anything it overlaps, then move it X-then-Y with swept AABB
-/// tests (sub-stepped for fast or continuous bodies) and circle/box contact resolution; 5) resolve dynamic–dynamic
-/// contacts (positional correction split by inverse mass, restitution and friction impulses); 6) write positions and
-/// velocities back; 7) detect trigger overlaps; 8) fire Enter/Stay/Exit callbacks.</para>
+/// <see cref="BoxCollider2D"/>/<see cref="CircleCollider2D"/> components are its shapes, and so are solid colliders on its
+/// child objects that have no Rigidbody2D of their own. Colliders on objects without a Rigidbody2D (or with BodyType
+/// Static) are static, and so are the boxes returned by <see cref="IStaticColliderProvider2D"/> components (tilemaps).
+/// Rotation is not simulated: bodies keep a fixed rotation and boxes are always axis-aligned.</para>
+/// <para><b>Step order.</b> 1) gather bodies/shapes from the scene; 2) give them to Box2D: new or changed bodies and shapes,
+/// teleports made by scripts, velocities, forces, mass; touching static boxes are merged into smooth outlines so nothing
+/// catches on tile seams; 3) Box2D steps (<see cref="SolverIterations"/> sub-steps, continuous collision against static
+/// geometry, and against other bodies for <see cref="Rigidbody2D.Continuous"/> bodies); 4) write positions and velocities
+/// back; 5) read grounding and collision contacts; 6) detect trigger overlaps (triggers are not given to Box2D);
+/// 7) fire Enter/Stay/Exit callbacks.</para>
 /// <para>Queries (<see cref="Raycast"/>, <see cref="OverlapBox(Vector2, Vector2, int, bool)"/>,
 /// <see cref="OverlapCircle(Vector2, float, int, bool)"/>) use the positions at the end of the last step. Call
 /// <see cref="SyncTransforms"/> (or set <see cref="AutoSyncTransforms"/>) to see objects moved by scripts since then.</para>
+/// <para>Dispose the world when the scene stops, to free its Box2D world (a forgotten one is freed later).</para>
 /// </remarks>
-public sealed class PhysicsWorld2D : IPhysicsWorld2D
+public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
 {
-    private const float Eps = 1e-4f;
-    private const float BoxEmbedThreshold = 4 * Eps;
-    private const float Slop = 0.002f;
-    private const float CorrectionPercent = 0.8f;
 
     private enum ShapeKind : byte { Static, Kinematic, Dynamic }
     private enum EventKind : byte { Enter, Stay, Exit }
@@ -52,7 +51,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
         public bool HasSolid;
         public bool Grounded;
         public Vector2 GroundNormal;
-        public Rigidbody2D? GroundKinematic;
         public BodyState State;
     }
 
@@ -77,7 +75,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
     {
         public long Seen;
         public Vector2 LastEnd;
-        public Rigidbody2D? GroundKinematic;
     }
 
     private readonly struct PairKey : IEquatable<PairKey>
@@ -105,12 +102,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
         public readonly EventKind Kind = kind;
     }
 
-    private struct Hit
-    {
-        public int Self, Other;
-        public float Gap;
-    }
-
     private Body[] _bodies = new Body[64];
     private int _bodyCount;
     private Shape[] _shapes = new Shape[128];
@@ -122,13 +113,8 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
     private readonly List<StaticCollider2D> _providerBuffer = new(256);
     private readonly List<Collider2D> _colliderBuffer = new(4);
 
-    private readonly SpatialHash2D _solidGrid = new();
-    private readonly SpatialHash2D _dynamicGrid = new();
     private readonly SpatialHash2D _allGrid = new();
     private readonly List<int> _query = new(64);
-    private readonly List<int> _query2 = new(64);
-    private readonly List<Hit> _hits = new(8);
-    private readonly List<(int A, int B)> _pairs = new(64);
     private readonly HashSet<GameObject> _resultSet = new();
 
     private Dictionary<PairKey, ContactRecord> _current = new(64);
@@ -159,14 +145,11 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
     /// <inheritdoc />
     public Vector2 Gravity { get; set; }
 
-    /// <summary>Broadphase cell size in world units (default 2). Roughly 1–4× the size of a typical body works best.</summary>
+    /// <summary>Cell size in world units (default 2) of the grid used by triggers and queries. Roughly 1–4× the size of a typical body works best.</summary>
     public float CellSize { get; set; } = 2f;
 
-    /// <summary>Dynamic–dynamic position solver iterations per step (default 4, clamped to 1..16).</summary>
+    /// <summary>Box2D sub-steps per step (default 4, clamped to 1..16). More is stiffer and slower.</summary>
     public int SolverIterations { get; set; } = 4;
-
-    /// <summary>Maximum sub-steps a fast body is split into per step (default 128, clamped to 1..1024). Each sub-step moves at most half the body's smallest size (a quarter for Continuous bodies).</summary>
-    public int MaxSubsteps { get; set; } = 128;
 
     /// <summary>Impact speed (units/s) below which contacts don't bounce, so resting bodies settle (default 1).</summary>
     public float BounceThreshold { get; set; } = 1f;
@@ -231,72 +214,14 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
         _current.Clear();
 
         Collect(resetGrounding: true);
+        if (!EnsureBox2DWorld()) return;
 
-        // Kinematic movement and dynamic velocity integration.
-        for (int b = 0; b < _bodyCount; b++)
-        {
-            ref var body = ref _bodies[b];
-            var state = body.State;
-            if (!body.Dynamic)
-            {
-                var external = state.Seen == _stamp - 1 ? body.Start - state.LastEnd : Vector2.Zero;
-                if (external.LengthSquared() > MaxCarryDistance * MaxCarryDistance) external = Vector2.Zero;
-                var move = body.Vel * dt;
-                body.Pos += move;
-                body.Disp = external + move;
-                UpdateBodyShapes(b);
-            }
-            else
-            {
-                var rb = body.Rb;
-                var v = body.Vel + (Gravity * rb.GravityScale + rb.AccumulatedForce * body.InvMass) * dt;
-                var damping = rb.LinearDamping;
-                if (damping > 0 && float.IsFinite(damping)) v *= 1f / (1f + damping * dt);
-                if (!PhysicsGeometry2D.IsFinite(v))
-                {
-                    WarnOnce(rb, $"Rigidbody2D on '{body.Obj.Name}' has a non-finite velocity or force; velocity was reset to zero.");
-                    v = Vector2.Zero;
-                }
-                body.Vel = v;
-            }
-            body.Rb.ClearForces();
-        }
-
-        // Static + kinematic solids.
-        _solidGrid.Clear(CellSize, _shapeCount);
-        for (int s = 0; s < _shapeCount; s++)
-        {
-            ref var sh = ref _shapes[s];
-            if (!sh.Trigger && sh.Kind != ShapeKind.Dynamic) _solidGrid.Insert(s, sh.Min, sh.Max);
-        }
-
-        // Dynamic bodies against solids.
-        for (int b = 0; b < _bodyCount; b++)
-        {
-            ref var body = ref _bodies[b];
-            if (!body.Dynamic) continue;
-
-            // Moving-platform carry.
-            var ground = body.State.GroundKinematic;
-            if (ground is not null && ground.GameObject is { } gObj && _bodyIndex.TryGetValue(gObj, out var gi) && !_bodies[gi].Dynamic)
-            {
-                var disp = _bodies[gi].Disp;
-                if (disp != Vector2.Zero) SweepMove(b, disp, exclude: gi);
-            }
-
-            if (!body.HasSolid)
-            {
-                body.Pos += body.Vel * dt;
-                UpdateBodyShapes(b);
-                continue;
-            }
-
-            ResolveSolidOverlaps(b, includeEmbeddedBoxes: true);
-            MoveDynamic(b, body.Vel * dt);
-        }
-
-        SolveDynamicPairs();
+        SyncToBox2D(dt);
+        b2World_Step(_b2, dt, Math.Clamp(SolverIterations, 1, 16));
+        ReadFromBox2D();
         WriteBack();
+        RememberPositions();
+        ReadContacts();
         DetectTriggers();
 
         // Persist per-body state and drop state of bodies that no longer exist.
@@ -305,7 +230,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
             ref var body = ref _bodies[b];
             body.State.Seen = _stamp;
             body.State.LastEnd = body.Pos;
-            body.State.GroundKinematic = body.GroundKinematic;
             body.Rb.IsGrounded = body.Grounded;
             body.Rb.GroundNormal = body.Grounded ? body.GroundNormal : Vector2.Zero;
         }
@@ -547,218 +471,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
     private static float Clamp01(float v) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : 0f;
 
     // =====================================================================================================================
-    // Movement against solids
-    // =====================================================================================================================
-
-    private static float Axis(Vector2 v, int axis) => axis == 0 ? v.X : v.Y;
-
-    /// <summary>Moves a dynamic body by <paramref name="delta"/>, sub-stepping fast bodies, with full contact response.</summary>
-    private void MoveDynamic(int b, Vector2 delta)
-    {
-        ref var body = ref _bodies[b];
-        float limit = body.MinHalf * (body.Continuous ? 0.5f : 1f);
-        float maxMove = MathF.Max(MathF.Abs(delta.X), MathF.Abs(delta.Y));
-        int n = 1;
-        if (limit > 0 && limit < float.MaxValue && maxMove > limit)
-            n = (int)Math.Min(MathF.Ceiling(maxMove / limit), Math.Clamp(MaxSubsteps, 1, 1024));
-        var step = delta / n;
-        for (int i = 0; i < n; i++)
-        {
-            if (step.X != 0 && Blocked(SweepAxis(b, 0, step.X, -1, respond: true), step.X)) step.X = 0;
-            if (step.Y != 0 && Blocked(SweepAxis(b, 1, step.Y, -1, respond: true), step.Y)) step.Y = 0;
-            ResolveSolidOverlaps(b, includeEmbeddedBoxes: false);
-            if (step == Vector2.Zero) break;
-        }
-    }
-
-    private static bool Blocked(float moved, float wanted) => wanted > 0 ? moved < wanted - 1e-7f : moved > wanted + 1e-7f;
-
-    /// <summary>Moves a body X then Y against solids without changing its velocity or recording contacts.</summary>
-    private Vector2 SweepMove(int b, Vector2 delta, int exclude)
-    {
-        var moved = Vector2.Zero;
-        if (delta.X != 0) moved.X = SweepAxis(b, 0, delta.X, exclude, respond: false);
-        if (delta.Y != 0) moved.Y = SweepAxis(b, 1, delta.Y, exclude, respond: false);
-        return moved;
-    }
-
-    /// <summary>
-    /// Swept AABB move of all solid box shapes of a body along one axis against static/kinematic boxes. Returns the
-    /// distance actually moved (possibly slightly opposite to <paramref name="d"/> to remove sub-epsilon penetration).
-    /// </summary>
-    private float SweepAxis(int b, int axis, float d, int exclude, bool respond)
-    {
-        ref var body = ref _bodies[b];
-        float allowed = d;
-        _hits.Clear();
-        int perp = 1 - axis;
-        int end = body.FirstShape + body.ShapeCount;
-        for (int s = body.FirstShape; s < end; s++)
-        {
-            ref var sh = ref _shapes[s];
-            if (sh.Trigger || sh.Circle) continue;
-            var qMin = sh.Min;
-            var qMax = sh.Max;
-            if (axis == 0) { if (d > 0) qMax.X += d; else qMin.X += d; }
-            else { if (d > 0) qMax.Y += d; else qMin.Y += d; }
-            _solidGrid.Query(qMin, qMax, _query);
-            for (int q = 0; q < _query.Count; q++)
-            {
-                int o = _query[q];
-                ref var os = ref _shapes[o];
-                if (os.Circle || os.Body == b || os.IgnoreBody == b || (exclude >= 0 && os.Body == exclude)) continue;
-                if (!(Axis(sh.Min, perp) < Axis(os.Max, perp) - Eps && Axis(sh.Max, perp) > Axis(os.Min, perp) + Eps)) continue;
-                float gap;
-                if (d > 0)
-                {
-                    if (Axis(os.Min, axis) < Axis(sh.Max, axis) - Eps) continue; // behind or embedded
-                    gap = Axis(os.Min, axis) - Axis(sh.Max, axis);
-                    if (gap > allowed + Eps) continue;
-                    if (gap < allowed) allowed = gap;
-                }
-                else
-                {
-                    if (Axis(os.Max, axis) > Axis(sh.Min, axis) + Eps) continue;
-                    gap = Axis(os.Max, axis) - Axis(sh.Min, axis);
-                    if (gap < allowed - Eps) continue;
-                    if (gap > allowed) allowed = gap;
-                }
-                _hits.Add(new Hit { Self = s, Other = o, Gap = gap });
-            }
-        }
-
-        if (axis == 0) body.Pos.X += allowed; else body.Pos.Y += allowed;
-        UpdateBodyShapes(b);
-
-        if (respond && Blocked(allowed, d) && _hits.Count > 0)
-        {
-            var normal = axis == 0 ? new Vector2(-MathF.Sign(d), 0) : new Vector2(0, -MathF.Sign(d));
-            var velBefore = body.Vel;
-            int best = -1;
-            for (int h = 0; h < _hits.Count; h++)
-            {
-                var hit = _hits[h];
-                if (MathF.Abs(hit.Gap - allowed) > Eps) continue;
-                if (best < 0) best = h;
-                ref var sh = ref _shapes[hit.Self];
-                ref var os = ref _shapes[hit.Other];
-                var point = ContactPoint(ref sh, ref os, normal);
-                RecordSolidContact(b, hit.Self, hit.Other, normal, point, velBefore);
-            }
-            if (best >= 0)
-            {
-                ref var sh = ref _shapes[_hits[best].Self];
-                ref var os = ref _shapes[_hits[best].Other];
-                Respond(ref body.Vel, normal, MathF.Max(sh.Bounce, os.Bounce), SurfaceFriction(normal, sh.Friction, os.Friction));
-            }
-        }
-        return allowed;
-    }
-
-    /// <summary>Pushes a dynamic body out of overlapping solids along the minimum translation (circles, embedded boxes, kinematic pushes).</summary>
-    private void ResolveSolidOverlaps(int b, bool includeEmbeddedBoxes)
-    {
-        // Resolve the deepest overlap first, then re-test: a circle crossing a tile seam is pushed up by the tile below
-        // it and no longer touches the neighbouring tile's corner, so it is never nudged sideways.
-        ref var body = ref _bodies[b];
-        int end = body.FirstShape + body.ShapeCount;
-        for (int iter = 0; iter < 6; iter++)
-        {
-            bool moved = false;
-            for (int s = body.FirstShape; s < end; s++)
-            {
-                if (_shapes[s].Trigger) continue;
-                _solidGrid.Query(_shapes[s].Min - new Vector2(Eps), _shapes[s].Max + new Vector2(Eps), _query2);
-                int best = -1;
-                float bestDepth = 0;
-                var bestNormal = Vector2.Zero;
-                for (int q = 0; q < _query2.Count; q++)
-                {
-                    int o = _query2[q];
-                    ref var sh = ref _shapes[s];
-                    ref var os = ref _shapes[o];
-                    if (os.Body == b || os.IgnoreBody == b) continue;
-                    if (!Collide(ref sh, ref os, out var normal, out var depth)) continue;
-                    if (!sh.Circle && !os.Circle)
-                    {
-                        // Box-box contacts are handled exactly by the sweeps; only fix real embedding (spawned inside,
-                        // or a kinematic body moved into this one).
-                        if (!includeEmbeddedBoxes && os.Kind != ShapeKind.Kinematic) continue;
-                        if (depth <= BoxEmbedThreshold) continue;
-                    }
-                    else if (depth <= 1e-6f) continue;
-                    if (depth > bestDepth) { best = o; bestDepth = depth; bestNormal = normal; }
-                }
-                if (best < 0) continue;
-
-                ref var self = ref _shapes[s];
-                ref var other = ref _shapes[best];
-                var velBefore = body.Vel;
-                body.Pos += bestNormal * bestDepth;
-                UpdateBodyShapes(b);
-                moved = true;
-                var point = self.Circle ? self.Center - bestNormal * self.Radius : ContactPoint(ref self, ref other, bestNormal);
-                RecordSolidContact(b, s, best, bestNormal, point, velBefore);
-                Respond(ref body.Vel, bestNormal, MathF.Max(self.Bounce, other.Bounce), SurfaceFriction(bestNormal, self.Friction, other.Friction));
-            }
-            if (!moved) break;
-        }
-    }
-
-    /// <summary>Removes velocity into a surface (with restitution above <see cref="BounceThreshold"/>) and applies Coulomb friction.</summary>
-    private void Respond(ref Vector2 v, Vector2 n, float bounce, float friction)
-    {
-        float vn = Vector2.Dot(v, n);
-        if (vn >= 0) return;
-        float impactSpeed = -vn;
-        v -= vn * n;
-        if (bounce > 0 && impactSpeed > BounceThreshold) v += n * (impactSpeed * bounce);
-        var tangent = v - n * Vector2.Dot(v, n);
-        float tl = tangent.Length();
-        if (tl > 1e-7f && friction > 0)
-        {
-            float newTl = MathF.Max(0, tl - friction * impactSpeed);
-            v = n * Vector2.Dot(v, n) + tangent * (newTl / tl);
-        }
-    }
-
-    private static float CombineFriction(float a, float b) => MathF.Sqrt(a * b);
-
-    /// <summary>Friction against static/kinematic geometry: floors and ceilings always, walls only with <see cref="WallFriction"/>.</summary>
-    private float SurfaceFriction(Vector2 normal, float a, float b) =>
-        WallFriction || MathF.Abs(normal.Y) > 0.7f ? CombineFriction(a, b) : 0f;
-
-    private void RecordSolidContact(int b, int self, int other, Vector2 normal, Vector2 point, Vector2 vel)
-    {
-        ref var body = ref _bodies[b];
-        ref var os = ref _shapes[other];
-        if (normal.Y > 0.7f)
-        {
-            if (!body.Grounded || normal.Y > body.GroundNormal.Y)
-            {
-                body.Grounded = true;
-                body.GroundNormal = normal;
-            }
-            if (os.Kind == ShapeKind.Kinematic && os.Body >= 0) body.GroundKinematic = _bodies[os.Body].Rb;
-        }
-        var otherVel = os.Body >= 0 ? _bodies[os.Body].Vel : Vector2.Zero;
-        RecordContact(self, other, normal, point, vel - otherVel, trigger: false);
-    }
-
-    private static Vector2 ContactPoint(ref Shape a, ref Shape b, Vector2 normal)
-    {
-        var min = Vector2.Max(a.Min, b.Min);
-        var max = Vector2.Min(a.Max, b.Max);
-        var mid = (min + max) * 0.5f;
-        // On the contact axis use the surface of B.
-        if (normal.X > 0.5f) mid.X = b.Max.X;
-        else if (normal.X < -0.5f) mid.X = b.Min.X;
-        if (normal.Y > 0.5f) mid.Y = b.Max.Y;
-        else if (normal.Y < -0.5f) mid.Y = b.Min.Y;
-        return mid;
-    }
-
-    // =====================================================================================================================
     // Narrow phase
     // =====================================================================================================================
 
@@ -821,172 +533,6 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
         else normal = new Vector2(1, 0);
         depth = m + r;
         return true;
-    }
-
-    // =====================================================================================================================
-    // Dynamic vs dynamic
-    // =====================================================================================================================
-
-    private void SolveDynamicPairs()
-    {
-        _dynamicGrid.Clear(CellSize, _shapeCount);
-        bool any = false;
-        for (int s = 0; s < _shapeCount; s++)
-        {
-            ref var sh = ref _shapes[s];
-            if (sh.Kind == ShapeKind.Dynamic && !sh.Trigger) { _dynamicGrid.Insert(s, sh.Min, sh.Max); any = true; }
-        }
-        if (!any) return;
-
-        if (SweepContinuousAgainstDynamic())
-        {
-            // Bodies were moved back to their first contact; rebuild the grid at the corrected positions.
-            _dynamicGrid.Clear(CellSize, _shapeCount);
-            for (int s = 0; s < _shapeCount; s++)
-            {
-                ref var sh = ref _shapes[s];
-                if (sh.Kind == ShapeKind.Dynamic && !sh.Trigger) _dynamicGrid.Insert(s, sh.Min, sh.Max);
-            }
-        }
-
-        _pairs.Clear();
-        for (int s = 0; s < _shapeCount; s++)
-        {
-            ref var sh = ref _shapes[s];
-            if (sh.Kind != ShapeKind.Dynamic || sh.Trigger) continue;
-            _dynamicGrid.Query(sh.Min, sh.Max, _query);
-            for (int q = 0; q < _query.Count; q++)
-            {
-                int o = _query[q];
-                if (o <= s || _shapes[o].Body == sh.Body) continue;
-                ref var os = ref _shapes[o];
-                if (sh.Min.X > os.Max.X || os.Min.X > sh.Max.X || sh.Min.Y > os.Max.Y || os.Min.Y > sh.Max.Y) continue;
-                _pairs.Add((s, o));
-            }
-        }
-        if (_pairs.Count == 0) return;
-
-        int iterations = Math.Clamp(SolverIterations, 1, 16);
-        for (int it = 0; it < iterations; it++)
-        {
-            for (int p = 0; p < _pairs.Count; p++)
-            {
-                var (sa, sb) = _pairs[p];
-                if (!Collide(ref _shapes[sa], ref _shapes[sb], out var n, out var depth) || depth <= 0) continue;
-                int a = _shapes[sa].Body, b = _shapes[sb].Body;
-                ref var A = ref _bodies[a];
-                ref var B = ref _bodies[b];
-                float invSum = A.InvMass + B.InvMass;
-
-                if (it == 0)
-                {
-                    var rel = A.Vel - B.Vel;
-                    ref var shA = ref _shapes[sa];
-                    ref var shB = ref _shapes[sb];
-                    var point = shA.Circle ? shA.Center - n * shA.Radius : shB.Circle ? shB.Center + n * shB.Radius : ContactPoint(ref shA, ref shB, n);
-                    RecordContact(sa, sb, n, point, rel, trigger: false);
-                    if (n.Y > 0.7f && (!A.Grounded || n.Y > A.GroundNormal.Y)) { A.Grounded = true; A.GroundNormal = n; }
-                    if (-n.Y > 0.7f && (!B.Grounded || -n.Y > B.GroundNormal.Y)) { B.Grounded = true; B.GroundNormal = -n; }
-
-                    float vn = Vector2.Dot(rel, n);
-                    if (vn < 0)
-                    {
-                        float e = -vn > BounceThreshold ? MathF.Max(shA.Bounce, shB.Bounce) : 0f;
-                        float j = -(1 + e) * vn / invSum;
-                        A.Vel += n * (j * A.InvMass);
-                        B.Vel -= n * (j * B.InvMass);
-                        rel = A.Vel - B.Vel;
-                        var t = rel - n * Vector2.Dot(rel, n);
-                        float tl = t.Length();
-                        if (tl > 1e-7f)
-                        {
-                            t /= tl;
-                            float jt = MathF.Min(tl / invSum, CombineFriction(shA.Friction, shB.Friction) * j);
-                            A.Vel -= t * (jt * A.InvMass);
-                            B.Vel += t * (jt * B.InvMass);
-                        }
-                    }
-                }
-
-                float corr = MathF.Max(depth - Slop, 0f) * CorrectionPercent / invSum;
-                if (corr <= 0) continue;
-                var dA = n * (corr * A.InvMass);
-                var dB = -n * (corr * B.InvMass);
-                // If one body is blocked by a wall, give the remainder to the other one.
-                var movedA = SweepMoveOrFree(a, dA);
-                dB -= dA - movedA;
-                var movedB = SweepMoveOrFree(b, dB);
-                var restB = dB - movedB;
-                if (restB.LengthSquared() > 1e-12f) SweepMoveOrFree(a, -restB);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Continuous bodies are swept against other dynamic bodies: if a fast body's path crossed another body during this
-    /// step but they no longer overlap at the end (tunnelling), it is moved back to where they first touched so the normal
-    /// pair solve applies the impulse. Returns true when any body was moved.
-    /// </summary>
-    private bool SweepContinuousAgainstDynamic()
-    {
-        bool movedAny = false;
-        for (int b = 0; b < _bodyCount; b++)
-        {
-            if (!_bodies[b].Dynamic || !_bodies[b].Continuous) continue;
-            int end = _bodies[b].FirstShape + _bodies[b].ShapeCount;
-            for (int s = _bodies[b].FirstShape; s < end; s++)
-            {
-                if (_shapes[s].Trigger) continue;
-                SweptBounds(ref _shapes[s], out var qMin, out var qMax);
-                _dynamicGrid.Query(qMin, qMax, _query2);
-                float bestT = float.MaxValue;
-                int bestOther = -1;
-                var bestNormal = Vector2.Zero;
-                for (int q = 0; q < _query2.Count; q++)
-                {
-                    int o = _query2[q];
-                    if (_shapes[o].Body == b) continue;
-                    if (Collide(ref _shapes[s], ref _shapes[o], out _, out var depth) && depth > 0) continue; // the solver handles it
-                    var ds = StepDisplacement(ref _shapes[s]);
-                    var dO = StepDisplacement(ref _shapes[o]);
-                    var rel = ds - dO;
-                    if (rel.LengthSquared() < 1e-12f) continue;
-                    var hs = _shapes[s].Circle ? new Vector2(_shapes[s].Radius) : _shapes[s].Half;
-                    var ho = _shapes[o].Circle ? new Vector2(_shapes[o].Radius) : _shapes[o].Half;
-                    var ext = hs + ho;
-                    var sStart = _shapes[s].Center - ds;
-                    var oStart = _shapes[o].Center - dO;
-                    if (!RayBox(sStart, rel, oStart - ext, oStart + ext, out var tIn, out _, out var n)) continue;
-                    if (tIn < 0f || tIn > 1f || tIn >= bestT || n == Vector2.Zero) continue;
-                    bestT = tIn; bestOther = o; bestNormal = n;
-                }
-                if (bestOther < 0) continue;
-
-                // Place this body touching the other one's END position along the contact normal (keeping its time-of-impact
-                // position on the other axis), so the pair solver sees a contact with the approach velocity and responds.
-                ref var body = ref _bodies[b];
-                ref var self = ref _shapes[s];
-                ref var target = ref _shapes[bestOther];
-                var selfHalf = self.Circle ? new Vector2(self.Radius) : self.Half;
-                var otherHalf = target.Circle ? new Vector2(target.Radius) : target.Half;
-                var newPos = body.Start + (body.Pos - body.Start) * bestT;
-                if (MathF.Abs(bestNormal.X) > 0.5f)
-                    newPos.X = target.Center.X + bestNormal.X * (selfHalf.X + otherHalf.X - Slop * 0.5f) - self.Offset.X;
-                else
-                    newPos.Y = target.Center.Y + bestNormal.Y * (selfHalf.Y + otherHalf.Y - Slop * 0.5f) - self.Offset.Y;
-                body.Pos = newPos;
-                UpdateBodyShapes(b);
-                movedAny = true;
-                break;
-            }
-        }
-        return movedAny;
-    }
-
-    private Vector2 SweepMoveOrFree(int b, Vector2 delta)
-    {
-        if (delta == Vector2.Zero) return delta;
-        return SweepMove(b, delta, exclude: -1);
     }
 
     // =====================================================================================================================
@@ -1355,6 +901,8 @@ public sealed class PhysicsWorld2D : IPhysicsWorld2D
     }
 
     /// <summary>Slab test. Returns the entry/exit distances along the ray (entry may be negative when the origin is inside).</summary>
+    private static float Axis(Vector2 v, int axis) => axis == 0 ? v.X : v.Y;
+
     private static bool RayBox(Vector2 o, Vector2 d, Vector2 min, Vector2 max, out float tIn, out float tOut, out Vector2 normal)
     {
         tIn = float.NegativeInfinity;

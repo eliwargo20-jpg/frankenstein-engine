@@ -10,7 +10,20 @@
 - Removed the Avalonia.AvaloniaEdit package, which only the code editor used.
 - Audit, stack review and phased plan for the block-only engine: `docs/AUDIT_2026-12-20_BLOCK_ONLY.md`.
 
+### Changed: 2D physics runs on Box2D
+- **Every project's 2D physics now runs on Box2D** (Box2D.NET 3.1, MIT, pure C#). Stacks of boxes settle, heavy bodies push light
+  ones, bouncing and friction follow Box2D's rules, and fast bodies don't pass through walls. Bodies still don't rotate.
+- Static boxes and tilemap tiles are merged into outlines, so bodies slide across tile seams without catching.
+- What behaves differently: a collider without its own Rigidbody2D under a moving body is now part of that body and collides with the
+  world (it used to follow the parent without blocking anything); `Rigidbody2D.velocity` on a moving platform is relative to the
+  platform, and jumping off keeps the platform's speed; damping is applied per sub-step; bounciness combines with the larger value;
+  `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
+
 ### Added
+- **Update checking:** Help → Check for Updates looks for a newer Frankenstein Engine on the project's private GitHub Releases page
+  with your own GitHub CLI sign-in (`gh`), and the editor checks by itself at most once a day (Help → Check for Updates
+  Automatically). When a newer version is out, a bar offers Download and Install, Skip This Version or Later. Nothing is downloaded
+  or installed until you click; the installer is checked against GitHub's fingerprint before it runs. No token is stored.
 - **Block debugger:** right-click a block → "Pause here" (F9) and the game stops right before it runs. Go on one block (F10, also
   into custom blocks) or one frame (Shift+F10), or continue (F8). The new Debugger tab shows an object's variables (with scene and
   game variables), the scripts that run now and the blocks that failed. While the game plays, running blocks are outlined in green,

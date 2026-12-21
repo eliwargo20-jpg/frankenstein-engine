@@ -10,7 +10,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 5 Code mode | Removed from the editor on 2026-12-20: games are made with blocks only. The text form stays in the engine for the command line |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
-| **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler. Rotating physics bodies (replace or extend the current solver), capsule colliders |
+| **6 2D engine (next)** | Rotating physics bodies and joints on Box2D (Box2D itself is in since 2026-12-20), capsule colliders, the VFX Graph with exposed parameters, then materials and a profiler |
 | 7 Content tools | Animation editor, UI designer, audio tools, asset folders, prefabs inside prefabs (asset browser and prefabs are done) |
 | 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
@@ -19,7 +19,8 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 **Block-only engine plan.** [docs/AUDIT_2026-12-20_BLOCK_ONLY.md](docs/AUDIT_2026-12-20_BLOCK_ONLY.md) has the audit and the
 phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text code in the editor; vectors, dictionaries and
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
-highlighting) is done. Next: Box2D.NET for 2D physics with rotation and joints, and rebuilding Crimson Circle with blocks.
+highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Next: rotation and joints on Box2D, and rebuilding Crimson
+Circle with blocks.
 
 # History: the original Tessera phases
 

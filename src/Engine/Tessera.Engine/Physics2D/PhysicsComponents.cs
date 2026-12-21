@@ -8,7 +8,7 @@ public enum BodyType2D
 {
     /// <summary>Moved by gravity, forces and collisions.</summary>
     Dynamic,
-    /// <summary>Moved only by setting velocity/position; pushes dynamic bodies, ignores gravity and collisions.</summary>
+    /// <summary>Moved only by setting velocity/position; pushes and carries dynamic bodies, ignores gravity and collisions.</summary>
     Kinematic,
     /// <summary>Never moves (walls, ground). Objects with only a collider and no Rigidbody2D are also static.</summary>
     Static,
@@ -16,7 +16,7 @@ public enum BodyType2D
 
 /// <summary>
 /// Makes an object part of the 2D physics simulation. Needs a BoxCollider2D or CircleCollider2D on the same object to
-/// collide. The simulation moves the object's Transform (x/y position). Rotation is not simulated in Phase 2.
+/// collide. Simulated by Box2D, which moves the object's Transform (x/y position). Rotation is not simulated.
 /// </summary>
 [ComponentInfo("Rigidbody2D", Category = "Physics 2D",
     Description = "Simulates the object with 2D physics (gravity, velocity, collisions). Needs a collider on the same object. Rotation is not simulated.")]
@@ -37,7 +37,7 @@ public sealed class Rigidbody2D : Component
     [Property("Initial velocity in units per second.")]
     public Vector2 Velocity { get; set; }
 
-    [Property("Use continuous collision checks for fast objects (prevents tunnelling through thin walls).")]
+    [Property("Extra-careful collision checks against other moving bodies, for very fast objects such as bullets. (Walls and floors are always checked carefully.)")]
     public bool Continuous { get; set; }
 
     // ---- runtime state (not serialized) ------------------------------------------------------------------------

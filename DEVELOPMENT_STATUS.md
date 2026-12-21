@@ -10,7 +10,7 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
-| 6 2D engine | Mostly | Rotating physics bodies, VFX Graph, materials |
+| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20. Missing: rotating bodies and joints, VFX Graph, materials |
 | 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
@@ -99,5 +99,15 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Docs | `docs/ai/PREFABS.md`, `docs/schemas/prefab.schema.json` |
 | Tests | `tests/Tessera.Engine.Tests/Phase6/PrefabTests.cs`, `AssetFilesTests.cs`, `tests/Tessera.Editor.Tests/PrefabEditorTests.cs` |
 
+## Box2D physics and update checking (2026-12-20)
+| Feature | Location |
+|---|---|
+| Box2D bridge (bodies, shapes, contacts, platforms, world lifetime) | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.Box2D.cs` |
+| Merging static boxes into outlines | `src/Engine/Tessera.Engine/Physics2D/StaticOutline2D.cs` |
+| Update check, download and fingerprint check | `src/Editor/Tessera.Editor/Updates/UpdateService.cs` |
+| Help menu, start-up check, update bar | `src/Editor/Tessera.Editor/MainWindow/MainWindow.Updates.cs` |
+| Docs | `docs/ai/PHYSICS2D.md` |
+| Tests | `tests/Tessera.Engine.Tests/Phase2/Box2DPhysicsTests.cs`, `Physics2DTests.cs`, `tests/Tessera.Editor.Tests/UpdateServiceTests.cs` |
+
 ## Next milestone
-**2D engine (Phase 6):** physics bodies and collision shapes that rotate, and capsule shapes.
+**2D engine (Phase 6):** physics bodies that rotate and joints, on Box2D, and capsule shapes.

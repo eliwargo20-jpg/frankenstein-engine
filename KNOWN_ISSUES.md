@@ -41,7 +41,7 @@
 - **Editor tools only partly clicked through.** Tile painting, palette selection and stroke undo were tested by hand. The slice-settings panel, input-map and physics dialogs, create-menu presets and inspector Add buttons build and open but have not been exercised interactively.
 - **Fast bodies without `continuous`** can still pass through other dynamic bodies when they move more than their own size per step. Set `continuous: true` on bullets.
 - **Undo stores whole-scene snapshots.** Tile strokes now cost two snapshots instead of three per mouse move, but very large maps (over about 256 × 256) still make each undo step big.
-- **Physics ignores rotation.** Colliders are axis-aligned boxes and circles; bodies don't rotate. The Rotate tool turns only the picture, and says so for objects with a collider. There are no capsule colliders.
+- **Physics ignores rotation.** 2D physics runs on Box2D, but colliders are still axis-aligned boxes and circles and bodies don't rotate. The Rotate tool turns only the picture, and says so for objects with a collider. There are no capsule colliders.
 - **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` can be imported but do not play. There are no audio editing tools.
 
 ## Phase 5 status
@@ -86,8 +86,12 @@
 - **The navigation rail lists only tools that work.** There are no Animation, UI or Audio workspaces yet; materials are edited as files (see docs/ai/3D.md).
 
 ## Limitations
-- **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate. There is
-  no automatic update: install the newer version over the old one.
+- **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate.
+- **Update checking needs the GitHub CLI.** It uses `gh` and the account it is signed in with, because the releases are on a private
+  repository. Without `gh`, or signed in with an account that can't see the repository, Help → Check for Updates explains what to do
+  and the start-up check stays quiet. Updates are Windows installers only.
+- **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
+  boxes. Use a Kinematic body for anything that moves.
 - **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 9.
 - **Panels** can be resized and shown/hidden (View menu), and sizes persist. They can't be docked or rearranged yet.
 - **Undo** stores whole-scene snapshots. That's fine for scenes up to a few thousand objects; a command-based diff undo is planned before large-scene work.
