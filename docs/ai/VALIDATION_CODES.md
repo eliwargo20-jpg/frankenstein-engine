@@ -77,6 +77,9 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1562 | warning | Joint connected to an object that isn't in the scene |
 | TS1563 | error | Joint connected to its own object |
 | TS1564 | info | Hinge on a Dynamic body with `canRotate` off (it can't swing) |
+| TS1565 | error | CapsuleCollider2D `size` not positive |
+| TS1566 | error | PolygonCollider2D outline can't be used (fewer than 3 corners, no area, crosses itself, over 256 corners) |
+| TS1567 | info | `oneWay` on a trigger (it has no effect) |
 
 ### Animation clips (`Animations/*.anim.json`): [ANIMATION.md](ANIMATION.md)
 | Code | Severity | Meaning |

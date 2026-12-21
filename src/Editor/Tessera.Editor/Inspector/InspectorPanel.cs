@@ -593,6 +593,38 @@ public sealed class InspectorPanel : UserControl
                 });
                 return tb;
             }
+            case PropertyKind.PointList:
+            {
+                // "x, y; x, y; ..." The Scene view can drag them too (select the object).
+                static string F(float f) => f.ToString("0.###", CultureInfo.InvariantCulture);
+                string Format(object? v) => string.Join("; ", ((Vector2[]?)v ?? []).Select(pt => $"{F(pt.X)}, {F(pt.Y)}"));
+                var tb = new TextBox
+                {
+                    Text = mixed ? "" : Format(value), Classes = { "field" }, TextWrapping = TextWrapping.Wrap,
+                    MaxHeight = 160, FontFamily = Avalonia.Media.FontFamily.Parse("JetBrains Mono, Consolas, monospace"), Watermark = Hint() ?? "0, 0; 1, 0; 0, 1",
+                };
+                ToolTip.SetTip(tb, "Points as x, y separated by ';' (in the object's own units), e.g. 0, 0; 2, 0; 1, 1. Press Enter to apply.");
+                Commit(tb, text =>
+                {
+                    var lines = text.Split(['\n', '\r', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    var list = new List<Vector2>(lines.Length);
+                    foreach (var line in lines)
+                    {
+                        var nums = line.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                        if (nums.Length != 2
+                            || !float.TryParse(nums[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+                            || !float.TryParse(nums[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
+                            || !float.IsFinite(x) || !float.IsFinite(y))
+                        {
+                            tb.Text = Same(Whole) ? Format(p.GetValue(comp)) : "";
+                            return;
+                        }
+                        list.Add(new Vector2(x, y));
+                    }
+                    Set(list.ToArray());
+                });
+                return tb;
+            }
             default:
                 return new TextBlock { Text = value?.ToString() };
         }

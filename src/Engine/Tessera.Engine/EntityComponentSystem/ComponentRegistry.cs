@@ -30,6 +30,8 @@ public enum PropertyKind
     Enum,
     /// <summary>JSON array of whole numbers, e.g. tile indices [0, 1, -1].</summary>
     IntList,
+    /// <summary>JSON array of [x, y] points, e.g. a polygon outline [[0, 0], [1, 0], [0, 1]].</summary>
+    PointList,
 }
 
 /// <summary>Metadata for one serialized component property.</summary>
@@ -128,6 +130,8 @@ public sealed class ComponentRegistry
         r.Register<Physics2D.Rigidbody2D>();
         r.Register<Physics2D.BoxCollider2D>();
         r.Register<Physics2D.CircleCollider2D>();
+        r.Register<Physics2D.CapsuleCollider2D>();
+        r.Register<Physics2D.PolygonCollider2D>();
         r.Register<Physics2D.HingeJoint2D>();
         r.Register<Physics2D.DistanceJoint2D>();
         r.Register<Physics2D.FixedJoint2D>();
@@ -239,6 +243,7 @@ public sealed class ComponentRegistry
         if (t == typeof(EntityRef)) return PropertyKind.Entity;
         if (t.IsEnum) return PropertyKind.Enum;
         if (t == typeof(int[])) return PropertyKind.IntList;
+        if (t == typeof(Vector2[])) return PropertyKind.PointList;
         return null;
     }
 }

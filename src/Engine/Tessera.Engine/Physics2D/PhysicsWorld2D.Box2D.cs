@@ -33,8 +33,12 @@ public sealed partial class PhysicsWorld2D
     private sealed class B2ShapeRec
     {
         public B2ShapeId Id;
+        public B2ShapeId[]? More;    // a polygon's other convex pieces
         public readonly ShapeLink Link = new();
         public bool Circle;
+        public ColliderKind2D Geo;
+        public PolygonPieces2D? Poly;
+        public bool OneWay;
         public Vector2 Offset, Half;
         public float Radius, Angle;
         public float Friction, Bounce, AppliedFriction;
@@ -145,6 +149,7 @@ public sealed partial class PhysicsWorld2D
                 throw new InvalidOperationException("Too many 2D physics worlds are open at once (Box2D allows 128). Dispose PhysicsWorld2D objects that are no longer used.");
             _b2 = id;
             _b2Created = true;
+            SetUpPreSolve();
             _b2RestitutionThreshold = def.restitutionThreshold;
         }
         return true;
@@ -198,7 +203,7 @@ public sealed partial class PhysicsWorld2D
                 SyncShape(_b2Bodies[parent.Rb], s, PhysicsGeometry2D.Rotate(sh.Offset - parent.Start, -parent.StartAngle),
                     sh.LocalAngle - parent.StartAngle);
             }
-            else if (!sh.Circle)
+            else if (sh.Geo == ColliderKind2D.Box && !sh.OneWay)
             {
                 // Static boxes (walls, floors, tiles) are merged into smooth outlines below; turned ones stay single boxes.
                 float angle = sh.Rotated ? PhysicsGeometry2D.WrapAngle(sh.LocalAngle) : 0f;
@@ -221,7 +226,8 @@ public sealed partial class PhysicsWorld2D
                     rec.LastPos = sh.Offset;
                 }
                 rec.Seen = _stamp;
-                SyncShape(rec, s, Vector2.Zero, 0);
+                // Circles, capsules, polygons and one-way boxes get a static body of their own, at the shape's centre.
+                SyncShape(rec, s, Vector2.Zero, sh.Circle ? 0 : sh.LocalAngle);
             }
         }
 
@@ -374,7 +380,7 @@ public sealed partial class PhysicsWorld2D
         ref var sh = ref _shapes[index];
         angle = sh.Circle ? 0f : PhysicsGeometry2D.WrapAngle(angle);
         if (!owner.Shapes.TryGetValue(sh.Comp, out var sr) || sr.Seen == _stamp
-            || sr.Circle != sh.Circle || !Near(sr.Offset, offset) || !Near(sr.Half, sh.LocalHalf) || MathF.Abs(sr.Radius - sh.Radius) > 1e-5f
+            || sr.Geo != sh.Geo || !ReferenceEquals(sr.Poly, sh.Poly) || sr.OneWay != sh.OneWay || !Near(sr.Offset, offset) || !Near(sr.Half, sh.LocalHalf) || MathF.Abs(sr.Radius - sh.Radius) > 1e-5f
             || MathF.Abs(PhysicsGeometry2D.WrapAngle(sr.Angle - angle)) > 1e-5f || sr.Layer != sh.Layer)
         {
             if (sr is not null && sr.Seen == _stamp)
@@ -382,7 +388,7 @@ public sealed partial class PhysicsWorld2D
                 // Two solid shapes from one component (cannot happen today); keep the first.
                 return;
             }
-            if (sr is not null) b2DestroyShape(sr.Id, false);
+            if (sr is not null) DestroyShapes(sr);
             sr = CreateShape(owner.Id, ref sh, offset, angle);
             owner.Shapes[sh.Comp] = sr;
             owner.ShapesChanged = true;
@@ -392,6 +398,7 @@ public sealed partial class PhysicsWorld2D
         if (sr.Bounce != sh.Bounce)
         {
             b2Shape_SetRestitution(sr.Id, sh.Bounce);
+            if (sr.More is { } more) foreach (var id in more) b2Shape_SetRestitution(id, sh.Bounce);
             sr.Bounce = sh.Bounce;
         }
         sr.Friction = sh.Friction;
@@ -401,15 +408,45 @@ public sealed partial class PhysicsWorld2D
     {
         var sr = new B2ShapeRec
         {
-            Circle = sh.Circle, Offset = offset, Half = sh.LocalHalf, Radius = sh.Radius, Angle = angle,
-            Friction = sh.Friction, AppliedFriction = sh.Friction, Bounce = sh.Bounce, Layer = sh.Layer,
+            Circle = sh.Circle, Geo = sh.Geo, Poly = sh.Poly, OneWay = sh.OneWay, Offset = offset, Half = sh.LocalHalf,
+            Radius = sh.Radius, Angle = angle, Friction = sh.Friction, AppliedFriction = sh.Friction, Bounce = sh.Bounce, Layer = sh.Layer,
         };
-        sr.Id = CreateB2Shape(bodyId, sr.Link, sh.Circle, offset, sh.LocalHalf, sh.Radius, angle, sh.Friction, sh.Bounce, sh.Layer);
+        var def = ShapeDef(sr.Link, sh.Friction, sh.Bounce, sh.OneWay);
+        var rot = angle == 0 ? b2Rot_identity : b2MakeRot(angle);
+        switch (sh.Geo)
+        {
+            case ColliderKind2D.Capsule:
+            {
+                PhysicsGeometry2D.CapsuleEnds(sh.LocalHalf, out var e1, out var e2, out var r);
+                var capsule = new B2Capsule(ToB2(offset + PhysicsGeometry2D.Rotate(e1, angle)), ToB2(offset + PhysicsGeometry2D.Rotate(e2, angle)), r);
+                sr.Id = b2CreateCapsuleShape(bodyId, in def, in capsule);
+                break;
+            }
+            case ColliderKind2D.Polygon when sh.Poly is { Hulls.Length: > 0 } poly:
+            {
+                for (int i = 0; i < poly.Hulls.Length; i++)
+                {
+                    var piece = b2MakeOffsetPolygon(in poly.Hulls[i], ToB2(offset), rot);
+                    var id = b2CreatePolygonShape(bodyId, in def, in piece);
+                    if (i == 0) sr.Id = id;
+                    else (sr.More ??= new B2ShapeId[poly.Hulls.Length - 1])[i - 1] = id;
+                }
+                break;
+            }
+            default:
+                sr.Id = CreateB2Shape(bodyId, sr.Link, sh.Circle, offset, sh.LocalHalf, sh.Radius, angle, sh.Friction, sh.Bounce, sh.Layer, sh.OneWay);
+                break;
+        }
         return sr;
     }
 
-    private static B2ShapeId CreateB2Shape(B2BodyId bodyId, ShapeLink link, bool circle, Vector2 offset, Vector2 half, float radius,
-        float angle, float friction, float bounce, int layer)
+    private static void DestroyShapes(B2ShapeRec sr)
+    {
+        b2DestroyShape(sr.Id, false);
+        if (sr.More is { } more) foreach (var id in more) b2DestroyShape(id, false);
+    }
+
+    private static B2ShapeDef ShapeDef(ShapeLink link, float friction, float bounce, bool oneWay)
     {
         var def = b2DefaultShapeDef();
         def.userData = B2UserData.Ref(link);
@@ -417,6 +454,14 @@ public sealed partial class PhysicsWorld2D
         def.material.restitution = bounce;
         def.density = 1f;
         def.updateBodyMass = false;
+        def.enablePreSolveEvents = oneWay;
+        return def;
+    }
+
+    private static B2ShapeId CreateB2Shape(B2BodyId bodyId, ShapeLink link, bool circle, Vector2 offset, Vector2 half, float radius,
+        float angle, float friction, float bounce, int layer, bool oneWay = false)
+    {
+        var def = ShapeDef(link, friction, bounce, oneWay);
         if (circle)
         {
             var c = new B2Circle { center = ToB2(offset), radius = radius };
@@ -613,7 +658,7 @@ public sealed partial class PhysicsWorld2D
         foreach (var kv in rec.Shapes) if (kv.Value.Seen != _stamp) _b2Stale.Add(kv.Key);
         foreach (var c in _b2Stale)
         {
-            b2DestroyShape(rec.Shapes[c].Id, false);
+            DestroyShapes(rec.Shapes[c]);
             rec.Shapes.Remove(c);
             rec.ShapesChanged = true;
         }
@@ -632,6 +677,7 @@ public sealed partial class PhysicsWorld2D
             float target = slip ? 0f : sr.Friction;
             if (sr.AppliedFriction == target) continue;
             b2Shape_SetFriction(sr.Id, target);
+            if (sr.More is { } more) foreach (var id in more) b2Shape_SetFriction(id, target);
             sr.AppliedFriction = target;
         }
     }

@@ -216,6 +216,20 @@ internal static class BuiltInBlocks
           } };
 
 
+        // One-way platforms
+        yield return new("physics.dropThrough", Physics, BlockShape.Stack, "drop through platforms")
+        { Code = "Body.DropThroughPlatforms();", Description = "Falls through the one-way platform this object is standing on (e.g. when down is pressed). It lands on the next thing below.",
+          Execute = (c, _) => c.RequireBody()?.DropThroughPlatforms() };
+        yield return new("physics.setOneWay", Physics, BlockShape.Stack, "one-way platform {on}")
+        { Inputs = [Bool("on", true)], Code = "SetOneWay({on});", Description = "On: things can jump up through this object from below and stand on its top. Off: it is solid from every side.",
+          Execute = (c, a) =>
+          {
+              bool on = a[0].AsBool();
+              bool any = false;
+              foreach (var col in c.Self.GetComponents<Collider2D>()) { col.OneWay = on; any = true; }
+              if (!any) c.WarnOnce("one-way", $"'{c.Self.Name}' has no collider, so 'one-way platform' does nothing.");
+          } };
+
         // Turning
         yield return new("physics.setCanRotate", Physics, BlockShape.Stack, "can turn {on}")
         { Inputs = [Bool("on", true)], Code = "Body.CanRotate = {on};", Description = "On: bumps and pushes turn this object, so it can tip over and roll. Off: it stays at its angle.",

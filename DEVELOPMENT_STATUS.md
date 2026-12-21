@@ -10,7 +10,7 @@ Updated 2026-12-20 · version 0.2.0 · phases follow the Frankenstein Engine spe
 | 3 Program runtime | Mostly | Some Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
-| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders and joints since 2026-12-21. Missing: capsule/polygon colliders, VFX Graph, materials |
+| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Missing: VFX Graph, materials |
 | 7 Content tools | Started | Asset browser and prefabs done. No animation, UI or audio editors |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
@@ -122,5 +122,16 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Docs | `docs/ai/PHYSICS2D.md`, `docs/schemas/scene.schema.json` |
 | Tests | `tests/Tessera.Engine.Tests/Phase2/RotationJointTests.cs`, `Phase3/VisualScriptingTests.cs` |
 
+## Capsules, polygons and one-way platforms (2026-12-21)
+| Feature | Location |
+|---|---|
+| Components (`CapsuleCollider2D`, `PolygonCollider2D`, `Collider2D.OneWay`, `Rigidbody2D.DropThroughPlatforms`) | `src/Engine/Tessera.Engine/Physics2D/PhysicsComponents.cs` |
+| Splitting an outline into convex pieces | `src/Engine/Tessera.Engine/Physics2D/PolygonPieces2D.cs` |
+| Shapes in collisions, queries and Box2D; the one-way rule | `PhysicsWorld2D.Shapes.cs`, `PhysicsWorld2D.Box2D.cs`, `PhysicsGeometry2D.cs` |
+| Checks TS1565–TS1567 | `src/Engine/Tessera.Engine/Physics2D/Physics2DValidation.cs` |
+| Drawing (F2 overlay, editor) and shaping polygons in the Scene view | `PhysicsDebugDraw.cs`, `src/Editor/Tessera.Editor/SceneEditor/SceneViewport.Polygon.cs` |
+| Points in the Inspector and scene files | `src/Editor/Tessera.Editor/Inspector/InspectorPanel.cs`, `src/Engine/Tessera.Engine/Serialization/Json.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase2/ShapesOneWayTests.cs`, `tests/Tessera.Editor.Tests/SelectionTests.cs` |
+
 ## Next milestone
-**2D engine (Phase 6):** capsule and polygon colliders, one-way platforms, then the VFX Graph with exposed parameters.
+**2D engine (Phase 6):** the VFX Graph with exposed parameters, then materials and a profiler.

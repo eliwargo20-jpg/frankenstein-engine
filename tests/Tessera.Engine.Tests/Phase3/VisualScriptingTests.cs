@@ -275,6 +275,30 @@ public class VisualScriptingExecutionTests
     }
 
     [Fact]
+    public void OneWayBlocks_MakeAPlatformAndDropThroughIt()
+    {
+        var h = new BlockHarness();
+        h.WithPhysics();
+        var (ground, _) = h.Spawn("Ground", BlockHarness.Script("[]", id: "ground"), new Vector2(0, 0));
+        ground.AddComponent(new BoxCollider2D { Size = new Vector2(20, 1) });
+        var (shelf, _) = h.Spawn("Shelf", BlockHarness.Script("""[ { "block": "physics.setOneWay", "inputs": { "on": true } } ]""", id: "shelf"), new Vector2(0, 3));
+        shelf.AddComponent(new BoxCollider2D { Size = new Vector2(6, 0.4f) });
+        var (player, _) = h.Spawn("Player", BlockHarness.Script("""
+            [ { "block": "logic.wait", "inputs": { "seconds": 3 } },
+              { "block": "physics.dropThrough" } ]
+            """, id: "player"), new Vector2(0, 1));
+        player.AddComponent(new Rigidbody2D());
+        player.AddComponent(new BoxCollider2D { Size = Vector2.One });
+        h.Frames(10);
+        Assert.True(shelf.GetComponent<BoxCollider2D>()!.OneWay);
+        player.GetComponent<Rigidbody2D>()!.Velocity = new Vector2(0, 14); // jump up through the shelf
+        h.Frames(120);
+        Assert.Equal(3.7f, player.Transform!.Position.Y, 1);  // standing on it
+        h.Frames(120);
+        Assert.Equal(1.0f, player.Transform.Position.Y, 1);    // dropped back down to the ground
+    }
+
+    [Fact]
     public void SpawnCopy_RunsCopyHat_NotGameStart()
     {
         var h = new BlockHarness();

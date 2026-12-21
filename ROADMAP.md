@@ -10,7 +10,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 2 Block editor, 3 Program runtime | Rename and delete variables and lists; remaining Scratch blocks: think, ask and answer, touching color, graphic effects |
 | 5 Code mode | Removed from the editor on 2026-12-20: games are made with blocks only. The text form stays in the engine for the command line |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
-| **6 2D engine (next)** | Capsule and polygon colliders and one-way platforms (Box2D with turning bodies and joints is in since 2026-12-21), the VFX Graph with exposed parameters, then materials and a profiler |
+| **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler (Box2D with turning bodies, joints, capsules, polygons and one-way platforms is in since 2026-12-21) |
 | 7 Content tools | Animation editor, UI designer, audio tools, asset folders, prefabs inside prefabs (asset browser and prefabs are done) |
 | 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
@@ -19,7 +19,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 **Block-only engine plan.** [docs/AUDIT_2026-12-20_BLOCK_ONLY.md](docs/AUDIT_2026-12-20_BLOCK_ONLY.md) has the audit and the
 phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text code in the editor; vectors, dictionaries and
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
-highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies and joints are done (2026-12-21). Next: capsule and polygon colliders, and rebuilding Crimson
+highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Next: rebuilding Crimson
 Circle with blocks.
 
 # History: the original Tessera phases
@@ -64,7 +64,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Editor: collider gizmos, tile painting, create-menu presets, texture slice settings, input-map editor, asset thumbnails | ✅ | editor run: tilemap selection, palette, paint stroke + single-step undo; the rest built and launched but not clicked through |
 | Dedicated platformer example with tilemap, animation clips and parallax | ✅ | `examples/PlatformerDemo`: `tessera validate` clean, scripted `--input` run + screenshots, `ExampleProjectTests` |
 | Independent code review of the Phase 2 subsystems | ✅ | 26 findings from 3 reviewers; all fixed or answered, with regression tests in `ReviewFixesTests` and `FreshProcessTests` |
-| Simulated rotation (done 2026-12-21); capsule colliders, texture atlases, play-mode live inspection | ⬜ | deferred |
+| Simulated rotation and capsule colliders (done 2026-12-21); texture atlases, play-mode live inspection | ⬜ | deferred |
 
 ### Original phase 3: Block programming (Scratch-style only, no node graphs): engine and editor done; editor drag/drop not yet clicked through
 
@@ -112,6 +112,6 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Editor 3D view: orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with undo | 🟡 | `FrankensteinEngine --render-scene` snapshots; orbit and gizmo dragging not clicked through by hand |
 | CPU renderer shared by editor and tests | ✅ | `SoftwareRenderer_DrawsLitCube…` |
 | Skeletal animation, glTF animations, embedded glTF textures | ⬜ | later (reported as TS2002 when a model has them) |
-| Rotation in physics (rotating bodies, oriented boxes) ✅ 2026-12-21; joints ✅ 2026-12-21; capsule/mesh colliders | ⬜ | later |
+| Rotation in physics (rotating bodies, oriented boxes) ✅ 2026-12-21; joints ✅ 2026-12-21; 2D capsule and polygon colliders ✅ 2026-12-21; 3D capsule/mesh colliders | ⬜ | later |
 | Rotate and scale gizmos | ✅ | `SelectionTests` (2D and 3D, simulated mouse) |
 | 3D block categories | ⬜ | Phase 6 |

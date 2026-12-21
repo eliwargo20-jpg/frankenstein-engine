@@ -4,7 +4,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
+using Box2D.NET;
 using Tessera.SceneManagement;
+using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2Worlds;
 
 namespace Tessera.Physics2D;
@@ -66,11 +68,15 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         public bool NeedsAncestorCheck;
         public ShapeKind Kind;
         public bool Circle, Trigger;
+        public ColliderKind2D Geo;       // Circle is Geo == Circle
+        public PolygonPieces2D? Poly;    // polygon pieces (relative to the shape's centre, before turning)
+        public bool OneWay;              // a one-way platform (solid shapes only)
+        public Vector2 Up;               // the shape's up direction in the world (a one-way platform's open side is below)
         public Vector2 Offset;    // body shapes: in the body's frame (before its rotation); static shapes: world center
         public float LocalAngle;  // body shapes: turn relative to the body; static shapes: world angle (radians)
-        public Vector2 LocalHalf; // box half size in its own frame
+        public Vector2 LocalHalf; // box or capsule half size in its own frame
         public Vector2 Half;      // world-aligned half size when !Rotated (sides swapped for quarter turns); LocalHalf otherwise
-        public bool Rotated;      // a box turned by something other than a whole quarter turn
+        public bool Rotated;      // a box turned by something other than a whole quarter turn; always set for capsules and polygons
         public float Cos, Sin;    // of the shape's world angle when Rotated
         public float Radius;
         public int Layer;
@@ -225,6 +231,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
 
         SyncToBox2D(dt);
         b2World_Step(_b2, dt, Math.Clamp(SolverIterations, 1, 16));
+        EndOneWayStep();
         ReadFromBox2D();
         ReadJoints();
         WriteBack();
@@ -308,20 +315,24 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             for (int c = 0; c < _colliderBuffer.Count; c++)
             {
                 var col = _colliderBuffer[c];
-                if (!PhysicsGeometry2D.TryGetShape(col, scale, out var isCircle, out var offset, out var half, out var radius))
+                if (!PhysicsGeometry2D.TryGetShape(col, scale, out var geometry, out var problem))
                 {
-                    WarnOnce(col, $"{col.TypeName} on '{obj.Name}' has a zero, negative or non-finite size (or the object's scale is zero); it is ignored.");
+                    WarnOnce(col, $"{col.TypeName} on '{obj.Name}' is ignored: {problem}.");
                     continue;
                 }
+                var (offset, half, radius) = (geometry.Offset, geometry.Half, geometry.Radius);
                 ref var sh = ref NewShape();
                 sh.Comp = col;
                 sh.Obj = obj;
                 sh.Body = bodyIndex;
                 sh.IgnoreBody = -1;
-                sh.Circle = isCircle;
+                sh.Geo = geometry.Kind;
+                sh.Circle = geometry.Kind == ColliderKind2D.Circle;
+                sh.Poly = geometry.Pieces;
                 sh.LocalHalf = half;
                 sh.Radius = radius;
                 sh.Trigger = col.IsTrigger;
+                sh.OneWay = col.OneWay && !col.IsTrigger;
                 sh.Layer = Math.Clamp(col.Layer, 0, 31);
                 sh.Friction = Clamp01(col.Friction);
                 sh.Bounce = Clamp01(col.Bounciness);
@@ -409,6 +420,9 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 sh.NeedsAncestorCheck = false;
                 sh.Kind = ShapeKind.Static;
                 sh.Circle = false;
+                sh.Geo = ColliderKind2D.Box;
+                sh.Poly = null;
+                sh.OneWay = false;
                 sh.Trigger = sc.IsTrigger;
                 sh.Layer = Math.Clamp(sc.Layer, 0, 31);
                 sh.Friction = Clamp01(ProviderFriction);
@@ -484,6 +498,16 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     private static void Place(ref Shape sh, Vector2 center, float angle)
     {
         sh.Center = center;
+        sh.Up = PhysicsGeometry2D.Rotate(Vector2.UnitY, angle);
+        if (sh.Geo is ColliderKind2D.Capsule or ColliderKind2D.Polygon)
+        {
+            sh.Half = sh.LocalHalf;
+            sh.Rotated = true;
+            sh.Cos = MathF.Cos(angle);
+            sh.Sin = MathF.Sin(angle);
+            AnyBounds(ref sh, out sh.Min, out sh.Max);
+            return;
+        }
         if (sh.Circle)
         {
             sh.Half = new Vector2(sh.Radius);
@@ -515,6 +539,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     /// <summary>Overlap test between two shapes; <paramref name="normal"/> points from B towards A, <paramref name="depth"/> &gt; 0 when overlapping.</summary>
     private static bool Collide(ref Shape a, ref Shape b, out Vector2 normal, out float depth)
     {
+        if (a.Geo > ColliderKind2D.Circle || b.Geo > ColliderKind2D.Circle) return CollideAny(ref a, ref b, out normal, out depth);
         if (!a.Circle && !b.Circle)
         {
             if (!a.Rotated && !b.Rotated) return BoxBox(a.Center, a.Half, b.Center, b.Half, out normal, out depth);
@@ -973,7 +998,11 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         if (ignore is not null && (ReferenceEquals(sh.Obj, ignore) || (sh.IgnoreBody >= 0 && sh.IgnoreBody < _bodyCount && ReferenceEquals(_bodies[sh.IgnoreBody].Obj, ignore)))) return;
         float t;
         Vector2 n;
-        if (sh.Circle)
+        if (sh.Geo > ColliderKind2D.Circle)
+        {
+            if (!RayAny(ref sh, origin, d, maxT, out t, out n)) return;
+        }
+        else if (sh.Circle)
         {
             if (!RayCircle(origin, d, sh.Center, sh.Radius, out t, out n)) return;
         }
@@ -1069,10 +1098,18 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         var max = center + half;
         _allGrid.Query(min, max, _query);
         _resultSet.Clear();
+        Piece? query = null;
         for (int i = 0; i < _query.Count; i++)
         {
             ref var sh = ref _shapes[_query[i]];
             if (sh.Trigger && !includeTriggers) continue;
+            if (sh.Geo > ColliderKind2D.Circle)
+            {
+                query ??= new Piece { Polygon = b2MakeOffsetBox(half.X, half.Y, ToB2(center), new B2Rot(1, 0)) };
+                var q = query.Value;
+                if (OverlapsPiece(ref sh, ref q) && IsQueryable(ref sh, layerMask) && _resultSet.Add(sh.Obj)) results.Add(sh.Obj);
+                continue;
+            }
             bool hit = sh.Circle
                 ? CircleBox(sh.Center, sh.Radius, center, half, out _, out var depth) && depth > 0
                 : sh.Rotated
@@ -1106,6 +1143,12 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             ref var sh = ref _shapes[_query[i]];
             if (sh.Trigger && !includeTriggers) continue;
             float depth;
+            if (sh.Geo > ColliderKind2D.Circle)
+            {
+                var q = new Piece { IsCircle = true, Circle = new B2Circle(ToB2(center), radius) };
+                if (OverlapsPiece(ref sh, ref q) && IsQueryable(ref sh, layerMask) && _resultSet.Add(sh.Obj)) results.Add(sh.Obj);
+                continue;
+            }
             bool hit = sh.Circle
                 ? CircleCircle(center, radius, sh.Center, sh.Radius, out _, out depth)
                 : CircleTurnedBox(center, radius, ref sh, out _, out depth);

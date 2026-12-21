@@ -523,4 +523,58 @@ public sealed class SelectionTests : IDisposable
         Assert.False(_session.CanUndo);
         Assert.Equal("One", A.Tag);
     }
+
+    // ---------------------------------------------------------------------------------------------- shaping a polygon
+
+    private GameObject Rock()
+    {
+        var rock = Scene.CreateObject("Rock");
+        rock.Transform!.Position = new Vector3(0, -2, 0);
+        rock.AddComponent(new Tessera.Physics2D.PolygonCollider2D { Points = [new(-1, 0), new(1, 0), new(0, 1)] });
+        _session.Select(rock);
+        return rock;
+    }
+
+    [AvaloniaFact]
+    public void PolygonCorners_DragToMove_EdgeDotsAdd_AltClickRemoves_EachOneUndoStep()
+    {
+        ShowScene();
+        var rock = Rock();
+        var poly = rock.GetComponent<Tessera.Physics2D.PolygonCollider2D>()!;
+
+        DragFromTo(P(0, -1), P(0.5, 0), RawInputModifiers.Control); // the top corner, snapped to tenths
+        Assert.Equal(new Vector2(0.5f, 2), poly.Points[2]);
+        Near(0, -2, rock, 0);                                        // the object itself stayed put
+        Assert.Equal("Move polygon corner", _session.UndoDescription);
+
+        DragFromTo(P(0, -2), P(0, -3), RawInputModifiers.Control);   // the dot in the middle of the bottom edge
+        Assert.Equal(4, poly.Points.Length);
+        Assert.Equal(new Vector2(0, -1), poly.Points[1]);
+        Assert.Equal("Add polygon corner", _session.UndoDescription);
+
+        Click(P(0, -3), RawInputModifiers.Alt);
+        Assert.Equal(3, poly.Points.Length);
+        Assert.Equal("Remove polygon corner", _session.UndoDescription);
+        Click(P(-1, -2), RawInputModifiers.Alt);                     // 3 corners is the least: nothing happens
+        Assert.Equal(3, poly.Points.Length);
+
+        _session.Undo(); _session.Undo();
+        poly = Scene.FindByName("Rock")!.GetComponent<Tessera.Physics2D.PolygonCollider2D>()!;
+        Assert.Equal(new Vector2[] { new(-1, 0), new(1, 0), new(0.5f, 2) }, poly.Points);
+        Assert.Equal(["Rock"], Selected);
+    }
+
+    [AvaloniaFact]
+    public void PolygonCorner_EscapeDuringADrag_PutsItBack()
+    {
+        ShowScene();
+        var poly = Rock().GetComponent<Tessera.Physics2D.PolygonCollider2D>()!;
+        Press(P(1, -2));
+        _window.MouseMove(P(3, 0), RawInputModifiers.LeftMouseButton);
+        Assert.NotEqual(new Vector2(1, 0), Scene.FindByName("Rock")!.GetComponent<Tessera.Physics2D.PolygonCollider2D>()!.Points[1]);
+        _window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.LeftMouseButton);
+        Release(P(3, 0));
+        Assert.Equal(new Vector2(1, 0), Scene.FindByName("Rock")!.GetComponent<Tessera.Physics2D.PolygonCollider2D>()!.Points[1]);
+        Assert.False(_session.CanUndo);
+    }
 }

@@ -33,9 +33,9 @@ namespace Tessera.Editor.SceneEditor;
 /// right-drag (or left-drag with <see cref="Eraser"/>) erases, middle drag or Space+drag still pans. One stroke is one
 /// undo step. Escape leaves paint mode.</para>
 /// </summary>
-public sealed class SceneViewport : Control
+public sealed partial class SceneViewport : Control
 {
-    private enum DragMode { None, Pan, Box, Move, MoveX, MoveY, Rotate, Scale, ScaleX, ScaleY, Paint, Erase }
+    private enum DragMode { None, Pan, Box, Move, MoveX, MoveY, Rotate, Scale, ScaleX, ScaleY, Paint, Erase, Corner }
 
     /// <summary>Most cells a single paint step may grow the map by on one axis (guards against a stray click far away).</summary>
     private const int MaxGrowPerStep = 256;
@@ -451,6 +451,7 @@ public sealed class SceneViewport : Control
             if (sel.GetComponent<CameraFollow2D>() is { } follow) DrawFollowBounds(ctx, follow);
             foreach (var o in _session.Selection) if (o.Scene == scene) DrawSelection(ctx, scene, o, drawn.Contains(o));
             if (!CanPaint) DrawHandles(ctx);
+            DrawPolygonCorners(ctx);
             if (_tool == SceneTool.Rotate && _session.Selection.Any(o => o.GetComponent<Rigidbody2D>() is { BodyType: BodyType2D.Dynamic, CanRotate: false }))
                 ctx.DrawText(Text("Collision shapes turn too. In the game it keeps this angle; turn on Can Rotate in its Rigidbody2D to let it tip over and roll.", 11, HintBrush), new AvPoint(8, Bounds.Height - 38));
         }
@@ -521,13 +522,8 @@ public sealed class SceneViewport : Control
         };
         foreach (var comp in obj.Components)
         {
-            if (comp is Collider2D col && PhysicsGeometry2D.TryGetShape(col, scale, out var isCircle, out var offset, out var halfExtents, out var radius))
-            {
-                var color = col.IsTrigger ? PhysicsDebugDraw.TriggerColor : bodyColor;
-                var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
-                if (isCircle) PhysicsDebugDraw.AddCircle(_queue, center, radius, color);
-                else PhysicsDebugDraw.AddTurnedBox(_queue, center, halfExtents, angle, color);
-            }
+            if (comp is Collider2D col && PhysicsGeometry2D.TryGetShape(col, scale, out ColliderShape2D shape, out _))
+                PhysicsDebugDraw.AddShape(_queue, shape, pos, angle, col.IsTrigger ? PhysicsDebugDraw.TriggerColor : bodyColor, col.OneWay && !col.IsTrigger);
             if (comp is IStaticColliderProvider2D provider)
             {
                 _providerBoxes.Clear();
@@ -687,7 +683,7 @@ public sealed class SceneViewport : Control
                 ctx.DrawRectangle(Color(DragMode.Scale, Tokens.Warning), HandleEdge, new Rect(p.X - 8, p.Y - 8, 16, 16));
                 break;
         }
-        if (_readout is not null && _drag != DragMode.None) ctx.DrawText(Text(_readout, 13, Tokens.Text), new AvPoint(p.X + 12, p.Y + 12));
+        if (_readout is not null && _drag is not (DragMode.None or DragMode.Corner)) ctx.DrawText(Text(_readout, 13, Tokens.Text), new AvPoint(p.X + 12, p.Y + 12));
     }
 
     /// <summary>The handle under the mouse.</summary>
@@ -822,6 +818,7 @@ public sealed class SceneViewport : Control
             return;
         }
         if (!pt.Properties.IsLeftButtonPressed) return;
+        if (PressCorner(pt.Position, e.KeyModifiers, e.Pointer)) return; // polygon corners sit on top of everything
 
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var handle = HandleAt(pt.Position); // handles first
@@ -950,9 +947,11 @@ public sealed class SceneViewport : Control
         if (_drag == DragMode.None)
         {
             var hover = HandleAt(pos);
-            if (hover != _hover) { _hover = hover; InvalidateVisual(); }
+            bool corner = HoverCorner(pos);
+            if (hover != _hover || corner) { _hover = hover; InvalidateVisual(); }
             return;
         }
+        if (_drag == DragMode.Corner) { DragCorner(pos, e.KeyModifiers.HasFlag(KeyModifiers.Control)); return; }
         if (_drag == DragMode.Pan)
         {
             var delta = pos - _dragStartScreen;
@@ -991,6 +990,12 @@ public sealed class SceneViewport : Control
     private void EndDrag()
     {
         var wasStroke = _drag is DragMode.Paint or DragMode.Erase;
+        if (_drag == DragMode.Corner)
+        {
+            _corner = -1;
+            _cornerPolygon = null;
+            _session?.EndBatch(); // the whole corner drag is one undo step
+        }
         var wasTransform = _transform is not null && _moved;
         _drag = DragMode.None;
         _lastCell = null;
@@ -1094,6 +1099,7 @@ public sealed class SceneViewport : Control
         else if (e.Key == Key.Home) { ResetView(); e.Handled = true; }
         else if (e.Key == Key.Escape && _drag == DragMode.Box) { var before = _boxBase; EndDrag(); _session?.Select(before); e.Handled = true; }
         else if (e.Key == Key.Escape && _transform is not null) { _session?.CancelBatch(); EndDrag(); e.Handled = true; }
+        else if (e.Key == Key.Escape && _drag == DragMode.Corner) { _session?.CancelBatch(); EndDrag(); e.Handled = true; }
         else if (e.Key == Key.Escape && _paintMode && _drag == DragMode.None) { PaintMode = false; e.Handled = true; }
     }
 

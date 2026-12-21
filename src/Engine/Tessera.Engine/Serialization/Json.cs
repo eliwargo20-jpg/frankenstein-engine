@@ -170,6 +170,7 @@ public static partial class Json
         PropertyKind.Entity => ((EntityRef)value!).Id,
         PropertyKind.Enum => value!.ToString(),
         PropertyKind.IntList => new JsonArray(((int[]?)value ?? []).Select(i => (JsonNode)i).ToArray()),
+        PropertyKind.PointList => new JsonArray(((Vector2[]?)value ?? []).Select(v => (JsonNode)Vec(v)).ToArray()),
         _ => throw new NotSupportedException(p.Kind.ToString()),
     };
 
@@ -193,6 +194,7 @@ public static partial class Json
             PropertyKind.Entity => "an object id string from the same scene, or null",
             PropertyKind.Enum => "one of: " + string.Join(", ", p.EnumNames.Select(n => $"\"{n}\"")),
             PropertyKind.IntList => "an array of whole numbers, e.g. [0, 1, -1]",
+            PropertyKind.PointList => "an array of [x, y] points, e.g. [[0, 0], [1, 0], [0, 1]]",
             _ => p.Kind.ToString(),
         };
         bool Fail()
@@ -271,6 +273,16 @@ public static partial class Json
                         ints[k] = (int)n;
                     }
                     value = ints;
+                    break;
+                case PropertyKind.PointList:
+                    if (node is not JsonArray plist) return Fail();
+                    var points = new Vector2[plist.Count];
+                    for (int k = 0; k < plist.Count; k++)
+                    {
+                        if (!TryFloats(plist[k], 2, out var pt)) return Fail();
+                        points[k] = new Vector2(pt[0], pt[1]);
+                    }
+                    value = points;
                     break;
             }
         }

@@ -20,6 +20,13 @@
   `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
 
 ### Added
+- **More collision shapes and one-way platforms:** **CapsuleCollider2D** (a pill shape, good for characters: it slides over small
+  steps where a box catches) and **PolygonCollider2D** (any outline, for slopes, ramps and rocks; dents are fine, the outline is
+  split into convex pieces by itself). Shape a polygon in the Scene view: drag a corner, drag the dot in the middle of an edge to add
+  one, Alt+click a corner to remove it, Ctrl snaps; or type the points in the Inspector. Every collider has a new **One Way**
+  switch: things jump up through it from below and land on top (the top is the object's up side, so a turned platform works too).
+  New blocks: "drop through platforms" and "one-way platform on/off". New checks: TS1565 (capsule size), TS1566 (an outline that
+  can't be used, such as one that crosses itself) and TS1567 (One Way on a trigger does nothing). Existing games are unchanged.
 - **Turning physics and joints:** colliders now turn with their objects, everywhere (collisions, triggers, raycasts, overlap
   checks, the F2 overlay and the editor). Turn on **Can Rotate** in a Rigidbody2D and Box2D lets it tip over and roll; it also has a
   turning speed, turning drag and `AddTorque`. Kinematic bodies turn by their turning speed or by scripts. Four joints:

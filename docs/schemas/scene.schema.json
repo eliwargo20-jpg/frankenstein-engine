@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -81,6 +81,8 @@
         { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
         { "if": { "properties": { "type": { "const": "CircleCollider2D" } } }, "then": { "$ref": "#/$defs/CircleCollider2D" } },
+        { "if": { "properties": { "type": { "const": "CapsuleCollider2D" } } }, "then": { "$ref": "#/$defs/CapsuleCollider2D" } },
+        { "if": { "properties": { "type": { "const": "PolygonCollider2D" } } }, "then": { "$ref": "#/$defs/PolygonCollider2D" } },
         { "if": { "properties": { "type": { "const": "HingeJoint2D" } } }, "then": { "$ref": "#/$defs/HingeJoint2D" } },
         { "if": { "properties": { "type": { "const": "DistanceJoint2D" } } }, "then": { "$ref": "#/$defs/DistanceJoint2D" } },
         { "if": { "properties": { "type": { "const": "FixedJoint2D" } } }, "then": { "$ref": "#/$defs/FixedJoint2D" } },
@@ -247,7 +249,8 @@
         "isTrigger": { "type": "boolean", "default": false },
         "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
         "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
-        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "oneWay": { "type": "boolean", "default": false, "description": "A platform things can jump up through from below and stand on (its top is the object's up side). No effect on triggers (TS1567)." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
@@ -262,7 +265,40 @@
         "isTrigger": { "type": "boolean", "default": false },
         "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
         "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
-        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "oneWay": { "type": "boolean", "default": false, "description": "A platform things can jump up through from below and stand on (its top is the object's up side). No effect on triggers (TS1567)." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CapsuleCollider2D": {
+      "description": "Pill-shaped collision shape: a box with fully rounded ends, scaled by the object's scale and turned with the object. Good for characters.",
+      "properties": {
+        "type": {}, "id": {},
+        "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "default": [1, 2], "description": "Width and height, both > 0 (TS1565 otherwise). The longer side is the length, the shorter the thickness." },
+        "offset": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "oneWay": { "type": "boolean", "default": false, "description": "A platform things can jump up through from below and stand on (its top is the object's up side). No effect on triggers (TS1567)." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "PolygonCollider2D": {
+      "description": "Collision shape with any outline (slopes, rocks, ramps), scaled by the object's scale and turned with the object. Dents are allowed: the outline is split into convex pieces. It must not cross itself (TS1566).",
+      "properties": {
+        "type": {}, "id": {},
+        "points": { "type": "array", "items": { "$ref": "#/$defs/vector2" }, "minItems": 3, "maxItems": 256, "default": [[-0.5, -0.5], [0.5, -0.5], [0, 0.5]], "description": "The outline's corners in order around the shape, in local units (either direction)." },
+        "offset": { "$ref": "#/$defs/vector2", "default": [0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "oneWay": { "type": "boolean", "default": false, "description": "A platform things can jump up through from below and stand on (its top is the object's up side). No effect on triggers (TS1567)." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

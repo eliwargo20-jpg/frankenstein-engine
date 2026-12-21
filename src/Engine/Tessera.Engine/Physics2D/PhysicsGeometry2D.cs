@@ -89,11 +89,106 @@ public static class PhysicsGeometry2D
     }
 
     /// <summary>
-    /// Computes a collider's shape in its object's frame (before the object's rotation).
+    /// Computes any collider's shape in its object's frame (before the object's rotation): box and capsule half sizes are
+    /// size * |scale| / 2, a circle's radius is scaled by the larger of |scale.x| and |scale.y|, a polygon's points by the
+    /// scale (and split into convex pieces). The offset is offset * scale.
+    /// </summary>
+    /// <returns>False when the shape can't be used; <paramref name="problem"/> then says why in plain words.</returns>
+    public static bool TryGetShape(Collider2D collider, Vector2 scale, out ColliderShape2D shape, out string? problem)
+    {
+        shape = default;
+        problem = null;
+        var offset = collider.Offset * scale;
+        var abs = Vector2.Abs(scale);
+        if (!IsFinite(offset) || !IsFinite(scale))
+        {
+            problem = "its offset or the object's scale is not a finite number";
+            return false;
+        }
+        switch (collider)
+        {
+            case BoxCollider2D box:
+            {
+                var half = new Vector2(box.Size.X * abs.X, box.Size.Y * abs.Y) * 0.5f;
+                if (!(half.X > 0) || !(half.Y > 0) || !IsFinite(half)) { problem = "its size (or the object's scale) is zero, negative or not finite"; return false; }
+                shape = new ColliderShape2D(ColliderKind2D.Box, offset, half, 0, null);
+                return true;
+            }
+            case CircleCollider2D circle:
+            {
+                float r = circle.Radius * MathF.Max(abs.X, abs.Y);
+                if (!(r > 0) || !float.IsFinite(r)) { problem = "its radius (or the object's scale) is zero, negative or not finite"; return false; }
+                shape = new ColliderShape2D(ColliderKind2D.Circle, offset, new Vector2(r), r, null);
+                return true;
+            }
+            case CapsuleCollider2D capsule:
+            {
+                var half = new Vector2(capsule.Size.X * abs.X, capsule.Size.Y * abs.Y) * 0.5f;
+                if (!(half.X > 0) || !(half.Y > 0) || !IsFinite(half)) { problem = "its size (or the object's scale) is zero, negative or not finite"; return false; }
+                shape = new ColliderShape2D(ColliderKind2D.Capsule, offset, half, MathF.Min(half.X, half.Y), null);
+                return true;
+            }
+            case PolygonCollider2D polygon:
+            {
+                var pieces = PolygonPiecesFor(polygon, scale);
+                if (pieces.Error is { } error) { problem = error; return false; }
+                var half = Vector2.Max(Vector2.Abs(pieces.Min), Vector2.Abs(pieces.Max));
+                shape = new ColliderShape2D(ColliderKind2D.Polygon, offset, half, 0, pieces);
+                return true;
+            }
+            default:
+                problem = "it is not a shape physics knows";
+                return false;
+        }
+    }
+
+    /// <summary>The polygon's convex pieces at <paramref name="scale"/>, reused while the points and scale stay the same.</summary>
+    public static PolygonPieces2D PolygonPiecesFor(PolygonCollider2D polygon, Vector2 scale)
+    {
+        var points = polygon.Points;
+        var cached = polygon.Pieces;
+        if (cached is not null && cached.Scale == scale && cached.Source.AsSpan().SequenceEqual(points)) return cached;
+        PolygonPieces2D built;
+        if (points.Length > PolygonPieces2D.MaxPoints)
+        {
+            built = new PolygonPieces2D { Error = $"the outline has {points.Length} points; at most {PolygonPieces2D.MaxPoints} are allowed" };
+        }
+        else
+        {
+            Span<Vector2> scaled = points.Length <= 64 ? stackalloc Vector2[points.Length] : new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++) scaled[i] = points[i] * scale;
+            built = PolygonPieces2D.Build(scaled);
+            if (built.Error is { } e) built.Error = char.ToLowerInvariant(e[0]) + e[1..].TrimEnd('.');
+        }
+        built.Source = (Vector2[])points.Clone();
+        built.Scale = scale;
+        polygon.Pieces = built;
+        return built;
+    }
+
+    /// <summary>The two centres of a capsule's round ends (relative to its centre, before turning) for half size <paramref name="half"/>.</summary>
+    public static void CapsuleEnds(Vector2 half, out Vector2 end1, out Vector2 end2, out float radius)
+    {
+        if (half.X >= half.Y)
+        {
+            radius = half.Y;
+            end1 = new Vector2(-(half.X - radius), 0);
+        }
+        else
+        {
+            radius = half.X;
+            end1 = new Vector2(0, -(half.Y - radius));
+        }
+        end2 = -end1;
+    }
+
+    /// <summary>
+    /// Computes a box or circle collider's shape in its object's frame (before the object's rotation).
     /// Box: half extents = size * |scale| / 2. Circle: radius * max(|scale.x|, |scale.y|). Offset = offset * scale; turn it
     /// by the object's angle (<see cref="Rotate(Vector2, float)"/>) for the world offset.
     /// </summary>
-    /// <returns>False when the shape is degenerate or not finite (zero/negative size, zero scale, NaN).</returns>
+    /// <returns>False when the shape is degenerate or not finite (zero/negative size, zero scale, NaN), and for capsules
+    /// and polygons: use <see cref="TryGetShape(Collider2D, Vector2, out ColliderShape2D, out string?)"/> for those.</returns>
     public static bool TryGetShape(Collider2D collider, Vector2 scale, out bool isCircle, out Vector2 offset, out Vector2 halfExtents, out float radius)
     {
         offset = collider.Offset * scale;
@@ -122,3 +217,25 @@ public static class PhysicsGeometry2D
     /// <summary>True when both components are finite numbers.</summary>
     public static bool IsFinite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
 }
+
+/// <summary>What kind of shape a collider is.</summary>
+public enum ColliderKind2D
+{
+    /// <summary>A rectangle.</summary>
+    Box,
+    /// <summary>A circle.</summary>
+    Circle,
+    /// <summary>A rectangle with fully rounded ends (a pill).</summary>
+    Capsule,
+    /// <summary>Any outline, as convex pieces.</summary>
+    Polygon,
+}
+
+/// <summary>A collider's shape in its object's frame (before the object's rotation), with its scale applied.</summary>
+/// <param name="Kind">The kind of shape.</param>
+/// <param name="Offset">Centre of the shape relative to the object (scaled offset).</param>
+/// <param name="Half">Half size: of the box or capsule; the radius twice for a circle; for a polygon, half the size of
+/// the box around the offset that holds it.</param>
+/// <param name="Radius">Circle radius, or the radius of a capsule's round ends.</param>
+/// <param name="Pieces">A polygon's convex pieces (relative to <paramref name="Offset"/>).</param>
+public readonly record struct ColliderShape2D(ColliderKind2D Kind, Vector2 Offset, Vector2 Half, float Radius, PolygonPieces2D? Pieces);

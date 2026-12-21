@@ -603,6 +603,16 @@ public class Phase2IntegrationTests
               { "type": "SliderJoint2D", "id": "piston.slide", "angle": 90, "useLimits": true, "lowerLimit": -1, "upperLimit": 1,
                 "useMotor": true, "motorSpeed": 0.5, "maxMotorForce": 40 },
               { "type": "FixedJoint2D", "id": "piston.glue", "connectedBody": "swing", "breakForce": 500, "spring": 2, "damping": 0.3 } ] },
+            { "id": "pill", "name": "Pill", "components": [
+              { "type": "Transform", "id": "pill.t", "position": [28, 3, 0], "rotation": [0, 0, 15] },
+              { "type": "Rigidbody2D", "id": "pill.rb", "canRotate": true },
+              { "type": "CapsuleCollider2D", "id": "pill.col", "size": [0.6, 1.4], "offset": [0, 0.1], "friction": 0.4, "bounciness": 0.1 } ] },
+            { "id": "rock", "name": "Rock", "components": [
+              { "type": "Transform", "id": "rock.t", "position": [28, 0, 0] },
+              { "type": "PolygonCollider2D", "id": "rock.col", "points": [[-2, -0.5], [2, -0.5], [2, 0], [0, 0], [0, 1], [-2, 1]], "layer": 3 } ] },
+            { "id": "ledge", "name": "Ledge", "components": [
+              { "type": "Transform", "id": "ledge.t", "position": [32, 2, 0] },
+              { "type": "BoxCollider2D", "id": "ledge.col", "size": [3, 0.3], "oneWay": true } ] },
             { "id": "radio", "name": "Radio", "components": [
               { "type": "Transform", "id": "radio.t", "position": [2, 1, 0] },
               { "type": "AudioSource", "id": "radio.s", "clip": null, "volume": 0.5, "pitch": 1.5, "loop": true, "playOnStart": false, "spatial": true, "maxDistance": 12 },

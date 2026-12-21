@@ -8,7 +8,7 @@ namespace Tessera.Physics2D;
 /// </summary>
 public static class Physics2DIssueCodes
 {
-    /// <summary>warning: a Rigidbody2D has no BoxCollider2D/CircleCollider2D on the same object, so it never collides.</summary>
+    /// <summary>warning: a Rigidbody2D has no collider (box, circle, capsule or polygon) on the same object, so it never collides.</summary>
     public const string RigidbodyWithoutCollider = "TS1551";
     /// <summary>error: a BoxCollider2D "size" has a zero, negative or non-finite component.</summary>
     public const string InvalidBoxSize = "TS1552";
@@ -36,4 +36,10 @@ public static class Physics2DIssueCodes
     public const string JointToItself = "TS1563";
     /// <summary>info: a hinge or slider holds a Dynamic body with "canRotate" off, so it can't swing.</summary>
     public const string JointBodyCannotTurn = "TS1564";
+    /// <summary>error: a CapsuleCollider2D "size" has a zero, negative or non-finite component.</summary>
+    public const string InvalidCapsuleSize = "TS1565";
+    /// <summary>error: a PolygonCollider2D outline can't be used (fewer than 3 corners, no area, crosses itself, too many points or not finite).</summary>
+    public const string InvalidPolygon = "TS1566";
+    /// <summary>info: "oneWay" is set on a trigger, where it has no effect (triggers never block anything).</summary>
+    public const string OneWayOnTrigger = "TS1567";
 }

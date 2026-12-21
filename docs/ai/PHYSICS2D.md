@@ -40,7 +40,20 @@ Who turns a body:
   "velocity": [0, 0], "continuous": false, "canRotate": false, "angularVelocity": 0, "angularDamping": 0 }
 { "type": "BoxCollider2D", "size": [1, 1], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 { "type": "CircleCollider2D", "radius": 0.5, "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
+{ "type": "CapsuleCollider2D", "size": [1, 2], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
+{ "type": "PolygonCollider2D", "points": [[-0.5, -0.5], [0.5, -0.5], [0, 0.5]], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 ```
+
+Every collider also has `"oneWay": false` (see [One-way platforms](#one-way-platforms)).
+
+* **Capsule**: a box whose two short ends are fully rounded. The longer side of `size` is its length, the shorter its
+  thickness (so `[1, 2]` stands up, `[2, 1]` lies down). It scales with the object and turns with it. Good for characters: the
+  round bottom rides over small steps and seams where a box catches.
+* **Polygon**: `points` are the corners in local units, in order around the shape (either direction). Dents are allowed: the
+  outline is split into convex pieces of at most 8 corners each (ear clipping, then merging; F2 shows the seams faintly).
+  It must have 3 to 256 corners, some area, and must not cross itself (TS1566; the collider is then ignored with a warning in
+  the log). Points scale with the object (a negative scale mirrors them) and turn with it. In the editor, drag the corners in
+  the Scene view, or type `x, y; x, y; …` in the Inspector and press Enter.
 
 | Setup | Behaviour |
 |---|---|
@@ -123,6 +136,22 @@ Override on any component of either object:
 * Callbacks may destroy objects or create new ones. Exceptions are caught and logged (`physics` category); other
   listeners still run. Calling `Step` from a callback is ignored.
 
+## One-way platforms
+
+Turn on `oneWay` on any solid collider (box, circle, capsule or polygon) and it only blocks from one side: things **jump up
+through it from below and land on top**. "Up" is the platform object's own up side, so turning the object turns the platform
+(upside down, it lets things fall through and blocks from below). It works on static, kinematic (moving lifts) and dynamic
+platforms.
+
+* A contact is solid only when the other body touches the top side (the contact normal is within about 45° of up) and was not
+  already inside the platform at the start of the step (a small allowance covers one step of falling speed).
+* A body that started passing through keeps passing until the two are apart, so walking into a platform from the side or
+  jumping up through it never snaps the body onto the top. A body that landed stays on until it leaves.
+* `Rigidbody2D.DropThroughPlatforms()` (block "drop through platforms") lets that body fall through every one-way platform it
+  stands on, for this step. Call it once; it lands on the next solid surface.
+* Raycasts and overlap checks see one-way platforms like any collider. Triggers ignore `oneWay` (TS1567 info).
+* Blocks: "one-way platform on/off" sets `oneWay` on every collider of the object.
+
 ## Joints
 
 A joint sits on an object with a **Dynamic or Kinematic Rigidbody2D** and ties it to `connectedBody` (an object id), or
@@ -201,6 +230,9 @@ IReadOnlyList<GameObject> inBox = physics?.OverlapBox(center, size, includeTrigg
 | TS1562 | warning | joint's `connectedBody` names an object that isn't in the scene |
 | TS1563 | error | joint connected to its own object |
 | TS1564 | info | hinge on a Dynamic body with `canRotate` off (it can't swing) |
+| TS1565 | error | CapsuleCollider2D `size` not positive |
+| TS1566 | error | PolygonCollider2D outline can't be used: fewer than 3 corners, no area, crosses itself, or more than 256 corners |
+| TS1567 | info | `oneWay` on a trigger has no effect |
 
 Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamping` are reported as TS1210 while loading.
 
@@ -212,7 +244,10 @@ Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamp
 * Give the player a box slightly narrower than a tile (0.8 × 0.9) so it fits through 1-tile gaps; tiles from a tilemap
   or separate 1×1 boxes are merged into one outline and don't snag.
 * Moving platforms: Kinematic Rigidbody2D + BoxCollider2D; move by `velocity` or by script.
-* One-way platforms are not built in yet (planned).
+* One-way platforms: set `oneWay: true` on the platform's collider; to drop through, call `DropThroughPlatforms()` when
+  the player presses down.
+* A capsule player (e.g. `[0.8, 1.8]`) slides over small steps and tile seams; keep `canRotate` off so it stays upright.
+* Slopes and hills: a static PolygonCollider2D.
 
 **Top-down**
 * `gravityScale: 0` on every body (or project gravity `[0, 0]`); use `linearDamping` 5–10 for quick stopping, or set
@@ -229,8 +264,12 @@ Range errors on `mass`, `radius`, `friction`, `bounciness`, `layer`, `linearDamp
 
 ## Limitations
 
-* No polygons, capsules, slopes from tilemaps, one-way platforms or layer collision matrix. Tilemaps stay axis-aligned
-  (a rotated tilemap is reported as TS1658).
+* No slopes from tilemaps or layer collision matrix. Tilemaps stay axis-aligned (a rotated tilemap is reported as TS1658).
+* Only upright static boxes are merged into the outline. Turned boxes, capsules, polygons and one-way platforms are their own
+  shapes, so a box sliding across where one meets the ground can catch slightly.
+* Bodies falling fast onto any surface (one-way or not) sink about 0.15 units into it for a frame or two before Box2D pushes
+  them out; this is normal Box2D behaviour.
+* Capsules and polygons count as turned for TS1560, so a body that starts inside one is not reported.
 * Turned static boxes are separate boxes, not part of the merged outline, so a body sliding from a turned box onto an
   upright one can catch slightly on the seam.
 * A turned box that starts inside static geometry is not reported by TS1560 and is not pushed out before the first step

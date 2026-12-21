@@ -239,7 +239,7 @@ public sealed partial class PhysicsWorld2D
                 float lo = Finite(h.LowerAngle) * Deg, hi = Finite(h.UpperAngle) * Deg;
                 def.lowerAngle = MathF.Min(lo, hi);
                 def.upperAngle = MathF.Max(lo, hi);
-                return b2CreateRevoluteJoint(_b2, ref def);
+                return b2CreateRevoluteJoint(_b2, in def);
             }
             case DistanceJoint2D d:
             {
@@ -258,7 +258,7 @@ public sealed partial class PhysicsWorld2D
                     def.minLength = 0.01f;
                     def.maxLength = def.length;
                 }
-                return b2CreateDistanceJoint(_b2, ref def);
+                return b2CreateDistanceJoint(_b2, in def);
             }
             case FixedJoint2D f:
             {
@@ -269,7 +269,7 @@ public sealed partial class PhysicsWorld2D
                 def.angularHertz = spring;
                 def.linearDampingRatio = MathF.Max(0, Finite(f.Damping));
                 def.angularDampingRatio = def.linearDampingRatio;
-                return b2CreateWeldJoint(_b2, ref def);
+                return b2CreateWeldJoint(_b2, in def);
             }
             case SliderJoint2D s:
             {
@@ -282,7 +282,7 @@ public sealed partial class PhysicsWorld2D
                 def.enableMotor = s.UseMotor;
                 def.motorSpeed = Finite(s.MotorSpeed);
                 def.maxMotorForce = MathF.Max(0, Finite(s.MaxMotorForce));
-                return b2CreatePrismaticJoint(_b2, ref def);
+                return b2CreatePrismaticJoint(_b2, in def);
             }
         }
         return default;

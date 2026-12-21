@@ -73,6 +73,15 @@ public sealed class Rigidbody2D : Component
     /// <summary>Adds a twisting force for the next physics step (counter-clockwise positive). Needs <see cref="CanRotate"/>.</summary>
     public void AddTorque(float torque) => AccumulatedTorque += torque;
 
+    /// <summary>
+    /// Lets the body fall through the one-way platforms it is standing on right now (press down to drop off a
+    /// platform). It lands on the next one below as usual.
+    /// </summary>
+    public void DropThroughPlatforms() => DropRequested = true;
+
+    /// <summary>Set by <see cref="DropThroughPlatforms"/>; the physics world clears it on its next step.</summary>
+    internal bool DropRequested { get; set; }
+
     /// <summary>Clears accumulated force and torque (called by the physics world after integrating).</summary>
     public void ClearForces()
     {
@@ -98,6 +107,9 @@ public abstract class Collider2D : Component
 
     [Property("Bounciness 0..1 (0 = no bounce, 1 = perfectly elastic).", Min = 0, Max = 1)]
     public float Bounciness { get; set; }
+
+    [Property("Platform: things can jump up through it from below and land on top (its top is the object's up side).")]
+    public bool OneWay { get; set; }
 }
 
 /// <summary>Box collider, scaled by the object's world scale and turned with the object.</summary>
@@ -116,4 +128,37 @@ public sealed class CircleCollider2D : Collider2D
 {
     [Property("Radius in local units.", Min = 0.0001)]
     public float Radius { get; set; } = 0.5f;
+}
+
+/// <summary>
+/// A box with fully rounded ends (a pill), scaled by the object's world scale and turned with it. The longer side of
+/// <see cref="Size"/> is the capsule's length; the shorter side is its thickness.
+/// </summary>
+[ComponentInfo("CapsuleCollider2D", Category = "Physics 2D",
+    Description = "Pill-shaped collision shape with round ends. Good for characters: it slides over bumps and steps instead of catching on them.")]
+public sealed class CapsuleCollider2D : Collider2D
+{
+    [Property("Width and height in local units. The longer side is the length, the shorter side the thickness.")]
+    public Vector2 Size { get; set; } = new(1, 2);
+}
+
+/// <summary>
+/// Any outline of points (in the object's own units, either winding), scaled by the object's world scale and turned
+/// with it. Dents are fine: the outline is split into convex pieces for the physics. It must not cross itself.
+/// </summary>
+[ComponentInfo("PolygonCollider2D", Category = "Physics 2D",
+    Description = "Collision shape with any outline you like (slopes, rocks, ramps). Give at least 3 points; the outline must not cross itself.")]
+public sealed class PolygonCollider2D : Collider2D
+{
+    private Vector2[] _points = [new(-0.5f, -0.5f), new(0.5f, -0.5f), new(0, 0.5f)];
+
+    [Property("The outline's corners, in order around the shape (in local units).")]
+    public Vector2[] Points
+    {
+        get => _points;
+        set => _points = value ?? [];
+    }
+
+    /// <summary>Convex pieces worked out for the last scale used (rebuilt when the points or the scale change).</summary>
+    internal PolygonPieces2D? Pieces;
 }

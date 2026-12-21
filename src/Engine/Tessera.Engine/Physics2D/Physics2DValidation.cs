@@ -68,7 +68,7 @@ public static class Physics2DValidation
                     Add(issues, IssueSeverity.Warning, Physics2DIssueCodes.RigidbodyWithoutCollider,
                         $"Rigidbody2D on '{obj.Name}' has no collider, so it will fall through everything and never fire collision callbacks.",
                         sceneFilePath, rbPath,
-                        "Add a BoxCollider2D or CircleCollider2D component to the same object, or remove the Rigidbody2D.");
+                        "Add a BoxCollider2D, CircleCollider2D, CapsuleCollider2D or PolygonCollider2D component to the same object, or remove the Rigidbody2D.");
 
                 CheckFinite(issues, sceneFilePath, obj, rbPath + ".velocity", "velocity", rb.Velocity);
                 CheckFinite(issues, sceneFilePath, obj, rbPath + ".gravityScale", "gravityScale", rb.GravityScale);
@@ -121,6 +121,29 @@ public static class Physics2DValidation
                         continue;
                     }
                 }
+                else if (col is CapsuleCollider2D capsule)
+                {
+                    var s = capsule.Size;
+                    if (!(s.X > 0) || !(s.Y > 0) || !float.IsFinite(s.X) || !float.IsFinite(s.Y))
+                    {
+                        Add(issues, IssueSeverity.Error, Physics2DIssueCodes.InvalidCapsuleSize,
+                            $"CapsuleCollider2D on '{obj.Name}' has size [{Fmt(s.X)}, {Fmt(s.Y)}]; both values must be positive numbers.",
+                            sceneFilePath, cPath + ".size",
+                            "Set \"size\" to the capsule's width and height in local units, e.g. [1, 2] for a standing character.");
+                        continue;
+                    }
+                }
+                else if (col is PolygonCollider2D polygon)
+                {
+                    if (!PolygonDecomposition2D.TryDecompose(polygon.Points, out _, out _, out var problem))
+                    {
+                        Add(issues, IssueSeverity.Error, Physics2DIssueCodes.InvalidPolygon,
+                            $"PolygonCollider2D on '{obj.Name}' can't be used: {problem}",
+                            sceneFilePath, cPath + ".points",
+                            "List the outline's corners in order around the shape, at least 3 of them, without the edges crossing, e.g. [[-1, 0], [1, 0], [0, 1]].");
+                        continue;
+                    }
+                }
                 else if (col is CircleCollider2D circle && (!(circle.Radius > 0) || !float.IsFinite(circle.Radius)))
                 {
                     // Out-of-range radius values from JSON are already reported as TS1210; this catches non-finite values.
@@ -131,6 +154,11 @@ public static class Physics2DValidation
                     continue;
                 }
 
+                if (col.OneWay && col.IsTrigger)
+                    Add(issues, IssueSeverity.Info, Physics2DIssueCodes.OneWayOnTrigger,
+                        $"\"oneWay\" is set on the {col.TypeName} of '{obj.Name}', which is a trigger: triggers never block anything, so it has no effect.",
+                        sceneFilePath, cPath + ".oneWay", "Turn \"isTrigger\" off to make it a platform you can jump up through, or turn \"oneWay\" off.");
+
                 if (scale.X == 0 || scale.Y == 0)
                 {
                     Add(issues, IssueSeverity.Warning, Physics2DIssueCodes.ZeroScaleCollider,
@@ -140,11 +168,19 @@ public static class Physics2DValidation
                     continue;
                 }
 
-                if (!PhysicsGeometry2D.TryGetShape(col, scale, out bool isCircle, out var offset, out var half, out _)) continue;
-
-                var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
+                if (!PhysicsGeometry2D.TryGetShape(col, scale, out ColliderShape2D shape, out _)) continue;
+                bool isCircle = shape.Kind == ColliderKind2D.Circle;
+                var half = shape.Half;
+                var center = pos + PhysicsGeometry2D.Rotate(shape.Offset, angle);
                 PhysicsGeometry2D.Orient(half, angle, out var alignedHalf, out var cos, out var sin, out bool turned);
                 turned &= !isCircle;
+                // Capsules and polygons are only roughly a box: like turned boxes, they stay out of the overlap check.
+                if (shape.Kind is ColliderKind2D.Capsule or ColliderKind2D.Polygon)
+                {
+                    turned = true;
+                    if (shape.Pieces is { } pieces) half = Vector2.Max(Vector2.Abs(pieces.Min), Vector2.Abs(pieces.Max));
+                    if (cos == 1 && sin == 0) { cos = MathF.Cos(angle); sin = MathF.Sin(angle); }
+                }
                 if (!turned && !isCircle) half = alignedHalf;
                 if (turned) half = PhysicsGeometry2D.BoundsHalf(half, cos, sin);
                 if (MathF.Max(half.X, half.Y) * 2 > HugeLimit || MathF.Abs(center.X) > HugeLimit || MathF.Abs(center.Y) > HugeLimit)
@@ -153,8 +189,9 @@ public static class Physics2DValidation
                         sceneFilePath, cPath,
                         "Keep levels within a few thousand units of the origin and split huge colliders into smaller ones.");
 
-                // Turned boxes are left out of the "starts inside the ground" check, which compares upright boxes.
-                if (!col.IsTrigger && !turned && scene.IsActiveInHierarchy(obj))
+                // Turned boxes, capsules and polygons are left out of the "starts inside the ground" check, which compares
+                // upright boxes; so are one-way platforms, which things may stand inside of on purpose.
+                if (!col.IsTrigger && !turned && !col.OneWay && scene.IsActiveInHierarchy(obj))
                 {
                     if (movingBody) dynamicBoxes.Add((i, j, center - half, center + half));
                     else if (rb is null || rb.BodyType == BodyType2D.Static) staticBoxes.Add((center - half, center + half));

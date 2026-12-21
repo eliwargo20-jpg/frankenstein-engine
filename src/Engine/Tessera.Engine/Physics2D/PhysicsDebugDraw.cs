@@ -78,11 +78,8 @@ public static class PhysicsDebugDraw
                 for (int c = 0; c < comps.Count; c++)
                 {
                     if (comps[c] is not Collider2D col) continue;
-                    if (!PhysicsGeometry2D.TryGetShape(col, scale, out var isCircle, out var offset, out var half, out var radius)) continue;
-                    var color = col.IsTrigger ? TriggerColor : bodyColor;
-                    var center = pos + PhysicsGeometry2D.Rotate(offset, angle);
-                    if (isCircle) AddCircle(queue, center, radius, color, lineWidth);
-                    else AddTurnedBox(queue, center, half, angle, color, lineWidth);
+                    if (!PhysicsGeometry2D.TryGetShape(col, scale, out ColliderShape2D shape, out _)) continue;
+                    AddShape(queue, shape, pos, angle, col.IsTrigger ? TriggerColor : bodyColor, col.OneWay && !col.IsTrigger, lineWidth);
                 }
             }
 
@@ -169,6 +166,90 @@ public static class PhysicsDebugDraw
         Span<Vector2> c = stackalloc Vector2[4];
         PhysicsGeometry2D.Corners(center, half, angle, c);
         for (int i = 0; i < 4; i++) queue.AddLine(c[i], c[(i + 1) & 3], color, lineWidth);
+    }
+
+    /// <summary>
+    /// Adds the outline of any collider shape whose object is at <paramref name="position"/>, turned by
+    /// <paramref name="angle"/> radians. A one-way platform also gets small arrows pointing out of its top (the side that
+    /// blocks).
+    /// </summary>
+    public static void AddShape(RenderQueue2D queue, in ColliderShape2D shape, Vector2 position, float angle, Color color, bool oneWay = false,
+        float lineWidth = 0.04f)
+    {
+        var center = position + PhysicsGeometry2D.Rotate(shape.Offset, angle);
+        switch (shape.Kind)
+        {
+            case ColliderKind2D.Circle:
+                AddCircle(queue, center, shape.Radius, color, lineWidth);
+                break;
+            case ColliderKind2D.Capsule:
+                AddCapsule(queue, center, shape.Half, angle, color, lineWidth);
+                break;
+            case ColliderKind2D.Polygon when shape.Pieces is { } pieces:
+                AddPolygon(queue, center, pieces, angle, color, lineWidth);
+                break;
+            default:
+                AddTurnedBox(queue, center, shape.Half, angle, color, lineWidth);
+                break;
+        }
+        if (!oneWay) return;
+        // Three small arrows along the top, pointing the way things can come through from.
+        var up = PhysicsGeometry2D.Rotate(Vector2.UnitY, angle);
+        var side = new Vector2(up.Y, -up.X);
+        float width = shape.Kind == ColliderKind2D.Polygon && shape.Pieces is { } p ? (p.Max.X - p.Min.X) * 0.5f : shape.Half.X;
+        float height = shape.Kind == ColliderKind2D.Polygon && shape.Pieces is { } q ? q.Max.Y : shape.Half.Y;
+        float size = MathF.Max(0.08f, MathF.Min(0.25f, width * 0.2f));
+        for (int k = -1; k <= 1; k++)
+        {
+            var tip = center + side * (k * width * 0.5f) + up * (height + size * 1.4f);
+            queue.AddLine(tip - up * size * 1.2f, tip, color, lineWidth);
+            queue.AddLine(tip, tip - up * size * 0.6f + side * size * 0.6f, color, lineWidth);
+            queue.AddLine(tip, tip - up * size * 0.6f - side * size * 0.6f, color, lineWidth);
+        }
+    }
+
+    /// <summary>Adds the outline of a capsule (a box of half size <paramref name="half"/> with fully rounded ends).</summary>
+    public static void AddCapsule(RenderQueue2D queue, Vector2 center, Vector2 half, float angle, Color color, float lineWidth = 0.04f)
+    {
+        PhysicsGeometry2D.CapsuleEnds(half, out var e1, out var e2, out var r);
+        float c = MathF.Cos(angle), s = MathF.Sin(angle);
+        var p1 = center + PhysicsGeometry2D.Rotate(e1, c, s);
+        var p2 = center + PhysicsGeometry2D.Rotate(e2, c, s);
+        var axis = p2 - p1;
+        var dir = axis.LengthSquared() > 1e-12f ? Vector2.Normalize(axis) : PhysicsGeometry2D.Rotate(Vector2.UnitX, c, s);
+        var n = new Vector2(-dir.Y, dir.X) * r;
+        queue.AddLine(p1 + n, p2 + n, color, lineWidth);
+        queue.AddLine(p1 - n, p2 - n, color, lineWidth);
+        // Each round end is half a circle, facing away from the other end.
+        float a2 = MathF.Atan2(dir.Y, dir.X);
+        const int segments = CircleSegments / 2;
+        for (int end = 0; end < 2; end++)
+        {
+            var pc = end == 0 ? p2 : p1;
+            float start = a2 - MathF.PI / 2 + end * MathF.PI;
+            var prev = pc + new Vector2(MathF.Cos(start), MathF.Sin(start)) * r;
+            for (int i = 1; i <= segments; i++)
+            {
+                float a = start + i * (MathF.PI / segments);
+                var next = pc + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+                queue.AddLine(prev, next, color, lineWidth);
+                prev = next;
+            }
+        }
+    }
+
+    /// <summary>Adds a polygon collider's outline, and faintly the seams between its convex pieces.</summary>
+    public static void AddPolygon(RenderQueue2D queue, Vector2 center, PolygonPieces2D pieces, float angle, Color color, float lineWidth = 0.04f)
+    {
+        float c = MathF.Cos(angle), s = MathF.Sin(angle);
+        var outline = pieces.Outline;
+        for (int i = 0; i < outline.Length; i++)
+            queue.AddLine(center + PhysicsGeometry2D.Rotate(outline[i], c, s), center + PhysicsGeometry2D.Rotate(outline[(i + 1) % outline.Length], c, s), color, lineWidth);
+        if (pieces.Pieces.Length < 2) return;
+        var seam = color with { A = color.A / 3 };
+        foreach (var piece in pieces.Pieces)
+            for (int i = 0; i < piece.Length; i++)
+                queue.AddLine(center + PhysicsGeometry2D.Rotate(piece[i], c, s), center + PhysicsGeometry2D.Rotate(piece[(i + 1) % piece.Length], c, s), seam, lineWidth * 0.5f);
     }
 
     /// <summary>Adds a circle outline as a <see cref="CircleSegments"/>-sided polygon.</summary>
