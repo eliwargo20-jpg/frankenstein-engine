@@ -45,6 +45,7 @@ New modules are added as folders or assemblies in their phases; see [ROADMAP.md]
 |---|---|
 | 2D physics shapes | `PhysicsWorld2D` runs on Box2D with turning bodies, joints (`PhysicsWorld2D.Joints.cs`), capsules, polygons and one-way platforms (`PhysicsWorld2D.Shapes.cs`) since 2026-12-21; tilemap slopes would be the next shape (Phase 6) |
 | Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
+| Menus need a mouse | Screen elements (`Tessera.UI`) share one layout (`UiLayout`) for drawing, mouse and editor; moving between them with keys or a gamepad comes next |
 | Mobile support of this stack is unproven | Trial on a device before planning on it |
 | C# scripts are not sandboxed | They run only in projects the user trusts; blocks are the safe default |
 | Little of the editor UI is tested automatically | `Tessera.Editor.Tests` runs the real views without a screen; extend it with each editor change |

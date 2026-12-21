@@ -54,6 +54,8 @@ public partial class MainWindow
             // The id, because it stays the same when the animation gets another name.
             BlockSuggestion.AnimationClip => _animations.All.Select(c => (c.Name == c.Id ? c.Name : $"{c.Name}  ({c.Id})", c.Id)).ToList(),
             BlockSuggestion.AnimationEvent => _animations.EventNames.Select(n => (n, n)).ToList(),
+            BlockSuggestion.ScreenElement => ElementNames(),
+            BlockSuggestion.Picture => PictureNames(),
             _ => [],
         };
     }

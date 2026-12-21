@@ -70,13 +70,22 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "Transform" } } }, "then": { "$ref": "#/$defs/Transform" } },
         { "if": { "properties": { "type": { "const": "SpriteRenderer" } } }, "then": { "$ref": "#/$defs/SpriteRenderer" } },
         { "if": { "properties": { "type": { "const": "TextRenderer" } } }, "then": { "$ref": "#/$defs/TextRenderer" } },
+        { "if": { "properties": { "type": { "const": "UiBar" } } }, "then": { "$ref": "#/$defs/UiBar" } },
+        { "if": { "properties": { "type": { "const": "UiButton" } } }, "then": { "$ref": "#/$defs/UiButton" } },
+        { "if": { "properties": { "type": { "const": "UiDialogue" } } }, "then": { "$ref": "#/$defs/UiDialogue" } },
+        { "if": { "properties": { "type": { "const": "UiGrid" } } }, "then": { "$ref": "#/$defs/UiGrid" } },
+        { "if": { "properties": { "type": { "const": "UiImage" } } }, "then": { "$ref": "#/$defs/UiImage" } },
+        { "if": { "properties": { "type": { "const": "UiLabel" } } }, "then": { "$ref": "#/$defs/UiLabel" } },
+        { "if": { "properties": { "type": { "const": "UiPanel" } } }, "then": { "$ref": "#/$defs/UiPanel" } },
+        { "if": { "properties": { "type": { "const": "UiSlider" } } }, "then": { "$ref": "#/$defs/UiSlider" } },
+        { "if": { "properties": { "type": { "const": "UiTextBox" } } }, "then": { "$ref": "#/$defs/UiTextBox" } },
         { "if": { "properties": { "type": { "const": "Camera" } } }, "then": { "$ref": "#/$defs/Camera" } },
         { "if": { "properties": { "type": { "const": "Rigidbody2D" } } }, "then": { "$ref": "#/$defs/Rigidbody2D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider2D" } } }, "then": { "$ref": "#/$defs/BoxCollider2D" } },
@@ -578,6 +587,226 @@
         "position": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
         "rotation": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
         "scale": { "$ref": "#/$defs/vector3", "default": [1, 1, 1] }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiBar": {
+      "description": "A bar that shows how full something is: health, progress, time left. Name a variable and it follows it by itself.",
+      "properties": {
+        "type": {}, "id": {},
+        "fillColor": { "$ref": "#/$defs/color", "default": "#4CC46A", "description": "Color of the full part." },
+        "lowColor": { "$ref": "#/$defs/color", "default": "#E5484D", "description": "Color of the full part when little is left (see Low Percent)." },
+        "lowPercent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "At this percentage and below, the bar uses the Low Color (0 = never)." },
+        "color": { "$ref": "#/$defs/color", "default": "#1E232BE6", "description": "Color of the empty part." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "padding": { "type": "number", "minimum": 0, "default": 0.06, "description": "Space between the edge and the full part." },
+        "direction": { "enum": ["Right", "Left", "Up", "Down"], "default": "Right", "description": "Which way the bar grows. Case-insensitive." },
+        "showText": { "enum": ["None", "Value", "ValueAndMax", "Percent"], "default": "None", "description": "What is written on the bar. Case-insensitive." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of what is written on the bar." },
+        "value": { "type": "number", "default": 100, "description": "Value to start with." },
+        "max": { "type": "number", "default": 100, "description": "The value at which it is full." },
+        "variable": { "type": "string", "default": "", "description": "Name of a variable it always shows, e.g. \"health\". Use one that is for all objects, or one of a script on this object. Empty = blocks change it." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiButton": {
+      "description": "A button. The block \"when … is clicked\" runs when the player clicks it.",
+      "properties": {
+        "type": {}, "id": {},
+        "text": { "type": "string", "default": "Button", "description": "Text on the button. {name} shows a variable. It gets smaller when it doesn't fit." },
+        "textSize": { "type": "number", "minimum": 0.05, "default": 0.45, "description": "Letter height. The screen is 10 units high." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
+        "color": { "$ref": "#/$defs/color", "default": "#2F6FDE", "description": "Color of the box, or tint of the picture." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge line. It lies under the box, so it shines through a see-through one." },
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Picture drawn instead of the colored box, stretched to its size." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiDialogue": {
+      "description": "A box in which characters talk, letter by letter. A click on it, Space or Enter goes on. It is hidden until a block uses it.",
+      "properties": {
+        "type": {}, "id": {},
+        "speaker": { "type": "string", "default": "Name", "description": "Who is talking (empty = nobody). In the editor this is an example; blocks set it." },
+        "text": { "type": "string", "default": "Hello! Click to go on.", "description": "What is said. In the editor this is an example; blocks set it." },
+        "textSize": { "type": "number", "minimum": 0.05, "default": 0.42, "description": "Letter height. The screen is 10 units high." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
+        "speakerColor": { "$ref": "#/$defs/color", "default": "#F2C14E", "description": "Color of the name." },
+        "lettersPerSecond": { "type": "number", "minimum": 0, "default": 40, "description": "How many letters appear per second (0 = all at once)." },
+        "hideAtStart": { "type": "boolean", "default": true, "description": "Hidden when the game starts, until a block writes in it." },
+        "color": { "$ref": "#/$defs/color", "default": "#1E232BE6", "description": "Color of the box, or tint of the picture." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge line. It lies under the box, so it shines through a see-through one." },
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Picture drawn instead of the colored box, stretched to its size." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Bottom", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [12, 2.4], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiGrid": {
+      "description": "Rows of cells that show the items of a list variable, such as an inventory. An item with the name of a picture in the project is drawn as that picture.",
+      "properties": {
+        "type": {}, "id": {},
+        "columns": { "type": "integer", "minimum": 1, "maximum": 50, "default": 5, "description": "Cells in a row." },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 50, "default": 3, "description": "Rows of cells." },
+        "gap": { "type": "number", "minimum": 0, "default": 0.12, "description": "Space between the cells and around them." },
+        "list": { "type": "string", "default": "", "description": "Name of the list it shows. Use a list that is for all objects, or one of a script on this object." },
+        "cellColor": { "$ref": "#/$defs/color", "default": "#3A424E", "description": "Color of the cells." },
+        "chosenColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge of the cell that was clicked last (transparent = don't show it)." },
+        "textSize": { "type": "number", "minimum": 0.05, "default": 0.35, "description": "Letter height of items that are text. They get smaller when they don't fit." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
+        "color": { "$ref": "#/$defs/color", "default": "#1E232BE6", "description": "Color of the box, or tint of the picture." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge line. It lies under the box, so it shines through a see-through one." },
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Picture drawn instead of the colored box, stretched to its size." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [5, 3], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiImage": {
+      "description": "A picture on the screen, such as an icon, a logo or a menu background.",
+      "properties": {
+        "type": {}, "id": {},
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "The picture. Without one, a plain box is drawn." },
+        "frame": { "type": "integer", "minimum": -1, "default": -1, "description": "Which frame of a sprite sheet to show (-1 = the whole picture)." },
+        "color": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Tint. White leaves the picture as it is." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiLabel": {
+      "description": "Text on the screen that wraps inside its box. {name} shows the variable 'name' while the game runs, e.g. \"Score: {score}\".",
+      "properties": {
+        "type": {}, "id": {},
+        "text": { "type": "string", "default": "Text", "description": "Text to show. {name} shows a variable. It gets smaller when it doesn't fit its box." },
+        "textSize": { "type": "number", "minimum": 0.05, "default": 0.5, "description": "Letter height. The screen is 10 units high." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
+        "align": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Where in its box the text is. Case-insensitive." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiPanel": {
+      "description": "A box on the screen, with a color or picture. Put other elements inside it to move, show and hide them together.",
+      "properties": {
+        "type": {}, "id": {},
+        "color": { "$ref": "#/$defs/color", "default": "#1E232BE6", "description": "Color of the box, or tint of the picture." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge line. It lies under the box, so it shines through a see-through one." },
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Picture drawn instead of the colored box, stretched to its size." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiSlider": {
+      "description": "A slider the player drags to choose a number, such as the volume. \"when … changes\" runs while it moves.",
+      "properties": {
+        "type": {}, "id": {},
+        "min": { "type": "number", "default": 0, "description": "The value at the left end." },
+        "step": { "type": "number", "minimum": 0, "default": 1, "description": "The value moves in steps of this size (0 = any value)." },
+        "color": { "$ref": "#/$defs/color", "default": "#3A424E", "description": "Color of the line." },
+        "fillColor": { "$ref": "#/$defs/color", "default": "#2F6FDE", "description": "Color of the line left of the handle." },
+        "handleColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the handle." },
+        "value": { "type": "number", "default": 100, "description": "Value to start with." },
+        "max": { "type": "number", "default": 100, "description": "The value at which it is full." },
+        "variable": { "type": "string", "default": "", "description": "Name of a variable it always shows, e.g. \"health\". Use one that is for all objects, or one of a script on this object. Empty = blocks change it." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [3, 1], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "UiTextBox": {
+      "description": "A box the player clicks and types in, such as a name or a code. Enter or a click elsewhere finishes. While typing, keys don't control the game.",
+      "properties": {
+        "type": {}, "id": {},
+        "text": { "type": "string", "default": "", "description": "Text that is in it at the start." },
+        "hint": { "type": "string", "default": "Type here", "description": "Pale text shown while it is empty." },
+        "maxLength": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 30, "description": "How many characters fit in." },
+        "textSize": { "type": "number", "minimum": 0.05, "default": 0.42, "description": "Letter height. The screen is 10 units high." },
+        "textColor": { "$ref": "#/$defs/color", "default": "#121212", "description": "Text color." },
+        "variable": { "type": "string", "default": "", "description": "Name of a variable that gets what is typed (empty = none)." },
+        "color": { "$ref": "#/$defs/color", "default": "#F5F5F5", "description": "Color of the box, or tint of the picture." },
+        "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
+        "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },
+        "borderColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Color of the edge line. It lies under the box, so it shines through a see-through one." },
+        "image": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Picture drawn instead of the colored box, stretched to its size." },
+        "anchor": { "enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "default": "Center", "description": "Corner, edge or middle of the screen (or of the element this object is in) it is attached to. The object's position is the offset from there. Case-insensitive." },
+        "size": { "$ref": "#/$defs/vector2", "default": [4, 0.8], "description": "Width and height. The screen is 10 units high." },
+        "stretch": { "enum": ["None", "Width", "Height", "Both"], "default": "None", "description": "Makes it as wide or high as the screen (or the element it is in), on every screen. Case-insensitive." },
+        "margin": { "type": "number", "minimum": 0, "default": 0, "description": "Space left at both sides in the stretched directions." },
+        "layer": { "type": "integer", "default": 0, "description": "Elements in the same place: higher layers draw on top. Elements inside another one are always above it." },
+        "visible": { "type": "boolean", "default": true, "description": "Whether it is on the screen. Hiding it also hides everything inside it." },
+        "enabled": { "type": "boolean", "default": true, "description": "Whether it can be used. When off, it and everything inside it are dimmed and don't react." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

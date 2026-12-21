@@ -91,13 +91,7 @@ public sealed class HierarchyPanel : UserControl
     private MenuFlyout BuildCreateMenu(Func<GameObject?> parent)
     {
         var menu = new MenuFlyout();
-        foreach (var template in ObjectTemplates.All)
-        {
-            if (template.SeparatorBefore) menu.Items.Add(new Separator());
-            var mi = new MenuItem { Header = template.Label };
-            mi.Click += (_, _) => { if (_session is not null) template.Create(_session, parent()?.Id); };
-            menu.Items.Add(mi);
-        }
+        ObjectTemplates.AddTo(menu.Items, template => { if (_session is not null) template.Create(_session, parent()?.Id); });
         return menu;
     }
 
@@ -233,13 +227,7 @@ public sealed class HierarchyPanel : UserControl
             return mi;
         }
         var create = new MenuItem { Header = "Create Child" };
-        foreach (var template in ObjectTemplates.All)
-        {
-            if (template.SeparatorBefore) create.Items.Add(new Separator());
-            var mi = new MenuItem { Header = template.Label };
-            mi.Click += (_, _) => { _collapsed.Remove(obj.Id); if (_session is not null) template.Create(_session, obj.Id); };
-            create.Items.Add(mi);
-        }
+        ObjectTemplates.AddTo(create.Items, template => { _collapsed.Remove(obj.Id); if (_session is not null) template.Create(_session, obj.Id); });
         menu.Items.Add(create);
         Item("Rename", () => { _session?.Select(obj); RenameRequested?.Invoke(obj); }, "F2");
         Item("Duplicate", () => _session?.Duplicate(Targets(obj)), "Ctrl+D");

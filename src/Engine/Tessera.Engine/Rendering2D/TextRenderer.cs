@@ -27,7 +27,7 @@ public enum TextAnchor
 /// <summary>Draws text in the world or fixed to the screen (scores, messages, labels).</summary>
 [ComponentInfo("TextRenderer", Category = "2D",
     Description = "Draws text in the world or fixed to the screen. {name} in the text shows the variable 'name' while the game runs, e.g. \"Score: {score}\".")]
-public sealed class TextRenderer : Component, ISpriteSource2D
+public sealed class TextRenderer : Component, ISpriteSource2D, IHasText
 {
     private (string Text, float Size, float MaxWidth, float Align) _key;
     private TextLayout? _layout;
@@ -63,33 +63,7 @@ public sealed class TextRenderer : Component, ISpriteSource2D
     public bool Visible { get; set; } = true;
 
     /// <summary>The text as shown: with variables filled in while the game runs, otherwise as written.</summary>
-    public string DisplayText => Game is null || !Text.Contains('{') ? Text : Fill(Text);
-
-    private string Fill(string text)
-    {
-        var sb = new StringBuilder();
-        int pos = 0;
-        while (pos < text.Length)
-        {
-            int close = text.IndexOf('}', pos);
-            int open = close < 0 ? -1 : text.LastIndexOf('{', close, close - pos + 1); // names can't contain braces: use the inner pair
-            if (close < 0) break;
-            if (open < 0) { sb.Append(text, pos, close + 1 - pos); pos = close + 1; continue; }
-            sb.Append(text, pos, open - pos);
-            if (Find(text[(open + 1)..close].Trim()) is { } value) sb.Append(value.AsText());
-            else sb.Append(text, open, close + 1 - open); // unknown names stay visible, so a typo is easy to spot
-            pos = close + 1;
-        }
-        return sb.Append(text, pos, text.Length - pos).ToString();
-    }
-
-    private BlockValue? Find(string name)
-    {
-        if (name.Length == 0 || GameObject is null) return null;
-        foreach (var script in GameObject.GetComponents<VisualScript>())
-            if (script.FindObjectVariable(name) is { } own) return own;
-        return SharedVariables.For(Game).Find(name);
-    }
+    public string DisplayText => VariableText.Fill(Text, GameObject, Game);
 
     /// <inheritdoc />
     public void CollectSprites(Scene scene, GameObject owner, RenderQueue2D queue)

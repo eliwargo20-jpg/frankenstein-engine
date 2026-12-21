@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.Media.Imaging;
 using Tessera.AssetManagement;
 using Tessera.Editor.Effects;
 using Tessera.Editor.ProjectManager;
@@ -16,6 +15,7 @@ using Tessera.Physics2D;
 using Tessera.SceneManagement;
 using Tessera.Rendering2D;
 using Tessera.Tilemaps;
+using Tessera.UI;
 using AvPoint = Avalonia.Point;
 using AvColor = Avalonia.Media.Color;
 
@@ -57,10 +57,8 @@ public sealed partial class SceneViewport : Control
     private SceneTool _tool;
     private Avalonia.Vector _scaleAxis;
     private bool _spaceDown;
-    private readonly Dictionary<string, Bitmap?> _bitmaps = new();
     private readonly Tessera.Rendering2D.RenderQueue2D _queue = new();
-    private readonly GlyphPainter _glyphs = new();
-    private readonly ParticlePainter _particles = new();
+    private readonly SpritePainter _painter = new();
     private readonly HashSet<ParticleSystem2D> _previewed = new();
     private readonly DispatcherTimer _previewTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly System.Diagnostics.Stopwatch _previewClock = new();
@@ -181,11 +179,7 @@ public sealed partial class SceneViewport : Control
             _session.SceneStructureChanged -= InvalidateVisual;
         }
         _session = session;
-        foreach (var b in _bitmaps.Values) b?.Dispose();
-        _bitmaps.Clear();
-        foreach (var tb in _tinted.Values) tb?.Dispose();
-        _tinted.Clear();
-        _particles.Clear();
+        _painter.Clear();
         UpdatePreviews();
         if (session is not null)
         {
@@ -239,11 +233,7 @@ public sealed partial class SceneViewport : Control
     /// <summary>Forgets cached textures (after assets change on disk).</summary>
     public void ReloadTextures()
     {
-        foreach (var b in _bitmaps.Values) b?.Dispose();
-        _bitmaps.Clear();
-        foreach (var tb in _tinted.Values) tb?.Dispose();
-        _tinted.Clear();
-        _particles.Clear();
+        _painter.Clear();
         InvalidateVisual();
     }
 
@@ -267,9 +257,18 @@ public sealed partial class SceneViewport : Control
     /// </summary>
     private Matrix4x4 ShownMatrix(Scene scene, GameObject o) => scene.GetWorldMatrix(o) * ScreenPlacement(o);
 
-    private Matrix4x4 ScreenPlacement(GameObject o) =>
-        o.GetComponent<TextRenderer>() is { Anchor: not TextAnchor.World } text && o.GetComponent<SpriteRenderer>() is null
+    private Matrix4x4 ScreenPlacement(GameObject o)
+    {
+        if (_session is not null && _queue.Ui(_session.Scene).Find(o) is { } placed)
+        {
+            // Its handles are at the point by which it is attached.
+            var at = placed.Rect.At(UiElement.AnchorPoint(placed.Element.Anchor));
+            var world = _session.Scene.GetWorldMatrix(o).Translation;
+            return Matrix4x4.CreateTranslation(at.X - world.X, at.Y - world.Y, 0) * _queue.ScreenPlacement(new Vector2(0.5f));
+        }
+        return o.GetComponent<TextRenderer>() is { Anchor: not TextAnchor.World } text && o.GetComponent<SpriteRenderer>() is null
             ? _queue.ScreenPlacement(TextRenderer.AnchorPoint(text.Anchor)) : Matrix4x4.Identity;
+    }
 
     private float GameAspect => _session?.Project.Settings.Window is { Width: > 0, Height: > 0 } w ? (float)w.Width / w.Height : 16f / 9f;
 
@@ -375,48 +374,7 @@ public sealed partial class SceneViewport : Control
         var scene = _session.Scene;
 
         BuildQueue(scene);
-        for (int i = 0; i < _queue.Sprites.Count; i++)
-        {
-            var d = _queue.Sprites[i];
-            if (d.Batched)
-            {
-                int end = i + 1;
-                while (end < _queue.Sprites.Count && _queue.Sprites[end].Batched) end++;
-                _particles.Draw(ctx, _queue.Sprites, i, end, ToScreen(Vector2.Zero), _pixelsPerUnit, Bounds.Size, _session.Project);
-                i = end - 1;
-                continue;
-            }
-            var s0 = ToScreen(d.C0); var s1 = ToScreen(d.C1); var s2 = ToScreen(d.C2); var s3 = ToScreen(d.C3);
-            // Cull quads that are entirely off-screen (large tilemaps).
-            double minX = Math.Min(Math.Min(s0.X, s1.X), Math.Min(s2.X, s3.X)), maxX = Math.Max(Math.Max(s0.X, s1.X), Math.Max(s2.X, s3.X));
-            double minY = Math.Min(Math.Min(s0.Y, s1.Y), Math.Min(s2.Y, s3.Y)), maxY = Math.Max(Math.Max(s0.Y, s1.Y), Math.Max(s2.Y, s3.Y));
-            if (maxX < 0 || maxY < 0 || minX > Bounds.Width || minY > Bounds.Height) continue;
-            if (d.TextureId == BuiltInFont.TextureId) { _glyphs.Draw(ctx, d, s0, s2, s3); continue; }
-            var bmp = GetBitmap(d.TextureId, out var filter, out var meta);
-            var c = d.Color;
-            if (bmp is not null && (c.R8 != 255 || c.G8 != 255 || c.B8 != 255)) bmp = GetTinted(d.TextureId!, bmp, c);
-            if (bmp is null)
-            {
-                ctx.DrawGeometry(new SolidColorBrush(AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8)), null, Quad(s0, s1, s2, s3));
-                continue;
-            }
-            // Map source pixels onto the quad: x axis along the top edge, y axis down the left edge.
-            var (tl, tr, bl) = (d.FlipX, d.FlipY) switch
-            {
-                (false, false) => (s3, s2, s0),
-                (true, false) => (s2, s3, s1),
-                (false, true) => (s0, s1, s3),
-                (true, true) => (s1, s0, s2),
-            };
-            var src = SpriteSheet.Resolve(d, meta, bmp.PixelSize.Width, bmp.PixelSize.Height);
-            double w = src.Width, h = src.Height;
-            if (w <= 0 || h <= 0) continue;
-            var m = new Matrix((tr.X - tl.X) / w, (tr.Y - tl.Y) / w, (bl.X - tl.X) / h, (bl.Y - tl.Y) / h, tl.X, tl.Y);
-            using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = filter == TextureFilter.Point ? Avalonia.Media.Imaging.BitmapInterpolationMode.None : Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality }))
-            using (ctx.PushTransform(m))
-            using (ctx.PushOpacity(c.A))
-                ctx.DrawImage(bmp, new Rect(src.X, src.Y, w, h), new Rect(0, 0, w, h));
-        }
+        _painter.Draw(ctx, _queue.Sprites, ToScreen, _pixelsPerUnit, Bounds.Size, _session.Project);
         // Collider outlines: all of them, or only the selected object's. A gizmo must never break the frame.
         try
         {
@@ -452,6 +410,7 @@ public sealed partial class SceneViewport : Control
             foreach (var o in _session.Selection) if (o.Scene == scene) DrawSelection(ctx, scene, o, drawn.Contains(o));
             if (!CanPaint) DrawHandles(ctx);
             DrawPolygonCorners(ctx);
+            if (_tool != SceneTool.Move && HasElement) ctx.DrawText(Text("Screen elements stay upright. Change their size in the UI Designer.", 11, HintBrush), new AvPoint(8, Bounds.Height - 38));
             if (_tool == SceneTool.Rotate && _session.Selection.Any(o => o.GetComponent<Rigidbody2D>() is { BodyType: BodyType2D.Dynamic, CanRotate: false }))
                 ctx.DrawText(Text("Collision shapes turn too. In the game it keeps this angle; turn on Can Rotate in its Rigidbody2D to let it tip over and roll.", 11, HintBrush), new AvPoint(8, Bounds.Height - 38));
         }
@@ -594,6 +553,15 @@ public sealed partial class SceneViewport : Control
     private void DrawSelection(DrawingContext ctx, Scene scene, GameObject sel, bool visible)
     {
         var wm = ShownMatrix(scene, sel);
+        if (_queue.Ui(scene).Find(sel) is { } element)
+        {
+            var toWorld = _queue.ScreenPlacement(new Vector2(0.5f));
+            AvPoint Corner(float x, float y) => ToScreen(Vector2.Transform(element.Rect.At(new Vector2(x, y)), toWorld));
+            var frame = Quad(Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 1));
+            ctx.DrawGeometry(null, SelectionEdge, frame);
+            ctx.DrawGeometry(null, SelectionPen, frame);
+            return;
+        }
         if (GlyphPainter.BoundsOf(_queue, sel) is { } text)
         {
             var area = new Rect(ToScreen(text.Min), ToScreen(text.Max)).Normalize();
@@ -616,10 +584,12 @@ public sealed partial class SceneViewport : Control
     /// <summary>Length of the arrows and radius of the ring, in pixels.</summary>
     private const double HandleLength = 60;
 
+    private bool HasElement => _session?.SelectionRoots().Any(o => o.GetComponent<UiElement>() is not null) == true;
+
     /// <summary>Where the handles are, or null when nothing that can be moved is selected.</summary>
     private AvPoint? HandleCenter()
     {
-        if (_session is null) return null;
+        if (_session is null || (_tool != SceneTool.Move && HasElement)) return null; // screen elements can't be turned; their size is a property
         if (_transform is { } t && _moved && (_drag is DragMode.Rotate or DragMode.Scale or DragMode.ScaleX or DragMode.ScaleY))
             return ToScreen(new Vector2(t.Pivot.X, t.Pivot.Y)); // stays put while turning and resizing
         var places = _session.SelectionRoots().Where(o => o.Transform is not null).Select(o => ShownMatrix(_session.Scene, o).Translation).ToList();
@@ -712,63 +682,6 @@ public sealed partial class SceneViewport : Control
     }
 
     private static double Along(AvPoint d, Avalonia.Vector axis) => d.X * axis.X + d.Y * axis.Y;
-
-    private Bitmap? GetBitmap(string? assetId, out TextureFilter filter, out AssetMeta? meta)
-    {
-        filter = TextureFilter.Linear;
-        meta = null;
-        if (string.IsNullOrEmpty(assetId) || _session is null) return null;
-        var entry = _session.Project.Assets.Get(assetId);
-        if (entry is null) return null;
-        filter = entry.Meta.Filter;
-        meta = entry.Meta;
-        if (_bitmaps.TryGetValue(assetId, out var b)) return b;
-        try { b = new Bitmap(entry.FullPath); }
-        catch (Exception ex) { Debugging.Log.Warn("viewport", $"Cannot load {entry.RelativePath}: {ex.Message}"); b = null; }
-        _bitmaps[assetId] = b;
-        return b;
-    }
-
-    private readonly Dictionary<(string Id, uint Rgb), Bitmap?> _tinted = new();
-
-    /// <summary>
-    /// The runtime multiplies texture colour by the sprite's tint; Avalonia can only apply opacity, so tinted textures are
-    /// drawn from a cached copy whose pixels are pre-multiplied by the tint's RGB (alpha is applied separately).
-    /// </summary>
-    private Bitmap GetTinted(string assetId, Bitmap source, Tessera.Core.Color tint)
-    {
-        var key = (assetId, (uint)(tint.R8 << 16 | tint.G8 << 8 | tint.B8));
-        if (_tinted.TryGetValue(key, out var cached)) return cached ?? source;
-        if (_tinted.Count >= 128) { foreach (var b in _tinted.Values) b?.Dispose(); _tinted.Clear(); }
-        WriteableBitmap? result = null;
-        try
-        {
-            var size = source.PixelSize;
-            result = new WriteableBitmap(size, source.Dpi, Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
-            using var fb = result.Lock();
-            source.CopyPixels(fb, Avalonia.Platform.AlphaFormat.Premul);
-            int stride = fb.RowBytes, bytes = stride * size.Height;
-            var px = new byte[bytes];
-            System.Runtime.InteropServices.Marshal.Copy(fb.Address, px, 0, bytes);
-            int rb = tint.R8, gb = tint.G8, bb = tint.B8;
-            for (int y = 0; y < size.Height; y++)
-                for (int i = y * stride, end = i + size.Width * 4; i < end; i += 4)
-                {
-                    px[i] = (byte)(px[i] * bb / 255);         // B
-                    px[i + 1] = (byte)(px[i + 1] * gb / 255); // G
-                    px[i + 2] = (byte)(px[i + 2] * rb / 255); // R
-                }
-            System.Runtime.InteropServices.Marshal.Copy(px, 0, fb.Address, bytes);
-        }
-        catch (Exception ex)
-        {
-            Debugging.Log.Warn("viewport", $"Tint preview unavailable: {ex.Message}");
-            result?.Dispose();
-            result = null;
-        }
-        _tinted[key] = result;
-        return result ?? source;
-    }
 
     private static StreamGeometry Quad(AvPoint a, AvPoint b, AvPoint c, AvPoint d)
     {

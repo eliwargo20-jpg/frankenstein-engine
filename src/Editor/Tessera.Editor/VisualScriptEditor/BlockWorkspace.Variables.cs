@@ -93,14 +93,15 @@ public sealed partial class BlockWorkspace
         Edit(step, () => VariableTools.Rename(_current.Doc, v, newName));
         // While other scripts keep the old name, texts that show it still mean something.
         int texts = everywhere || others.Count == 0 ? RenameInSceneTexts(v.Scope, oldName, newName) : 0;
-        Log.Info("blocks", $"Renamed '{oldName}' to '{newName}'" + (also.Count > 0 ? $" in {also.Count + 1} scripts" : "") + (texts > 0 ? $" and in {texts} text{(texts == 1 ? "" : "s")} of this scene" : "") + ".");
+        Log.Info("blocks", $"Renamed '{oldName}' to '{newName}'" + (also.Count > 0 ? $" in {also.Count + 1} scripts" : "") + (texts > 0 ? $" and in {texts} place{(texts == 1 ? "" : "s")} of this scene" : "") + ".");
         return null;
     }
 
-    /// <summary>Texts of the open scene that show the variable as {name}.</summary>
-    private List<TextRenderer> SceneTexts(VariableScope scope, string name, string newName)
+    /// <summary>What in the open scene uses the variable: texts and screen elements that show it as {name}, and bars, sliders, text boxes and grids that are connected to it. Each action renames one.</summary>
+    private List<Action> SceneUses(VariableScope scope, string name, string newName)
     {
-        var found = new List<TextRenderer>();
+        var found = new List<Action>();
+        bool Same(string other) => string.Equals(other.Trim(), name, StringComparison.OrdinalIgnoreCase);
         if (_session is null || _current is null) return found;
         foreach (var o in _session.Scene.Objects)
         {
@@ -109,17 +110,24 @@ public sealed partial class BlockWorkspace
             bool means = scope == VariableScope.Object
                 ? scripts.Contains(_current)
                 : !scripts.Any(s => s.Doc.Variables.Any(v => v.Scope == VariableScope.Object && string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)));
-            if (means) found.AddRange(o.GetComponents<TextRenderer>().Where(t => VariableTools.RenameInText(t.Text, name, newName) != t.Text));
+            if (!means) continue;
+            foreach (var c in o.GetComponents<Component>())
+            {
+                if (c is IHasText t && VariableTools.RenameInText(t.Text, name, newName) != t.Text) found.Add(() => t.Text = VariableTools.RenameInText(t.Text, name, newName));
+                if (c is UI.UiValueElement v && Same(v.Variable)) found.Add(() => v.Variable = newName);
+                if (c is UI.UiTextBox b && Same(b.Variable)) found.Add(() => b.Variable = newName);
+                if (c is UI.UiGrid g && Same(g.List)) found.Add(() => g.List = newName);
+            }
         }
         return found;
     }
 
     private int RenameInSceneTexts(VariableScope scope, string oldName, string newName)
     {
-        var texts = SceneTexts(scope, oldName, newName);
-        if (texts.Count > 0)
-            _session!.Execute($"Rename {oldName} in texts", () => { foreach (var t in texts) t.Text = VariableTools.RenameInText(t.Text, oldName, newName); });
-        return texts.Count;
+        var uses = SceneUses(scope, oldName, newName);
+        if (uses.Count > 0)
+            _session!.Execute($"Rename {oldName} in texts", () => { foreach (var rename in uses) rename(); });
+        return uses.Count;
     }
 
     private async Task DeleteVariableAsync(BlockVariable v)

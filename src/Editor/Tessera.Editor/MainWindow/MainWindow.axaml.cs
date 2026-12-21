@@ -168,13 +168,7 @@ public partial class MainWindow : Window
         MenuCreateEmpty.Click += (_, _) => _session?.CreateObject("GameObject", _session.Selected?.ParentId);
         MenuCreateSprite.Click += (_, _) => _session?.CreateObject("Sprite", _session.Selected?.ParentId, o => o.AddComponent(new SpriteRenderer()));
         // The same templates as the hierarchy "+" menu; new objects become siblings of the selection.
-        foreach (var template in Tessera.Editor.Hierarchy.ObjectTemplates.All)
-        {
-            if (template.SeparatorBefore) MenuCreate.Items.Add(new Separator());
-            var item = new MenuItem { Header = template.Label };
-            item.Click += (_, _) => { if (_session is not null) template.Create(_session, _session.Selected?.ParentId); };
-            MenuCreate.Items.Add(item);
-        }
+        Tessera.Editor.Hierarchy.ObjectTemplates.AddTo(MenuCreate.Items, template => { if (_session is not null) template.Create(_session, _session.Selected?.ParentId); });
 
         MenuPalette.Click += (_, _) => ShowPalette();
         MenuFullscreen.Click += (_, _) => ToggleFullscreen();
@@ -235,6 +229,7 @@ public partial class MainWindow : Window
     private void OnAssetsChanged()
     {
         Viewport.ReloadTextures();
+        _uiWorkspace.Canvas.ReloadTextures();
         Viewport3D.ReloadAssets();
         Palette.Reload();
         ReloadEffects();
@@ -247,6 +242,7 @@ public partial class MainWindow : Window
         TabBlocks.Content = _blocks;
         SetupEffects();
         SetupAnimations();
+        SetupUiDesigner();
         _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
     }
@@ -426,6 +422,7 @@ public partial class MainWindow : Window
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
+        _uiWorkspace.Attach(session);
         Viewport3D.Attach(session);
         Palette.Attach(session, Viewport);
         Bottom.Attach(session);
@@ -738,6 +735,7 @@ public partial class MainWindow : Window
             if (!is2D) Viewport3D.ResetView();
         }
         if (is2D) Viewport.InvalidateVisual(); else Viewport3D.Invalidate();
+        _uiWorkspace.Canvas.InvalidateVisual(); // the window size in the settings may have changed
 
         var state = _play.State;
         BtnPlay.IsEnabled = MenuPlay.IsEnabled = state == PlayState.Stopped;

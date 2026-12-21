@@ -164,6 +164,7 @@
               </Panel>
             </TabItem>
             <TabItem Header="Visual Scripts" x:Name="TabBlocks" />
+            <TabItem Header="UI Designer" x:Name="TabUi" />
             <TabItem Header="Animation" x:Name="TabAnimation" />
             <TabItem Header="Effects" x:Name="TabEffects" />
           </TabControl>

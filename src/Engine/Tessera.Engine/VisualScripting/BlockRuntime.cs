@@ -218,9 +218,21 @@ public sealed class SharedVariables
     internal void Declare(CompiledBlockScript program)
     {
         foreach (var (name, value) in program.SharedDefaults) _defaults.TryAdd(name, value);
+        foreach (var v in program.Document.Variables) if (v.Scope != VariableScope.Object) _scopes.TryAdd(v.Name, v.Scope);
         // Only the first time: an object that appears later must not bring back a box the game has hidden.
         foreach (var v in program.Document.Variables)
             if (v.Scope != VariableScope.Object && v.Show && _shownOnce.Add((v.Scope, v.Name.ToLowerInvariant()))) Show(v.Scope, v.Name, true);
+    }
+
+    private readonly Dictionary<string, VariableScope> _scopes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Changes a scene variable, else a game variable. False when no running script declares the name, or when it is a list or dictionary.</summary>
+    internal bool Set(string name, BlockValue value)
+    {
+        if (Find(name) is not { IsContainer: false }) return false;
+        var all = _scene.ContainsKey(name) ? _scene : _global.ContainsKey(name) ? _global : Get(_scopes.GetValueOrDefault(name, VariableScope.Scene));
+        all[name] = value;
+        return true;
     }
 
     private readonly HashSet<(VariableScope, string)> _shownOnce = new();

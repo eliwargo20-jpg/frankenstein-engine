@@ -66,12 +66,18 @@ public sealed partial class RenderQueue2D
         });
     }
 
-    /// <summary>Adds laid-out text. <paramref name="pivot"/> is the point of the text block that lands on the matrix origin.</summary>
-    public void AddText(TextLayout layout, Matrix4x4 at, Vector2 pivot, Color color, int layer, int order, GameObject? owner, bool screen = false)
+    private UI.UiLayout? _ui;
+
+    /// <summary>Where the screen elements of the scene being drawn are.</summary>
+    public UI.UiLayout Ui(Scene scene) => _ui ??= UI.UiLayout.Compute(scene, Aspect);
+
+    /// <summary>Adds laid-out text. <paramref name="pivot"/> is the point of the text block that lands on the matrix origin. Draws only the first <paramref name="count"/> letters.</summary>
+    public void AddText(TextLayout layout, Matrix4x4 at, Vector2 pivot, Color color, int layer, int order, GameObject? owner, bool screen = false, int count = int.MaxValue)
     {
         if (color.A <= 0) return;
         var topLeft = new Vector2(-pivot.X * layout.Size.X, (1 - pivot.Y) * layout.Size.Y);
-        foreach (var g in layout.Glyphs) AddGlyph(at, topLeft + g.Min, g.Size, g.Source, color, layer, order, owner, screen);
+        for (int i = 0; i < layout.Glyphs.Count && i < count; i++)
+            if (layout.Glyphs[i] is var g) AddGlyph(at, topLeft + g.Min, g.Size, g.Source, color, layer, order, owner, screen);
     }
 
     /// <summary>Adds a filled box with rounded corners, made of nine pieces of the atlas' circle.</summary>

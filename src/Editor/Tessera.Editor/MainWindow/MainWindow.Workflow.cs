@@ -13,7 +13,7 @@ namespace Tessera.Editor.MainWindow;
 public partial class MainWindow
 {
     /// <summary>Places the navigation rail can go. Every entry is a working tool; tools that don't exist yet are not listed.</summary>
-    private enum Destination { Home, Scene, Logic, Animation, Effects, Assets, Testing, Export, Settings }
+    private enum Destination { Home, Scene, Logic, Ui, Animation, Effects, Assets, Testing, Export, Settings }
 
     private readonly Dictionary<Destination, Button> _rail = new();
 
@@ -41,6 +41,7 @@ public partial class MainWindow
         Add(Destination.Home, "Home", Icons.Home, "Projects, templates and samples. Your open project stays open.");
         Add(Destination.Scene, "Scene", Icons.Scene, "Place and edit the objects in your game.");
         Add(Destination.Logic, "Logic", Icons.Logic, "Make things happen by snapping blocks together.");
+        Add(Destination.Ui, "UI", Icons.Ui, "UI Designer: put buttons, texts, health bars and menus on the game screen.");
         Add(Destination.Animation, "Animation", Icons.Animation, "Make characters move by showing pictures one after another.");
         Add(Destination.Effects, "Effects", Icons.Effects, "Fire, smoke, sparks and magic: make and change particle effects.");
         Add(Destination.Assets, "Assets", Icons.Assets, "Pictures, sounds and other files in your game.");
@@ -58,6 +59,7 @@ public partial class MainWindow
             case Destination.Home: RefreshRecent(); break;
             case Destination.Scene: Workspaces.SelectedItem = TabScene; break;
             case Destination.Logic: Workspaces.SelectedItem = TabBlocks; break;
+            case Destination.Ui: Workspaces.SelectedItem = TabUi; break;
             case Destination.Animation: Workspaces.SelectedItem = TabAnimation; break;
             case Destination.Effects: Workspaces.SelectedItem = TabEffects; break;
             case Destination.Assets: ShowBottom(); Bottom.ShowAssets(); break;
@@ -72,6 +74,7 @@ public partial class MainWindow
     {
         var current = _session is null || _showHome ? Destination.Home
             : Workspaces.SelectedItem == TabBlocks ? Destination.Logic
+            : Workspaces.SelectedItem == TabUi ? Destination.Ui
             : Workspaces.SelectedItem == TabAnimation ? Destination.Animation
             : Workspaces.SelectedItem == TabEffects ? Destination.Effects
             : Destination.Scene;
@@ -191,6 +194,7 @@ public partial class MainWindow
                 new("Resize Objects", "R", () => { Navigate(Destination.Scene); SetTool(SceneEditor.SceneTool.Scale); }),
                 new("Go to Scene", "", () => Navigate(Destination.Scene)),
                 new("Go to Logic", "", () => Navigate(Destination.Logic)),
+                new("Go to UI Designer", "", () => Navigate(Destination.Ui)),
                 new("Go to Animation", "", () => Navigate(Destination.Animation)),
                 new("Go to Effects", "", () => Navigate(Destination.Effects)),
                 new("Go to Assets", "", () => Navigate(Destination.Assets)),
@@ -205,7 +209,7 @@ public partial class MainWindow
                 new("Close Project", "", () => _ = CloseProjectAsync()),
             ]);
             foreach (var t in Tessera.Editor.Hierarchy.ObjectTemplates.All)
-                list.Add(new($"Create {t.Label}", "create", () => { Navigate(Destination.Scene); t.Create(session, session.Selected?.ParentId); }));
+                list.Add(new($"Create {t.Label}", "create", () => { Navigate(t.Group is null ? Destination.Scene : Destination.Ui); t.Create(session, session.Selected?.ParentId); }));
             foreach (var c in _animations.All)
                 list.Add(new(c.Name, "animation", () => EditAnimation(c.Id)));
             foreach (var e in _effects.All)

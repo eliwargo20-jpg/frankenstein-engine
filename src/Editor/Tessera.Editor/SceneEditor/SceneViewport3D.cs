@@ -35,7 +35,7 @@ public sealed class SceneViewport3D : Control
     private readonly SoftwareRenderer3D _renderer = new();
     private readonly RenderQueue3D _queue = new();
     private readonly RenderQueue2D _texts = new();
-    private readonly GlyphPainter _glyphs = new();
+    private readonly SpritePainter _painter = new();
     private readonly MeshLibrary _meshes = new();
     private MaterialLibrary _materials = new();
     private EditorSession? _session;
@@ -97,6 +97,7 @@ public sealed class SceneViewport3D : Control
     public void ReloadAssets()
     {
         _materials = _session is null ? new MaterialLibrary() : MaterialLibrary.Load(_session.Project.RootPath, new IssueList());
+        _painter.Clear();
         Invalidate();
     }
 
@@ -259,8 +260,7 @@ public sealed class SceneViewport3D : Control
         _texts.Aspect = (float)(Math.Max(1, Bounds.Width) / Math.Max(1, Bounds.Height));
         _texts.Projection3D = ViewProj;
         _texts.Build(scene);
-        foreach (var d in _texts.Sprites)
-            if (d.Screen && d.TextureId == BuiltInFont.TextureId) _glyphs.Draw(ctx, d, TextPoint(d.C0), TextPoint(d.C2), TextPoint(d.C3));
+        _painter.Draw(ctx, _texts.Sprites.Where(d => d.Screen).ToList(), TextPoint, Bounds.Height / RenderQueue2D.ScreenHeight, Bounds.Size, _session!.Project);
     }
 
     private Point TextPoint(Vector2 p)
@@ -270,7 +270,8 @@ public sealed class SceneViewport3D : Control
     }
 
     private Rect? TextArea(GameObject o) =>
-        GlyphPainter.BoundsOf(_texts, o) is { } b ? new Rect(TextPoint(new Vector2(b.Min.X, b.Max.Y)), TextPoint(new Vector2(b.Max.X, b.Min.Y))) : null;
+        _texts.Ui(_session!.Scene).Find(o) is { } e ? new Rect(TextPoint(e.Rect.At(new Vector2(0, 1))), TextPoint(e.Rect.At(new Vector2(1, 0))))
+        : GlyphPainter.BoundsOf(_texts, o) is { } b ? new Rect(TextPoint(new Vector2(b.Min.X, b.Max.Y)), TextPoint(new Vector2(b.Max.X, b.Min.Y))) : null;
 
     /// <summary>Ground grid on y = 0, drawn into the frame with depth testing so meshes hide it.</summary>
     private void DrawGrid()

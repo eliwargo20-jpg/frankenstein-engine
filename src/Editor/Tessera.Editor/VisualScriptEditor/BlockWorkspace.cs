@@ -453,23 +453,53 @@ public sealed partial class BlockWorkspace : UserControl
         var name = await MainWindow.Dialogs.Prompt(owner, "New block script", "Script name", "Player Controls");
         name = name?.Trim();
         if (string.IsNullOrEmpty(name)) return;
+        var doc = Create(name, new BlockNode("events.whenGameStarts"));
+        Log.Info("blocks", $"Created block script '{name}' ({doc.RelativePath}, id '{doc.Id}'). Select an object and press 'Attach to Selection' to run it.");
+    }
+
+    /// <summary>Makes a new script file with one event and opens it.</summary>
+    private BlockScriptDocument Create(string name, BlockNode hat)
+    {
         var fileBase = new string(name.Where(c => char.IsLetterOrDigit(c) || c is '_' or '-').ToArray());
         if (fileBase.Length == 0) fileBase = "Script";
         var rel = $"{BlockScriptDocument.Folder}/{fileBase}{BlockScriptDocument.FileExtension}";
-        for (int n = 2; _scripts.Any(s => string.Equals(s.Doc.RelativePath, rel, StringComparison.OrdinalIgnoreCase)) || File.Exists(_session.Project.FullPath(rel)); n++)
+        for (int n = 2; _scripts.Any(s => string.Equals(s.Doc.RelativePath, rel, StringComparison.OrdinalIgnoreCase)) || File.Exists(_session!.Project.FullPath(rel)); n++)
             rel = $"{BlockScriptDocument.Folder}/{fileBase}{n}{BlockScriptDocument.FileExtension}";
         var id = string.Join('-', name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => new string(w.Where(char.IsLetterOrDigit).ToArray())).Where(w => w.Length > 0));
         if (id.Length == 0) id = "script";
         var baseId = id;
-        for (int n = 2; _scripts.Any(s => s.Doc.Id == id) || _session.Project.Assets.Assets.Any(a => a.Id == id); n++) id = $"{baseId}-{n}";
+        for (int n = 2; _scripts.Any(s => s.Doc.Id == id) || _session!.Project.Assets.Assets.Any(a => a.Id == id); n++) id = $"{baseId}-{n}";
 
         var doc = new BlockScriptDocument { Id = id, Name = name, RelativePath = rel };
-        doc.Scripts.Add(new BlockStack { Event = new BlockNode("events.whenGameStarts"), Position = new System.Numerics.Vector2(40, 40) });
+        doc.Scripts.Add(new BlockStack { Event = hat, Position = new System.Numerics.Vector2(40, 40) });
         var script = new OpenScript { Doc = doc, Changed = true };
         _scripts.Add(script);
         Open(script);
         SaveAll();
-        Log.Info("blocks", $"Created block script '{name}' ({rel}, id '{id}'). Select an object and press 'Attach to Selection' to run it.");
+        return doc;
+    }
+
+    /// <summary>
+    /// Opens the blocks that run when something happens to an object, such as a click. An object without a script gets one, and a
+    /// script without this event gets the event. Both can be undone.
+    /// </summary>
+    public void ShowEventOf(GameObject obj, string hat)
+    {
+        if (_session is null) return;
+        BlockNode Hat() => new(hat) { Inputs = { ["element"] = new BlockArg(BlockValue.EmptyText) } }; // empty = the object itself
+        if (obj.GetComponents<VisualScript>().Select(v => _scripts.FirstOrDefault(s => s.Doc.Id == v.Script.Id)).FirstOrDefault(s => s is not null) is not { } script)
+        {
+            var doc = Create(obj.Name, Hat());
+            _session.Execute($"Attach script {doc.Name}", () => obj.AddComponent(new VisualScript { Script = new AssetRef(doc.Id) }), structural: true);
+            Log.Info("blocks", $"'{obj.Name}' now runs the new block script '{doc.Name}'. Save the scene to keep it.");
+            return;
+        }
+        if (script != _current) Open(script);
+        bool Fits(BlockNode? e) => e?.Block == hat && (!e.Inputs.TryGetValue("element", out var a) || a.Literal is { } v && (v.AsText().Length == 0 || v.AsText() == obj.Name || v.AsText() == obj.Id));
+        if (script.Doc.Scripts.Any(s => Fits(s.Event))) return;
+        // Below the other blocks, so it covers none of them.
+        var spot = Canvas.Stacks.Any() ? new Avalonia.Point(40, Canvas.Stacks.Max(s => s.Bounds.Bottom) + 60) : Canvas.FreeSpot();
+        Edit("Add event", () => script.Doc.Scripts.Add(new BlockStack { Event = Hat(), Position = new System.Numerics.Vector2((float)spot.X, (float)spot.Y) }));
     }
 
     private async Task RenameAsync()

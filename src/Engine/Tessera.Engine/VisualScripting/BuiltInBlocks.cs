@@ -318,8 +318,8 @@ internal static class BuiltInBlocks
         yield return new("input.mouseY", BlockCategories.Input, BlockShape.Reporter, "mouse y") { ReturnType = BlockType.Number, Code = "MouseWorld.Y", Evaluate = (c, _) => N(c.MouseWorld.Y) };
 
         // ---- 2D graphics --------------------------------------------------------------------------------------------
-        yield return new("graphics.show", Graphics2D, BlockShape.Stack, "show") { Code = "Show();", Description = "Shows this object's sprite and text.", Execute = (c, _) => { if (c.Sprite is { } s) s.Visible = true; if (c.Text is { } t) t.Visible = true; } };
-        yield return new("graphics.hide", Graphics2D, BlockShape.Stack, "hide") { Code = "Hide();", Description = "Hides this object's sprite and text.", Execute = (c, _) => { if (c.Sprite is { } s) s.Visible = false; if (c.Text is { } t) t.Visible = false; } };
+        yield return new("graphics.show", Graphics2D, BlockShape.Stack, "show") { Code = "Show();", Description = "Shows this object's sprite, text or screen element.", Execute = (c, _) => { if (c.Sprite is { } s) s.Visible = true; if (c.Text is { } t) t.Visible = true; if (c.Self.GetComponent<UI.UiElement>() is { } u) u.Visible = true; } };
+        yield return new("graphics.hide", Graphics2D, BlockShape.Stack, "hide") { Code = "Hide();", Description = "Hides this object's sprite, text or screen element.", Execute = (c, _) => { if (c.Sprite is { } s) s.Visible = false; if (c.Text is { } t) t.Visible = false; if (c.Self.GetComponent<UI.UiElement>() is { } u) u.Visible = false; } };
         yield return new("graphics.setColor", Graphics2D, BlockShape.Stack, "set color to {color}")
         { Inputs = [Txt("color", "#FFFFFF")], Code = "Sprite.Color = Color.Parse({color});", Description = "\"#RRGGBB\" or \"#RRGGBBAA\".",
           Execute = (c, a) => { if (c.Sprite is { } s && Color.TryParse(a[0].AsText(), out var col)) s.Color = col; else if (c.Sprite is not null) c.WarnOnce("color:" + a[0].AsText(), $"\"{a[0].AsText()}\" is not a color; use \"#RRGGBB\"."); } };

@@ -47,6 +47,9 @@ Draws text in the world, or fixed to the screen. Works in 2D and 3D scenes.
 A score in the top-left corner: `"anchor": "TopLeft"`, position `[0.3, -0.2, 0]`, text `"Score: {score}"`.
 The built-in font covers Latin, Greek and Cyrillic letters and common symbols. Other characters show as empty boxes (warning TS2101).
 
+## Screen elements (UI)
+`UiPanel`, `UiLabel`, `UiImage`, `UiButton`, `UiBar`, `UiSlider`, `UiTextBox`, `UiGrid` and `UiDialogue`: see [UI.md](UI.md).
+
 ## Camera (Rendering)
 The game renders through the first active camera with `primary: true` (else the first active camera).
 
@@ -85,4 +88,4 @@ Plays a sound. `sound.*` blocks control it.
 Spatial sounds are heard from this object (default: the main camera). `masterVolume` (number 0-1, default `1`) sets the overall volume.
 
 ## Planned components
-UI elements, an animator for 3D skeletal animation. Using an unknown type gives error `TS1204`.
+An animator for 3D skeletal animation. Using an unknown type gives error `TS1204`.

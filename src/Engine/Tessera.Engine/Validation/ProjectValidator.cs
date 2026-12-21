@@ -128,6 +128,7 @@ public static class ProjectValidator
             Particles.ParticleSystem2D.Validate(scene, issues);
             Gameplay.GameplayValidation.Validate(scene, issues);
             Rendering2D.TextValidation.Validate(scene, issues);
+            UI.UiValidation.Validate(scene, issues);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -49,6 +49,10 @@ public enum BlockSuggestion
     AnimationClip,
     /// <summary>Names of the events in the project's animation clips.</summary>
     AnimationEvent,
+    /// <summary>Names of the scene's screen elements.</summary>
+    ScreenElement,
+    /// <summary>Names of the project's pictures.</summary>
+    Picture,
 }
 
 /// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>
@@ -64,7 +68,7 @@ public enum BlockControl
 /// <summary>Events that start scripts (hat blocks).</summary>
 public enum HatEvent
 {
-    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy, AnimationEvent, AnimationFinished,
+    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy, AnimationEvent, AnimationFinished, Clicked, ElementChanged, ElementEntered,
 }
 
 /// <summary>
@@ -143,10 +147,11 @@ public static class BlockCategories
     public const string Sound = "Sound";
     public const string Motion3D = "3D Motion";
     public const string Vfx = "VFX";
+    public const string Ui = "User Interface";
 
     /// <summary>Category order in the palette.</summary>
     public static readonly IReadOnlyList<string> Order =
-        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Animation, Vfx, Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene, Functions, Code, Debug];
+        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Ui, Animation, Vfx, Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene, Functions, Code, Debug];
 
     private static readonly Dictionary<string, string> Colors = new()
     {
@@ -171,6 +176,7 @@ public static class BlockCategories
         [Sound] = "#C94FB0",
         [Motion3D] = "#2E8FA8",
         [Vfx] = "#E0533A",
+        [Ui] = "#3F9BD9",
     };
 
     /// <summary>"#RRGGBB" color of a category (grey for unknown/plugin categories).</summary>

@@ -407,7 +407,18 @@ public sealed class EditorSession
     {
         var roots = Roots(objects);
         if (roots.Count == 0) return;
-        Execute($"Re-parent {Title(roots)}", () => { foreach (var o in roots) Scene.SetParent(o.Id, parentId); }, ChangeSource.Hierarchy, structural: true);
+        Execute($"Re-parent {Title(roots)}", () => { foreach (var o in roots) MoveUnder(o, parentId); }, ChangeSource.Hierarchy, structural: true);
+    }
+
+    private void MoveUnder(GameObject o, string? parentId)
+    {
+        // Positions of screen elements count from what they are in, so they need another one to stay in the same place on the screen.
+        var window = Project.Settings.Window;
+        float aspect = window is { Width: > 0, Height: > 0 } ? (float)window.Width / window.Height : 16f / 9;
+        var element = o.GetComponent<UI.UiElement>();
+        var before = element is null ? null : UI.UiLayout.Compute(Scene, aspect).Find(o);
+        Scene.SetParent(o.Id, parentId);
+        if (before is not null && UI.UiLayout.Compute(Scene, aspect).Find(o) is { } after) UiDesigner.UiEdits.Place(element!, after.Rect, before.Rect);
     }
 
     // ------------------------------------------------------------------------------------------------- prefabs

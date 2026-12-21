@@ -111,6 +111,7 @@ can run on many objects (each object gets its own `object` variables).
 | `events.whenCollision` (`tag`) | this object's solid collider starts touching an object with that tag (empty = any) |
 | `events.whenTriggerEnter` (`tag`) | a trigger overlap with an object with that tag starts (pickups, hazards) |
 | `events.whenMessage` (`message`) | any script runs `events.broadcast` with that message (case-insensitive) |
+| `ui.whenClicked`, `ui.whenChanged`, `ui.whenEntered` (`element`) | the player uses a screen element, see [UI.md](UI.md) |
 | `events.whenCreatedAsCopy` | in a copy made by `scene.spawnCopy` (copies don't run "when game starts") |
 
 `events.otherName` and `events.otherTag` report the object that caused a collision or touch event.
@@ -119,8 +120,7 @@ can run on many objects (each object gets its own `object` variables).
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
 Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
-(custom blocks) and Debug (print). Run `tessera blocks` to list them all. UI and combat blocks arrive with
-those engine systems.
+(custom blocks) and Debug (print). User Interface ([UI.md](UI.md)). Run `tessera blocks` to list them all.
 
 Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
 

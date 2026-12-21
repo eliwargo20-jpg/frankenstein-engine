@@ -141,6 +141,7 @@ public sealed class ComponentRegistry
         r.Register<Particles.ParticleSystem2D>();
         Animation.AnimationModule.Initialize(r); // SpriteAnimator + AssetDatabase document indexer for Animations/*.anim.json
         Gameplay.GameplayComponents.RegisterAll(r);
+        UI.UiModule.Initialize(r); // buttons, labels, bars … on the screen
         VisualScripting.VisualScriptingModule.Initialize(r); // VisualScript + document indexer for VisualScripts/*.blocks.json
         r.Register<Audio.AudioSource>();
         r.Register<Audio.AudioListener>();

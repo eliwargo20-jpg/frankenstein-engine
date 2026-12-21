@@ -206,6 +206,15 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS2203 | A scene object is a copy of a prefab that doesn't exist; it keeps its data (warning). Unlink it or restore the prefab |
 | TS2204 | A prefab needs exactly one top object and at least one object |
 
+## Screen elements (TS23xx): [UI.md](UI.md)
+
+| Code | Meaning / fix |
+|---|---|
+| TS2301 | An object has more than one screen element; only the first is used (warning). Put the other on an object inside it |
+| TS2302 | A screen element is turned or scaled with its Transform, which it ignores (warning). Change `size` |
+| TS2303 | A screen element has no width or height (warning) |
+| TS2304 | The highest value of a bar or slider isn't above its lowest (warning). Raise `max` |
+
 ## C# scripts (TS19xx)
 
 The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).

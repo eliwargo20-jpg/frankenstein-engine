@@ -20,6 +20,12 @@
   `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
 
 ### Added
+- **UI Designer:** put buttons, texts, pictures, panels, health and progress bars, sliders, text boxes, item grids and dialogue boxes on the game
+  screen by dragging, or start with a ready-made menu or HUD. Edges snap to each other, elements keep their distance to the corner they are
+  attached to, and you can try the layout on phones, tablets and wide screens. **When Clicked…** opens the element's blocks.
+- **User Interface blocks:** when clicked, changed or Enter pressed; show, hide and switch elements; change texts, values, pictures and
+  colors; read what was clicked in a grid; let characters talk. Bars, sliders, text boxes and grids can also follow a variable without blocks.
+  Renaming a variable reaches them too. See `docs/ai/UI.md`.
 - **Animation workspace:** make characters move without editing files. Press + and choose a picture, cut it into columns and rows, and click the
   frames in the order you want. The preview plays them; on the timeline you drag frames to move them and drag an edge to show one longer.
   **Use on Object** and **Add to Scene** put the animation into the game. Undo, autosave, backups and the command palette work as for effects.

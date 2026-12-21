@@ -18,6 +18,8 @@ public sealed class LInput
     public bool IsDropdown { get; init; }
     public LNode? Child { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>Shown while the slot is empty: an empty screen element means the script's own object.</summary>
+    public string Placeholder => Definition?.Suggest == BlockSuggestion.ScreenElement ? "me" : "";
     public Rect Bounds { get; set; }
 }
 
@@ -214,7 +216,7 @@ public sealed class BlockLayout
                 if (input.Child is { } child) size = child.Bounds.Size;
                 else
                 {
-                    var tw = TextWidth(input.Text.Length == 0 ? " " : input.Text, field: true);
+                    var tw = TextWidth(input.Text.Length > 0 ? input.Text : input.Placeholder.Length > 0 ? input.Placeholder : " ", field: true);
                     size = new Size(Math.Max(input.Type == BlockType.Boolean && !input.IsDropdown ? 30 : 22, tw + (input.IsDropdown || input.IsVariable ? 22 : 12)), FieldHeight);
                 }
                 input.Bounds = new Rect(x, 0, size.Width, size.Height);
@@ -387,7 +389,7 @@ public sealed class BlockLayout
         var text = inp.Text;
         if (text.Length > 0 || inp.Type != BlockType.Boolean)
         {
-            var ft = MakeText(text, FieldFace, Tokens.Text);
+            var ft = text.Length > 0 ? MakeText(text, FieldFace, Tokens.Text) : MakeText(inp.Placeholder, FieldFace, Tokens.Muted);
             ctx.DrawText(ft, new Point(r.X + 6, r.Y + (r.Height - ft.Height) / 2));
         }
         if (inp.IsVariable || inp.IsDropdown)

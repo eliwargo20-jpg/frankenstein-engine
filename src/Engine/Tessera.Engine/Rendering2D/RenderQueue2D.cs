@@ -79,6 +79,7 @@ public sealed partial class RenderQueue2D
         _sprites.Clear();
         _lines.Clear();
         _sequence = 0;
+        _ui = null;
         ResetOverlays();
     }
 
@@ -90,14 +91,14 @@ public sealed partial class RenderQueue2D
 
     /// <summary>Adds a quad for a rectangle of <paramref name="size"/> with <paramref name="pivot"/>, transformed by <paramref name="world"/>.</summary>
     public void AddQuad(Matrix4x4 world, Vector2 size, Vector2 pivot, string? textureId, int frame, Color color,
-        int layer, int order, GameObject? owner, bool flipX = false, bool flipY = false, PixelRect? source = null, SpriteEffects? effects = null)
+        int layer, int order, GameObject? owner, bool flipX = false, bool flipY = false, PixelRect? source = null, SpriteEffects? effects = null, bool screen = false)
     {
         Span<Vector2> c = stackalloc Vector2[4];
         CameraMath.SpriteCorners(world, size, pivot, c);
         Add(new SpriteDraw
         {
             TextureId = textureId, Frame = frame, Source = source, C0 = c[0], C1 = c[1], C2 = c[2], C3 = c[3],
-            Color = color, FlipX = flipX, FlipY = flipY, Layer = layer, Order = order, Owner = owner, Effects = effects,
+            Color = color, FlipX = flipX, FlipY = flipY, Layer = layer, Order = order, Owner = owner, Effects = effects, Screen = screen,
         });
     }
 

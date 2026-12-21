@@ -1,4 +1,5 @@
 using System.Numerics;
+using Avalonia.Controls;
 using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Editor.ProjectManager;
@@ -18,6 +19,11 @@ namespace Tessera.Editor.Hierarchy;
 /// <param name="SeparatorBefore">Draw a menu separator before this entry.</param>
 public sealed record ObjectTemplate(string Label, string ObjectName, Action<GameObject, EditorSession>? Configure, bool SeparatorBefore = false)
 {
+    /// <summary>Name of the submenu it is in, or null.</summary>
+    public string? Group { get; init; }
+    /// <summary>What it is for, in a few words.</summary>
+    public string? Tip { get; init; }
+
     /// <summary>Creates the object as one undo step and selects it.</summary>
     public GameObject Create(EditorSession session, string? parentId) =>
         session.CreateObject(ObjectName, parentId, Configure is null ? null : o => Configure(o, session));
@@ -30,6 +36,22 @@ public sealed record ObjectTemplate(string Label, string ObjectName, Action<Game
 /// </summary>
 public static class ObjectTemplates
 {
+    /// <summary>Fills a Create menu with all templates.</summary>
+    public static void AddTo(ItemCollection menu, Action<ObjectTemplate> create)
+    {
+        MenuItem? group = null;
+        foreach (var template in All)
+        {
+            if (template.SeparatorBefore) menu.Add(new Separator());
+            var item = new MenuItem { Header = template.Label };
+            if (template.Tip is not null) ToolTip.SetTip(item, template.Tip);
+            item.Click += (_, _) => create(template);
+            if (template.Group is null) { menu.Add(item); continue; }
+            if (group?.Header as string != template.Group) menu.Add(group = new MenuItem { Header = template.Group });
+            group!.Items.Add(item);
+        }
+    }
+
     /// <summary>All templates in menu order.</summary>
     public static IReadOnlyList<ObjectTemplate> All { get; } =
     [
@@ -85,5 +107,6 @@ public static class ObjectTemplates
             o.AddComponent(new BoxCollider2D());
             o.AddComponent(new PlatformerController2D());
         }, SeparatorBefore: true),
+        .. UiDesigner.UiTemplates.All,
     ];
 }

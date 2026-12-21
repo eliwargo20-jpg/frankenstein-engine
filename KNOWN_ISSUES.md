@@ -93,9 +93,13 @@
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
-- **The navigation rail lists only tools that work.** There are no UI or Audio workspaces yet; materials are edited as files (see docs/ai/3D.md).
+- **The navigation rail lists only tools that work.** There is no Audio workspace yet; materials are edited as files (see docs/ai/3D.md).
 
 ## Limitations
+- **Screen elements (new):** menus can't be used with the keyboard or a gamepad yet. Panels don't scroll or cut off what is inside them, there are
+  no pictures with stretched middles (nine-slice) and no click sounds, and long dialogue gets smaller instead of going to a next page.
+  A click on an element also counts for the block "mouse down?"; use "mouse over any screen element?" to tell them apart. When sprites
+  overlap, "when … is clicked" runs for all of them. Renaming an object doesn't change its name in blocks.
 - **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate.
 - **Update checking needs the GitHub CLI.** It uses `gh` and the account it is signed in with, because the releases are on a private
   repository. Without `gh`, or signed in with an account that can't see the repository, Help → Check for Updates explains what to do

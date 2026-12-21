@@ -613,6 +613,34 @@ public class Phase2IntegrationTests
             { "id": "ledge", "name": "Ledge", "components": [
               { "type": "Transform", "id": "ledge.t", "position": [32, 2, 0] },
               { "type": "BoxCollider2D", "id": "ledge.col", "size": [3, 0.3], "oneWay": true } ] },
+            { "id": "menu", "name": "Menu", "components": [
+              { "type": "Transform", "id": "menu.t", "position": [-0.3, 0.3, 0] },
+              { "type": "UiPanel", "id": "menu.u", "color": "#10172280", "cornerRadius": 0.2, "borderWidth": 0.05, "borderColor": "#35C9BD", "image": null,
+                "anchor": "BottomRight", "size": [6, 5], "stretch": "Height", "margin": 0.4, "layer": 2, "visible": true, "enabled": true } ] },
+            { "id": "menu-title", "name": "Title", "parent": "menu", "components": [
+              { "type": "Transform", "id": "title.t" },
+              { "type": "UiLabel", "id": "title.u", "text": "Lab {n}", "textSize": 0.6, "textColor": "#EDF2F5", "align": "Left", "anchor": "Top", "size": [4, 1] } ] },
+            { "id": "menu-icon", "name": "Icon", "parent": "menu", "components": [
+              { "type": "Transform", "id": "icon.t" },
+              { "type": "UiImage", "id": "icon.u", "image": "tex-player", "frame": 0, "color": "#FFFFFF", "anchor": "TopLeft", "size": [1, 1] } ] },
+            { "id": "menu-play", "name": "Play", "parent": "menu", "components": [
+              { "type": "Transform", "id": "play.t", "position": [0, 1, 0] },
+              { "type": "UiButton", "id": "play.u", "text": "Play", "size": [3, 0.8], "enabled": false } ] },
+            { "id": "menu-bar", "name": "Health", "parent": "menu", "components": [
+              { "type": "Transform", "id": "bar.t" },
+              { "type": "UiBar", "id": "bar.u", "value": 20, "max": 80, "lowPercent": 30, "direction": "Up", "showText": "ValueAndMax", "variable": "health", "size": [0.5, 2] } ] },
+            { "id": "menu-volume", "name": "Volume", "parent": "menu", "components": [
+              { "type": "Transform", "id": "volume.t", "position": [0, -1, 0] },
+              { "type": "UiSlider", "id": "volume.u", "min": -5, "max": 5, "step": 0.5, "value": 2.5, "stretch": "Width", "margin": 0.5 } ] },
+            { "id": "menu-name", "name": "Player Name", "parent": "menu", "components": [
+              { "type": "Transform", "id": "name.t", "position": [0, -2, 0] },
+              { "type": "UiTextBox", "id": "name.u", "text": "Igor", "hint": "Your name", "maxLength": 12 } ] },
+            { "id": "bag", "name": "Bag", "components": [
+              { "type": "Transform", "id": "bag.t" },
+              { "type": "UiGrid", "id": "bag.u", "columns": 4, "rows": 2, "gap": 0.1, "list": "items", "anchor": "Left", "size": [4, 2] } ] },
+            { "id": "talk", "name": "Talk", "components": [
+              { "type": "Transform", "id": "talk.t" },
+              { "type": "UiDialogue", "id": "talk.u", "speaker": "Igor", "text": "Yes, master.", "lettersPerSecond": 20, "hideAtStart": false } ] },
             { "id": "radio", "name": "Radio", "components": [
               { "type": "Transform", "id": "radio.t", "position": [2, 1, 0] },
               { "type": "AudioSource", "id": "radio.s", "clip": null, "volume": 0.5, "pitch": 1.5, "loop": true, "playOnStart": false, "spatial": true, "maxDistance": 12 },

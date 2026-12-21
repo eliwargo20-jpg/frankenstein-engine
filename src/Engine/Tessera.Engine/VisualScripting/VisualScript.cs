@@ -27,6 +27,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private CompiledBlockScript? _program;
     private bool _subscribed;
     private Animation.SpriteAnimator? _animator; // set while this script listens to it
+    private UI.UiInput? _ui; // the same
 
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
     public AssetRef Script { get; set; }
@@ -221,6 +222,13 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
                 _animator.Finished += OnAnimationFinished;
             }
         }
+        if (_program.Stacks.Any(s => s.Event is HatEvent.Clicked or HatEvent.ElementChanged or HatEvent.ElementEntered))
+        {
+            _ui = UI.UiInput.For(game);
+            _ui.Clicked += OnElementClicked;
+            _ui.Changed += OnElementChanged;
+            _ui.Submitted += OnElementEntered;
+        }
         StartAll(IsCopy ? HatEvent.CreatedAsCopy : HatEvent.GameStarts, null, null);
     }
 
@@ -240,6 +248,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
                     break;
             }
         }
+        if (_ui is not null && input.WasMousePressed(Input.MouseButton.Left)) ClickSprites();
         for (int i = 0; i < _threads.Count; i++)
         {
             if (GameObject?.Scene is null) return; // destroyed by its own script
@@ -254,10 +263,51 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         _threads.Clear();
         if (_subscribed) BlockMessageBus.For(Game).Unsubscribe(this);
         _subscribed = false;
+        if (_ui is not null)
+        {
+            _ui.Clicked -= OnElementClicked;
+            _ui.Changed -= OnElementChanged;
+            _ui.Submitted -= OnElementEntered;
+            _ui = null;
+        }
         if (_animator is null) return;
         _animator.EventReached -= OnAnimationEvent;
         _animator.Finished -= OnAnimationFinished;
         _animator = null;
+    }
+
+    private void OnElementClicked(UI.UiElement e) => StartFor(HatEvent.Clicked, e.GameObject);
+    private void OnElementChanged(UI.UiElement e) => StartFor(HatEvent.ElementChanged, e.GameObject);
+    private void OnElementEntered(UI.UiElement e) => StartFor(HatEvent.ElementEntered, e.GameObject);
+
+    /// <summary>Starts the scripts whose event names this object, by name or id; an empty name means the script's own object.</summary>
+    private void StartFor(HatEvent hat, GameObject? target)
+    {
+        if (_program is null || target is null || GameObject is null) return;
+        foreach (var s in _program.Stacks)
+            if (s.Event == hat && (s.Argument.Length == 0 ? target == GameObject : s.Argument == target.Name || s.Argument == target.Id)) Start(s, target, restart: true);
+    }
+
+    /// <summary>"when … is clicked" also works for objects in the game world: the mouse was pressed, so look whether it is on their picture.</summary>
+    private void ClickSprites()
+    {
+        if (Game is not { } game || _context is not { } context || GameObject?.Scene is not { Dimension: SceneDimension.TwoD } scene) return;
+        _ui!.Update(game, scene);
+        if (_ui.PointedAt is not null) return; // the click is for the screen element in front
+        var at = context.MouseWorld;
+        foreach (var s in _program!.Stacks)
+        {
+            if (s.Event != HatEvent.Clicked) continue;
+            foreach (var o in s.Argument.Length == 0 ? [GameObject] : scene.Objects.Where(o => o.Name == s.Argument || o.Id == s.Argument).ToList())
+                if (IsOnSprite(scene, o, at)) { Start(s, o, restart: true); break; }
+        }
+    }
+
+    private static bool IsOnSprite(Scene scene, GameObject o, Vector2 at)
+    {
+        if (o.GetComponent<SpriteRenderer>() is not { Visible: true } sprite || !scene.IsActiveInHierarchy(o) || !Matrix4x4.Invert(scene.GetWorldMatrix(o), out var toLocal)) return false;
+        var p = Vector2.Transform(at, toLocal) + sprite.Pivot * sprite.Size;
+        return p.X >= 0 && p.Y >= 0 && p.X <= sprite.Size.X && p.Y <= sprite.Size.Y;
     }
 
     private void OnAnimationEvent(Animation.SpriteAnimator animator, string name) =>
