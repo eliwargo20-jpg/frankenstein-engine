@@ -27,7 +27,8 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null
 
 "Publishing version $version..."
-& dotnet publish "$repo\src\Editor\Tessera.Editor" -c Release -r win-x64 --self-contained true -o "$stage\app" -nologo -v q
+# Debug symbols would put the folder names of the computer that builds this, and so its user name, in the program files.
+& dotnet publish "$repo\src\Editor\Tessera.Editor" -c Release -r win-x64 --self-contained true -p:DebugType=none -p:DebugSymbols=false -o "$stage\app" -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
 
 # Documentation and samples: only files known to git, so local builds and caches inside the samples stay out.

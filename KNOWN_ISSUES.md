@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.2.0)
+# Known issues and limitations (v0.3.0)
 
 ## Phase 1 (application shell)
 - **Few automated tests for the editor UI.** Block fields and text drawing are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).

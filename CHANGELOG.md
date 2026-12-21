@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: 0.2.0, Frankenstein Engine
+## 0.3.0, Frankenstein Engine (2026-12-21; includes 0.2.0)
 
 ### Changed: games are made with blocks only
 - **The editor has no text code any more.** The Code workspace (C# editor) and the switch between blocks and code are gone. Nothing
