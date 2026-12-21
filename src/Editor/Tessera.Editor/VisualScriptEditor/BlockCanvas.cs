@@ -55,6 +55,8 @@ public sealed class BlockCanvas : Control
     public Action<string>? AfterChange { get; set; }
     /// <summary>Asks the workspace to edit a literal field: (input, screen rectangle).</summary>
     public event Action<LInput, Rect>? EditFieldRequested;
+    /// <summary>Asks the workspace to offer things of the project for a field, such as animations: (input, screen rectangle).</summary>
+    public event Action<LInput, Rect>? SuggestionsRequested;
     /// <summary>Asks the workspace to show a choice menu for a field: (input, options, screen point).</summary>
     public event Action<LInput, IReadOnlyList<string>, Point>? ChoiceRequested;
     /// <summary>Right-click on a block or empty canvas: (node or null, stack or null, world point, screen point).</summary>
@@ -494,7 +496,8 @@ public sealed class BlockCanvas : Control
             ChoiceRequested?.Invoke(field, ["true", "false"], this.PointToScreen(rect.BottomLeft).ToPoint(1));
             return;
         }
-        EditFieldRequested?.Invoke(field, rect);
+        if (field.Definition is { Suggest: not BlockSuggestion.None } && SuggestionsRequested is not null) SuggestionsRequested(field, rect);
+        else EditFieldRequested?.Invoke(field, rect);
     }
 
     private IReadOnlyList<string> VariableNames(BlockType container)

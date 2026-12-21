@@ -55,6 +55,8 @@
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
+- **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures have to be put together in a paint program first.
+- **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
 - **3D physics is simple:** axis-aligned boxes and spheres, no rotation, and every pair of shapes is checked every step (fine for hundreds of colliders, not thousands). Fast, thin objects can still tunnel.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
@@ -91,7 +93,7 @@
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
-- **The navigation rail lists only tools that work.** There are no Animation, UI or Audio workspaces yet; materials are edited as files (see docs/ai/3D.md).
+- **The navigation rail lists only tools that work.** There are no UI or Audio workspaces yet; materials are edited as files (see docs/ai/3D.md).
 
 ## Limitations
 - **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate.

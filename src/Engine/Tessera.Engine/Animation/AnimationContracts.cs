@@ -13,7 +13,7 @@ public interface IAnimationPlayer
     bool IsPlaying { get; }
 
     /// <summary>
-    /// Plays the clip with the given id. If it is already the current clip and <paramref name="restart"/> is false, playback
+    /// Plays the clip with the given id (or name, when no clip has that id). If it is already the current clip and <paramref name="restart"/> is false, playback
     /// continues uninterrupted. A null/empty id stops playback. Unknown ids are logged once and ignored.
     /// </summary>
     void Play(string? clipId, bool restart = false);

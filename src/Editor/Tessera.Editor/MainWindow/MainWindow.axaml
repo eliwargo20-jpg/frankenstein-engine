@@ -164,12 +164,14 @@
               </Panel>
             </TabItem>
             <TabItem Header="Visual Scripts" x:Name="TabBlocks" />
+            <TabItem Header="Animation" x:Name="TabAnimation" />
             <TabItem Header="Effects" x:Name="TabEffects" />
           </TabControl>
           <GridSplitter Grid.Column="3" x:Name="RightSplitter" ResizeDirection="Columns" />
           <Border Grid.Column="4" Classes="panel" BorderThickness="1,0,0,0" x:Name="RightPanel">
             <Panel>
               <i:InspectorPanel x:Name="Inspector" />
+              <ContentControl x:Name="AnimationSettings" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
               <ContentControl x:Name="EffectSettings" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </Panel>
           </Border>

@@ -26,6 +26,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private BlockContext? _context;
     private CompiledBlockScript? _program;
     private bool _subscribed;
+    private Animation.SpriteAnimator? _animator; // set while this script listens to it
 
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
     public AssetRef Script { get; set; }
@@ -210,6 +211,16 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         BlockMessageBus.For(game).Subscribe(this);
         SharedVariables.For(game).Declare(_program);
         _subscribed = true;
+        if (_program.Stacks.Any(s => s.Event is HatEvent.AnimationEvent or HatEvent.AnimationFinished))
+        {
+            _animator = GameObject.GetComponent<Animation.SpriteAnimator>();
+            if (_animator is null) Log.Warn("script", $"'{GameObject.Name}' has no SpriteAnimator, so its \"when animation\" blocks never run.");
+            else
+            {
+                _animator.EventReached += OnAnimationEvent;
+                _animator.Finished += OnAnimationFinished;
+            }
+        }
         StartAll(IsCopy ? HatEvent.CreatedAsCopy : HatEvent.GameStarts, null, null);
     }
 
@@ -243,6 +254,22 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         _threads.Clear();
         if (_subscribed) BlockMessageBus.For(Game).Unsubscribe(this);
         _subscribed = false;
+        if (_animator is null) return;
+        _animator.EventReached -= OnAnimationEvent;
+        _animator.Finished -= OnAnimationFinished;
+        _animator = null;
+    }
+
+    private void OnAnimationEvent(Animation.SpriteAnimator animator, string name) =>
+        StartAnimationStacks(HatEvent.AnimationEvent, s => string.Equals(s.Argument, name, StringComparison.OrdinalIgnoreCase));
+
+    private void OnAnimationFinished(Animation.SpriteAnimator animator) =>
+        StartAnimationStacks(HatEvent.AnimationFinished, s => s.Argument.Length == 0 || animator.CurrentClip?.Matches(s.Argument) == true);
+
+    private void StartAnimationStacks(HatEvent hat, Func<CompiledStack, bool> wanted)
+    {
+        if (_program is null) return;
+        foreach (var s in _program.Stacks) if (s.Event == hat && wanted(s)) Start(s, null, restart: true);
     }
 
     public override void OnCollisionEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag, c); }

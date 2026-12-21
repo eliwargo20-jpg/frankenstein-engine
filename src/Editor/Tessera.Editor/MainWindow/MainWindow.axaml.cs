@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.Debugger;
+using Tessera.Editor.Animations;
 using Tessera.Editor.Effects;
 using Tessera.Editor.Inspector;
 using Tessera.Editor.ProjectManager;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
     private readonly BlockWorkspace _blocks = new();
     private readonly EffectStore _effects = new();
     private readonly EffectWorkspace _effectWorkspace;
+    private readonly AnimationStore _animations = new();
+    private readonly AnimationWorkspace _animationWorkspace;
     private bool _closingConfirmed;
     private readonly HomeView _home = new(FindSamples());
     private bool _showHome = true;
@@ -43,6 +46,7 @@ public partial class MainWindow : Window
     public MainWindow(string? startupProject)
     {
         _effectWorkspace = new EffectWorkspace(_effects);
+        _animationWorkspace = new AnimationWorkspace(_animations);
         InitializeComponent();
         HomeHost.Content = _home;
         SetupToolbar();
@@ -64,7 +68,7 @@ public partial class MainWindow : Window
             _session.PlacePrefab(prefab, Viewport.IsVisible && Viewport.Bounds.Width > 0 ? Viewport.ViewCenter : null);
         };
         Hierarchy.ShowPrefabRequested += id => { ShowBottom(); Bottom.ShowAssets(); Bottom.Assets.Show(id); };
-        Bottom.Assets.AssetsChanged += () => { Viewport.ReloadTextures(); Viewport3D.ReloadAssets(); Palette.Reload(); ReloadEffects(); Inspector.Rebuild(); };
+        Bottom.Assets.AssetsChanged += OnAssetsChanged;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         _autosave.Interval = TimeSpan.FromSeconds(Math.Max(10, _settings.AutosaveSeconds));
@@ -227,10 +231,22 @@ public partial class MainWindow : Window
         _home.BackRequested += () => Navigate(Destination.Scene);
     }
 
+    /// <summary>Assets were added, removed, renamed or have other settings: everything that shows them loads them again.</summary>
+    private void OnAssetsChanged()
+    {
+        Viewport.ReloadTextures();
+        Viewport3D.ReloadAssets();
+        Palette.Reload();
+        ReloadEffects();
+        ReloadAnimations();
+        Inspector.Rebuild();
+    }
+
     private void SetupWorkspaces()
     {
         TabBlocks.Content = _blocks;
         SetupEffects();
+        SetupAnimations();
         _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
     }
@@ -405,6 +421,8 @@ public partial class MainWindow : Window
         _blocks.Attach(session);
         _effects.Attach(session?.Project);
         _effectWorkspace.Reload();
+        _animations.Attach(session?.Project);
+        _animationWorkspace.Reload();
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
@@ -433,6 +451,7 @@ public partial class MainWindow : Window
         if (_session.IsDirty) parts.Add($"scene '{_session.Scene.Name}'");
         if (_blocks.IsDirty) parts.Add("block scripts");
         if (_effects.IsDirty) parts.Add("effects");
+        if (_animations.IsDirty) parts.Add("animations");
         var what = string.Join(" and ", parts);
         var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
         if (answer == "Save") { Save(); return !HasUnsavedChanges; }
@@ -441,6 +460,7 @@ public partial class MainWindow : Window
             _session.DiscardRecovery();
             _blocks.DiscardChanges();
             _effects.DiscardChanges();
+            _animations.DiscardChanges();
             SaveDrafts(); // nothing is unsaved any more, so this removes their drafts
             return true;
         }
@@ -453,6 +473,7 @@ public partial class MainWindow : Window
         InspectorPanel.CommitPendingEdit();
         _blocks.SaveAll();
         _effects.SaveAll();
+        _animations.SaveAll();
         SaveDrafts(); // removes the drafts of what was saved; a script that could not be written keeps its draft
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -537,6 +558,11 @@ public partial class MainWindow : Window
             {
                 Log.Info("play", "Saving changed effects first (the game runs the saved files).");
                 _effects.SaveAll();
+            }
+            if (_animations.IsDirty)
+            {
+                Log.Info("play", "Saving changed animations first (the game runs the saved files).");
+                _animations.SaveAll();
             }
             Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
             _play.StartBreakpoints = _blocks.Breakpoints();
@@ -625,7 +651,7 @@ public partial class MainWindow : Window
         };
         if (e.Handled || inText || _session is null || _showHome) return;
         if (e.Source is IOwnsKeys && !ctrl) return; // such as Delete on a point of a curve
-        if (Workspaces.SelectedItem == TabEffects)
+        if (Workspaces.SelectedItem == TabEffects || Workspaces.SelectedItem == TabAnimation)
         {
             _ = (e.Key, ctrl, shift) switch
             {
@@ -684,16 +710,19 @@ public partial class MainWindow : Window
             m.IsEnabled = has;
         if (!has) { UpdateSelectionMenus(); PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
 
-        bool blocksActive = Workspaces.SelectedItem == TabBlocks, effectsActive = Workspaces.SelectedItem == TabEffects;
+        bool blocksActive = Workspaces.SelectedItem == TabBlocks, effectsActive = Workspaces.SelectedItem == TabEffects, animationActive = Workspaces.SelectedItem == TabAnimation;
         EffectSettings.IsVisible = effectsActive;
-        Inspector.IsVisible = !effectsActive;
+        AnimationSettings.IsVisible = animationActive;
+        Inspector.IsVisible = !effectsActive && !animationActive;
+        _animationWorkspace.SetTarget(_session!.Selection.Count == 1 ? _session.Selected?.Name : null);
+        var clip = _animationWorkspace.Selected;
         var effect = _effectWorkspace.Selected;
         SceneTools.IsVisible = Workspaces.SelectedItem == TabScene;
         UpdateSelectionMenus();
-        BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : effectsActive ? _effects.CanUndo(effect) : _session!.CanUndo;
-        BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : effectsActive ? _effects.CanRedo(effect) : _session!.CanRedo;
-        ToolTip.SetTip(BtnUndo, !blocksActive && !effectsActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
-        ToolTip.SetTip(BtnRedo, !blocksActive && !effectsActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
+        BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : effectsActive ? _effects.CanUndo(effect) : animationActive ? _animations.CanUndo(clip) : _session!.CanUndo;
+        BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : effectsActive ? _effects.CanRedo(effect) : animationActive ? _animations.CanRedo(clip) : _session!.CanRedo;
+        ToolTip.SetTip(BtnUndo, !blocksActive && !effectsActive && !animationActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
+        ToolTip.SetTip(BtnRedo, !blocksActive && !effectsActive && !animationActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
         BtnSave.Opacity = dirty ? 1 : 0.6;
 
         var is2D = _session!.Scene.Dimension == SceneDimension.TwoD;
@@ -749,6 +778,7 @@ public partial class MainWindow : Window
     {
         if (Workspaces.SelectedItem == TabBlocks) _blocks.Undo();
         else if (Workspaces.SelectedItem == TabEffects) _effects.Undo(_effectWorkspace.Selected);
+        else if (Workspaces.SelectedItem == TabAnimation) _animations.Undo(_animationWorkspace.Selected);
         else _session?.Undo();
     }
 
@@ -756,6 +786,7 @@ public partial class MainWindow : Window
     {
         if (Workspaces.SelectedItem == TabBlocks) _blocks.Redo();
         else if (Workspaces.SelectedItem == TabEffects) _effects.Redo(_effectWorkspace.Selected);
+        else if (Workspaces.SelectedItem == TabAnimation) _animations.Redo(_animationWorkspace.Selected);
         else _session?.Redo();
     }
 

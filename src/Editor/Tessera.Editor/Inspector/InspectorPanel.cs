@@ -61,6 +61,18 @@ public sealed class InspectorPanel : UserControl
     /// <summary>The user wants to open an effect in the Effects workspace.</summary>
     public event Action<string>? EditEffectRequested;
 
+    /// <summary>The user wants to open the Animation workspace, with this clip if there is one.</summary>
+    public event Action<string?>? EditAnimationRequested;
+
+    private void AddAnimationTools(StackPanel stack, Tessera.Animation.SpriteAnimator animator)
+    {
+        bool has = _session!.Project.Assets.Get(animator.Clip.Id) is not null;
+        var open = new Button { Content = has ? "Open in Animation" : "Make an Animation", FontSize = 12, Margin = new Thickness(0, 4, 0, 0) };
+        ToolTip.SetTip(open, has ? "Shows this animation in the Animation workspace, where you can change it" : "Opens the Animation workspace. Make an animation there, then press Use on Object.");
+        open.Click += (_, _) => EditAnimationRequested?.Invoke(has ? animator.Clip.Id : null);
+        stack.Children.Add(open);
+    }
+
     /// <summary>For particle systems: buttons to make or open an effect, and the modules of the chosen one.</summary>
     private void AddEffectTools(StackPanel stack, GameObject obj, Component comp)
     {
@@ -394,6 +406,7 @@ public sealed class InspectorPanel : UserControl
             stack.Children.Add(grid);
         }
         if (objects.Count == 1) AddEffectTools(stack, objects[0], comp);
+        if (objects.Count == 1 && comp is Tessera.Animation.SpriteAnimator animator) AddAnimationTools(stack, animator);
         card.Child = stack;
         return card;
     }
@@ -697,7 +710,11 @@ public sealed class InspectorPanel : UserControl
             commit(tb.Text ?? "");
             original = tb.Text ?? "";
         }
-        tb.GotFocus += (_, _) => _pending = CommitIfChanged;
+        tb.GotFocus += (_, _) =>
+        {
+            original = tb.Text ?? ""; // it may have been given another text since it was made
+            _pending = CommitIfChanged;
+        };
         tb.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) { CommitIfChanged(); e.Handled = true; }

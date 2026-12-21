@@ -244,6 +244,7 @@ public sealed partial class BlockWorkspace : UserControl
         Canvas.AfterChange = Changed;
         Canvas.EditFieldRequested += BeginFieldEdit;
         Canvas.ChoiceRequested += ShowChoices;
+        Canvas.SuggestionsRequested += ShowSuggestions;
         Canvas.ContextRequested += ShowContextMenu;
         Canvas.SelectionChanged += l => _help.Text = l?.Definition?.Description is { Length: > 0 } d ? d : _help.Text;
         Canvas.IsBreakpoint = n => _current?.Breakpoints.Contains(n) == true;
@@ -664,6 +665,33 @@ public sealed partial class BlockWorkspace : UserControl
     {
         _editing = null;
         _fieldEditor.IsVisible = false;
+    }
+
+    /// <summary>What the project has for a kind of field: the words to show and the text to put into the block.</summary>
+    public Func<BlockSuggestion, IReadOnlyList<(string Label, string Value)>>? Suggestions { get; set; }
+
+    /// <summary>The menu of a field that names something in the project. Any other text can be typed too.</summary>
+    public MenuFlyout? SuggestionMenu(LInput field, Rect rect)
+    {
+        if (field.Definition is not { } input || Suggestions?.Invoke(input.Suggest) is not { Count: > 0 } found) return null;
+        var menu = new MenuFlyout();
+        foreach (var (label, value) in found)
+        {
+            var item = new MenuItem { Header = label, FontWeight = value == field.Text ? FontWeight.SemiBold : FontWeight.Normal };
+            item.Click += (_, _) => { if (value != field.Text) Canvas.SetField(field, value); };
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var type = new MenuItem { Header = "Type It…" };
+        type.Click += (_, _) => BeginFieldEdit(field, rect);
+        menu.Items.Add(type);
+        return menu;
+    }
+
+    private void ShowSuggestions(LInput field, Rect rect)
+    {
+        if (SuggestionMenu(field, rect) is { } menu) menu.ShowAt(Canvas, true);
+        else BeginFieldEdit(field, rect);
     }
 
     private void ShowChoices(LInput field, IReadOnlyList<string> options, Point screen)

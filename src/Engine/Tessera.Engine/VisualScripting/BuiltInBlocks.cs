@@ -23,6 +23,7 @@ internal static class BuiltInBlocks
 
     private static BlockValue N(double d) => BlockValue.Number(d);
     private static BlockValue B(bool b) => BlockValue.Boolean(b);
+    private static BlockInput Clip(string start = "player-run") => new("clip", BlockType.Text, BlockValue.Text(start), Suggest: BlockSuggestion.AnimationClip);
 
     public static IEnumerable<BlockDefinition> All()
     {
@@ -337,16 +338,30 @@ internal static class BuiltInBlocks
         yield return new("graphics.frame", Graphics2D, BlockShape.Reporter, "frame") { ReturnType = BlockType.Number, Code = "Sprite.Frame", Evaluate = (c, _) => N(c.Sprite?.Frame ?? -1) };
 
         // ---- Animation ----------------------------------------------------------------------------------------------
+        yield return new("animation.whenEvent", BlockCategories.Animation, BlockShape.Hat, "when animation reaches {event}")
+        { Event = HatEvent.AnimationEvent, Inputs = [new("event", BlockType.Text, BlockValue.Text("step"), Suggest: BlockSuggestion.AnimationEvent)], Code = "void OnAnimationEvent_{event}()",
+          Description = "Runs when this object's animation shows a frame with this event, such as a footstep. Add events to frames in the Animation workspace. A running copy restarts." };
+        yield return new("animation.whenFinished", BlockCategories.Animation, BlockShape.Hat, "when animation {clip} is over")
+        { Event = HatEvent.AnimationFinished, Inputs = [Clip("")], Code = "void OnAnimationFinished_{clip}()",
+          Description = "Runs when this object's animation ends. Animations that repeat never end. Leave it empty for any animation." };
         yield return new("animation.play", BlockCategories.Animation, BlockShape.Stack, "play animation {clip}")
-        { Inputs = [Txt("clip", "player-run")], Code = "Animator.Play({clip});", Description = "Plays a clip by id (Animations/*.anim.json). Needs a SpriteAnimator.",
+        { Inputs = [Clip()], Code = "Animator.Play({clip});", Description = "Plays an animation from the Animation workspace on this object. It goes on if it is already playing. Needs a SpriteAnimator.",
           Execute = (c, a) => c.Animator?.Play(a[0].AsText()) };
         yield return new("animation.restart", BlockCategories.Animation, BlockShape.Stack, "play animation {clip} from the start")
-        { Inputs = [Txt("clip", "player-run")], Code = "Animator.Play({clip}, restart: true);", Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true) };
+        { Inputs = [Clip()], Code = "Animator.Play({clip}, restart: true);", Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true) };
+        yield return new("animation.playUntilDone", BlockCategories.Animation, BlockShape.Stack, "play animation {clip} until done")
+        { Inputs = [Clip()], Code = "yield return Animator.PlayUntilDone({clip});",
+          Description = "Plays an animation from the start and waits until it was shown once. An animation that repeats goes on playing afterwards.",
+          Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true),
+          WaitWhile = (c, a) => c.Self.GetComponent<SpriteAnimator>() is { IsPlaying: true, Rounds: 0, CurrentClip: { } clip } && clip.Matches(a[0].AsText()) };
         yield return new("animation.stop", BlockCategories.Animation, BlockShape.Stack, "stop animation") { Code = "Animator.Stop();", Execute = (c, _) => c.Animator?.Stop() };
         yield return new("animation.setSpeed", BlockCategories.Animation, BlockShape.Stack, "set animation speed to {speed}")
         { Inputs = [Num("speed", 1)], Code = "Animator.Speed = {speed};", Execute = (c, a) => { if (c.Self.GetComponent<SpriteAnimator>() is { } an) an.Speed = (float)Math.Max(0, a[0].AsNumber()); } };
         yield return new("animation.isPlaying", BlockCategories.Animation, BlockShape.Boolean, "animation playing?")
         { ReturnType = BlockType.Boolean, Code = "Animator.IsPlaying", Evaluate = (c, _) => B(c.Animator?.IsPlaying == true) };
+        yield return new("animation.frame", BlockCategories.Animation, BlockShape.Reporter, "animation frame number")
+        { ReturnType = BlockType.Number, Code = "(Animator.CurrentStep + 1)", Description = "Which frame of the animation is shown now. The first one is 1, and 0 means no animation.",
+          Evaluate = (c, _) => BlockValue.Number(c.Self.GetComponent<SpriteAnimator>() is { } an ? an.CurrentStep + 1 : 0) };
         yield return new("animation.current", BlockCategories.Animation, BlockShape.Reporter, "current animation")
         { ReturnType = BlockType.Text, Code = "Animator.CurrentClipId", Evaluate = (c, _) => BlockValue.Text(c.Animator?.CurrentClipId ?? "") };
 

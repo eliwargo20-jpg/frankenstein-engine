@@ -24,6 +24,19 @@
       "type": "array",
       "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
       "description": "Optional per-frame durations in seconds, one per entry of \"frames\" (TS1604/TS1605). Overrides \"fps\"."
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "required": ["frame", "name"],
+        "properties": {
+          "frame": { "type": "integer", "minimum": 0, "description": "Position in \"frames\", starting at 0 (not a cell of the sheet)." },
+          "name": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "description": "Named moments, raised by SpriteAnimator.EventReached and the block \"when animation reaches\" (TS1618)."
     }
   },
   "patternProperties": { "^_": { "description": "Custom notes; ignored by the engine." } },

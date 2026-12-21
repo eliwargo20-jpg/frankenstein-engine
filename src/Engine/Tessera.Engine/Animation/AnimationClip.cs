@@ -5,6 +5,9 @@ using Tessera.Validation;
 
 namespace Tessera.Animation;
 
+/// <summary>A named moment of a clip, such as "step": raised when playback reaches position <paramref name="Frame"/> of <see cref="AnimationClip.Frames"/>.</summary>
+public sealed record AnimationEvent(int Frame, string Name);
+
 /// <summary>
 /// A sprite animation clip: an ordered list of sprite-sheet frame indices of one texture, played at a fixed rate
 /// (<see cref="Fps"/>) or with per-frame <see cref="Durations"/>. Stored as <c>Animations/&lt;Name&gt;.anim.json</c>:
@@ -27,8 +30,13 @@ public sealed class AnimationClip
     public const float MaxFrameDuration = 60f;
     /// <summary>Largest number of frames in one clip.</summary>
     public const int MaxFrames = 4096;
+    /// <summary>Largest number of events in one clip.</summary>
+    public const int MaxEvents = 4096;
+    /// <summary>Longest name of an event.</summary>
+    public const int MaxEventName = 64;
 
-    private static readonly string[] Keys = ["formatVersion", "id", "name", "texture", "frames", "fps", "loop", "durations"];
+    private static readonly string[] Keys = ["formatVersion", "id", "name", "texture", "frames", "fps", "loop", "durations", "events"];
+    private static readonly string[] EventKeys = ["frame", "name"];
 
     private int[] _frames = [];
     private float[]? _durations;
@@ -68,8 +76,17 @@ public sealed class AnimationClip
         set { _durations = value; _ends = null; }
     }
 
+    /// <summary>Named moments of the clip, in no particular order. They are raised when playback reaches their frame.</summary>
+    public List<AnimationEvent> Events { get; set; } = [];
+
+    /// <summary>Notes from the file (keys that start with "_", and "$schema"), kept so that saving does not lose them.</summary>
+    private List<KeyValuePair<string, JsonNode?>> _notes = [];
+
     /// <summary>Project-relative path of the file the clip was loaded from (null for clips built in code). Not serialized.</summary>
     public string? RelativePath { get; set; }
+
+    /// <summary>Whether <paramref name="idOrName"/> means this clip (see <see cref="AnimationLibrary.Find"/>).</summary>
+    public bool Matches(string? idOrName) => Id == idOrName || string.Equals(Name, idOrName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Number of frames (steps) in the clip.</summary>
     public int FrameCount => _frames.Length;
@@ -146,8 +163,18 @@ public sealed class AnimationClip
         };
         if (_durations is not null)
             json["durations"] = new JsonArray(_durations.Select(d => (JsonNode)Json.R(d)).ToArray());
+        if (Events.Count > 0)
+            json["events"] = new JsonArray(Events.OrderBy(e => e.Frame).Select(e => (JsonNode)new JsonObject { ["frame"] = e.Frame, ["name"] = e.Name }).ToArray());
+        foreach (var (key, value) in _notes) json[key] = value?.DeepClone();
         return Json.Format(json);
     }
+
+    /// <summary>A copy with another id.</summary>
+    public AnimationClip Clone(string id) => new()
+    {
+        Id = id, Name = Name, Texture = Texture, Frames = [.. _frames], Fps = _fps, Loop = Loop, Durations = _durations is null ? null : [.. _durations],
+        Events = [.. Events], _notes = _notes.Select(n => KeyValuePair.Create(n.Key, n.Value?.DeepClone())).ToList(),
+    };
 
     /// <summary>
     /// Parses a clip document. Never throws: every problem is added to <paramref name="issues"/> (with JSON path and a
@@ -208,6 +235,8 @@ public sealed class AnimationClip
 
         clip.Loop = Json.ReadBool(root, "loop", "", issues, true);
         ReadDurations(root, clip, issues);
+        ReadEvents(root, clip, issues);
+        foreach (var (key, value) in root) if (key.StartsWith('_') || key == "$schema") clip._notes.Add(new(key, value?.DeepClone()));
 
         return CountErrors(issues) > errorsBefore ? null : clip;
     }
@@ -268,6 +297,34 @@ public sealed class AnimationClip
                 $"durations[{i}]", "Use e.g. 0.1 for a tenth of a second.");
         }
         clip.Durations = durations;
+    }
+
+    private static void ReadEvents(JsonObject root, AnimationClip clip, IssueList issues)
+    {
+        if (!root.TryGetPropertyValue("events", out var node) || node is null) return;
+        const string hint = "Use e.g. \"events\": [{ \"frame\": 2, \"name\": \"step\" }]. \"frame\" is a position in \"frames\", starting at 0.";
+        if (node is not JsonArray arr)
+        {
+            issues.Error(IssueCodes.WrongType, $"\"events\" must be an array, but got {Json.Describe(node)}.", "events", hint);
+            return;
+        }
+        if (arr.Count > MaxEvents)
+        {
+            issues.Error(AnimationIssueCodes.InvalidEvent, $"\"events\" has {arr.Count} entries; the limit is {MaxEvents}.", "events", "Remove some events.");
+            return;
+        }
+        for (int i = 0; i < arr.Count; i++)
+        {
+            var path = $"events[{i}]";
+            if (arr[i] is not JsonObject item) { issues.Error(IssueCodes.WrongType, $"Event {i} must be an object, but got {Json.Describe(arr[i])}.", path, hint); continue; }
+            Json.CheckUnknownKeys(item, EventKeys, path, issues, "animation event");
+            item.TryGetPropertyValue("frame", out var frameNode);
+            var name = Json.ReadString(item, "name", path, issues, required: true)?.Trim();
+            bool ok = Json.TryNumber(frameNode, out var frame) && frame == Math.Floor(frame) && frame >= 0 && frame < clip.Frames.Length;
+            if (!ok) issues.Error(AnimationIssueCodes.InvalidEvent, $"The frame of event {i} must be a position in \"frames\" (0 to {Math.Max(0, clip.Frames.Length - 1)}), but got {Json.Describe(frameNode)}.", path + ".frame", hint);
+            if (name is { Length: 0 or > MaxEventName }) { issues.Error(AnimationIssueCodes.InvalidEvent, $"The name of event {i} must have 1 to {MaxEventName} characters.", path + ".name", hint); ok = false; }
+            if (ok && name is not null) clip.Events.Add(new AnimationEvent((int)frame, name));
+        }
     }
 
     private static int CountErrors(IssueList issues)

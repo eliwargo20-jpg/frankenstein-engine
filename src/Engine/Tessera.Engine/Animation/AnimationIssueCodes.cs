@@ -41,4 +41,6 @@ public static class AnimationIssueCodes
     public const string AnimatorWithoutRenderer = "TS1616";
     /// <summary>error: the clip's "formatVersion" is newer than this engine supports or malformed.</summary>
     public const string UnsupportedClipFormat = "TS1617";
+    /// <summary>error: an entry of "events" has no name, or its frame is not a position in "frames".</summary>
+    public const string InvalidEvent = "TS1618";
 }

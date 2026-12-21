@@ -50,7 +50,7 @@ exist are not listed). Incomplete areas:
 | 3D physics | Box/sphere push-out solver only: no rotation, joints, shape casts or mesh colliders |
 | Block language | Types are number, text, boolean, object, list. No dictionaries, vectors, colors, enums or structures; no "for each"; events cannot carry values; no signals between objects with parameters |
 | Debugging | Console and problems list only. No breakpoints, stepping, watches or block highlighting |
-| Animation | Sprite frame clips only. No timeline, tweens of any property, state machines, skeletal animation or IK |
+| Animation | Sprite frame clips only (since 2026-12-21 with an editor, timeline and events). No tweens of any property, state machines, skeletal animation or IK |
 | Rendering | No 2D lights, normal maps, post-processing, skybox, fog, LOD, instancing, occlusion culling or GPU profiling |
 | Missing tools | UI designer, visual shader editor, VFX node graph, terrain, navigation/pathfinding, networking |
 | Editor layout | Panels resize and hide; they cannot be docked, undocked or saved as custom layouts |

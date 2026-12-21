@@ -28,6 +28,7 @@ public sealed class AnimationLibrary
     public const int MaxClipFiles = 4096;
 
     private readonly Dictionary<string, AnimationClip> _byId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AnimationClip> _byName = new(StringComparer.OrdinalIgnoreCase); // the first clip with a name
     private readonly List<AnimationClip> _all = [];
 
     /// <summary>
@@ -60,11 +61,16 @@ public sealed class AnimationLibrary
     /// <summary>Clip with the given id, or null.</summary>
     public AnimationClip? Get(string? id) => string.IsNullOrEmpty(id) ? null : _byId.GetValueOrDefault(id);
 
+    /// <summary>Clip with the given id or, when there is none, with that name (upper and lower case are the same). Null when neither exists.</summary>
+    public AnimationClip? Find(string? idOrName) =>
+        Get(idOrName) ?? (string.IsNullOrEmpty(idOrName) ? null : _byName.GetValueOrDefault(idOrName));
+
     /// <summary>Adds a clip. Returns false (and adds nothing) when the clip is null or another clip already has its id.</summary>
     public bool Add(AnimationClip clip)
     {
         if (clip is null || string.IsNullOrEmpty(clip.Id) || _byId.ContainsKey(clip.Id)) return false;
         _byId[clip.Id] = clip;
+        _byName.TryAdd(clip.Name, clip);
         _all.Add(clip);
         return true;
     }

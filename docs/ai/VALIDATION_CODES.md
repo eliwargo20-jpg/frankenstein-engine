@@ -101,6 +101,7 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1615 | warning | Too many clip files (rest ignored) |
 | TS1616 | warning | SpriteAnimator without a SpriteRenderer |
 | TS1617 | error | Clip `formatVersion` newer than supported or malformed |
+| TS1618 | error | Animation event without a usable name, or on a frame the clip does not have |
 
 ### Tilemaps and particles: [TILEMAPS_AND_PARTICLES.md](TILEMAPS_AND_PARTICLES.md)
 | Code | Severity | Meaning |

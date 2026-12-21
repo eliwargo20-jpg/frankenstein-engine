@@ -99,6 +99,8 @@ public sealed class AssetBrowserView : UserControl
     public event Action? AssetsChanged;
     /// <summary>Asks the window to add a copy of this prefab where the Scene view looks.</summary>
     public event Action<Prefab>? PlacePrefabRequested;
+    /// <summary>The user wants to open a clip in the Animation workspace.</summary>
+    public event Action<string>? EditAnimationRequested;
 
     public void Attach(EditorSession? session)
     {
@@ -373,7 +375,11 @@ public sealed class AssetBrowserView : UserControl
         AddLine($"Texture: {(clip.Texture is null ? "(none: uses the SpriteRenderer's sprite)" : sheet?.RelativePath ?? $"missing asset '{clip.Texture}'")}");
         AddLine($"Frames ({clip.FrameCount}): {string.Join(", ", clip.Frames.Take(64))}{(clip.FrameCount > 64 ? ", …" : "")}");
         AddLine($"{Num(clip.Fps)} fps  ·  {Num((float)clip.Duration)} s  ·  {(clip.Loop ? "loops" : "plays once")}{(clip.Durations is null ? "" : "  ·  per-frame durations")}");
-        AddLine("Clips are edited as JSON for now (see docs/ai/ANIMATION.md).", muted: true);
+        if (clip.Events.Count > 0) AddLine($"Events: {string.Join(", ", clip.Events.Select(e => $"{e.Name} (frame {e.Frame + 1})"))}");
+        var open = new Button { Content = "Open in Animation", Classes = { "accent" }, FontSize = 12, Padding = new Thickness(12, 3), Margin = new Thickness(0, 6, 0, 0) };
+        ToolTip.SetTip(open, "Shows it in the Animation workspace, where you can change it");
+        open.Click += (_, _) => EditAnimationRequested?.Invoke(asset.Id);
+        _details.Children.Add(open);
     }
 
     // ------------------------------------------------------------------------------------------------- file actions

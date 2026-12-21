@@ -38,7 +38,18 @@ public enum InputKind
 /// <param name="Default">Value used when the input is missing.</param>
 /// <param name="Kind">How the slot is edited.</param>
 /// <param name="Options">Allowed values for dropdowns (case-insensitive), or null.</param>
-public sealed record BlockInput(string Name, BlockType Type, BlockValue Default, InputKind Kind = InputKind.Value, IReadOnlyList<string>? Options = null);
+/// <param name="Suggest">Things of the project the editor offers for this slot. Other values stay allowed.</param>
+public sealed record BlockInput(string Name, BlockType Type, BlockValue Default, InputKind Kind = InputKind.Value, IReadOnlyList<string>? Options = null, BlockSuggestion Suggest = BlockSuggestion.None);
+
+/// <summary>What the editor offers to choose from for a text slot.</summary>
+public enum BlockSuggestion
+{
+    None,
+    /// <summary>Ids of the project's animation clips.</summary>
+    AnimationClip,
+    /// <summary>Names of the events in the project's animation clips.</summary>
+    AnimationEvent,
+}
 
 /// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>
 public enum BlockControl
@@ -53,7 +64,7 @@ public enum BlockControl
 /// <summary>Events that start scripts (hat blocks).</summary>
 public enum HatEvent
 {
-    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy,
+    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy, AnimationEvent, AnimationFinished,
 }
 
 /// <summary>

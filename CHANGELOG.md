@@ -20,6 +20,12 @@
   `PhysicsWorld2D.MaxSubsteps` is gone (`SolverIterations` is now Box2D's sub-step count). See `docs/ai/PHYSICS2D.md`.
 
 ### Added
+- **Animation workspace:** make characters move without editing files. Press + and choose a picture, cut it into columns and rows, and click the
+  frames in the order you want. The preview plays them; on the timeline you drag frames to move them and drag an edge to show one longer.
+  **Use on Object** and **Add to Scene** put the animation into the game. Undo, autosave, backups and the command palette work as for effects.
+- **Animation events:** give a frame a name such as "step" and use the new block **when animation reaches**. Also new: when animation is over,
+  play animation until done, and animation frame number. Animation blocks now offer the project's animations in a menu, and accept
+  names as well as ids.
 - **Variable tools:** right-click a variable, list or dictionary (in the palette or in a block) to **rename** it, with every block
   that uses it and `{name}` in the open scene's texts, or to **delete** it; if blocks still use it, the question says how many. When
   other scripts share a scene or game variable, you choose whether they are renamed too. The **checkbox** next to a variable shows its value on the

@@ -1,7 +1,8 @@
 # Sprite sheets and sprite animation
 
 How to cut a texture into frames, show one frame, define animation clips and play them.
-Schema of clip files: `docs/schemas/animation.schema.json`. Validation codes: TS1601–TS1617 (below).
+Schema of clip files: `docs/schemas/animation.schema.json`. Validation codes: TS1601–TS1618 (below).
+People make clips in the editor's **Animation** workspace (section 8); it reads and writes these same files.
 
 ## 1. Sprite sheets: `slice` in the texture's `.meta`
 
@@ -54,6 +55,7 @@ The engine reads the image size from the file header (PNG, JPEG, BMP, TGA) witho
 | `fps` | no | frames per second, `0 < fps <= 240`, default 12 |
 | `loop` | no | default `true`; `false` holds the last frame and raises `Finished` once |
 | `durations` | no | seconds per frame (same length as `frames`, each `0 < d <= 60`); overrides `fps` |
+| `events` | no | names for moments: `[{ "frame": 2, "name": "step" }]`. `frame` is a **position in `frames`** (from 0), not a cell of the picture. Max 4096; names at most 64 characters |
 
 Rules: files live anywhere under `Animations/` and must end with `.anim.json` (other `.json` files there get
 warning TS1612). Max 1 MiB per file, 4096 files. Unknown fields are errors (prefix custom notes with `_`).
@@ -80,7 +82,9 @@ Without a `SpriteRenderer` it logs one warning and does nothing (validation warn
 
 Runtime members (C#): `CurrentClipId`, `CurrentClip`, `IsPlaying`, `IsFinished`, `CurrentStep` (index into
 `frames`), `CurrentFrameIndex` (sheet cell shown), `Time`, `NormalizedTime` (0..1), event
-`Action<SpriteAnimator>? Finished`, `Play(id, restart)`, `PlayClip(clip, restart)`, `Stop()`.
+`Action<SpriteAnimator>? Finished`, event `Action<SpriteAnimator, string>? EventReached` (raised when a frame with that event is
+reached; frames that a long update skips still raise theirs, at most one round's worth), `Rounds` (how often the clip came to its
+end), `Play(id, restart)`, `PlayClip(clip, restart)`, `Stop()`.
 
 ## 5. Switching clips from gameplay code: `IAnimationPlayer`
 
@@ -104,7 +108,7 @@ public sealed class PlayerAnimation : Component
 }
 ```
 
-`Play(id, restart: false)` semantics:
+`Play(id, restart: false)` semantics (`id` may also be the clip's `name`, in any letter case; an id wins over a name):
 - same clip already assigned and `restart` false → continues uninterrupted (safe to call every frame; resumes after
   `Stop()`; a finished non-looping clip stays finished);
 - `restart: true` → starts the clip from its first frame (a non-looping clip can then finish again);
@@ -142,7 +146,26 @@ service (`services.Register(library)`). If no library is registered, the first a
 | TS1615 | warning | more than 4096 clip files |
 | TS1616 | warning | SpriteAnimator without SpriteRenderer on the same object |
 | TS1617 | error | `formatVersion` newer than supported or malformed |
+| TS1618 | error | an event has no name, a name that is too long, or a frame position outside `frames` |
 
 Generic JSON problems use the shared codes: TS1001 invalid JSON, TS1003 missing field, TS1004 wrong type,
 TS1005 unknown field (with "did you mean" hint), TS1006 invalid id. A `SpriteAnimator.clip` that names no clip
 is TS1301; one that names a non-clip asset is TS1302.
+
+## 8. The Animation workspace (editor)
+
+Code: `src/Editor/Tessera.Editor/Animations/`. Tests: `AnimationEditorTests` (editor), `AnimationEventTests` (engine).
+
+- **+** makes a clip from a picture. Clicking frames of the picture, or dragging over several, adds them after the selected frame.
+- **Timeline**: a wider frame is shown longer. Drag frames to move them, drag a right edge to change the time.
+- **Settings**: time and events of the selected frames; speed, repeat; how the picture is cut (writes `slice` in its `.meta`, and
+  asks first when other animations or objects of the open scene use the picture).
+- **Use on Object / Add to Scene** set `SpriteRenderer` (picture and first frame) and `SpriteAnimator`.
+- `AnimationStore` is the only place that changes clips: undo per clip, saving, backups, autosave drafts. `ClipSteps` has the frame
+  operations; times and events stay with their frame.
+
+## 9. Blocks
+
+`animation.play`, `animation.restart`, `animation.playUntilDone`, `animation.frame` (position of the shown frame, from 1), and the
+hats `animation.whenEvent` ("when animation reaches [step]") and `animation.whenFinished` (an empty clip means any). The clip and event
+fields offer what the project has; other text can be typed. Hats listen to the SpriteAnimator on the script's own object.

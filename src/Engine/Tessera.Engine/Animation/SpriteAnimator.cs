@@ -30,6 +30,8 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
     private int _step = -1;
     private bool _playing;
     private bool _finished;
+    private int _raisedStep; // the last step whose events were raised, -1 after a start
+    private int _starts;     // tells a handler that started another clip apart from one that did not
     private SpriteRenderer? _renderer;
     private bool _warnedNoRenderer;
     private bool _warnedNoLibrary;
@@ -82,6 +84,12 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         }
     }
 
+    /// <summary>How many times the clip has played to its end since it was started (looping clips keep counting).</summary>
+    public int Rounds { get; private set; }
+
+    /// <summary>Raised when playback reaches a frame with an event, with the event's name. Frames that a slow game skips still raise theirs.</summary>
+    public event Action<SpriteAnimator, string>? EventReached;
+
     /// <summary>Raised once when a non-looping clip reaches its end (again after each restart). Never raised by looping clips.</summary>
     public event Action<SpriteAnimator>? Finished;
 
@@ -114,25 +122,59 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         _time += (double)deltaTime * speed;
         if (clip.Loop)
         {
-            if (_time >= duration) _time -= Math.Floor(_time / duration) * duration;
-            if (_time < 0 || _time >= duration) _time = 0; // float guard
+            int rounds = 0;
+            if (_time >= duration)
+            {
+                var passed = Math.Floor(_time / duration);
+                _time -= passed * duration;
+                rounds = (int)Math.Min(passed, 1_000_000);
+            }
+            if (_time >= duration) rounds++; // float guard, like the next line
+            if (_time < 0 || _time >= duration) _time = 0;
             _step = clip.GetStepAt(_time);
+            Rounds = (int)Math.Min((long)Rounds + rounds, int.MaxValue);
             Apply(renderer);
+            RaiseEvents(clip, rounds);
         }
         else if (_time >= duration - 1e-9)
         {
             _time = duration;
             _step = clip.Frames.Length - 1;
+            Rounds = 1;
             _playing = false;
             _finished = true;
             Apply(renderer);
-            RaiseFinished();
+            if (RaiseEvents(clip, 0)) RaiseFinished();
         }
         else
         {
             _step = clip.GetStepAt(_time);
             Apply(renderer);
+            RaiseEvents(clip, 0);
         }
+    }
+
+    /// <summary>Raises the events of all steps since the last call. Returns false when a handler started another clip.</summary>
+    private bool RaiseEvents(AnimationClip clip, int rounds)
+    {
+        int from = _raisedStep, to = _step;
+        _raisedStep = to;
+        if (clip.Events.Count == 0 || EventReached is null) return true;
+        int start = _starts, count = clip.Frames.Length;
+        // After a very long frame every event is raised once, not once for every round that was missed.
+        long steps = Math.Min((long)rounds * count + to - from, count);
+        for (long i = steps - 1; i >= 0; i--)
+        {
+            int step = (int)(((to - i) % count + count) % count);
+            for (int e = 0; e < clip.Events.Count; e++)
+            {
+                if (clip.Events[e].Frame != step) continue;
+                try { EventReached?.Invoke(this, clip.Events[e].Name); }
+                catch (Exception ex) { Log.Error(LogCategory, $"SpriteAnimator.EventReached handler threw: {ex.Message}"); }
+                if (start != _starts) return false;
+            }
+        }
+        return true;
     }
 
     /// <inheritdoc />
@@ -145,18 +187,19 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
             _step = -1;
             _time = 0;
             _finished = false;
+            _starts++;
             return;
         }
 
-        if (_clip is not null && string.Equals(_clip.Id, clipId, StringComparison.Ordinal))
+        var library = _clip?.Id == clipId ? null : ResolveLibrary();
+        var clip = _clip?.Id == clipId ? _clip : library?.Find(clipId);
+        if (_clip is not null && _clip == clip)
         {
             if (restart) Start(_clip);
             else if (!_finished) _playing = true; // continue uninterrupted (resumes after Stop)
             return;
         }
 
-        var library = ResolveLibrary();
-        var clip = library?.Get(clipId);
         if (clip is null)
         {
             _warnedIds ??= new HashSet<string>(StringComparer.Ordinal);
@@ -165,7 +208,7 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
                 var where = GameObject is null ? "" : $" on '{GameObject.Name}'";
                 Log.Warn(LogCategory, library is null
                     ? $"SpriteAnimator{where}: cannot play clip '{clipId}' because no animation library is available."
-                    : $"SpriteAnimator{where}: no animation clip with id '{clipId}' exists in Animations/; Play ignored.");
+                    : $"SpriteAnimator{where}: no animation clip with id or name '{clipId}' exists in Animations/; Play ignored.");
             }
             return;
         }
@@ -193,6 +236,9 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         _clip = clip;
         _time = 0;
         _step = 0;
+        _raisedStep = -1;
+        _starts++;
+        Rounds = 0;
         _finished = false;
         _playing = clip.Frames.Length > 0;
         if (!_playing)
