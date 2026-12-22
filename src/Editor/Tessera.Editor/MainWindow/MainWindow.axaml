@@ -75,6 +75,7 @@
       </MenuItem>
       <MenuItem Header="_Game">
         <MenuItem x:Name="MenuPlay" Header="_Play" InputGesture="F5" />
+        <MenuItem x:Name="MenuPlayFirst" Header="Play from the First Scene" InputGesture="Ctrl+F5" />
         <MenuItem x:Name="MenuPause" Header="P_ause / Resume" InputGesture="F6" />
         <MenuItem x:Name="MenuStop" Header="_Stop" InputGesture="Shift+F5" />
         <MenuItem x:Name="MenuRestart" Header="_Restart" InputGesture="Ctrl+Shift+F5" />

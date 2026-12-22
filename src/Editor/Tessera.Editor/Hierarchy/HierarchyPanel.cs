@@ -18,7 +18,9 @@ public sealed class HierarchyPanel : UserControl
 {
     private readonly TreeView _tree = new() { SelectionMode = SelectionMode.Multiple };
     private readonly TextBox _search = new() { Watermark = "Search objects", Classes = { "field" } };
-    private readonly TextBlock _sceneLabel = new() { Classes = { "muted" }, Margin = new Thickness(10, 0, 10, 4), FontSize = 12 };
+    private readonly TextBlock _sceneName = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _sceneCount = new() { Classes = { "muted" }, FontSize = 12, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _sceneButton;
     private readonly HashSet<string> _collapsed = [];
     private readonly Dictionary<string, TreeViewItem> _items = new();
     private EditorSession? _session;
@@ -27,6 +29,11 @@ public sealed class HierarchyPanel : UserControl
 
     /// <summary>The "+" button.</summary>
     public Control AddButton { get; }
+
+    /// <summary>Fills the menu of the scene name with the project's scenes and what can be done with them.</summary>
+    public Action<ItemCollection>? FillSceneMenu { get; set; }
+    /// <summary>Shows the scene's name and opens its menu.</summary>
+    public Button SceneButton => _sceneButton;
 
     /// <summary>The row of an object, or null when it isn't listed.</summary>
     public Control? RowOf(string objectId) => _items.TryGetValue(objectId, out var item) ? item.Header as Control : null;
@@ -57,12 +64,21 @@ public sealed class HierarchyPanel : UserControl
         _tree.AddHandler(DragDrop.DropEvent, OnDrop);
         _tree.AddHandler(DragDrop.DragOverEvent, OnDragOver);
 
+        var arrow = Icons.Make(Icons.Down);
+        var scene = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { _sceneName, _sceneCount, arrow } };
+        Grid.SetColumn(_sceneCount, 1);
+        Grid.SetColumn(arrow, 2);
+        var scenes = LateMenu.Create(items => FillSceneMenu?.Invoke(items));
+        scenes.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        _sceneButton = new Button { Content = scene, Flyout = scenes, Margin = new Thickness(8, 0, 8, 6), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(_sceneButton, "The open scene. Click to open another one, or to add, rename, copy or delete scenes");
+
         var dock = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(_search, Dock.Top);
-        DockPanel.SetDock(_sceneLabel, Dock.Top);
+        DockPanel.SetDock(_sceneButton, Dock.Top);
         dock.Children.Add(header);
-        dock.Children.Add(_sceneLabel);
+        dock.Children.Add(_sceneButton);
         dock.Children.Add(_search);
         dock.Children.Add(_tree);
         Content = dock;
@@ -115,9 +131,12 @@ public sealed class HierarchyPanel : UserControl
     {
         _items.Clear();
         _tree.Items.Clear();
-        if (_session is null) { _sceneLabel.Text = ""; return; }
+        _sceneButton.IsVisible = _session is not null;
+        if (_session is null) return;
         var scene = _session.Scene;
-        _sceneLabel.Text = $"Scene: {scene.Name}  ·  {scene.Objects.Count} objects";
+        _sceneName.Text = scene.Name;
+        _sceneCount.Text = $"{scene.Objects.Count} object{(scene.Objects.Count == 1 ? "" : "s")}";
+        Avalonia.Automation.AutomationProperties.SetName(_sceneButton, $"Scene: {scene.Name}");
         var filter = _search.Text?.Trim();
         if (!string.IsNullOrEmpty(filter))
         {

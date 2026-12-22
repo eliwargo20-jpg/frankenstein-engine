@@ -154,9 +154,7 @@ public partial class MainWindow : Window
         MenuImportProject.Click += async (_, _) => await ImportProjectAsync();
         MenuExportProject.Click += async (_, _) => await ExportPackageAsync();
         MenuSave.Click += (_, _) => Save();
-        MenuNewScene.Click += async (_, _) => await NewSceneAsync();
-        MenuOpenScene.SubmenuOpened += (_, _) => FillSceneMenu();
-        MenuOpenScene.Items.Add(new MenuItem { Header = "(no project)" });
+        SetUpScenes();
         MenuShowFolder.Click += (_, _) => { if (_session is not null) OpenFolder(_session.Project.RootPath); };
         MenuClose.Click += async (_, _) => await CloseProjectAsync();
         MenuExit.Click += (_, _) => Close();
@@ -499,41 +497,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task NewSceneAsync()
-    {
-        if (_session is null || !await ConfirmDiscardAsync()) return;
-        var name = await Dialogs.Prompt(this, "New Scene", "Scene name", "Level");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var scene = new Scene(name.Trim());
-        scene.CreateObject("Main Camera").AddComponent(new Camera());
-        var project = _session.Project;
-        AttachSession(new EditorSession(project, scene));
-        Save();
-    }
-
-    private async Task OpenSceneAsync(string id)
-    {
-        if (_session is null || !await ConfirmDiscardAsync()) return;
-        var issues = new IssueList();
-        var scene = _session.Project.LoadScene(id, issues);
-        Bottom.ShowProblems(issues.Items, issues.HasErrors);
-        if (scene is null) return;
-        AttachSession(new EditorSession(_session.Project, scene));
-        await OfferRecoveryAsync();
-    }
-
-    private void FillSceneMenu()
-    {
-        MenuOpenScene.Items.Clear();
-        if (_session is null) { MenuOpenScene.Items.Add(new MenuItem { Header = "(no project)", IsEnabled = false }); return; }
-        foreach (var info in _session.Project.Scenes)
-        {
-            var mi = new MenuItem { Header = $"{info.Name}   {info.RelativePath}", IsEnabled = info.Id != _session.Scene.Id };
-            mi.Click += async (_, _) => await OpenSceneAsync(info.Id);
-            MenuOpenScene.Items.Add(mi);
-        }
-    }
-
     private void RefreshRecent()
     {
         _home.Refresh(_settings.RecentProjects, _session?.Project.Name, TutorialUnfinished, _settings.TutorialActive);
@@ -558,7 +521,12 @@ public partial class MainWindow : Window
         UpdateState();
     }
 
-    private void Play()
+    private bool _playFromFirst;
+
+    private void Play() => Play(fromFirst: false);
+
+    /// <param name="fromFirst">Start with the first scene of the game, like the finished game, instead of the open scene.</param>
+    private void Play(bool fromFirst)
     {
         if (_session is null || _play.State != PlayState.Stopped) return;
         InspectorPanel.CommitPendingEdit();
@@ -585,10 +553,12 @@ public partial class MainWindow : Window
                 Log.Info("play", "Saving changed animations first (the game runs the saved files).");
                 _animations.SaveAll();
             }
-            Log.Info("play", $"Playing scene '{_session.Scene.Name}'…");
+            _playFromFirst = fromFirst;
+            var start = fromFirst && FirstScene(_session.Project) is { } first && first.Id != _session.Scene.Id ? first : null;
+            Log.Info("play", $"Playing scene '{start?.Name ?? _session.Scene.Name}'…");
             _play.StartBreakpoints = _blocks.Breakpoints();
             if (_play.StartBreakpoints.Count > 0) Log.Info("play", $"{_play.StartBreakpoints.Count} breakpoint(s): the game pauses right before those blocks run.");
-            _play.Play(_session, debugPhysics: _settings.ShowAllColliders, trustScripts: Scripting.ScriptHost.Current is not null);
+            _play.Play(_session, debugPhysics: _settings.ShowAllColliders, trustScripts: Scripting.ScriptHost.Current is not null, startScene: start?.Id);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -600,7 +570,7 @@ public partial class MainWindow : Window
     {
         await _play.StopAsync();
         for (int i = 0; i < 50 && _play.State != PlayState.Stopped; i++) await Task.Delay(50);
-        Play();
+        Play(_playFromFirst);
     }
 
     private void ValidateProject()
@@ -665,6 +635,7 @@ public partial class MainWindow : Window
             (Key.O, true, false) => Handle(() => _ = BrowseOpenProjectAsync()),
             (Key.N, true, true) => Handle(() => _ = NewProjectAsync()),
             (Key.F5, false, false) => Handle(Play),
+            (Key.F5, true, false) => Handle(() => Play(fromFirst: true)),
             (Key.F5, false, true) => Handle(() => _ = _play.StopAsync()),
             (Key.F5, true, true) => Handle(() => _ = RestartAsync()),
             (Key.F6, _, _) => Handle(TogglePauseOrContinue),
@@ -743,7 +714,7 @@ public partial class MainWindow : Window
             c.IsEnabled = has;
         if (!has) BtnPause.IsEnabled = BtnStop.IsEnabled = BtnRestart.IsEnabled = false;
         foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuSelectAll,
-                     MenuCreateEmpty, MenuCreateSprite, MenuCreate, MenuSettings, MenuInputMap, MenuValidate, MenuImport, MenuPlay, MenuPause, MenuStop, MenuRestart, MenuBuild, MenuOpenBuilds })
+                     MenuCreateEmpty, MenuCreateSprite, MenuCreate, MenuSettings, MenuInputMap, MenuValidate, MenuImport, MenuPlay, MenuPlayFirst, MenuPause, MenuStop, MenuRestart, MenuBuild, MenuOpenBuilds })
             m.IsEnabled = has;
         if (!has) { UpdateSelectionMenus(); PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
 
@@ -780,7 +751,7 @@ public partial class MainWindow : Window
         _uiWorkspace.Canvas.InvalidateVisual(); // the window size in the settings may have changed
 
         var state = _play.State;
-        BtnPlay.IsEnabled = MenuPlay.IsEnabled = state == PlayState.Stopped;
+        BtnPlay.IsEnabled = MenuPlay.IsEnabled = MenuPlayFirst.IsEnabled = state == PlayState.Stopped;
         BtnPause.IsEnabled = MenuPause.IsEnabled = state is PlayState.Playing or PlayState.Paused;
         BtnStop.IsEnabled = MenuStop.IsEnabled = state != PlayState.Stopped;
         BtnRestart.IsEnabled = MenuRestart.IsEnabled = state != PlayState.Stopped;

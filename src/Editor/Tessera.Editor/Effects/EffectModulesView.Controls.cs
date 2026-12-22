@@ -33,9 +33,7 @@ public sealed partial class EffectModulesView
             simple.Click += (_, _) => _store.AddSimpleControls(effect.Id);
             row.Children.Add(simple);
         }
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => FillAddMenu(menu);
-        var add = new Button { Content = "Add Control", FontSize = 12, Flyout = menu };
+        var add = new Button { Content = "Add Control", FontSize = 12, Flyout = MainWindow.LateMenu.Create(FillAddMenu) };
         ToolTip.SetTip(add, "Makes a control for a setting, or an empty one that you connect yourself");
         row.Children.Add(add);
         body.Children.Add(row);
@@ -50,9 +48,8 @@ public sealed partial class EffectModulesView
 
     private static TextBlock Note(string text) => new() { Text = text, Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap };
 
-    private void FillAddMenu(MenuFlyout menu)
+    private void FillAddMenu(ItemCollection menu)
     {
-        menu.Items.Clear();
         if (_store.Get(_id) is not { } effect) return;
         bool full = effect.Controls.Count >= ParticleEffect.MaxControls;
         var setting = new MenuItem { Header = "For a Setting", IsEnabled = !full };
@@ -65,13 +62,13 @@ public sealed partial class EffectModulesView
             foreach (var s in sockets.OfType<EffectSocket>()) group.Items.Add(EffectSocket.Item(s.Name, s.Help, () => EditAndRebuild($"Show {s.Name} as a control", e => s.Expose(e))));
             if (group.Items.Count > 0) setting.Items.Add(group);
         }
-        menu.Items.Add(setting);
-        menu.Items.Add(new Separator());
-        foreach (var item in NewControlItems((what, edit) => EditAndRebuild(what, edit))) { item.IsEnabled = !full; menu.Items.Add(item); }
+        menu.Add(setting);
+        menu.Add(new Separator());
+        foreach (var item in NewControlItems((what, edit) => EditAndRebuild(what, edit))) { item.IsEnabled = !full; menu.Add(item); }
         var sum = new MenuItem { Header = "Calculation" };
         foreach (var kind in Enum.GetValues<EffectMath>()) sum.Items.Add(EffectSocket.Item(Words(kind.ToString()), null, () => EditAndRebuild("Add calculation", e => AddCalculation(e, kind))));
         sum.IsEnabled = effect.Calculations.Count < ParticleEffect.MaxCalculations;
-        menu.Items.Add(sum);
+        menu.Add(sum);
     }
 
     /// <summary>Menu entries that make a control that is not connected to anything yet.</summary>

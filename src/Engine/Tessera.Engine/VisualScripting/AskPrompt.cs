@@ -9,7 +9,7 @@ namespace Tessera.VisualScripting;
 /// The box "ask … and wait" opens at the bottom of the screen. One per game: when several scripts ask, the questions
 /// come one after the other. While it is open, keys go into the answer instead of controlling the game.
 /// </summary>
-public sealed class AskPrompt
+public sealed class AskPrompt : SceneManagement.ISceneService
 {
     /// <summary>Characters an answer can have.</summary>
     public const int MaxLength = 200;

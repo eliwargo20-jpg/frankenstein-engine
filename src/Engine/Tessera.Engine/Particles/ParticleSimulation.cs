@@ -15,7 +15,7 @@ public readonly record struct EmitterPose(Matrix3x2 World, IPhysicsWorld2D? Phys
 }
 
 /// <summary>Keeps all effects of a game together below a limit, so no effect can use up the computer. New particles above it are skipped.</summary>
-public sealed class ParticleBudget
+public sealed class ParticleBudget : SceneManagement.ISceneService
 {
     public const int DefaultLimit = 50000;
     public int Limit { get; set; } = DefaultLimit;

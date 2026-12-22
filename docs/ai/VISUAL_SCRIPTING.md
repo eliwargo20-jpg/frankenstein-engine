@@ -54,7 +54,7 @@ can run on many objects (each object gets its own `object` variables).
 - **Variables** (`scope`):
   - `object` (default): one value per object.
   - `scene`: shared by all scripts in the scene.
-  - `global`: shared by the whole game.
+  - `global`: shared by the whole game, and kept when the game goes to another scene. The first scene that has it sets its start value.
 
   Names ignore case.
 - **Showing a value:** `"show": true` on a variable, list or dictionary shows it in a box on the screen from the start of the game.
@@ -136,10 +136,26 @@ can run on many objects (each object gets its own `object` variables).
   `%LOCALAPPDATA%\Frankenstein Engine Games`, written at most once a second and at the end. `FRANKENSTEIN_SAVES` names another folder, for tests.
 - **Game speed:** with `scene.setTimeScale` 0 the game stands still. `wait` blocks then don't end, but loops keep running, so menus still work.
 
+## Several scenes
+
+| Block | Inputs | |
+|---|---|---|
+| `scene.change` | `scene` | Starts another scene before the next frame |
+| `scene.changeFade` | `scene`, `seconds` | Half the time to get dark, half to get bright again. The old scene goes on until it is dark |
+| `scene.restart` | | Starts this scene from the beginning |
+| `scene.current` | | Reports the scene's name |
+| `scene.closeGame` | | Ends the game |
+
+- `scene` is a scene's **name** (upper and lower case are the same) or id. An unknown name is the warning TS1825 and the block does nothing.
+- They end their script, like `logic.stop`: no blocks go below them. Other scripts still finish the frame.
+- `global` variables, saved values and the player's input stay. Object and scene variables, messages, physics, game speed and timer start again; sounds stop.
+- `events.whenGameStarts` runs every time a scene starts. For something that happens once per game, check a `global` variable.
+- Several wishes in one frame: the last one counts. A scene with errors is not started; the old one goes on and the console says why.
+
 ## Block categories
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
-Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Objects, Camera, Tiles, Saving, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Objects, Camera, Tiles, Saving, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer, change and restart scenes, close the game), Functions
 (custom blocks) and Debug (print). User Interface ([UI.md](UI.md)). Run `tessera blocks` to list them all.
 
 Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
@@ -189,7 +205,7 @@ TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large 
 TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
 TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing ·
 TS1822 block code can't be read · TS1823 code of another language ·
-TS1824 start value that fits no variable.
+TS1824 start value that fits no variable · TS1825 unknown scene name.
 
 Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
 block).

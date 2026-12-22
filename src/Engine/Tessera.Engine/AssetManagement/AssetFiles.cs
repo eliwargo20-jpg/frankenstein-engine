@@ -106,19 +106,22 @@ public static class AssetFiles
     /// Moves an asset (and its .meta) into <c>.tessera/trash/&lt;time&gt;/</c>, keeping its folders, so it can be put back
     /// by hand. Returns the project-relative path of the folder it went to.
     /// </summary>
-    public static string MoveToTrash(GameProject project, AssetEntry asset)
+    public static string MoveToTrash(GameProject project, AssetEntry asset) => MoveToTrash(project, asset.FullPath);
+
+    /// <summary>The same for any file of the project.</summary>
+    public static string MoveToTrash(GameProject project, string fullPath)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
         var trash = Path.Combine(project.InternalPath, TrashFolder, stamp);
-        var rel = ProjectPaths.ToRelative(project.RootPath, asset.FullPath);
+        var rel = ProjectPaths.ToRelative(project.RootPath, fullPath);
         var target = Path.Combine(trash, rel.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        File.Move(asset.FullPath, target);
-        var meta = asset.FullPath + EngineInfo.MetaExtension;
+        File.Move(fullPath, target);
+        var meta = fullPath + EngineInfo.MetaExtension;
         if (File.Exists(meta))
         {
             try { File.Move(meta, target + EngineInfo.MetaExtension); }
-            catch (Exception) { File.Move(target, asset.FullPath); throw; }
+            catch (Exception) { File.Move(target, fullPath); throw; }
         }
         return ProjectPaths.ToRelative(project.RootPath, trash);
     }

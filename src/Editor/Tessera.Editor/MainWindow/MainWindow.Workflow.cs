@@ -193,6 +193,7 @@ public partial class MainWindow
             [
                 new("Save", "Ctrl+S", Save),
                 new("Play", "F5", Play),
+                new("Play from the First Scene", "Ctrl+F5", () => Play(fromFirst: true)),
                 new("Stop", "Shift+F5", () => _ = _play.StopAsync()),
                 new("Select All Objects", "Ctrl+A", () => { Navigate(Destination.Scene); session.SelectAll(); }),
                 new("Move Objects", "W", () => { Navigate(Destination.Scene); SetTool(SceneEditor.SceneTool.Move); }),
@@ -210,6 +211,8 @@ public partial class MainWindow
                 new("Export Project Package…", "", () => _ = ExportPackageAsync()),
                 new("Project Settings…", "", () => Navigate(Destination.Settings)),
                 new("New Scene…", "", () => _ = NewSceneAsync()),
+                new("Rename This Scene…", "", () => _ = RenameSceneAsync()),
+                new("Duplicate This Scene", "", () => _ = DuplicateSceneAsync()),
                 new("Layout: Standard", "", () => SetLayout(true, true, true)),
                 new("Layout: Focus", "", () => SetLayout(false, false, false)),
                 new("Layout: Debugging", "", () => SetLayout(true, true, true, 380)),

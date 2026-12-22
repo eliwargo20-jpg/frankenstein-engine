@@ -57,6 +57,7 @@ public partial class MainWindow
             BlockSuggestion.ScreenElement => ElementNames(),
             BlockSuggestion.Picture => PictureNames(),
             BlockSuggestion.Costume => CostumeNames(),
+            BlockSuggestion.Scene => _session?.Project.Scenes.Select(s => (s.Name, s.Name)).Distinct().ToList() ?? [],
             BlockSuggestion.Effect => _effects.All.Select(e => (e.Name, e.Name)).Distinct().ToList(),
             BlockSuggestion.EffectControl => _effects.All.SelectMany(e => e.Controls).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(n => (n, n)).ToList(),
             _ => [],

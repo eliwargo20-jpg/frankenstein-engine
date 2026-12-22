@@ -126,6 +126,7 @@ public sealed partial class RenderQueue2D
             foreach (var c in o.Components)
                 if (c is ISpriteSource2D src) src.CollectSprites(scene, o, this);
         }
+        if (scene.Services?.Get<SceneChanger>() is { Cover: > 0 } fade) AddFade(fade.Cover);
         Sort();
     }
 }

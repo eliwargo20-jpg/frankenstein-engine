@@ -15,7 +15,7 @@ namespace Tessera.Runtime;
 /// commands on standard input when launched by the editor.
 /// <para>
 /// Frame order: window events (keyboard/mouse are written into the input state), then
-/// <c>SilkInputAdapter.BeginFrame</c> (gamepads + simulated input script), <c>SceneRunner.Update</c> (fixed steps
+/// <c>SilkInputAdapter.BeginFrame</c> (gamepads + simulated input script), <c>GameSession.Update</c> (another scene if one was asked for, fixed steps
 /// with physics, OnUpdate, OnLateUpdate), <c>SilkInputAdapter.EndFrame</c> (clears pressed/released edges), render.
 /// </para>
 /// <para>
@@ -34,7 +34,8 @@ public sealed class GameWindowHost : IDisposable
     private readonly IWindow _window;
     private readonly ConcurrentQueue<string> _commands = new();
     private readonly FrameStats _stats = new();
-    private readonly SceneRunner _runner;
+    private readonly GameSession _session;
+    private SceneRunner _runner => _session.Runner; // another one after every change of scene
     private GL? _gl;
     private IInputContext? _input;
     private SceneRenderer2D? _renderer;
@@ -66,7 +67,7 @@ public sealed class GameWindowHost : IDisposable
         _frameStep = options.ResolveFrameStep(game.Project.Settings.Physics.FixedTimestep);
         _debugPhysics = options.DebugPhysics;
         ConfigureServices?.Invoke(game, services);
-        _runner = new SceneRunner(game.Scene, services);
+        _session = new GameSession(game, services);
         var ws = game.Project.Settings.Window;
         _baseTitle = string.IsNullOrWhiteSpace(ws.Title) ? game.Project.Name : ws.Title;
         if (options.StdinControl)
@@ -182,8 +183,6 @@ public sealed class GameWindowHost : IDisposable
         {
             if (_debugPhysics) Physics2D.PhysicsDebugDraw.AddColliders(scene, queue, _runner.Services.Physics2D);
         };
-        if (_game.Scene.Dimension == SceneManagement.SceneDimension.ThreeD)
-            _renderer3D = new Rendering.Rendering3D.SceneRenderer3D(_gl, _game.Project.Assets);
         if (_frameStep > 0)
             Log.Info("runtime", $"Deterministic run: each frame simulates {_frameStep.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)} s.");
         if (_inputAdapter.Script is { } simulated)
@@ -209,13 +208,19 @@ public sealed class GameWindowHost : IDisposable
         {
             // "Next frame" while paused: exactly one update, then paused again.
             _runner.Paused = false;
-            _runner.Update(step);
+            _session.Update(step);
             _runner.Paused = true;
         }
-        else _runner.Update(step); // components read Game.Input
+        else _session.Update(step); // components read Game.Input
         _stepFrame = false;
         _inputAdapter.EndFrame();     // clears pressed/released edges and scroll, advances the script frame
         _debugChannel?.AfterFrame(dt);
+        if (_session.Scenes.CloseRequested && !_stopping)
+        {
+            Log.Info("runtime", "The game closed itself.");
+            _stopping = true;
+            _window.Close();
+        }
     }
 
     /// <summary>Runs one command from the editor. Returns false when the game is stopping.</summary>
@@ -264,14 +269,16 @@ public sealed class GameWindowHost : IDisposable
 
     private void Draw()
     {
-        if (_renderer3D is not null)
+        var scene = _session.Scene;
+        if (scene.Dimension == SceneManagement.SceneDimension.ThreeD)
         {
-            _renderer3D.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y,
+            _renderer3D ??= new Rendering.Rendering3D.SceneRenderer3D(_gl!, _game.Project.Assets);
+            _renderer3D.Render(scene, _window.FramebufferSize.X, _window.FramebufferSize.Y,
                 Tessera.Rendering3D.MeshLibrary.For(_runner.Services), Tessera.Rendering3D.MaterialLibrary.For(_runner.Services));
-            _renderer!.RenderOverlay(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
+            _renderer!.RenderOverlay(scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
         }
         else
-            _renderer!.Render(_game.Scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
+            _renderer!.Render(scene, _window.FramebufferSize.X, _window.FramebufferSize.Y);
     }
 
     private void AfterDraw()
@@ -286,8 +293,8 @@ public sealed class GameWindowHost : IDisposable
                 Rendering.FrameCapture.SavePng(_gl!, _window.FramebufferSize.X, _window.FramebufferSize.Y, shot);
                 Log.Info("runtime", $"Screenshot saved to {Path.GetFullPath(shot)}");
             }
-            Log.Info("runtime", $"Simulated {_runner.UpdateCount} updates, {_runner.FixedStepCount} fixed steps, {_runner.GameTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s of game time.");
-            Log.Info("runtime", _renderer3D is not null
+            Log.Info("runtime", $"Simulated {_session.UpdateCount} updates, {_session.FixedStepCount} fixed steps, {_session.GameTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s of game time.");
+            Log.Info("runtime", _renderer3D is not null && _session.Scene.Dimension == SceneManagement.SceneDimension.ThreeD
                 ? $"Rendered {_stats.FrameCount} frames ({_renderer3D.LastTriangles} triangles, {_renderer3D.LastDrawCalls} draw calls in last frame). Exiting (--frames)."
                 : $"Rendered {_stats.FrameCount} frames ({_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
             _window.Close();
@@ -313,6 +320,6 @@ public sealed class GameWindowHost : IDisposable
     public void Dispose()
     {
         _window.Dispose();
-        (_runner.Services.Physics2D as IDisposable)?.Dispose(); // frees the Box2D world
+        _session.Dispose(); // frees the Box2D world
     }
 }

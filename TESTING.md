@@ -4,9 +4,9 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1504 tests, all passing on 2026-12-22 (Windows 11, .NET SDK 8.0.428).
+1524 tests, all passing on 2026-12-22 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (1240): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1253): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -26,7 +26,9 @@ dotnet test Tessera.sln
   Start values, objects as values, messages with values, tiles, camera and saving are in `Phase3/ObjectBlockTests.cs`. `Games/` plays the whole game made
   with blocks (58 tests, about a minute, one of them with only a gamepad); it was also run in a window by a bot with every weapon, both bosses and 340 enemies.
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
-- `tests/Tessera.Editor.Tests` (187): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+  Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
+  goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
+- `tests/Tessera.Editor.Tests` (194): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game

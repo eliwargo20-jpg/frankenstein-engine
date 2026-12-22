@@ -62,6 +62,11 @@ public sealed partial class RenderQueue2D
         AddText(text, Move(at, 0.07f + MonitorPad, 0.07f + MonitorPad - size.Y), Vector2.Zero, Color.White, OverlayLayer, 2, null, screen: true);
     }
 
+    /// <summary>Darkens the whole screen, above everything else, while the game goes from one scene to another.</summary>
+    internal void AddFade(float cover) =>
+        AddQuad(ScreenPlacement(new Vector2(0.5f, 0.5f)), new Vector2(ScreenHeight * Aspect, ScreenHeight) * 1.02f, new Vector2(0.5f, 0.5f), null, -1,
+            new Color(0, 0, 0, cover), OverlayLayer, int.MaxValue, null, screen: true);
+
     private static Matrix4x4 Move(Matrix4x4 at, float x, float y) => Matrix4x4.CreateTranslation(x, y, 0) * at;
 
     /// <summary>The top-left corner of the next box, starting another column when this one is full. Null = the screen is full.</summary>

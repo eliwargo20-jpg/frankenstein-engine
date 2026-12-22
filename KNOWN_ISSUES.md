@@ -23,7 +23,9 @@
 ## Blocks for many objects
 - **No structures, enums or color type.** Colors are texts such as `#FF7A2A`; dictionaries and lists don't nest.
 - **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
-- **No blocks to change scenes.** One game lives in one scene for now.
+- **Changing scenes** stops all sounds and music, and takes no objects along: use game variables for what the next scene needs to know.
+  Scenes are read when the game goes to them, without a loading screen, so a very large one can make the picture stand still for a moment.
+- **Projects with the scene blocks need a version after 0.8.0.** Version 0.8.0 reports errors for them. The files are not changed.
 - **Projects with keyboard and gamepad menus need 0.7.0.** Version 0.6.0 reports errors for them. The files are not changed.
 - **Projects with start values or the new blocks need 0.6.0.** Version 0.5.0 reports errors for them. The files are not changed.
 - **Hundreds of objects with scripts** cost time: about 340 enemies took 10 ms per frame on a laptop. Thousands will not run smoothly.
@@ -140,7 +142,8 @@
 - **Panels** can be resized and shown/hidden (View menu), and sizes persist. They can't be docked or rearranged yet.
 - **Undo** stores whole-scene snapshots. That's fine for scenes up to a few thousand objects; a command-based diff undo is planned before large-scene work.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
-- **Only one scene is open at a time** in the editor. Scene switching is in File ▸ Open Scene.
+- **Only one scene is open at a time** in the editor. Switch with the scene menu above the objects. Renaming, copying or deleting a scene asks to save first and can't be undone with Ctrl+Z;
+  changed files are kept in the backup folder and deleted scenes in the trash.
 - **Objects can't be locked** in the scene view or hidden only in the editor.
 - **Native DLL loading in long paths:** Windows can't load native DLLs from paths over 260 characters. `NativeLibraries` copies them to `%TEMP%\tessera-native` when needed. If that folder isn't writable, the window can't open.
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).

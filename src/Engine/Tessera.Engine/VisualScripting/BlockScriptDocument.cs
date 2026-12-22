@@ -54,7 +54,7 @@ public enum VariableScope
     Object,
     /// <summary>One value shared by every script in the playing scene.</summary>
     Scene,
-    /// <summary>One value shared by the whole game (kept across scene changes once scenes can change).</summary>
+    /// <summary>One value shared by the whole game (kept when the game goes to another scene).</summary>
     Global,
 }
 

@@ -129,7 +129,7 @@ public sealed class BlockContext
     /// <summary>The object a value refers to: an object value, or an object found by id, then by name.</summary>
     public GameObject? Resolve(BlockValue v)
     {
-        if (v.AsObject() is { } o) return o.Scene is null ? null : o;
+        if (v.AsObject() is { } o) return o.Scene == Scene ? o : null; // a game variable may still hold an object of the scene before
         var key = v.AsText();
         if (key.Length == 0) return null;
         var found = Scene.Find(key) ?? Scene.FindByName(key);
@@ -140,7 +140,8 @@ public sealed class BlockContext
     /// <summary>Uniform random number; whole numbers when both ends are whole. Seeded per object so scripted runs repeat.</summary>
     public double RandomBetween(double a, double b)
     {
-        var random = SharedVariables.For(Game).Random ?? (_random ??= new Random(StableSeed(Self.Id + "/" + Component.Id)));
+        var shared = SharedVariables.For(Game);
+        var random = shared.Random ?? (_random ??= new Random(StableSeed(Self.Id + "/" + Component.Id + (shared.ScenesBefore > 0 ? "/" + shared.ScenesBefore : ""))));
         if (a > b) (a, b) = (b, a);
         if (a == Math.Floor(a) && b == Math.Floor(b) && b - a < int.MaxValue)
             return a + random.Next(0, (int)(b - a) + 1);
@@ -213,14 +214,30 @@ public sealed class BlockContext
     internal Dictionary<string, BlockValue> Shared(VariableScope scope) => SharedVariables.For(Game).Get(scope);
 }
 
-/// <summary>Scene- and game-wide variable storage, shared by all block scripts (one per playing game).</summary>
-public sealed class SharedVariables
+/// <summary>Scene- and game-wide variable storage, shared by all block scripts of the playing scene. The next scene gets the game-wide part.</summary>
+public sealed class SharedVariables : ISceneService
 {
     private readonly Dictionary<string, BlockValue> _scene = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BlockValue> _global = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SharedVariables Fallback = new();
 
     internal Dictionary<string, BlockValue> Get(VariableScope scope) => scope == VariableScope.Global ? _global : _scene;
+
+    /// <summary>How many scenes were played before this one, so a scene that is played again gets other random numbers.</summary>
+    internal int ScenesBefore { get; private set; }
+
+    /// <inheritdoc />
+    public object ForNextScene()
+    {
+        var next = new SharedVariables { Random = Random, ScenesBefore = ScenesBefore + 1 };
+        foreach (var (name, value) in _global) next._global[name] = value;
+        // A game variable nobody changed yet keeps its start value too, whatever the scripts of the next scene say.
+        foreach (var (name, scope) in _scopes)
+            if (scope == VariableScope.Global && !_global.ContainsKey(name) && _defaults.TryGetValue(name, out var start)) next._global[name] = start.Fresh();
+        next._shown.AddRange(_shown.Where(s => s.Scope == VariableScope.Global));
+        next._shownOnce.UnionWith(_shownOnce.Where(s => s.Item1 == VariableScope.Global));
+        return next;
+    }
 
     /// <summary>Set by "start random numbers at": from then on all objects share these random numbers.</summary>
     internal Random? Random { get; set; }
@@ -301,7 +318,7 @@ public sealed class SharedVariables
 }
 
 /// <summary>Delivers broadcast messages to every running block script.</summary>
-public sealed class BlockMessageBus
+public sealed class BlockMessageBus : ISceneService
 {
     private readonly List<VisualScript> _listeners = new();
     private static readonly BlockMessageBus Fallback = new();

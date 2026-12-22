@@ -20,7 +20,7 @@ public interface IImagePixels
 /// Answers "touching color?": looks at points all over a sprite, where its picture isn't see-through, and compares what
 /// the other sprites, the tilemaps and the camera's background show there.
 /// </summary>
-public sealed class ColorTouch
+public sealed class ColorTouch : SceneManagement.ISceneService
 {
     /// <summary>Points looked at per side of the sprite, at most. A small picture uses one point per pixel.</summary>
     public const int MaxPoints = 48;

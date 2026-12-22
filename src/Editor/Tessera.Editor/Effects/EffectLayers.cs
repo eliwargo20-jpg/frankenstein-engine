@@ -120,16 +120,8 @@ internal static class EffectLayers
     }
 
     /// <summary>The presets by category, and the project's effects. Filled when it opens, so it is always up to date.</summary>
-    private static MenuFlyout Menu(EffectStore store, string id, Action stacked)
-    {
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) =>
-        {
-            menu.Items.Clear();
-            foreach (var item in Choices(store, id, SubEffectWhen.Together, stacked)) menu.Items.Add(item);
-        };
-        return menu;
-    }
+    private static MenuFlyout Menu(EffectStore store, string id, Action stacked) =>
+        MainWindow.LateMenu.Create(items => { foreach (var item in Choices(store, id, SubEffectWhen.Together, stacked)) items.Add(item); });
 
     /// <summary>Menu entries for everything that can be added to an effect. They add it with <paramref name="when"/>.</summary>
     internal static IEnumerable<MenuItem> Choices(EffectStore store, string id, SubEffectWhen when, Action stacked)

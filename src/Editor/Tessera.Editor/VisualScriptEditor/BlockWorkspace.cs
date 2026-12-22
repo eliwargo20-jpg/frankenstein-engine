@@ -844,7 +844,7 @@ public sealed partial class BlockWorkspace : UserControl
             return;
         }
         var scope = await MainWindow.Dialogs.Ask(owner, $"{What} scope",
-            $"Who shares '{name}'?\n\nThis object: each object running the script has its own copy.\nScene: shared by every script in the scene (reset when the scene loads).\nGame: shared by the whole game.",
+            $"Who shares '{name}'?\n\nThis object: each object running the script has its own copy.\nScene: shared by every script in the scene (reset when the scene starts).\nGame: shared by the whole game, and kept when it goes to another scene.",
             "This object", "Scene", "Game", "Cancel");
         if (scope is null or "Cancel") return;
         var start = BlockValue.Number(0);

@@ -22,7 +22,7 @@ internal static class BuiltInCameraBlocks
     }
 
     /// <summary>How big the picture was when a block first changed it, so 100 % is always the same.</summary>
-    private sealed class StartSizes { public readonly Dictionary<string, float> ById = new(StringComparer.Ordinal); }
+    private sealed class StartSizes : SceneManagement.ISceneService { public readonly Dictionary<string, float> ById = new(StringComparer.Ordinal); }
 
     private static float StartSize(BlockContext c, Camera camera)
     {

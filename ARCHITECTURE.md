@@ -128,7 +128,10 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - `GameLauncher.Prepare` validates the whole project before a window opens, so agents get errors and not a crash.
 - `GameWindowHost` (Silk.NET/GLFW) runs the loop:
   - update and render
-  - `SceneRunner` calls component lifecycle methods
+  - `GameSession` owns the running game. Between two frames it goes to another scene when `SceneChanger` was asked to: the old scene is shut
+    down, the next one is read, checked and gets new physics worlds. If it has errors, the old scene goes on. Services that implement
+    `ISceneService` belong to one scene and are made again; all others last for the whole game (`GameServices.ForNextScene`).
+  - `SceneRunner` runs one scene and calls component lifecycle methods
   - pause/resume/stop commands on stdin
   - frame-time and memory stats (`FrameStats`)
 - `NativeLibraries` works around Windows' 260-character path limit for native DLLs.

@@ -134,6 +134,17 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Handles and box selection | `SceneViewport.cs` and `SceneViewport3D.cs` in the same folder |
 | Tests | `tests/Tessera.Editor.Tests/SelectionTests.cs` |
 
+## Several scenes: where things are
+| Feature | Location |
+|---|---|
+| Scene list, the wish to change, the fade | `src/Engine/Tessera.Engine/SceneManagement/SceneChanger.cs` |
+| What the next scene gets | `GameServices.ForNextScene`, `ISceneService` in `SceneManagement/GameServices.cs` |
+| Going from one scene to the next | `src/Runtime/Tessera.Runtime/SceneRuntime/GameSession.cs` |
+| Blocks, scene names in blocks and their check | `BuiltInSceneBlocks.cs`, `SceneNames.cs` in `src/Engine/Tessera.Engine/VisualScripting/` |
+| Rename, duplicate, delete, first scene | `src/Engine/Tessera.Engine/Projects/SceneFiles.cs` |
+| Scene menu in the editor | `src/Editor/Tessera.Editor/MainWindow/MainWindow.Scenes.cs`, `Hierarchy/HierarchyPanel.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase7/SceneChangeTests.cs`, `tests/Tessera.Editor.Tests/SceneMenuTests.cs` |
+
 ## Assets and prefabs: where things are
 | Feature | Location |
 |---|---|

@@ -31,10 +31,11 @@ internal static class Program
 
     private static int RunGame(string[] args)
     {
-        string? sceneFile = null, inputScript = null, breakpoints = null;
+        string? sceneFile = null, sceneId = null, inputScript = null, breakpoints = null;
         for (int i = 2; i < args.Length - 1; i++)
         {
             if (args[i] == "--scene-file") sceneFile = args[i + 1];
+            else if (args[i] == "--scene") sceneId = args[i + 1];
             else if (args[i] == "--input") inputScript = args[i + 1];
             else if (args[i] == "--breakpoints-file") breakpoints = args[i + 1];
         }
@@ -42,6 +43,7 @@ internal static class Program
         {
             ProjectPath = args[1],
             SceneFile = sceneFile,
+            SceneId = sceneId,
             StdinControl = args.Contains("--control-stdin"),
             InputScript = inputScript,
             BreakpointsFile = breakpoints,

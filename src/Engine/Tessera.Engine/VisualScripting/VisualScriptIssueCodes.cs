@@ -51,4 +51,6 @@ public static class VisualScriptIssueCodes
     public const string CodeUnsupported = "TS1823";
     /// <summary>warning: an object has a start value for a variable that its block script doesn't have, or that can't hold it.</summary>
     public const string StartValue = "TS1824";
+    /// <summary>warning: a block names a scene the project doesn't have.</summary>
+    public const string UnknownScene = "TS1825";
 }

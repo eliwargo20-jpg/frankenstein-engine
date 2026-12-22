@@ -23,6 +23,13 @@ public sealed class GameTime
     public long FrameCount { get; set; }
 }
 
+/// <summary>A service that belongs to one scene. It is not taken along to the next one, unless it says what to take instead.</summary>
+public interface ISceneService
+{
+    /// <summary>What the next scene gets under the same type, or null: made again when something needs it.</summary>
+    object? ForNextScene() => null;
+}
+
 /// <summary>
 /// Runtime services for a playing scene: input, time, physics and assets. Available to components through
 /// <see cref="Component.Game"/> while the game runs; null in the editor (edit mode).
@@ -53,6 +60,19 @@ public sealed class GameServices
 
     /// <summary>Gets a service registered with <see cref="Register{T}"/>, or null.</summary>
     public T? Get<T>() where T : class => _services.TryGetValue(typeof(T), out var s) ? (T)s : null;
+
+    /// <summary>
+    /// The services for the next scene of the same game: input, sound, files and everything registered, except what belongs to one scene
+    /// (<see cref="ISceneService"/>). The clock starts again at normal speed. The caller adds the physics worlds.
+    /// </summary>
+    public GameServices ForNextScene()
+    {
+        var next = new GameServices(Input) { Audio = Audio, Assets = Assets, ProjectRoot = ProjectRoot, ScreenSize = ScreenSize };
+        next.Time.FixedDeltaTime = Time.FixedDeltaTime;
+        foreach (var (type, service) in _services)
+            if ((service is ISceneService own ? own.ForNextScene() : service) is { } kept) next._services[type] = kept;
+        return next;
+    }
 
     /// <summary>Converts a screen pixel position (origin top-left) to world coordinates through the main camera.</summary>
     public Vector2 ScreenToWorld(Scene scene, Vector2 screen)

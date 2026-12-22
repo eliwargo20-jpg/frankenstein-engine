@@ -9,7 +9,7 @@ using Tessera.VisualScripting;
 namespace Tessera.UI;
 
 /// <summary>What the player does with the elements on the screen: pointing, clicking, dragging, typing, and choosing in menus with keys or a gamepad. One per game.</summary>
-public sealed class UiInput
+public sealed class UiInput : SceneManagement.ISceneService
 {
     private long _frame = -1;
     private Scene? _scene;

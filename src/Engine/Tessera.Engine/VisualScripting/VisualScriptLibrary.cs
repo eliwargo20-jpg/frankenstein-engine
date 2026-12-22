@@ -92,6 +92,8 @@ public sealed class VisualScriptLibrary
         {
             var c = lib.GetCompiled(doc.Id)!;
             issues.AddRange(c.Issues);
+            issues.CurrentFile = doc.RelativePath;
+            SceneNames.Validate(project, doc, lib.Blocks, issues);
         }
         issues.CurrentFile = saved;
     }

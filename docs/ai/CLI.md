@@ -20,7 +20,7 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 | `tessera code <project> --script <id> --from <file>` | Read block code ([CODE_MODE.md](CODE_MODE.md)) into the script. With errors, lists them and writes nothing (exit code 1). |
 | `tessera version` | Engine version. |
 
-Advanced `run` options used by the editor: `--scene-file <file>` (play a scene file instead of the startup scene),
+Advanced `run` options used by the editor: `--scene-file <file>` (play a scene file instead of the startup scene; with `--scene` the game starts there and uses the file when it goes to that scene),
 `--control-stdin` (accept `pause`, `resume`, `frame` and `stop` lines on standard input, plus the block debugger commands in
 [BLOCK_DEBUGGER.md](BLOCK_DEBUGGER.md)), `--breakpoints-file <file>` (block breakpoints to set before the first frame).
 

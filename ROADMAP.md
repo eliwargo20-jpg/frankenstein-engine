@@ -21,7 +21,7 @@ phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text co
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
 highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Crimson
 Circle is rebuilt with blocks (2026-12-21, `examples/CrimsonCircleBlocks`), so the block language can carry a whole game. Structures, enums and a
-color type from the plan were not needed for it and are not built. Menus work with keyboard and gamepad (2026-12-21). Next: audio tools.
+color type from the plan were not needed for it and are not built. Menus work with keyboard and gamepad (2026-12-21). Games can have several scenes (2026-12-22). Next: audio tools.
 
 # History: the original Tessera phases
 

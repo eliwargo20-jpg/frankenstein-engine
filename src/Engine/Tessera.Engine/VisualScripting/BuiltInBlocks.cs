@@ -29,7 +29,7 @@ internal static class BuiltInBlocks
     {
         // ---- Events (hats) ------------------------------------------------------------------------------------------
         yield return new("events.whenGameStarts", Events, BlockShape.Hat, "when game starts")
-        { Event = HatEvent.GameStarts, Code = "void OnGameStart()", Description = "Runs once when the scene starts playing." };
+        { Event = HatEvent.GameStarts, Code = "void OnGameStart()", Description = "Runs once when the scene starts. In a game with several scenes that is every time the game comes to this scene." };
         yield return new("events.whenKeyPressed", Events, BlockShape.Hat, "when {key} key pressed")
         { Event = HatEvent.KeyPressed, Inputs = [KeyIn("key")], Code = "void OnKeyPressed_{key}()", Description = "Runs each time the key is pressed." };
         yield return new("events.whenActionPressed", Events, BlockShape.Hat, "when action {action} pressed")

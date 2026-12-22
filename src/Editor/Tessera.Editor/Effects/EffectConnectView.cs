@@ -20,8 +20,7 @@ public sealed class EffectConnectView : UserControl
     {
         Canvas = new EffectConnectCanvas(store);
         Canvas.Hint += text => { _hint.Text = text.Length == 0 ? Start : text; ToolTip.SetTip(_hint, _hint.Text); };
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => { menu.Items.Clear(); foreach (var i in Canvas.AddMenu()) menu.Items.Add(i); };
+        var menu = MainWindow.LateMenu.Create(items => { foreach (var i in Canvas.AddMenu()) items.Add(i); });
         var add = Button("Add Piece", "A control, a calculation, a module or another effect");
         add.Flyout = menu;
         var tidy = Button("Tidy Up", "Puts all pieces back in columns");

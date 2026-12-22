@@ -7,7 +7,7 @@ namespace Tessera.Tilemaps;
 /// Ways around the solid tiles of tilemaps. For every target it works out the distance from each free cell once, so hundreds
 /// of enemies can walk to the same player for the price of one search. The answer is kept until the map or the target's cell changes.
 /// </summary>
-public sealed class TilePaths
+public sealed class TilePaths : SceneManagement.ISceneService
 {
     /// <summary>Cells a map may have for finding ways.</summary>
     public const int MaxCells = 250_000;

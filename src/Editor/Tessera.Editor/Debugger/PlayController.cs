@@ -33,8 +33,9 @@ public sealed class PlayController
     /// <summary>Block breakpoints to set before the first frame of the next game.</summary>
     public IReadOnlyList<Tessera.VisualScripting.BlockLocation> StartBreakpoints { get; set; } = [];
 
-    /// <summary>Starts the game. <paramref name="debugPhysics"/> passes --debug-physics so collider outlines are drawn from the first frame.</summary>
-    public void Play(EditorSession session, bool debugPhysics = false, bool trustScripts = false)
+    /// <summary>Starts the game. <paramref name="debugPhysics"/> passes --debug-physics so collider outlines are drawn from the first frame.
+    /// <paramref name="startScene"/> starts in another scene; the open one is still played with its unsaved changes when the game goes there.</summary>
+    public void Play(EditorSession session, bool debugPhysics = false, bool trustScripts = false, string? startScene = null)
     {
         if (State != PlayState.Stopped) return;
         var playDir = Path.Combine(session.Project.InternalPath, "play");
@@ -56,6 +57,7 @@ public sealed class PlayController
             psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "FrankensteinEngine.dll"));
         foreach (var a in new[] { "--run-game", session.Project.RootPath, "--scene-file", sceneFile, "--control-stdin" })
             psi.ArgumentList.Add(a);
+        if (startScene is not null) { psi.ArgumentList.Add("--scene"); psi.ArgumentList.Add(startScene); }
         if (debugPhysics) psi.ArgumentList.Add("--debug-physics");
         var breakpointsFile = Path.Combine(playDir, "breakpoints.json");
         SafeFile.WriteAllText(breakpointsFile, Tessera.VisualScripting.BlockDebugChannel.BreakpointsCommand(StartBreakpoints)["debug-breakpoints ".Length..]);

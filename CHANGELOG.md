@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Games with several scenes:** blocks "change scene to …", "change scene to … with a fade of … seconds", "restart this scene", "scene name" and
+  "close the game". Game variables keep their values; everything else in a scene starts from the beginning.
+- **Scene menu** above the objects: open, make, rename, duplicate and delete scenes, and choose where the game starts. Renaming changes the blocks
+  that go to the scene too, and deleted scenes go to the project's trash.
+- **Play from the First Scene** (Game menu, Ctrl+F5) plays the game from its start, with the unsaved changes of the open scene.
+- Checking a project warns about blocks that go to a scene that doesn't exist (TS1825).
+
+### Fixed
+- The menus of "Add Layer", "Add Control" and "Add Piece" on the Effects page opened empty.
+
 ## 0.8.0, Frankenstein Engine (2026-12-22)
 
 ### Added

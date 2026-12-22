@@ -13,7 +13,8 @@ public sealed class LaunchOptions
     public required string ProjectPath { get; init; }
     /// <summary>Scene id to start instead of the project's startupScene.</summary>
     public string? SceneId { get; init; }
-    /// <summary>A scene file to load instead (used by the editor to play unsaved changes). Must be inside the project's
+    /// <summary>A scene file to load instead (used by the editor to play unsaved changes). With <see cref="SceneId"/> the game starts in
+    /// that scene, and this file is used when the game goes to the scene it holds. Must be inside the project's
     /// internal folder or a temp folder; it is parsed with the same validation as project scenes.</summary>
     public string? SceneFile { get; init; }
     /// <summary>Accept "pause", "resume", "stop" commands on standard input (editor play mode).</summary>
@@ -61,7 +62,31 @@ public static class ExitCodes
 }
 
 /// <summary>Prepared game: a validated project and the scene to start.</summary>
-public sealed record PreparedGame(GameProject Project, Scene Scene);
+public sealed record PreparedGame(GameProject Project, Scene Scene)
+{
+    /// <summary>The scene the editor plays with its unsaved changes, by id. It is used instead of the file whenever the game goes to that scene.</summary>
+    public (string Id, string Json)? Unsaved { get; init; }
+
+    /// <summary>Reads a scene from the beginning and checks it. Null or errors in <paramref name="issues"/> mean that it can't be played.</summary>
+    public Scene? LoadScene(string id, IssueList issues)
+    {
+        Scene? scene;
+        string file;
+        if (Unsaved is { } own && own.Id == id)
+        {
+            issues.CurrentFile = file = id + EngineInfo.SceneExtension;
+            scene = new Serialization.SceneSerializer(null, Project.ScriptComponentNames).Deserialize(own.Json, issues);
+            if (scene is not null) Project.UpdatePrefabCopies(scene, issues);
+        }
+        else
+        {
+            scene = Project.LoadScene(id, issues);
+            file = Project.FindScene(id)?.RelativePath ?? id;
+        }
+        if (scene is not null) ProjectValidator.ValidateSceneContent(scene, file, Project.Assets, issues);
+        return scene;
+    }
+}
 
 /// <summary>
 /// Validates and loads a project for playing, then hands it to the windowed <see cref="GameWindowHost"/>. Loading is
@@ -104,12 +129,14 @@ public static class GameLauncher
         if (project is null) { issues.AddRange(openIssues.Items.Where(i => i.Severity == IssueSeverity.Error)); return null; }
 
         Scene? scene;
+        (string, string)? unsaved = null;
         if (options.SceneFile is not null)
         {
             var sceneIssues = new IssueList { CurrentFile = Path.GetFileName(options.SceneFile) };
             scene = new Serialization.SceneSerializer(null, project.ScriptComponentNames).Deserialize(SafeFile.ReadAllTextLimited(options.SceneFile), sceneIssues);
             if (scene is not null)
             {
+                unsaved = (scene.Id, SafeFile.ReadAllTextLimited(options.SceneFile));
                 project.UpdatePrefabCopies(scene, sceneIssues);
                 ProjectValidator.ValidateSceneContent(scene, Path.GetFileName(options.SceneFile), project.Assets, sceneIssues);
                 // Only the played scene matters here (it may be unsaved or newer than its file). Problems in scene files
@@ -121,6 +148,12 @@ public static class GameLauncher
                 errors.RemoveAll(Irrelevant);
             }
             issues.AddRange(sceneIssues.Items);
+            if (scene is not null && options.SceneId is { } first && first != scene.Id)
+            {
+                var firstIssues = new IssueList();
+                scene = new PreparedGame(project, scene).LoadScene(first, firstIssues);
+                issues.AddRange(firstIssues.Items);
+            }
         }
         else
         {
@@ -137,7 +170,7 @@ public static class GameLauncher
 
         issues.AddRange(errors);
         if (issues.HasErrors || scene is null) return null;
-        return new PreparedGame(project, scene);
+        return new PreparedGame(project, scene) { Unsaved = unsaved };
     }
 
     /// <summary>
@@ -170,18 +203,12 @@ public static class GameLauncher
 
         services.Register<Rendering2D.IImagePixels>(new Tessera.Rendering.Rendering2D.ImagePixelCache(project.Assets)); // for "touching color?"
 
-        // Always present at play time: objects with physics can be spawned later, and gameplay code may raycast.
-        services.Physics2D = new Physics2D.PhysicsWorld2D(scene, settings.Physics.Gravity);
+        CreateWorlds(services, project, scene);
 
         var animationIssues = new IssueList();
         Animation.AnimationModule.RegisterRuntimeServices(services, project.RootPath, animationIssues);
         LogIssues("animation", animationIssues);
 
-        if (scene.Dimension == SceneManagement.SceneDimension.ThreeD)
-        {
-            var g = settings.Physics.Gravity;
-            services.Physics3D = new Physics3D.PhysicsWorld3D(scene, new System.Numerics.Vector3(g.X, g.Y, 0));
-        }
         Audio.OggDecoder.Register();
         services.Audio = new Tessera.Audio.NullAudioPlayer(project.Assets); // the window host swaps in OpenAL when a device exists
         var materialIssues = new IssueList();
@@ -197,6 +224,15 @@ public static class GameLauncher
         services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues));
         LogIssues("script", scriptIssues);
         return services;
+    }
+
+    /// <summary>Gives a scene its own physics worlds.</summary>
+    internal static void CreateWorlds(GameServices services, GameProject project, Scene scene)
+    {
+        var g = project.Settings.Physics.Gravity;
+        // Always present at play time: objects with physics can be spawned later, and gameplay code may raycast.
+        services.Physics2D = new Physics2D.PhysicsWorld2D(scene, g);
+        if (scene.Dimension == SceneDimension.ThreeD) services.Physics3D = new Physics3D.PhysicsWorld3D(scene, new System.Numerics.Vector3(g.X, g.Y, 0));
     }
 
     private static void LogIssues(string category, IssueList issues)
