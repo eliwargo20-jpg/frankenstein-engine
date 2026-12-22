@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0, Frankenstein Engine (2026-12-21)
 
 ### Added
 - **Menus with keyboard and gamepad:** switch Menu on for a panel, and players can use its buttons, sliders, text boxes and item grids with the
