@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Menus with keyboard and gamepad:** switch Menu on for a panel, and players can use its buttons, sliders, text boxes and item grids with the
+  arrow keys and Enter, or with a gamepad. A frame shows what is chosen. Name a Back Button for Escape and B.
+- Blocks "choose … in its menu" and "… chosen?". The ready-made Menu of the UI Designer has it switched on.
+- Button A of a gamepad goes on in dialogue boxes.
+
+### Changed
+- All menus of CrimsonCircleBlocks work without a mouse. Enter now presses the chosen button.
+
 ## 0.6.0, Frankenstein Engine (2026-12-21)
 
 ### Added

@@ -4189,6 +4189,163 @@
           }
         }
       ]
+    },
+    {
+      "name": "chooseFirst",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 22492],
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "title"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "var": "canContinue"
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "ui.choose",
+                      "inputs": {
+                        "element": "Continue Button"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.choose",
+                      "inputs": {
+                        "element": "New Button"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "state"
+                      },
+                      "b": "paused"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "ui.choose",
+                      "inputs": {
+                        "element": "Resume Button"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "var": "state"
+                            },
+                            "b": "choice"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "ui.choose",
+                            "inputs": {
+                              "element": "Card 1"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "state"
+                                  },
+                                  "b": "won"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "ui.choose",
+                                  "inputs": {
+                                    "element": "Keep Fighting Button"
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "logic.if",
+                                  "inputs": {
+                                    "condition": {
+                                      "block": "logic.equals",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "state"
+                                        },
+                                        "b": "over"
+                                      }
+                                    }
+                                  },
+                                  "branches": {
+                                    "then": [
+                                      {
+                                        "block": "ui.choose",
+                                        "inputs": {
+                                          "element": "Again Button"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "scripts": [
@@ -4443,6 +4600,10 @@
         },
         {
           "block": "functions.call",
+          "function": "chooseFirst"
+        },
+        {
+          "block": "functions.call",
           "function": "showScreen"
         }
       ]
@@ -4630,6 +4791,12 @@
           }
         },
         {
+          "block": "ui.choose",
+          "inputs": {
+            "element": "Perk 1"
+          }
+        },
+        {
           "block": "functions.call",
           "function": "showScreen"
         }
@@ -4653,6 +4820,12 @@
           }
         },
         {
+          "block": "ui.choose",
+          "inputs": {
+            "element": "Sound Button"
+          }
+        },
+        {
           "block": "functions.call",
           "function": "showScreen"
         }
@@ -4673,6 +4846,12 @@
           "inputs": {
             "variable": "page",
             "value": "settings"
+          }
+        },
+        {
+          "block": "ui.choose",
+          "inputs": {
+            "element": "Sound Button"
           }
         },
         {
@@ -5020,114 +5199,6 @@
       ]
     },
     {
-      "id": "179a2a428e944373baac57f4c4d99e7f",
-      "position": [40, 20008],
-      "event": {
-        "block": "events.whenActionPressed",
-        "inputs": {
-          "action": "Confirm"
-        }
-      },
-      "body": [
-        {
-          "block": "logic.if",
-          "inputs": {
-            "condition": {
-              "block": "logic.equals",
-              "inputs": {
-                "a": {
-                  "var": "page"
-                },
-                "b": ""
-              }
-            }
-          },
-          "branches": {
-            "then": [
-              {
-                "block": "logic.ifElse",
-                "inputs": {
-                  "condition": {
-                    "block": "logic.or",
-                    "inputs": {
-                      "a": {
-                        "block": "logic.equals",
-                        "inputs": {
-                          "a": {
-                            "var": "state"
-                          },
-                          "b": "title"
-                        }
-                      },
-                      "b": {
-                        "block": "logic.equals",
-                        "inputs": {
-                          "a": {
-                            "var": "state"
-                          },
-                          "b": "over"
-                        }
-                      }
-                    }
-                  }
-                },
-                "branches": {
-                  "then": [
-                    {
-                      "block": "events.broadcast",
-                      "inputs": {
-                        "message": "new run"
-                      }
-                    }
-                  ],
-                  "else": [
-                    {
-                      "block": "logic.if",
-                      "inputs": {
-                        "condition": {
-                          "block": "logic.or",
-                          "inputs": {
-                            "a": {
-                              "block": "logic.equals",
-                              "inputs": {
-                                "a": {
-                                  "var": "state"
-                                },
-                                "b": "won"
-                              }
-                            },
-                            "b": {
-                              "block": "logic.equals",
-                              "inputs": {
-                                "a": {
-                                  "var": "state"
-                                },
-                                "b": "paused"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "branches": {
-                        "then": [
-                          {
-                            "block": "events.broadcast",
-                            "inputs": {
-                              "message": "play on"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
       "id": "cde661559b734491a3d5471461599b46",
       "position": [40, 20524],
       "event": {
@@ -5361,6 +5432,11 @@
       "id": "71d14b38f7e24e12b86daadb59004e5f",
       "text": "The slots at the bottom. They only change with a new weapon or level.",
       "position": [40, 22492]
+    },
+    {
+      "id": "4ca08caca0ac42eea1a8b8a39d052a7b",
+      "text": "Players with keys or a gamepad start on this button.",
+      "position": [40, 23624]
     }
   ]
 }

@@ -47,7 +47,8 @@ Scripts talk through messages such as "hurt" and "experience", which carry a val
 - **It costs more time per enemy.** Every enemy is a real object with its own script. With 340 enemies, a laptop with
   integrated graphics needed about 10 ms per frame (measured 2026-12-21).
 - **Numbers and behavior are close, not identical.** Shots, zones and bosses were built again, not translated line by line.
-- Menus need the mouse, except for the cards. No music, no gamepad aiming (the same as in the C# version).
+- **Menus also work with the arrow keys and Enter, or with a gamepad.** Those of the C# version need the mouse.
+- No music, no gamepad aiming (the same as in the C# version).
 
 ## Saved games
 In `%LOCALAPPDATA%\Frankenstein Engine Games\CrimsonCircleBlocks (…)`. The variable `FRANKENSTEIN_SAVES` names another folder.

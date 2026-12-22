@@ -84,6 +84,17 @@ public sealed class UiDesignerTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void TheReadyMadeMenu_WorksWithKeys_AndPassesTheChecks()
+    {
+        var menu = Show().Add(Template("Menu"))!;
+        Assert.True(Element<UiPanel>(menu).Menu);
+        var issues = new Tessera.Validation.IssueList();
+        UiValidation.Validate(_session.Scene, issues);
+        Assert.Empty(issues.Items);
+        Assert.Contains(Tessera.EntityComponentSystem.ComponentRegistry.Default.Get("UiPanel")!.Properties, p => p.Name == "menu");
+    }
+
+    [AvaloniaFact]
     public void Dropping_PutsItsMiddleThere_AttachedToTheNearestCorner()
     {
         var canvas = Show();

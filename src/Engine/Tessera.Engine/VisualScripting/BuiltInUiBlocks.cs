@@ -62,6 +62,13 @@ internal static class BuiltInUiBlocks
         { ReturnType = BlockType.Boolean, Code = "UiInput.PointedAt != null", Description = "True while the mouse is on a button, panel or other screen element. Use it so that a click on a button doesn't also shoot.",
           Evaluate = (c, _) => BlockValue.Boolean(c.Game?.Get<UiInput>()?.PointedAt is not null) };
 
+        yield return new("ui.choose", Ui, BlockShape.Stack, "choose {element} in its menu")
+        { Inputs = [On("Button")], Code = Code("ChooseInMenu();"), Description = "Moves the frame of a menu to this button, for players who use the arrow keys or a gamepad. The panel it is in needs Menu switched on. Without this block, the top button is chosen first." + Whose,
+          Execute = Choose };
+        yield return new("ui.isChosen", Ui, BlockShape.Boolean, "{element} chosen?")
+        { Inputs = [On("Button")], ReturnType = BlockType.Boolean, Code = Code("IsHighlighted"), Description = "True while the player has chosen this element with the arrow keys or a gamepad, or the mouse is on it. Use it to explain a button before it is pressed." + Whose,
+          Evaluate = (c, a) => BlockValue.Boolean(Element(c, a[0]) is { } e && c.Game?.Get<UiInput>()?.Highlighted == e) };
+
         // ---- what they show
         yield return new("ui.setText", Ui, BlockShape.Stack, "write {text} on {element}")
         { Inputs = [Any("text", "Hello!"), On("Label")], Code = Code("Text = {text};"), Description = "Changes the text of a label, button or text box." + Whose,
@@ -101,9 +108,17 @@ internal static class BuiltInUiBlocks
           Evaluate = (c, a) => BlockValue.Number(Find<UiGrid>(c, a[0], "an item grid")?.ChosenCell ?? 0) };
         yield return new("ui.say", Ui, BlockShape.Stack, "{speaker} says {text} in {element} and wait")
         { Inputs = [Any("speaker", "Old Man"), Any("text", "Welcome, traveler!"), On("Dialogue Box")], Code = "yield return Find({element}).GetComponent<UiDialogue>().Say({text}, {speaker});",
-          Description = "Opens a dialogue box, writes the text letter by letter and waits until the player goes on with a click on the box, Space or Enter.",
+          Description = "Opens a dialogue box, writes the text letter by letter and waits until the player goes on with a click on the box, Space, Enter or A on a gamepad.",
           Execute = (c, a) => Find<UiDialogue>(c, a[2], "a dialogue box")?.Say(a[1].AsText(), a[0].AsText(), c.Thread),
           WaitWhile = (c, a) => Find<UiDialogue>(c, a[2], "a dialogue box")?.IsSaying(c.Thread) == true };
+    }
+
+    private static void Choose(BlockContext c, BlockValue[] a)
+    {
+        if (Element(c, a[0]) is not { } e) return;
+        if (!e.CanBeChosen || UiPanel.MenuOf(e) is not { } menu)
+            c.WarnOnce("choose:" + e.Id, $"'{e.GameObject?.Name}' can't be chosen. Use a button, slider, text box or item grid inside a panel that has Menu switched on.");
+        else menu.Chosen = e;
     }
 
     private static void SetPicture(BlockContext c, BlockValue[] a)

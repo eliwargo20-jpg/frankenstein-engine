@@ -647,7 +647,7 @@
     },
 
     "UiDialogue": {
-      "description": "A box in which characters talk, letter by letter. A click on it, Space or Enter goes on. It is hidden until a block uses it.",
+      "description": "A box in which characters talk, letter by letter. A click on it, Space, Enter or A on a gamepad goes on. It is hidden until a block uses it.",
       "properties": {
         "type": {}, "id": {},
         "speaker": { "type": "string", "default": "Name", "description": "Who is talking (empty = nobody). In the editor this is an example; blocks set it." },
@@ -746,6 +746,9 @@
       "description": "A box on the screen, with a color or picture. Put other elements inside it to move, show and hide them together.",
       "properties": {
         "type": {}, "id": {},
+        "menu": { "type": "boolean", "default": false, "description": "While it is shown, the player can choose the buttons in it with the arrow keys and press them with Enter or Space. On a gamepad: the left stick or cross, and A." },
+        "backButton": { "type": "string", "default": "", "description": "Menu only: name of the button in it that Escape, or B on a gamepad, presses. Empty = none." },
+        "menuColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Menu only: color of the frame around the chosen button." },
         "color": { "$ref": "#/$defs/color", "default": "#1E232BE6", "description": "Color of the box, or tint of the picture." },
         "cornerRadius": { "type": "number", "minimum": 0, "default": 0.15, "description": "How round the corners are." },
         "borderWidth": { "type": "number", "minimum": 0, "default": 0, "description": "Width of the edge line (0 = none)." },

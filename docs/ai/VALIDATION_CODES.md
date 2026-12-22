@@ -217,6 +217,8 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS2302 | A screen element is turned or scaled with its Transform, which it ignores (warning). Change `size` |
 | TS2303 | A screen element has no width or height (warning) |
 | TS2304 | The highest value of a bar or slider isn't above its lowest (warning). Raise `max` |
+| TS2305 | A panel with `menu` on has no button or other usable element in it (warning) |
+| TS2306 | The `backButton` of a menu is not the name of an element in it (warning) |
 
 ## C# scripts (TS19xx)
 

@@ -68,18 +68,32 @@ public sealed class UiGrid : UiBox
         return -1;
     }
 
+    private int _keyCell;
+    private int KeyCell => Math.Clamp(_keyCell, 0, CellCount - 1);
+
+    internal override UiRect KeyRect(UiPlaced placed) => Cell(placed.Rect, KeyCell);
+
+    internal override bool KeyMoved(UiPlaced placed, UiDirection to)
+    {
+        int columns = Math.Clamp(Columns, 1, 50), x = KeyCell % columns, y = KeyCell / columns;
+        (x, y) = to switch { UiDirection.Left => (x - 1, y), UiDirection.Right => (x + 1, y), UiDirection.Up => (x, y - 1), _ => (x, y + 1) };
+        if (x < 0 || x >= columns || y < 0 || y >= Math.Clamp(Rows, 1, 50)) return false;
+        _keyCell = y * columns + x;
+        return true;
+    }
+
     internal override void PointerClicked(UiPlaced placed, Vector2 at) => ChosenCell = CellAt(placed.Rect, at) + 1;
 
     internal override void Draw(UiPainter paint, UiPlaced placed)
     {
         DrawBox(paint, placed.Rect, Color);
         var ui = Game?.Get<UiInput>();
-        int over = placed.Enabled && ui?.PointedAt == this ? CellAt(placed.Rect, ui.Pointer) : -1;
+        int over = placed.Enabled && ui?.Highlighted == this ? ui.Chosen == this ? KeyCell : CellAt(placed.Rect, ui.Pointer) : -1;
         for (int i = 0; i < CellCount; i++)
         {
             var cell = Cell(placed.Rect, i);
             float radius = MathF.Min(CornerRadius, cell.Size.Y / 4);
-            paint.Box(cell, radius, Shade(CellColor, i == over, i == over && ui!.Pressed == this), i == ChosenCell - 1 ? 0.05f : 0, ChosenColor);
+            paint.Box(cell, radius, Shade(CellColor, i == over, i == over && ui!.IsPressed(this)), i == ChosenCell - 1 ? 0.05f : 0, ChosenColor);
             var item = Item(i).AsText();
             if (item.Length == 0) continue;
             var inside = cell.Inset(0.08f);

@@ -24,7 +24,7 @@ public static class UiTemplates
         Of("Text Box", "A box the player types in", () => new UiTextBox()),
         Of("Item Grid", "Cells that show the items of a list, such as an inventory", () => new UiGrid()),
         Of("Dialogue Box", "A box in which characters talk", () => new UiDialogue(), new(0, 0.3f)),
-        new("Menu", "Menu", BuildMenu) { Group = Group, Tip = "A panel with a title and three buttons, to change as you like" },
+        new("Menu", "Menu", BuildMenu) { Group = Group, Tip = "A panel with a title and three buttons, for mouse, keys and gamepad" },
         new("Game HUD", "HUD", BuildHud) { Group = Group, Tip = "A health bar at the top left and a score at the top right. Make a variable named score for all objects to fill it in" },
     ];
 
@@ -43,7 +43,7 @@ public static class UiTemplates
 
     private static void BuildMenu(GameObject o, EditorSession s)
     {
-        o.AddComponent(new UiPanel { Size = new(6, 6.6f) });
+        o.AddComponent(new UiPanel { Size = new(6, 6.6f), Menu = true });
         Inside(s, o, "Title", new UiLabel { Text = s.Project.Name, TextSize = 0.8f, Size = new(5, 1.2f), Anchor = UiAnchor.Top }, 0, -0.4f);
         Inside(s, o, "Play Button", new UiButton { Text = "Play", Size = new(4, 1), Anchor = UiAnchor.Top }, 0, -2);
         Inside(s, o, "Options Button", new UiButton { Text = "Options", Size = new(4, 1), Anchor = UiAnchor.Top }, 0, -3.4f);

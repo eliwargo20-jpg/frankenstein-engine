@@ -47,15 +47,6 @@
         "Back"
       ]
     },
-    "Confirm": {
-      "keys": [
-        "Enter"
-      ],
-      "mouseButtons": [],
-      "gamepadButtons": [
-        "A"
-      ]
-    },
     "Fists": {
       "keys": [
         "D1"

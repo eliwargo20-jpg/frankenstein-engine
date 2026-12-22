@@ -4,9 +4,9 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1425 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
+1443 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (1191): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1208): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -20,11 +20,12 @@ dotnet test Tessera.sln
   Effect controls (links, calculations, layers, own values of objects, their blocks and checks, and every linkable setting of three presets turned into a control) are in `Phase6/EffectControlTests.cs`.
   Renaming variables, values shown on the screen, think, ask and answer, touching color and graphic effects are in `Phase3/ScratchBlockTests.cs`;
   a scene with all seven effects, the value boxes and a question was checked in screenshots, with text typed by scripted input and by key messages sent to the real window.
-  Screen elements (layout on several screens, stretching, clicks, sliders, typing, grids, dialogue, their blocks and checks) are in `Phase3/ScreenElementTests.cs`.
+  Screen elements (layout on several screens, stretching, clicks, sliders, typing, grids, dialogue, their blocks and checks) are in `Phase3/ScreenElementTests.cs`,
+  menus with keys and a simulated gamepad in `Phase3/MenuTests.cs`; they were also checked in screenshots, but not with a real gamepad.
   A project made in the UI Designer was run with a scripted click on its Play button, and the result was checked in a screenshot.
   Start values, objects as values, messages with values, tiles, camera and saving are in `Phase3/ObjectBlockTests.cs`. `Games/` plays the whole game made
-  with blocks (57 tests, about a minute); it was also run in a window by a bot with every weapon, both bosses and 340 enemies.
-- `tests/Tessera.Editor.Tests` (157): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+  with blocks (58 tests, about a minute, one of them with only a gamepad); it was also run in a window by a bot with every weapon, both bosses and 340 enemies.
+- `tests/Tessera.Editor.Tests` (158): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game

@@ -50,6 +50,31 @@ public abstract class UiValueElement : UiElement
 [ComponentInfo("UiPanel", Category = "UI", Description = "A box on the screen, with a color or picture. Put other elements inside it to move, show and hide them together.")]
 public sealed class UiPanel : UiBox
 {
+    [Property("While it is shown, the player can choose the buttons in it with the arrow keys and press them with Enter or Space. On a gamepad: the left stick or cross, and A.")]
+    public bool Menu { get; set; }
+
+    [Property("Menu only: name of the button in it that Escape, or B on a gamepad, presses. Empty = none.")]
+    public string BackButton { get; set; } = "";
+
+    [Property("Menu only: color of the frame around the chosen button.")]
+    public Color MenuColor { get; set; } = Color.White;
+
+    /// <summary>The element that is chosen when the menu is shown. It stays the same when the menu is hidden for a while.</summary>
+    internal UiElement? Chosen { get; set; }
+
+    /// <summary>The nearest menu an element is in, or null.</summary>
+    public static UiPanel? MenuOf(UiElement element)
+    {
+        var scene = element.GameObject?.Scene;
+        var at = element.GameObject;
+        for (int guard = 0; scene is not null && at is not null && guard < 200; guard++)
+        {
+            at = scene.Find(at.ParentId);
+            if (at?.GetComponent<UiElement>() is UiPanel { Menu: true } menu) return menu;
+        }
+        return null;
+    }
+
     internal override void Draw(UiPainter paint, UiPlaced placed) => DrawBox(paint, placed.Rect, Color);
 }
 
@@ -119,8 +144,8 @@ public sealed class UiButton : UiBox, IHasText
     internal override void Draw(UiPainter paint, UiPlaced placed)
     {
         var ui = Game?.Get<UiInput>();
-        bool over = placed.Enabled && ui?.PointedAt == this;
-        DrawBox(paint, placed.Rect, Shade(Color, over, over && ui!.Pressed == this));
+        bool over = placed.Enabled && ui?.Highlighted == this;
+        DrawBox(paint, placed.Rect, Shade(Color, over, over && ui!.IsPressed(this)));
         paint.Text(0, DisplayText, placed.Rect.Inset(MathF.Max(BorderWidth, 0) + 0.1f), TextSize, TextColor, new Vector2(0.5f));
     }
 }
@@ -212,6 +237,17 @@ public sealed class UiSlider : UiValueElement
     internal override void PointerDown(UiPlaced placed, Vector2 at, UiInput ui) => Drag(placed, at);
     internal override void PointerHeld(UiPlaced placed, Vector2 at, UiInput ui) => Drag(placed, at);
 
+    internal override void KeyClicked(UiPlaced placed, UiInput ui) { } // Enter doesn't move it
+
+    internal override bool KeyMoved(UiPlaced placed, UiDirection to)
+    {
+        if (to is not (UiDirection.Left or UiDirection.Right)) return false;
+        float before = CurrentValue;
+        SetValue(before + (to == UiDirection.Right ? 1 : -1) * (double)(Step > 0 ? Step : (Max - Min) / 20));
+        if (Math.Abs(CurrentValue - before) > 1e-6f) RaiseChanged();
+        return true;
+    }
+
     private static float Handle(UiRect r) => MathF.Min(r.Size.X, r.Size.Y) / 2;
 
     private void Drag(UiPlaced placed, Vector2 at)
@@ -232,7 +268,7 @@ public sealed class UiSlider : UiValueElement
         paint.Box(new UiRect(new Vector2(r.Min.X, y - line), new Vector2(r.Max.X, y + line)), line, Color);
         paint.Box(new UiRect(new Vector2(r.Min.X, y - line), new Vector2(x, y + line)), line, FillColor);
         var ui = Game?.Get<UiInput>();
-        bool used = placed.Enabled && (ui?.PointedAt == this || ui?.Pressed == this);
+        bool used = placed.Enabled && (ui?.Highlighted == this || ui?.Pressed == this);
         float size = radius * (used ? 1 : 0.85f);
         paint.Box(new UiRect(new Vector2(x - size, y - size), new Vector2(x + size, y + size)), size, HandleColor);
     }

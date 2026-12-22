@@ -41,6 +41,29 @@ The screen is always 10 units high; its width follows from the shape of the wind
 `{name}` in a text and `variable` of a bar, slider or text box (`list` of a grid) use a block variable: first one of a script on the same
 object, then a scene or global variable. A bar with `variable: "health"` needs no blocks. A slider and a text box also write to it.
 
+## Menus with keys and a gamepad
+
+Switch **Menu** on for the panel (`"menu": true`). While the panel is shown, the player can use everything in it without a mouse:
+
+| Does | Keyboard | Gamepad |
+|---|---|---|
+| Choose the next element in a direction | Arrow keys | Left stick or cross |
+| Press a button, type in a text box, click a cell | Enter, Space | A |
+| Move a slider | Left, Right | the same |
+| Press the button named in `backButton` | Escape | B |
+
+- The chosen element has a frame in `menuColor`. It disappears when the mouse is used; the first key after that only brings it back.
+- The top left element is chosen first. `ui.choose` picks another one, also before the menu is shown. A menu remembers its last one.
+- When several menus are shown, the front one gets the keys. A dialogue box that is talking and an "ask" question go first.
+- A button is clicked when the key is **let go**, so the same press doesn't also jump or shoot in the game that goes on. Keys held while a
+  menu opens don't count until they are let go.
+- Menu keys still reach the game. Pause it, or don't show a menu while the player walks with the arrow keys.
+- Hidden and switched-off elements are skipped. Past the last one of a row or column it goes on at the other end.
+
+```json
+{ "type": "UiPanel", "menu": true, "backButton": "Resume Button", "size": [6, 6] }
+```
+
 ## Blocks (category User Interface)
 
 The `element` input is an object's name or id. Empty means the object the script is on; the editor shows it as "me".
@@ -50,6 +73,7 @@ The `element` input is an object's name or id. Empty means the object the script
 | `ui.whenClicked`, `ui.whenChanged`, `ui.whenEntered` | Events: clicked; slider moved or text typed; Enter pressed in a text box. `ui.whenClicked` also works for sprites in 2D scenes |
 | `ui.show`, `ui.hide`, `ui.setEnabled`, `ui.isShown` | Showing, hiding, switching on and off |
 | `ui.isPointedAt`, `ui.isOverAny` | Is the mouse on it, or on any element (to not shoot when a button is clicked) |
+| `ui.choose`, `ui.isChosen` | Move the frame of a menu to an element; is it chosen with the keys, or is the mouse on it |
 | `ui.setText`, `ui.getText` | Labels, buttons and text boxes |
 | `ui.setValue`, `ui.changeValue`, `ui.setMax`, `ui.value` | Bars and sliders |
 | `ui.setPicture`, `ui.setColor` | Looks |
@@ -66,9 +90,9 @@ The `element` input is an object's name or id. Empty means the object the script
 - **When Clicked…** (or When Changed…, When Entered…) opens the element's blocks, and makes the script if there is none.
 - See-through panels, such as the one of **Game HUD**, don't catch the mouse. Select them in the hierarchy.
 
-Code: `src/Editor/Tessera.Editor/UiDesigner/` and `src/Engine/Tessera.Engine/UI/` (`UiLayout` computes the places; the game, the editor and the mouse all use it).
+Code: `src/Editor/Tessera.Editor/UiDesigner/` and `src/Engine/Tessera.Engine/UI/` (`UiLayout` computes the places; the game, the editor and the mouse all use it. `UiMenuControl` handles menus).
 
 ## Not there yet
 
-Choosing menu buttons with the keyboard or a gamepad, scrolling and cutting off at a panel's edge, pictures with stretched middles
+Scrolling and cutting off at a panel's edge, pictures with stretched middles
 (nine-slice), click sounds, and splitting long dialogue over pages (the text gets smaller instead).

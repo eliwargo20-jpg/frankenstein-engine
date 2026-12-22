@@ -20,6 +20,8 @@ public readonly record struct UiRect(Vector2 Min, Vector2 Max)
     /// <summary>A point of the rectangle: (0,0) = bottom-left … (1,1) = top-right.</summary>
     public Vector2 At(Vector2 fraction) => Min + Size * fraction;
     public bool Contains(Vector2 p) => p.X >= Min.X && p.Y >= Min.Y && p.X <= Max.X && p.Y <= Max.Y;
+    /// <summary>The rectangle with a border of this width around it.</summary>
+    public UiRect Outset(float by) => new(Min - new Vector2(by), Max + new Vector2(by));
     /// <summary>The rectangle without a border of this width (never turned inside out).</summary>
     public UiRect Inset(float by)
     {
@@ -63,6 +65,8 @@ public abstract class UiElement : Component, ISpriteSource2D
 
     /// <summary>True for elements that react to the mouse themselves (buttons, sliders …). Others pass a click on to the one they are in.</summary>
     public virtual bool IsInteractive => false;
+    /// <summary>True for elements that can be chosen in a menu with the arrow keys.</summary>
+    public virtual bool CanBeChosen => IsInteractive;
     /// <summary>False when the mouse goes through it to what is behind.</summary>
     public virtual bool CatchesPointer => true;
 
@@ -75,7 +79,10 @@ public abstract class UiElement : Component, ISpriteSource2D
     /// <inheritdoc />
     public void CollectSprites(Scene scene, GameObject owner, RenderQueue2D queue)
     {
-        if (queue.Ui(scene).Find(this) is { Visible: true } placed) Draw(new UiPainter(queue, this, placed), placed);
+        if (queue.Ui(scene).Find(this) is not { Visible: true } placed) return;
+        var paint = new UiPainter(queue, this, placed);
+        Draw(paint, placed);
+        if (Game?.Get<UiInput>() is { Menu: { } menu } ui && ui.Chosen == this) paint.Frame(KeyRect(placed), 0.07f, menu.MenuColor);
     }
 
     /// <inheritdoc />
@@ -90,6 +97,13 @@ public abstract class UiElement : Component, ISpriteSource2D
     internal virtual void PointerHeld(UiPlaced placed, Vector2 at, UiInput ui) { }
     /// <summary>The button was pressed and let go on it. Runs before <see cref="Clicked"/>.</summary>
     internal virtual void PointerClicked(UiPlaced placed, Vector2 at) { }
+
+    /// <summary>The player goes on in a menu while it is chosen. True when it uses the direction itself, such as a slider for left and right.</summary>
+    internal virtual bool KeyMoved(UiPlaced placed, UiDirection to) => false;
+    /// <summary>It was chosen in a menu with a key or gamepad button. Runs before <see cref="Clicked"/>.</summary>
+    internal virtual void KeyClicked(UiPlaced placed, UiInput ui) => PointerClicked(placed, KeyRect(placed).At(new Vector2(0.5f)));
+    /// <summary>What gets a frame around it while it is chosen in a menu.</summary>
+    internal virtual UiRect KeyRect(UiPlaced placed) => placed.Rect;
 
     internal void RaiseClicked() => Clicked?.Invoke(this);
     internal void RaiseChanged() => Changed?.Invoke(this);
@@ -174,6 +188,22 @@ internal readonly struct UiPainter(RenderQueue2D queue, UiElement element, UiPla
     {
         if (!(r.Size.X > 0) || !(r.Size.Y > 0)) return;
         queue.AddQuad(Matrix4x4.CreateTranslation(r.Min.X, r.Min.Y, 0) * _at, r.Size, Vector2.Zero, texture, frame, Dim(tint), placed.Layer, placed.Order, element.GameObject, screen: true);
+    }
+
+    /// <summary>Four lines around a rectangle, with a thin dark edge so that they stand out on every color.</summary>
+    public void Frame(UiRect r, float width, Color color)
+    {
+        Lines(r.Outset(0.03f + width + 0.03f), width + 0.06f, Color.Black with { A = color.A * 0.7f });
+        Lines(r.Outset(0.03f + width), width, color);
+    }
+
+    private void Lines(UiRect r, float width, Color color)
+    {
+        Vector2 a = r.Min, b = r.Max;
+        Box(new UiRect(a, new Vector2(b.X, a.Y + width)), 0, color);
+        Box(new UiRect(new Vector2(a.X, b.Y - width), b), 0, color);
+        Box(new UiRect(new Vector2(a.X, a.Y + width), new Vector2(a.X + width, b.Y - width)), 0, color);
+        Box(new UiRect(new Vector2(b.X - width, a.Y + width), new Vector2(b.X, b.Y - width)), 0, color);
     }
 
     /// <summary>Text inside a rectangle. It gets smaller when it doesn't fit.</summary>

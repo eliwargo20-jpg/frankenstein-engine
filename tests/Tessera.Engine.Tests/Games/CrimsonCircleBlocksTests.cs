@@ -5,6 +5,7 @@ using Tessera.Input;
 using Tessera.Physics2D;
 using Tessera.Projects;
 using Tessera.Tilemaps;
+using Tessera.UI;
 using Tessera.Validation;
 using Tessera.VisualScripting;
 using Xunit;
@@ -402,6 +403,48 @@ public class CrimsonCircleBlocksRunTests
         Assert.Equal(100, game.Number("health"));
         Assert.Empty(game.Tagged("Around"));
         Assert.Empty(game.Tagged("Enemy"));
+    }
+
+    [Fact]
+    public void Menus_WorkWithOnlyAGamepad()
+    {
+        using var g = new BlocksGame();
+        var ui = g.Services.Get<UiInput>()!;
+        string? Chosen() => ui.Chosen?.GameObject!.Name;
+        void Pad(GamepadButton b) { g.State.SetGamepadButton(0, b, true); g.Step(2); g.State.SetGamepadButton(0, b, false); g.Step(3); }
+        bool Shown(string screen) => g.Obj(screen).GetComponent<UiPanel>()!.Visible;
+        g.Step(5);
+        Assert.Equal("New Button", Chosen());
+        for (int i = 0; i < 4; i++) Pad(GamepadButton.DPadDown);
+        Pad(GamepadButton.A);
+        Assert.True(Shown("Settings Screen"));
+        double volume = g.Number("volume");
+        Pad(GamepadButton.A);
+        Assert.NotEqual(volume, g.Number("volume"));
+        Pad(GamepadButton.B);
+        Assert.True(Shown("Title Screen"));
+        Assert.Equal("Title Settings Button", Chosen());
+
+        Pad(GamepadButton.DPadDown); // round to the top
+        Pad(GamepadButton.A);
+        g.StepUntil(() => g.Text("state") == "playing", 300);
+        var at = g.HeroAt;
+        Pad(GamepadButton.Start);
+        Assert.Equal("paused", g.Text("state"));
+        Assert.Equal("Resume Button", Chosen());
+        Pad(GamepadButton.A);
+        Assert.Equal("playing", g.Text("state"));
+        g.Step(10);
+        Assert.True((g.HeroAt - at).Length() < 0.05f, "Going on with A must not dash as well.");
+
+        for (int i = 0; i < 6; i++) g.SpawnCopy("Orb", g.HeroAt + new Vector2(1.5f, i * 0.2f));
+        g.StepUntil(() => g.Text("state") == "choice", 200);
+        g.Step(3);
+        Assert.Equal("Card 1", Chosen());
+        Pad(GamepadButton.DPadRight);
+        Assert.Equal("Card 2", Chosen());
+        Pad(GamepadButton.A);
+        g.StepUntil(() => g.Text("state") == "playing", 60);
     }
 
     [Fact]

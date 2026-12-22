@@ -8,11 +8,13 @@ using Tessera.VisualScripting;
 
 namespace Tessera.UI;
 
-/// <summary>What the player does with the elements on the screen: pointing, clicking, dragging and typing. One per game.</summary>
+/// <summary>What the player does with the elements on the screen: pointing, clicking, dragging, typing, and choosing in menus with keys or a gamepad. One per game.</summary>
 public sealed class UiInput
 {
     private long _frame = -1;
     private Scene? _scene;
+    private Vector2? _mouse;
+    private readonly UiMenuControl _menu = new();
 
     /// <summary>Raised when the player clicks an element, after the element's own event.</summary>
     public event Action<UiElement>? Clicked;
@@ -27,6 +29,16 @@ public sealed class UiInput
     public UiElement? PointedAt { get; private set; }
     /// <summary>The element the mouse button was pressed on, until it is let go.</summary>
     public UiElement? Pressed { get; private set; }
+    /// <summary>The menu that gets the arrow keys and gamepad now, or null.</summary>
+    public UiPanel? Menu => _menu.Menu;
+    /// <summary>The element chosen with the keys or a gamepad, or null while no menu is shown or the mouse is used.</summary>
+    public UiElement? Chosen => _menu.InUse ? _menu.Chosen : null;
+    /// <summary>The element that stands out: the one chosen with the keys, or else the one the mouse is on.</summary>
+    public UiElement? Highlighted => Chosen ?? PointedAt;
+    /// <summary>True while a mouse button, key or gamepad button is held on it.</summary>
+    public bool IsPressed(UiElement e) => Pressed == e || _menu.Held == e;
+    /// <summary>True in the frame in which button A of a gamepad went down.</summary>
+    internal bool GamepadConfirms => _menu.PadAPressed;
     /// <summary>The text box the player is typing in, or null.</summary>
     public UiTextBox? Typing { get; internal set; }
 
@@ -49,6 +61,9 @@ public sealed class UiInput
         Pointer = size.X > 0 && size.Y > 0
             ? new Vector2((mouse.X / size.X - 0.5f) * RenderQueue2D.ScreenHeight * aspect, (0.5f - mouse.Y / size.Y) * RenderQueue2D.ScreenHeight) : Vector2.Zero;
 
+        _mouse ??= mouse;
+        if (Vector2.DistanceSquared(_mouse.Value, mouse) > 9 || game.Input.WasMousePressed(MouseButton.Left)) (_mouse, _menu.InUse) = (mouse, false);
+
         var target = Target(layout, Pointer);
         PointedAt = target?.Element;
         // Gone or switched off while it was being used.
@@ -70,9 +85,18 @@ public sealed class UiInput
             if (clicked == PointedAt)
             {
                 clicked.PointerClicked(target!, Pointer);
-                clicked.RaiseClicked();
-                Clicked?.Invoke(clicked);
+                Click(clicked);
             }
+        }
+
+        _menu.ReadButtons(game.Input);
+        bool busy = game.Get<AskPrompt>()?.Current is not null || layout.All.Any(p => p is { Visible: true, Element: UiDialogue { IsTalking: true } });
+        if (Typing is not null && (_menu.PadAPressed || _menu.PadBPressed)) Typing = null; // a gamepad can't press Enter
+        else if (Typing is not null || busy) _menu.Leave();
+        else if (_menu.Update(layout, game.Input, game.Time.UnscaledDeltaTime, PointedAt, Watch) is { } chosen)
+        {
+            Watch(chosen.Element, () => chosen.Element.KeyClicked(chosen, this));
+            Click(chosen.Element);
         }
 
         if (Typing is { } box && game.Get<AskPrompt>()?.Current is null && game.Input is ITextInput keys)
@@ -82,6 +106,12 @@ public sealed class UiInput
             try { Watch(box, () => { if (!box.Type(keys, game.Time)) Typing = null; }); }
             finally { box.Submitted -= Enter; }
         }
+    }
+
+    private void Click(UiElement e)
+    {
+        e.RaiseClicked();
+        Clicked?.Invoke(e);
     }
 
     /// <summary>Passes on the changes the element reports during <paramref name="use"/>.</summary>

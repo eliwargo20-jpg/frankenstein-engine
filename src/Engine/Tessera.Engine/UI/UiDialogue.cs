@@ -7,7 +7,7 @@ using Tessera.VisualScripting;
 namespace Tessera.UI;
 
 /// <summary>A box in which characters talk. The block "… says … in … and wait" writes in it letter by letter.</summary>
-[ComponentInfo("UiDialogue", Category = "UI", Description = "A box in which characters talk, letter by letter. A click on it, Space or Enter goes on. It is hidden until a block uses it.")]
+[ComponentInfo("UiDialogue", Category = "UI", Description = "A box in which characters talk, letter by letter. A click on it, Space, Enter or A on a gamepad goes on. It is hidden until a block uses it.")]
 public sealed class UiDialogue : UiBox, IHasText
 {
     private float _shown;
@@ -44,6 +44,7 @@ public sealed class UiDialogue : UiBox, IHasText
     public string DisplayText => VariableText.Fill(Text, GameObject, Game);
     public override bool IsInteractive => true;
     public override bool CatchesPointer => true;
+    public override bool CanBeChosen => false; // Space and Enter go on by themselves
 
     /// <summary>True until the player has gone on.</summary>
     public bool IsTalking => _speech is not null;
@@ -90,6 +91,7 @@ public sealed class UiDialogue : UiBox, IHasText
         if (!Visible) { _speech = null; return; } // hidden by a block
         if (_shown < float.MaxValue) _shown += game.Time.UnscaledDeltaTime * LettersPerSecond;
         if (game.Get<AskPrompt>()?.Current is not null || UiInput.For(game).Typing is not null) return;
+        if (UiInput.For(game).GamepadConfirms) { Advance(); return; }
         if (game.Input is ITextInput keys)
         {
             keys.CaptureKeyboard();

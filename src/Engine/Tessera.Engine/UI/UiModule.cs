@@ -38,6 +38,11 @@ public static class UiValidation
     /// <summary>warning: the highest value isn't above the lowest one.</summary>
     public const string EmptyRange = "TS2304";
 
+    /// <summary>warning: the menu has nothing the player can choose.</summary>
+    public const string EmptyMenu = "TS2305";
+    /// <summary>warning: the back button of a menu isn't in it.</summary>
+    public const string NoBackButton = "TS2306";
+
     public static void Validate(Scene scene, IssueList issues)
     {
         for (int i = 0; i < scene.Objects.Count; i++)
@@ -61,6 +66,14 @@ public static class UiValidation
                     issues.Warning(NoSize, $"'{o.Name}' has no width or height, so it can't be seen.", path + ".size", "Give it a size above 0, or stretch it.");
                 if (e is UiValueElement v && !(v.Max > v.Lowest))
                     issues.Warning(EmptyRange, $"The highest value of '{o.Name}' must be above its lowest one ({UiValueElement.Format(v.Lowest)}).", path + ".max", "Raise Max.");
+                if (e is UiPanel { Menu: true } menu)
+                {
+                    var inside = scene.Objects.Where(x => x.GetComponent<UiElement>() is { CanBeChosen: true } && IsIn(scene, x, o)).ToList();
+                    if (inside.Count == 0)
+                        issues.Warning(EmptyMenu, $"'{o.Name}' is a menu, but there is no button in it.", path + ".menu", "Put its buttons inside it in the hierarchy, or switch Menu off.");
+                    else if (menu.BackButton.Length > 0 && !inside.Exists(x => x.Name == menu.BackButton || x.Id == menu.BackButton))
+                        issues.Warning(NoBackButton, $"There is no button called '{menu.BackButton}' in the menu '{o.Name}'.", path + ".backButton", "Use the name of a button inside the menu, or leave Back Button empty.");
+                }
                 var text = e switch { UiTextBox b => b.Text + b.Hint, UiDialogue d => d.Speaker + d.Text, IHasText h => h.Text, _ => "" };
                 var missing = text.EnumerateRunes().Where(r => !Rune.IsControl(r) && !BuiltInFont.Default.Has(r)).Distinct().Take(10).ToList();
                 if (missing.Count > 0)
@@ -68,5 +81,12 @@ public static class UiValidation
                         $"{path}.text", "Use Latin, Greek or Cyrillic letters, digits and common symbols, or use a picture.");
             }
         }
+    }
+
+    private static bool IsIn(Scene scene, GameObject o, GameObject container)
+    {
+        var up = scene.Find(o.ParentId);
+        for (int guard = 0; up is not null && guard < 200; guard++, up = scene.Find(up.ParentId)) if (up == container) return true;
+        return false;
     }
 }

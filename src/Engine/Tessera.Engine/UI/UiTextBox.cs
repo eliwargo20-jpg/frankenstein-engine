@@ -56,6 +56,8 @@ public sealed class UiTextBox : UiBox, IHasText
         _blink = 0;
     }
 
+    internal override void KeyClicked(UiPlaced placed, UiInput ui) => PointerDown(placed, default, ui);
+
     /// <summary>Takes in this frame's typing. Returns false when the player is done.</summary>
     internal bool Type(ITextInput keys, GameTime time)
     {

@@ -6907,7 +6907,9 @@
           "color": "#0C10209E",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF"
         }
       ]
     },
@@ -7229,7 +7231,10 @@
           "color": "#0C1020B8",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF",
+          "backButton": "Altar Back Button"
         }
       ]
     },
@@ -8382,7 +8387,10 @@
           "color": "#0C1020B8",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF",
+          "backButton": "Settings Back Button"
         }
       ]
     },
@@ -8589,7 +8597,9 @@
           "color": "#0C1020B8",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF"
         }
       ]
     },
@@ -8642,7 +8652,7 @@
             12,
             0.4
           ],
-          "text": "Choose one. Click it or press its number.",
+          "text": "Choose one: click it, press its number, or use the arrow keys and Enter.",
           "textSize": 0.32,
           "textColor": "#9AA3B5",
           "align": "Center"
@@ -9355,7 +9365,10 @@
           "color": "#0C1020B8",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF",
+          "backButton": "Resume Button"
         }
       ]
     },
@@ -10981,7 +10994,9 @@
           "color": "#0C1020B8",
           "cornerRadius": 0,
           "visible": false,
-          "layer": 10
+          "layer": 10,
+          "menu": true,
+          "menuColor": "#FFD27AFF"
         }
       ]
     },

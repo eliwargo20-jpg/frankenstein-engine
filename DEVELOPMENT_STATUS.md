@@ -11,7 +11,7 @@ Updated 2026-12-21 · version 0.6.0 · phases follow the Frankenstein Engine spe
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
 | 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Effects have controls and a Connect view since 2026-12-21. Missing: materials, profiler |
-| 7 Content tools | Started | Asset browser, prefabs, the sprite animation editor and the UI Designer done. No audio editor, no animation state machines |
+| 7 Content tools | Started | Asset browser, prefabs, the sprite animation editor, the UI Designer and menus with keyboard and gamepad done. No audio editor, no animation state machines |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
 | 10 Polish and expansion | Started | The "make your first game" tutorial is done (2026-12-21). 3D runtime and plugin components exist. No other lessons, no extension API |
@@ -47,7 +47,8 @@ upgrades that add frost or poison to every weapon).
 ## Screen elements: where things are
 | Part | State | Location |
 |---|---|---|
-| Nine elements, layout, mouse and typing | Done; no keyboard or gamepad menus | `src/Engine/Tessera.Engine/UI/` |
+| Nine elements, layout, mouse and typing | Done | `src/Engine/Tessera.Engine/UI/` |
+| Menus with keys and gamepad | Done | `UI/UiMenuControl.cs`, `UiPanel.Menu`; tests in `Phase3/MenuTests.cs` |
 | Blocks (category User Interface) | Done | `src/Engine/Tessera.Engine/VisualScripting/BuiltInUiBlocks.cs` |
 | UI Designer | Done | `src/Editor/Tessera.Editor/UiDesigner/`, `MainWindow/MainWindow.Ui.cs` |
 
@@ -168,4 +169,4 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Tests | `tests/Tessera.Engine.Tests/Phase2/ShapesOneWayTests.cs`, `tests/Tessera.Editor.Tests/SelectionTests.cs` |
 
 ## Next milestone
-Crimson Circle rebuilt with blocks, then menus with keyboard and gamepad, then audio tools.
+Audio tools, then materials and a profiler.

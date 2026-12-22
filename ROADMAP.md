@@ -11,7 +11,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 5 Code mode | Removed from the editor on 2026-12-20: games are made with blocks only. The text form stays in the engine for the command line |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
 | 6 2D engine | Materials and a profiler (effect controls and the Connect view are done, 2026-12-21; Box2D with turning bodies, joints, capsules, polygons and one-way platforms is in since 2026-12-21) |
-| 7 Content tools | Audio tools, menus with keyboard and gamepad, animation state machines, tweens and blending, asset folders, prefabs inside prefabs (asset browser, prefabs, the sprite animation editor and the UI Designer are done) |
+| 7 Content tools | Audio tools, animation state machines, tweens and blending, asset folders, prefabs inside prefabs (asset browser, prefabs, the sprite animation editor, the UI Designer and menus with keyboard and gamepad are done) |
 | 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
 | 10 Polish and expansion | More tutorials (the first game is done, 2026-12-21), extension API, accessibility review, skeletal animation |
@@ -21,7 +21,7 @@ phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text co
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
 highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Crimson
 Circle is rebuilt with blocks (2026-12-21, `examples/CrimsonCircleBlocks`), so the block language can carry a whole game. Structures, enums and a
-color type from the plan were not needed for it and are not built. Next: menus with keyboard and gamepad, then audio tools.
+color type from the plan were not needed for it and are not built. Menus work with keyboard and gamepad (2026-12-21). Next: audio tools.
 
 # History: the original Tessera phases
 

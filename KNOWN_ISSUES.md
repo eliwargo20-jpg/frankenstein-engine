@@ -17,7 +17,7 @@
 - **No music**, and no gamepad aiming: the gamepad walks and fires, the mouse aims.
 
 ## Crimson Circle made with blocks
-- **A saved run** doesn't keep enemies or things on the ground. Menus need the mouse, except for the three cards.
+- **A saved run** doesn't keep enemies or things on the ground. The C# version's menus need the mouse, except for the three cards; the one made with blocks also takes keys and a gamepad.
 - **Balance** was compared with the C# version in short runs with a bot, not played for hours.
 
 ## Blocks for many objects
@@ -114,7 +114,7 @@
 - **The navigation rail lists only tools that work.** There is no Audio workspace yet; materials are edited as files (see docs/ai/3D.md).
 
 ## Limitations
-- **Screen elements (new):** menus can't be used with the keyboard or a gamepad yet. Panels don't scroll or cut off what is inside them, there are
+- **Screen elements (new):** the keys of a menu are fixed (arrows, Enter, Space, Escape; stick or cross, A, B), and a gamepad can't type in a text box. Menu keys also reach the game behind the menu. Panels don't scroll or cut off what is inside them, there are
   no pictures with stretched middles (nine-slice) and no click sounds, and long dialogue gets smaller instead of going to a next page.
   A click on an element also counts for the block "mouse down?"; use "mouse over any screen element?" to tell them apart. When sprites
   overlap, "when … is clicked" runs for all of them. Renaming an object doesn't change its name in blocks.
