@@ -23,7 +23,8 @@
         "spacing": { "type": "integer", "minimum": 0, "default": 0, "description": "Pixels between cells." }
       },
       "additionalProperties": false
-    }
+    },
+    "costumes": { "type": "array", "items": { "type": "string" }, "description": "Texture only: names of the frames, in order. Written by the Draw page for the pictures it makes (see drawing.schema.json); blocks can switch to a costume by name." }
   },
   "patternProperties": { "^_": {} },
   "additionalProperties": false

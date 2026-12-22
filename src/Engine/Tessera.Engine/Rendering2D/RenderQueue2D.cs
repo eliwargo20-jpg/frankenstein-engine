@@ -145,6 +145,7 @@ public static class SpriteSheet
     public static int FrameCount(AssetMeta meta, int textureWidth, int textureHeight)
     {
         var (c, r) = GridSize(meta, textureWidth, textureHeight);
+        if (meta.Costumes.Count > 0) return (int)Math.Min((long)c * r, meta.Costumes.Count); // the last row can have empty cells
         return (int)Math.Min((long)c * r, int.MaxValue); // 65535x65535 one-pixel cells would overflow int
     }
 
@@ -155,7 +156,10 @@ public static class SpriteSheet
     public static PixelRect GetFrameRect(AssetMeta? meta, int textureWidth, int textureHeight, int index)
     {
         var whole = new PixelRect(0, 0, textureWidth, textureHeight);
-        if (meta is null || !meta.IsSpriteSheet || index < 0) return whole;
+        if (meta is null || !meta.IsSpriteSheet) return whole;
+        // A drawing's picture holds all its costumes; showing them all at once is never what is meant.
+        if (meta.Costumes.Count > 0) index = Math.Clamp(index, 0, meta.Costumes.Count - 1);
+        if (index < 0) return whole;
         var (cols, rows) = GridSize(meta, textureWidth, textureHeight);
         if (cols == 0 || index >= (long)cols * rows) return whole;
         int cx = index % cols, cy = index / cols;

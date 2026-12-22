@@ -151,7 +151,9 @@
 
     <!-- Navigation rail -->
     <Border DockPanel.Dock="Left" Width="76" Background="{StaticResource TsBgAlt}" BorderBrush="{StaticResource TsBorder}" BorderThickness="0,0,1,0">
-      <StackPanel x:Name="Rail" Margin="0,6" />
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Rail" Margin="0,6" />
+      </ScrollViewer>
     </Border>
 
     <Panel>
@@ -172,6 +174,7 @@
             </TabItem>
             <TabItem Header="Visual Scripts" x:Name="TabBlocks" />
             <TabItem Header="UI Designer" x:Name="TabUi" />
+            <TabItem Header="Draw" x:Name="TabDrawing" />
             <TabItem Header="Animation" x:Name="TabAnimation" />
             <TabItem Header="Effects" x:Name="TabEffects" />
           </TabControl>

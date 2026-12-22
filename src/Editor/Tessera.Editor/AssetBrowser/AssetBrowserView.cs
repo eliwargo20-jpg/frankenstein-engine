@@ -53,7 +53,7 @@ public sealed class AssetBrowserView : UserControl
     /// <summary>Filter choices: label and the asset types they show (null = all).</summary>
     private static readonly (string Label, AssetType[]? Types)[] Filters =
     [
-        ("All types", null), ("Images", [AssetType.Texture]), ("Sounds", [AssetType.Audio]), ("Prefabs", [AssetType.Prefab]),
+        ("All types", null), ("Images", [AssetType.Texture]), ("Drawings", [AssetType.Drawing]), ("Sounds", [AssetType.Audio]), ("Prefabs", [AssetType.Prefab]),
         ("Effects", [AssetType.ParticleEffect]), ("Animations", [AssetType.AnimationClip]), ("Block scripts", [AssetType.VisualScript]),
         ("Fonts", [AssetType.Font]), ("3D models", [AssetType.Model]), ("Materials", [AssetType.Material]), ("Other files", [AssetType.Other, AssetType.Any]),
     ];
@@ -75,7 +75,11 @@ public sealed class AssetBrowserView : UserControl
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 4), Children = { import, refresh, _search, _filter, _count } };
 
         _list.SelectionChanged += (_, _) => { if (!_filling) ShowDetails(); };
-        _list.DoubleTapped += (_, _) => { if (Selected is { Type: AssetType.Prefab } p) PlacePrefab(p.Id); };
+        _list.DoubleTapped += (_, _) =>
+        {
+            if (Selected is { Type: AssetType.Prefab } p) PlacePrefab(p.Id);
+            else if (Selected is { Type: AssetType.Drawing } d) EditDrawingRequested?.Invoke(d.Id);
+        };
         _list.AddHandler(PointerPressedEvent, OnListPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _list.AddHandler(PointerMovedEvent, OnListPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _list.AddHandler(PointerReleasedEvent, (_, _) => _dragStart = null, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -101,6 +105,12 @@ public sealed class AssetBrowserView : UserControl
     public event Action<Prefab>? PlacePrefabRequested;
     /// <summary>The user wants to open a clip in the Animation workspace.</summary>
     public event Action<string>? EditAnimationRequested;
+    /// <summary>The user wants to open a drawing on the Draw page.</summary>
+    public event Action<string>? EditDrawingRequested;
+    /// <summary>The user wants to draw on a picture.</summary>
+    public event Action<AssetEntry>? EditPictureRequested;
+    /// <summary>A copy of a drawing needs a picture of its own, which only the Draw page can make.</summary>
+    public event Action<string>? DuplicateDrawingRequested;
 
     public void Attach(EditorSession? session)
     {
@@ -136,18 +146,18 @@ public sealed class AssetBrowserView : UserControl
     {
         AssetType.Texture => "Image", AssetType.Audio => "Sound", AssetType.Font => "Font", AssetType.Model => "3D model",
         AssetType.Prefab => "Prefab", AssetType.ParticleEffect => "Effect", AssetType.AnimationClip => "Animation",
-        AssetType.VisualScript => "Blocks", AssetType.Material => "Material", _ => "File",
+        AssetType.VisualScript => "Blocks", AssetType.Material => "Material", AssetType.Drawing => "Drawing", _ => "File",
     };
 
     private static string Glyph(AssetType type) => type switch
     {
         AssetType.Audio => "♪", AssetType.Font => "Aa", AssetType.Model => "▲", AssetType.Prefab => "◆", AssetType.ParticleEffect => "✦",
-        AssetType.AnimationClip => "▶", AssetType.VisualScript => "⧉", AssetType.Material => "●", _ => "·",
+        AssetType.AnimationClip => "▶", AssetType.VisualScript => "⧉", AssetType.Material => "●", AssetType.Drawing => "✎", _ => "·",
     };
 
     private static int Order(AssetType type) => type switch
     {
-        AssetType.Prefab => 0, AssetType.Texture => 1, AssetType.AnimationClip => 2, AssetType.ParticleEffect => 3, AssetType.Audio => 4,
+        AssetType.Prefab => 0, AssetType.Texture or AssetType.Drawing => 1, AssetType.AnimationClip => 2, AssetType.ParticleEffect => 3, AssetType.Audio => 4,
         AssetType.VisualScript => 5, AssetType.Font => 6, AssetType.Model => 7, AssetType.Material => 8, _ => 9,
     };
 
@@ -308,6 +318,10 @@ public sealed class AssetBrowserView : UserControl
             case AssetType.ParticleEffect: AddLine("A particle effect. Open the Effects workspace to change it.", muted: true); break;
             case AssetType.VisualScript: AddLine("A block script. Open the Logic workspace to change it.", muted: true); break;
             case AssetType.AnimationClip: BuildClipDetails(asset, session); break;
+            case AssetType.Drawing:
+                AddLine("A drawing you can change. The game shows the picture that is made from it when you save.", muted: true);
+                AddOpen("Open in Draw", "Shows it on the Draw page, where you can change it", () => EditDrawingRequested?.Invoke(asset.Id));
+                break;
             case AssetType.Audio: AddLine("A sound. Play it with an AudioSource component or the sound blocks.", muted: true); break;
             default: AddLine("This kind of asset has no settings.", muted: true); break;
         }
@@ -376,10 +390,15 @@ public sealed class AssetBrowserView : UserControl
         AddLine($"Frames ({clip.FrameCount}): {string.Join(", ", clip.Frames.Take(64))}{(clip.FrameCount > 64 ? ", …" : "")}");
         AddLine($"{Num(clip.Fps)} fps  ·  {Num((float)clip.Duration)} s  ·  {(clip.Loop ? "loops" : "plays once")}{(clip.Durations is null ? "" : "  ·  per-frame durations")}");
         if (clip.Events.Count > 0) AddLine($"Events: {string.Join(", ", clip.Events.Select(e => $"{e.Name} (frame {e.Frame + 1})"))}");
-        var open = new Button { Content = "Open in Animation", Classes = { "accent" }, FontSize = 12, Padding = new Thickness(12, 3), Margin = new Thickness(0, 6, 0, 0) };
-        ToolTip.SetTip(open, "Shows it in the Animation workspace, where you can change it");
-        open.Click += (_, _) => EditAnimationRequested?.Invoke(asset.Id);
-        _details.Children.Add(open);
+        AddOpen("Open in Animation", "Shows it in the Animation workspace, where you can change it", () => EditAnimationRequested?.Invoke(asset.Id));
+    }
+
+    private void AddOpen(string text, string tip, Action open)
+    {
+        var b = new Button { Content = text, Classes = { "accent" }, FontSize = 12, Padding = new Thickness(12, 3), Margin = new Thickness(0, 6, 0, 0) };
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => open();
+        _details.Children.Add(b);
     }
 
     // ------------------------------------------------------------------------------------------------- file actions
@@ -427,6 +446,7 @@ public sealed class AssetBrowserView : UserControl
 
     private void Duplicate(AssetEntry asset, EditorSession session)
     {
+        if (asset.Type == AssetType.Drawing) { DuplicateDrawingRequested?.Invoke(asset.Id); return; }
         string rel;
         try { rel = AssetFiles.Duplicate(session.Project, asset); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -526,6 +546,9 @@ public sealed class AssetBrowserView : UserControl
     private void BuildTextureSettings(AssetEntry asset, EditorSession session)
     {
         var meta = asset.Meta;
+        bool drawn = meta.Costumes.Count > 0;
+        AddOpen("Edit in Draw", drawn ? "Opens the drawing this picture is made from" : "Draw on this picture", () => EditPictureRequested?.Invoke(asset));
+        if (drawn) AddLine($"Made in Draw. Costumes: {string.Join(", ", meta.Costumes.Take(12))}{(meta.Costumes.Count > 12 ? ", …" : "")}", muted: true);
         AddHeading("Import settings");
         var hasSize = ImageInfo.TryGetSize(asset.FullPath, out var imageW, out var imageH);
 
@@ -585,7 +608,7 @@ public sealed class AssetBrowserView : UserControl
             {
                 Id = meta.Id, Type = meta.Type, PixelsPerUnit = p,
                 Filter = Enum.TryParse<TextureFilter>(filter.SelectedItem as string, out var f) ? f : meta.Filter,
-                SliceWidth = w, SliceHeight = h, SliceMargin = m, SliceSpacing = s,
+                SliceWidth = w, SliceHeight = h, SliceMargin = m, SliceSpacing = s, Costumes = meta.Costumes,
             };
         }
 
@@ -646,6 +669,7 @@ public sealed class AssetBrowserView : UserControl
         }
         apply.Click += (_, _) => Apply();
         revert.Click += (_, _) => ShowDetails();
+        foreach (var box in new[] { sliceW, sliceH, margin, spacing }) box.IsEnabled = !drawn; // every costume is a frame
         Preview();
     }
 

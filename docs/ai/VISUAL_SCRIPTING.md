@@ -130,6 +130,7 @@ can run on many objects (each object gets its own `object` variables).
   A switched-off object is a handy template: its copies are switched on. `findAll` includes switched-off objects, `count` and `deleteAll` don't.
 - **Tiles:** `tiles.*` read and change a `Tilemap` (columns and rows start at 0; -1 is empty). `tiles.wayTo` is the direction to walk to get around solid
   tiles, and `tiles.stepsTo` the distance; both share one search for all objects with the same target.
+- **Costumes:** `costume.switch`, `costume.next`, `costume.previous` and `costume.current` choose the picture of a drawing or sprite sheet ([DRAWINGS.md](DRAWINGS.md)).
 - **Camera:** `camera.shake`, `camera.setZoom`, `camera.follow`, `camera.goTo`, `camera.setLimits`. They change the scene's main 2D camera.
 - **Saving:** `saving.save`/`saving.load` (with a value to use when nothing is saved), and the same for lists and dictionaries. One file for each game, in
   `%LOCALAPPDATA%\Frankenstein Engine Games`, written at most once a second and at the end. `FRANKENSTEIN_SAVES` names another folder, for tests.

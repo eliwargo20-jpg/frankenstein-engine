@@ -39,7 +39,7 @@ public sealed class DraftStore(GameProject project)
         foreach (var file in Directory.EnumerateFiles(Dir, "*" + Suffix, SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             var rel = ProjectPaths.ToRelative(Dir, file)[..^Suffix.Length];
-            var text = SafeFile.ReadAllTextLimited(file);
+            var text = SafeFile.ReadAllTextLimited(file, Drawings.DrawingLibrary.MaxFileBytes);
             var real = project.FullPath(rel);
             if (File.Exists(real) && File.ReadAllText(real) == text) { File.Delete(file); continue; }
             found.Add(new Draft(rel, text, File.GetLastWriteTimeUtc(file)));

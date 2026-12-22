@@ -128,10 +128,11 @@ public sealed class AnimationStore
     {
         if (_project is null) return "No project is open.";
         var meta = picture.Meta;
+        if (meta.Costumes.Count > 0) return "This picture was made in Draw, and every costume is a frame. Change it there.";
         var next = new AssetMeta
         {
             Id = meta.Id, Type = meta.Type, Filter = meta.Filter, PixelsPerUnit = meta.PixelsPerUnit,
-            SliceWidth = cut.SliceWidth, SliceHeight = cut.SliceHeight, SliceMargin = cut.SliceMargin, SliceSpacing = cut.SliceSpacing,
+            SliceWidth = cut.SliceWidth, SliceHeight = cut.SliceHeight, SliceMargin = cut.SliceMargin, SliceSpacing = cut.SliceSpacing, Costumes = meta.Costumes,
         };
         try { SafeFile.WriteAllText(picture.FullPath + EngineInfo.MetaExtension, next.Serialize(), _project.BackupPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

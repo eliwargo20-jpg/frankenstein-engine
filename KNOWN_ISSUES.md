@@ -36,6 +36,18 @@
 - **Dragging a prefab** works into the 2D scene view only. In 3D, use **Place in Scene**.
 - **No folders** in the asset browser: it lists every asset with its folder and can search by folder name.
 
+## Drawings
+- **Not made yet:** clip masks and layer masks, rulers and guides you place yourself (moved shapes do snap to the canvas and to other shapes), own color palettes, brush pictures and pen pressure, export as
+  animated GIF or of a single layer, and saving several arrangements of the page (it remembers one).
+- **One origin for all costumes** of a drawing, and one size.
+- **Durations of single frames, ping-pong and events** are in the Animation workspace, not on the Draw page. The preview there plays all costumes at one speed.
+- **Text uses the fonts of your computer.** The game shows the picture, so it looks the same for players, but another computer without the font shows
+  the text differently when the drawing is opened and saved there. "Turn into shape" avoids that.
+- **Pixels to shapes** suits simple pictures with few colors. Photos give very many shapes.
+- **SVG import** leaves out filters, masks, clip paths, patterns, style sheets (`<style>`) and pictures inside; the page says so.
+- **Deleting a drawing** can't be undone with Ctrl+Z. A copy is in the project's backup folder, and the picture stays.
+- **Projects with costume blocks need the version after 0.7.0.** Version 0.7.0 reports errors for them. The files are not changed.
+
 ## Particle effects
 - **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
 - **Very heavy effects** run slower in the editor, and on computers without a graphics card only a part of their particles is drawn there. The preview says so, the scene view doesn't. Games draw all of them.

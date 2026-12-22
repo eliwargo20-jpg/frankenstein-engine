@@ -19,6 +19,8 @@ public enum AssetType
     ParticleEffect,
     /// <summary>Prefab document (Prefabs/*.prefab.json): a reusable object with its children. No .meta file.</summary>
     Prefab,
+    /// <summary>An editable drawing (Drawings/*.drawing.json). Its picture is a Texture of its own.</summary>
+    Drawing,
 }
 
 /// <summary>Texture sampling filter.</summary>
@@ -46,10 +48,13 @@ public sealed class AssetMeta
     /// <summary>Texture: pixels between cells.</summary>
     public int SliceSpacing { get; set; }
 
+    /// <summary>Names of the frames, when the picture was made from a drawing. Empty for other pictures.</summary>
+    public IReadOnlyList<string> Costumes { get; set; } = [];
+
     /// <summary>True when the texture is sliced into grid frames.</summary>
     public bool IsSpriteSheet => SliceWidth > 0 && SliceHeight > 0;
 
-    private static readonly string[] Keys = ["formatVersion", "id", "type", "filter", "pixelsPerUnit", "slice"];
+    private static readonly string[] Keys = ["formatVersion", "id", "type", "filter", "pixelsPerUnit", "slice", "costumes"];
     private static readonly string[] SliceKeys = ["width", "height", "margin", "spacing"];
 
     public string Serialize()
@@ -66,6 +71,7 @@ public sealed class AssetMeta
             json["pixelsPerUnit"] = Json.R(PixelsPerUnit);
             if (IsSpriteSheet)
                 json["slice"] = new JsonObject { ["width"] = SliceWidth, ["height"] = SliceHeight, ["margin"] = SliceMargin, ["spacing"] = SliceSpacing };
+            if (Costumes.Count > 0) json["costumes"] = new JsonArray(Costumes.Select(c => (JsonNode)c).ToArray());
         }
         return Json.Format(json);
     }
@@ -81,10 +87,10 @@ public sealed class AssetMeta
         var type = Json.ReadString(root, "type", "", issues, required: true);
         if (type is not null)
         {
-            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip or AssetType.VisualScript or AssetType.Material or AssetType.ParticleEffect or AssetType.Prefab) && Enum.IsDefined(t)) meta.Type = t;
+            if (Enum.TryParse<AssetType>(type, true, out var t) && t is not (AssetType.Any or AssetType.AnimationClip or AssetType.VisualScript or AssetType.Material or AssetType.ParticleEffect or AssetType.Prefab or AssetType.Drawing) && Enum.IsDefined(t)) meta.Type = t;
             else if (string.Equals(type, nameof(AssetType.AnimationClip), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.VisualScript), StringComparison.OrdinalIgnoreCase)
                      || string.Equals(type, nameof(AssetType.Material), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.ParticleEffect), StringComparison.OrdinalIgnoreCase)
-                     || string.Equals(type, nameof(AssetType.Prefab), StringComparison.OrdinalIgnoreCase))
+                     || string.Equals(type, nameof(AssetType.Prefab), StringComparison.OrdinalIgnoreCase) || string.Equals(type, nameof(AssetType.Drawing), StringComparison.OrdinalIgnoreCase))
                 issues.Error(IssueCodes.InvalidValue, $"\"{type}\" is not a valid .meta asset type.", "type",
                     "Animation clips (Animations/*.anim.json) and block scripts (VisualScripts/*.blocks.json) are documents and need no .meta; use Texture, Audio, Model, Font or Other here.");
             else issues.Error(IssueCodes.InvalidValue, $"Unknown asset type \"{type}\".", "type", "Use Texture, Audio, Model, Font or Other.");
@@ -118,6 +124,11 @@ public sealed class AssetMeta
             else issues.Error(IssueCodes.WrongType, $"\"slice\" must be an object, but got {Json.Describe(sliceNode)}.", "slice",
                 "Write \"slice\": { \"width\": 16, \"height\": 16 } with your cell size, or remove \"slice\".");
         }
+        if (root["costumes"] is { } names)
+        {
+            if (names is JsonArray list && list.All(n => n is JsonValue v && v.TryGetValue<string>(out _))) meta.Costumes = list.Select(n => n!.GetValue<string>()).ToList();
+            else issues.Error(IssueCodes.WrongType, "\"costumes\" must be a list of names.", "costumes", "Saving the drawing in the editor writes this list; remove it if the picture has no drawing.");
+        }
         return meta;
     }
 }
@@ -149,6 +160,7 @@ public sealed class AssetDatabase
     ];
 
     private readonly Dictionary<string, AssetEntry> _byId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _frames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssetEntry> _byPath = new(StringComparer.OrdinalIgnoreCase);
 
     public AssetDatabase(string projectRoot) => ProjectRoot = Path.GetFullPath(projectRoot);
@@ -181,6 +193,7 @@ public sealed class AssetDatabase
         Indexers.Add(Rendering3D.MaterialLibrary.Indexer);
         Indexers.Add(Particles.ParticleEffectLibrary.Indexer);
         Indexers.Add(Prefabs.PrefabLibrary.Indexer);
+        Indexers.Add(Drawings.DrawingLibrary.Indexer);
     }
 
     /// <summary>Registers a document indexer (idempotent per delegate).</summary>
@@ -199,6 +212,15 @@ public sealed class AssetDatabase
     public AssetEntry? Get(string? id) => id is null ? null : _byId.GetValueOrDefault(id);
     public AssetEntry? GetByPath(string relativePath) => _byPath.GetValueOrDefault(relativePath.Replace('\\', '/'));
 
+    /// <summary>How many costumes or frames a picture has. 1 for a picture that is not cut.</summary>
+    public int FrameCount(string? id)
+    {
+        if (Get(id) is not { Type: AssetType.Texture } a) return 0;
+        if (_frames.TryGetValue(a.Id, out var known)) return known;
+        return _frames[a.Id] = !a.Meta.IsSpriteSheet ? 1 : a.Meta.Costumes.Count > 0 ? a.Meta.Costumes.Count
+            : ImageInfo.TryGetSize(a.FullPath, out var w, out var h) ? Math.Max(1, Rendering2D.SpriteSheet.FrameCount(a.Meta, w, h)) : 1;
+    }
+
     /// <summary>
     /// Re-scans the Assets folder. When <paramref name="createMissingMeta"/> is true, files without a .meta get one
     /// (with a new id); otherwise they are reported as warnings.
@@ -211,6 +233,7 @@ public sealed class AssetDatabase
         _ = EntityComponentSystem.ComponentRegistry.Default;
         _byId.Clear();
         _byPath.Clear();
+        _frames.Clear();
         ScanAssetsFolder(issues, createMissingMeta);
 
         DocumentIndexer[] indexers;

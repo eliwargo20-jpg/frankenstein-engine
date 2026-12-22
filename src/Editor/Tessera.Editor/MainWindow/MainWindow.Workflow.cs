@@ -13,7 +13,7 @@ namespace Tessera.Editor.MainWindow;
 public partial class MainWindow
 {
     /// <summary>Places the navigation rail can go. Every entry is a working tool; tools that don't exist yet are not listed.</summary>
-    private enum Destination { Home, Scene, Logic, Ui, Animation, Effects, Assets, Testing, Export, Settings }
+    private enum Destination { Home, Scene, Logic, Ui, Drawing, Animation, Effects, Assets, Testing, Export, Settings }
 
     private readonly Dictionary<Destination, Button> _rail = new();
 
@@ -42,6 +42,7 @@ public partial class MainWindow
         Add(Destination.Scene, "Scene", Icons.Scene, "Place and edit the objects in your game.");
         Add(Destination.Logic, "Logic", Icons.Logic, "Make things happen by snapping blocks together.");
         Add(Destination.Ui, "UI", Icons.Ui, "UI Designer: put buttons, texts, health bars and menus on the game screen.");
+        Add(Destination.Drawing, "Draw", Icons.Draw, "Draw the pictures for your game, with shapes or pixels.");
         Add(Destination.Animation, "Animation", Icons.Animation, "Make characters move by showing pictures one after another.");
         Add(Destination.Effects, "Effects", Icons.Effects, "Fire, smoke, sparks and magic: make and change particle effects.");
         Add(Destination.Assets, "Assets", Icons.Assets, "Pictures, sounds and other files in your game.");
@@ -60,6 +61,7 @@ public partial class MainWindow
             case Destination.Scene: Workspaces.SelectedItem = TabScene; break;
             case Destination.Logic: Workspaces.SelectedItem = TabBlocks; break;
             case Destination.Ui: Workspaces.SelectedItem = TabUi; break;
+            case Destination.Drawing: Workspaces.SelectedItem = TabDrawing; break;
             case Destination.Animation: Workspaces.SelectedItem = TabAnimation; break;
             case Destination.Effects: Workspaces.SelectedItem = TabEffects; break;
             case Destination.Assets: ShowBottom(); Bottom.ShowAssets(); break;
@@ -75,6 +77,7 @@ public partial class MainWindow
         var current = _session is null || _showHome ? Destination.Home
             : Workspaces.SelectedItem == TabBlocks ? Destination.Logic
             : Workspaces.SelectedItem == TabUi ? Destination.Ui
+            : Workspaces.SelectedItem == TabDrawing ? Destination.Drawing
             : Workspaces.SelectedItem == TabAnimation ? Destination.Animation
             : Workspaces.SelectedItem == TabEffects ? Destination.Effects
             : Destination.Scene;
@@ -87,6 +90,7 @@ public partial class MainWindow
 
     private void ShowBottom()
     {
+        LeaveDraw();
         if (_settings.ShowBottomPanel) return;
         _settings.ShowBottomPanel = true;
         ApplyLayout();
@@ -197,6 +201,7 @@ public partial class MainWindow
                 new("Go to Scene", "", () => Navigate(Destination.Scene)),
                 new("Go to Logic", "", () => Navigate(Destination.Logic)),
                 new("Go to UI Designer", "", () => Navigate(Destination.Ui)),
+                new("Go to Draw", "", () => Navigate(Destination.Drawing)),
                 new("Go to Animation", "", () => Navigate(Destination.Animation)),
                 new("Go to Effects", "", () => Navigate(Destination.Effects)),
                 new("Go to Assets", "", () => Navigate(Destination.Assets)),
@@ -214,6 +219,8 @@ public partial class MainWindow
                 list.Add(new($"Create {t.Label}", "create", () => { Navigate(t.Group is null ? Destination.Scene : Destination.Ui); t.Create(session, session.Selected?.ParentId); }));
             foreach (var c in _animations.All)
                 list.Add(new(c.Name, "animation", () => EditAnimation(c.Id)));
+            foreach (var d in _drawings.All)
+                list.Add(new(d.Name, "drawing", () => EditDrawing(d.Id)));
             foreach (var e in _effects.All)
                 list.Add(new(e.Name, "effect", () => EditEffect(e.Id)));
             foreach (var s in session.Project.Scenes.Where(s => s.Id != session.Scene.Id))
@@ -320,7 +327,7 @@ public partial class MainWindow
 
     // ================================================================================================ autosave and drafts
 
-    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _effects.IsDirty || _animations.IsDirty;
+    private bool HasUnsavedChanges => _session?.IsDirty == true || _blocks.IsDirty || _effects.IsDirty || _animations.IsDirty || _drawings.IsDirty;
 
     private void AutosaveAll()
     {
@@ -328,7 +335,7 @@ public partial class MainWindow
         SaveDrafts();
     }
 
-    /// <summary>Writes drafts of unsaved scripts, effects and animations and removes the drafts of those that were saved or reverted.</summary>
+    /// <summary>Writes drafts of unsaved scripts, effects, animations and drawings and removes the drafts of those that were saved or reverted.</summary>
     private void SaveDrafts()
     {
         if (_session is null) return;
@@ -338,8 +345,9 @@ public partial class MainWindow
             _blocks.SaveDrafts(drafts);
             _effects.SaveDrafts(drafts);
             _animations.SaveDrafts(drafts);
+            _drawings.SaveDrafts(drafts);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Autosave of scripts, effects and animations failed: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("editor", $"Autosave of scripts, effects, animations and drawings failed: {ex.Message}"); }
     }
 
     private async Task OfferDraftsAsync()
@@ -360,7 +368,8 @@ public partial class MainWindow
             if (d.RelativePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
                 Log.Warn("editor", $"{d.RelativePath} is a C# file, and C# is no longer edited in the editor. Its unsaved text was left in {EngineInfo.InternalFolder}/autosave/files.");
             else if (!(d.RelativePath.EndsWith(ParticleEffect.FileExtension, StringComparison.OrdinalIgnoreCase) ? _effects.RestoreDraft(d)
-                : d.RelativePath.EndsWith(Tessera.Animation.AnimationClip.FileExtension, StringComparison.OrdinalIgnoreCase) ? _animations.RestoreDraft(d) : _blocks.RestoreDraft(d))) Log.Error("editor", $"The autosave of {d.RelativePath} is damaged. It was left in {EngineInfo.InternalFolder}/autosave/files.");
+                : d.RelativePath.EndsWith(Tessera.Animation.AnimationClip.FileExtension, StringComparison.OrdinalIgnoreCase) ? _animations.RestoreDraft(d)
+                : d.RelativePath.EndsWith(Tessera.Drawings.Drawing.FileExtension, StringComparison.OrdinalIgnoreCase) ? _drawings.RestoreDraft(d) : _blocks.RestoreDraft(d))) Log.Error("editor", $"The autosave of {d.RelativePath} is damaged. It was left in {EngineInfo.InternalFolder}/autosave/files.");
         }
         Log.Info("editor", $"Recovered {drafts.Count} file(s). Save to keep them.");
         UpdateState();

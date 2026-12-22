@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-21 · version 0.7.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-22 · version 0.7.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|
@@ -11,7 +11,7 @@ Updated 2026-12-21 · version 0.7.0 · phases follow the Frankenstein Engine spe
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
 | 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Effects have controls and a Connect view since 2026-12-21. Missing: materials, profiler |
-| 7 Content tools | Started | Asset browser, prefabs, the sprite animation editor, the UI Designer and menus with keyboard and gamepad done. No audio editor, no animation state machines |
+| 7 Content tools | Started | The Draw page (vector and bitmap costumes, 2026-12-22), asset browser, prefabs, the sprite animation editor, the UI Designer and menus with keyboard and gamepad done. No audio editor, no animation state machines |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
 | 10 Polish and expansion | Started | The "make your first game" tutorial is done (2026-12-21). 3D runtime and plugin components exist. No other lessons, no extension API |
@@ -53,6 +53,17 @@ upgrades that add frost or poison to every weapon).
 | UI Designer | Done | `src/Editor/Tessera.Editor/UiDesigner/`, `MainWindow/MainWindow.Ui.cs` |
 
 How to use them: [docs/ai/UI.md](docs/ai/UI.md).
+
+## Drawings: where things are
+| Part | State | Location |
+|---|---|---|
+| Documents, files, pixel tools, tracing, SVG | Done | `src/Engine/Tessera.Engine/Drawings/` |
+| Draw page: canvas, tools, live preview, colors, layers, costumes | Done | `src/Editor/Tessera.Editor/Drawings/`, `MainWindow/MainWindow.Drawings.cs` |
+| Import and export | Done, without animated GIF export | `Drawings/DrawingFiles.cs`, `DrawingDialogs.cs` |
+| Costume blocks | Done | `VisualScripting/BuiltInCostumeBlocks.cs` |
+| Clip masks, layer masks, rulers and guides, saved arrangements, palettes | Not made | see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+
+How to use them: [docs/ai/DRAWINGS.md](docs/ai/DRAWINGS.md).
 
 ## Particle effects: where things are
 | Part | State | Location |

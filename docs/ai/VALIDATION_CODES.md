@@ -220,6 +220,14 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS2305 | A panel with `menu` on has no button or other usable element in it (warning) |
 | TS2306 | The `backButton` of a menu is not the name of an element in it (warning) |
 
+## Drawings (TS24xx): [DRAWINGS.md](DRAWINGS.md)
+
+| Code | Meaning / fix |
+|---|---|
+| TS2401 | A drawing can't be read, or is larger than 512 MB. Get an older one from `.tessera/backups` |
+| TS2402 | A part of a drawing is wrong or unknown. The editor doesn't open the file, so nothing in it gets lost |
+| TS2403 | The picture made from a drawing is missing. Open the project in the editor and save |
+
 ## C# scripts (TS19xx)
 
 The location of compiler messages is `line N, column M` (in `tessera compile --json`: `line`, `column`).

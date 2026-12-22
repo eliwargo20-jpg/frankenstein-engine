@@ -10,6 +10,7 @@ MyGame/
   Scenes/*.scene.json      scenes
   Assets/**                images, audio, models; each with a <file>.meta sidecar
   Effects/*.effect.json    particle effects, see PARTICLE_EFFECTS.md
+  Drawings/*.drawing.json  sources of pictures made in the editor, see DRAWINGS.md
   Prefabs/*.prefab.json    prefabs (reusable objects), see PREFABS.md
   Objects/ Scripts/ VisualScripts/ Animations/ UI/ Materials/ Settings/   (used by later phases)
   Builds/                  build output (git-ignored)

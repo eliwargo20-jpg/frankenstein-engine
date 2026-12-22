@@ -92,6 +92,10 @@ public static class ProjectValidator
         Particles.ParticleEffectLibrary.ValidateProject(project, issues);
         issues.CurrentFile = null;
 
+        // Drawings/*.drawing.json: that they can be opened, and their pictures.
+        Drawings.DrawingLibrary.ValidateProject(project, issues);
+        issues.CurrentFile = null;
+
         // Prefabs/*.prefab.json: their objects are checked like a scene's.
         Prefabs.PrefabLibrary.ValidateProject(project, issues, registry);
         issues.CurrentFile = null;

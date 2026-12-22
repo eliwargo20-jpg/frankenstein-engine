@@ -53,6 +53,8 @@ public enum BlockSuggestion
     ScreenElement,
     /// <summary>Names of the project's pictures.</summary>
     Picture,
+    /// <summary>Names of the costumes in the project's drawings.</summary>
+    Costume,
     /// <summary>Names of the project's particle effects.</summary>
     Effect,
     /// <summary>Names of the controls of the project's particle effects.</summary>

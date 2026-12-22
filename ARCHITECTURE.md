@@ -141,6 +141,9 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
   the current step is the first one that isn't done, so undo, reopening and skipping ahead need no extra code. `MainWindow.Tutorial.cs` gathers
   the state a few times a second and turns a hint's spots into places in the window; `TutorialBar` and `TutorialHighlight` only draw.
   Having played, collected and exported can't be read from the project, so those are kept in the editor settings.
+- **Drawings** (`Drawings/`, documents in `Tessera.Engine/Drawings`): the source of a picture and the picture itself are two files. The game knows only the
+  picture, a normal sprite sheet, so it needs no code for shapes or layers. `DrawingRenderer` draws a costume the same way for canvas, live preview,
+  thumbnails and the saved picture. See [docs/ai/DRAWINGS.md](docs/ai/DRAWINGS.md).
 - **`HomeView`** only raises events; `MainWindow` does the work. Going Home keeps the project open.
 - **`MainWindow.Workflow.cs`:** navigation rail, Advanced Mode, layouts, command palette, import and export, script drafts.
 - **`Tokens`:** the only source of editor colors and fonts ([ADR 0004](docs/decisions/0004-design-tokens-and-modes.md)).

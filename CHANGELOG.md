@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Draw page:** make the pictures of your game in the editor, with shapes that stay sharp or with pixels. Tools on the left, a live preview in the
+  upper right that follows every stroke, properties, colors and layers below it, and the costumes at the bottom.
+- **Costumes:** one drawing can have many. Add, copy, rename, move and delete them, play them in the preview, or make an animation of them.
+- Import PNG, JPEG, WebP, GIF, SVG and sprite sheets; export PNG, JPEG, WebP, SVG and sprite sheets.
+- Blocks "switch costume to", "next costume", "previous costume" and the name or number of the costume.
+- **Edit in Draw** for pictures in Assets, on the picture itself (the old one stays in the backup folder) or on a copy.
+
+### Changed
+- The bar on the left scrolls when the window is low.
+
 ## 0.7.0, Frankenstein Engine (2026-12-21)
 
 ### Added

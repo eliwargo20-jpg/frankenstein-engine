@@ -8,6 +8,7 @@ Start with [../../AI_DEVELOPMENT_GUIDE.md](../../AI_DEVELOPMENT_GUIDE.md).
 | [COMPONENTS.md](COMPONENTS.md) | Component definitions with types and defaults |
 | [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md) | Block scripts: file format, events, run semantics, validation codes |
 | [UI.md](UI.md) | Buttons, bars, menus and other screen elements: placing, variables, blocks, UI Designer |
+| [DRAWINGS.md](DRAWINGS.md) | The Draw page: drawings, costumes, their files and blocks |
 | [CODE_MODE.md](CODE_MODE.md) | Block scripts as text: the block language, its grammar, reading it back |
 | [BLOCK_DEBUGGER.md](BLOCK_DEBUGGER.md) | Block debugger: breakpoints, stepping, live variables, the editor–game protocol |
 | [PREFABS.md](PREFABS.md) | Prefabs: reusable objects, copies, overrides, file format |

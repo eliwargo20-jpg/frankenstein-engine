@@ -140,15 +140,30 @@ public static class SafeFile
         if (File.Exists(full))
         {
             if (File.ReadAllText(full) == content) return false;
-            if (backupDirectory is not null) Backup(full, backupDirectory);
         }
+        Write(full, new UTF8Encoding(false).GetBytes(content), backupDirectory);
+        return true;
+    }
 
+    /// <summary>Like <see cref="WriteAllText"/>, for files that are not text.</summary>
+    public static bool WriteAllBytes(string path, byte[] content, string? backupDirectory = null)
+    {
+        var full = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        if (File.Exists(full) && new FileInfo(full).Length == content.Length && File.ReadAllBytes(full).AsSpan().SequenceEqual(content)) return false;
+        Write(full, content, backupDirectory);
+        return true;
+    }
+
+    private static void Write(string full, byte[] content, string? backupDirectory)
+    {
+        if (backupDirectory is not null && File.Exists(full)) Backup(full, backupDirectory);
         var temp = full + ".tmp-" + Guid.NewGuid().ToString("N")[..8];
         try
         {
             using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                fs.Write(new UTF8Encoding(false).GetBytes(content));
+                fs.Write(content);
                 fs.Flush(flushToDisk: true);
             }
             if (File.Exists(full)) File.Replace(temp, full, null, ignoreMetadataErrors: true);
@@ -158,15 +173,14 @@ public static class SafeFile
         {
             if (File.Exists(temp)) File.Delete(temp);
         }
-        return true;
     }
 
-    /// <summary>Reads a text file, refusing files larger than <see cref="EngineInfo.MaxJsonFileBytes"/>.</summary>
-    public static string ReadAllTextLimited(string path)
+    /// <summary>Reads a text file, refusing files larger than <paramref name="maxBytes"/>.</summary>
+    public static string ReadAllTextLimited(string path, long maxBytes = EngineInfo.MaxJsonFileBytes)
     {
         var info = new FileInfo(path);
-        if (info.Length > EngineInfo.MaxJsonFileBytes)
-            throw new IOException($"'{path}' is {info.Length / (1024 * 1024)} MB, larger than the {EngineInfo.MaxJsonFileBytes / (1024 * 1024)} MB limit for project files.");
+        if (info.Length > maxBytes)
+            throw new IOException($"'{path}' is {info.Length / (1024 * 1024)} MB, larger than the {maxBytes / (1024 * 1024)} MB limit for project files.");
         return File.ReadAllText(path);
     }
 

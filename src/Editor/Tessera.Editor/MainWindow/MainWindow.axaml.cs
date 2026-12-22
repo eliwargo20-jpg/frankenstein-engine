@@ -12,6 +12,7 @@ using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.Debugger;
 using Tessera.Editor.Animations;
+using Tessera.Editor.Drawings;
 using Tessera.Editor.Effects;
 using Tessera.Editor.Inspector;
 using Tessera.Editor.ProjectManager;
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     {
         _effectWorkspace = new EffectWorkspace(_effects);
         _animationWorkspace = new AnimationWorkspace(_animations);
+        _drawingWorkspace = new DrawingWorkspace(_drawings, _settings.Draw);
         InitializeComponent();
         HomeHost.Content = _home;
         SetupToolbar();
@@ -140,6 +142,7 @@ public partial class MainWindow : Window
             if (e.Source != Workspaces) return; // a list inside a workspace, not another workspace
             if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
             if (Workspaces.SelectedItem == TabScene) Inspector.Rebuild(); // effects may have been added or removed
+            UpdateDrawMode();
             UpdateState();
         };
     }
@@ -238,6 +241,7 @@ public partial class MainWindow : Window
         Palette.Reload();
         ReloadEffects();
         ReloadAnimations();
+        ReloadDrawings();
         Inspector.Rebuild();
     }
 
@@ -246,6 +250,7 @@ public partial class MainWindow : Window
         TabBlocks.Content = _blocks;
         SetupEffects();
         SetupAnimations();
+        SetupDrawings();
         SetupUiDesigner();
         _blocks.StateChanged += UpdateState;
         _blocks.Saved += () => Inspector.Rebuild();
@@ -269,16 +274,18 @@ public partial class MainWindow : Window
     private void ApplyLayout()
     {
         var cols = MainColumns.ColumnDefinitions;
-        cols[0].Width = _settings.ShowLeftPanel ? new GridLength(Math.Clamp(_settings.LeftPanelWidth, 160, 600)) : new GridLength(0);
-        cols[1].Width = _settings.ShowLeftPanel ? new GridLength(4) : new GridLength(0);
-        cols[4].Width = _settings.ShowRightPanel ? new GridLength(Math.Clamp(_settings.RightPanelWidth, 200, 700)) : new GridLength(0);
-        cols[3].Width = _settings.ShowRightPanel ? new GridLength(4) : new GridLength(0);
-        LeftPanel.IsVisible = LeftSplitter.IsVisible = _settings.ShowLeftPanel;
-        RightPanel.IsVisible = RightSplitter.IsVisible = _settings.ShowRightPanel;
+        bool left = _settings.ShowLeftPanel && !_drawMode, right = _settings.ShowRightPanel && !_drawMode, bottom = _settings.ShowBottomPanel && !_drawMode;
+        cols[0].Width = left ? new GridLength(Math.Clamp(_settings.LeftPanelWidth, 160, 600)) : new GridLength(0);
+        cols[1].Width = left ? new GridLength(4) : new GridLength(0);
+        cols[4].Width = right ? new GridLength(Math.Clamp(_settings.RightPanelWidth, 200, 700)) : new GridLength(0);
+        cols[3].Width = right ? new GridLength(4) : new GridLength(0);
+        LeftPanel.IsVisible = LeftSplitter.IsVisible = left;
+        RightPanel.IsVisible = RightSplitter.IsVisible = right;
         var rows = EditorRoot.RowDefinitions;
-        rows[2].Height = _settings.ShowBottomPanel ? new GridLength(Math.Clamp(_settings.BottomPanelHeight, 80, 700)) : new GridLength(0);
-        rows[1].Height = _settings.ShowBottomPanel ? new GridLength(4) : new GridLength(0);
-        BottomBorder.IsVisible = BottomSplitter.IsVisible = _settings.ShowBottomPanel;
+        rows[2].Height = bottom ? new GridLength(Math.Clamp(_settings.BottomPanelHeight, 80, 700)) : new GridLength(0);
+        rows[1].Height = bottom ? new GridLength(4) : new GridLength(0);
+        BottomBorder.IsVisible = BottomSplitter.IsVisible = bottom;
+        MenuToggleLeft.IsEnabled = MenuToggleRight.IsEnabled = MenuToggleBottom.IsEnabled = !_drawMode; // the Draw page has its own, in its View menu
         MenuToggleLeft.IsChecked = _settings.ShowLeftPanel;
         MenuToggleRight.IsChecked = _settings.ShowRightPanel;
         MenuToggleBottom.IsChecked = _settings.ShowBottomPanel;
@@ -287,7 +294,7 @@ public partial class MainWindow : Window
 
     private void CaptureLayout()
     {
-        if (!EditorRoot.IsVisible) { _settings.Save(); return; } // behind the home screen the panels have no size
+        if (!EditorRoot.IsVisible || _drawMode) { _settings.Save(); return; } // behind the home screen the panels have no size
         var cols = MainColumns.ColumnDefinitions;
         if (_settings.ShowLeftPanel) _settings.LeftPanelWidth = cols[0].ActualWidth;
         if (_settings.ShowRightPanel) _settings.RightPanelWidth = cols[4].ActualWidth;
@@ -425,6 +432,8 @@ public partial class MainWindow : Window
         _effectWorkspace.Reload();
         _animations.Attach(session?.Project);
         _animationWorkspace.Reload();
+        _drawings.Attach(session?.Project);
+        _drawingWorkspace.Reload();
         Hierarchy.Attach(session);
         Inspector.Attach(session);
         Viewport.Attach(session);
@@ -455,6 +464,7 @@ public partial class MainWindow : Window
         if (_blocks.IsDirty) parts.Add("block scripts");
         if (_effects.IsDirty) parts.Add("effects");
         if (_animations.IsDirty) parts.Add("animations");
+        if (_drawings.IsDirty) parts.Add("drawings");
         var what = string.Join(" and ", parts);
         var answer = await Dialogs.Ask(this, "Unsaved changes", $"Save changes to {what}?", "Save", "Don't Save", "Cancel");
         if (answer == "Save") { Save(); return !HasUnsavedChanges; }
@@ -464,6 +474,8 @@ public partial class MainWindow : Window
             _blocks.DiscardChanges();
             _effects.DiscardChanges();
             _animations.DiscardChanges();
+            _drawings.DiscardChanges();
+            _drawingWorkspace.Reload();
             SaveDrafts(); // nothing is unsaved any more, so this removes their drafts
             return true;
         }
@@ -476,6 +488,7 @@ public partial class MainWindow : Window
         InspectorPanel.CommitPendingEdit();
         _blocks.SaveAll();
         _effects.SaveAll();
+        _drawings.SaveAll(); // before the animations and the scene: moved costumes change them
         _animations.SaveAll();
         SaveDrafts(); // removes the drafts of what was saved; a script that could not be written keeps its draft
         try { _session.Save(); SetStatus($"Saved {_session.Project.GetScenePath(_session.Scene)}"); }
@@ -562,6 +575,11 @@ public partial class MainWindow : Window
                 Log.Info("play", "Saving changed effects first (the game runs the saved files).");
                 _effects.SaveAll();
             }
+            if (_drawings.IsDirty)
+            {
+                Log.Info("play", "Saving changed drawings first (the game shows the saved pictures).");
+                _drawings.SaveAll();
+            }
             if (_animations.IsDirty)
             {
                 Log.Info("play", "Saving changed animations first (the game runs the saved files).");
@@ -588,6 +606,7 @@ public partial class MainWindow : Window
     private void ValidateProject()
     {
         if (_session is null) return;
+        LeaveDraw();
         var report = ProjectValidator.Validate(_session.Project.RootPath);
         var issues = report.Issues.ToList();
         if (_session.IsDirty)
@@ -657,6 +676,17 @@ public partial class MainWindow : Window
             _ => false,
         };
         if (e.Handled || inText || _session is null || _showHome) return;
+        if (_drawMode)
+        {
+            if (!_drawingWorkspace.Canvas.IsBusy)
+                _ = (e.Key, ctrl, shift) switch
+                {
+                    (Key.Z, true, false) => Handle(UndoActive),
+                    (Key.Y, true, false) or (Key.Z, true, true) => Handle(RedoActive),
+                    _ => false, // the page has its own keys
+                };
+            return;
+        }
         if (e.Source is IOwnsKeys && !ctrl) return; // such as Delete on a point of a curve
         if (Workspaces.SelectedItem == TabEffects || Workspaces.SelectedItem == TabAnimation)
         {
@@ -717,19 +747,21 @@ public partial class MainWindow : Window
             m.IsEnabled = has;
         if (!has) { UpdateSelectionMenus(); PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
 
-        bool blocksActive = Workspaces.SelectedItem == TabBlocks, effectsActive = Workspaces.SelectedItem == TabEffects, animationActive = Workspaces.SelectedItem == TabAnimation;
+        bool blocksActive = Workspaces.SelectedItem == TabBlocks, effectsActive = Workspaces.SelectedItem == TabEffects, animationActive = Workspaces.SelectedItem == TabAnimation, drawActive = Workspaces.SelectedItem == TabDrawing;
         EffectSettings.IsVisible = effectsActive;
         AnimationSettings.IsVisible = animationActive;
         Inspector.IsVisible = !effectsActive && !animationActive;
         _animationWorkspace.SetTarget(_session!.Selection.Count == 1 ? _session.Selected?.Name : null);
+        _drawingWorkspace.SetTarget(_session.Selection.Count == 1 ? _session.Selected?.Name : null);
         var clip = _animationWorkspace.Selected;
+        var drawing = _drawingWorkspace.Editor.Id;
         var effect = _effectWorkspace.Selected;
         SceneTools.IsVisible = Workspaces.SelectedItem == TabScene;
         UpdateSelectionMenus();
-        BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : effectsActive ? _effects.CanUndo(effect) : animationActive ? _animations.CanUndo(clip) : _session!.CanUndo;
-        BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : effectsActive ? _effects.CanRedo(effect) : animationActive ? _animations.CanRedo(clip) : _session!.CanRedo;
-        ToolTip.SetTip(BtnUndo, !blocksActive && !effectsActive && !animationActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
-        ToolTip.SetTip(BtnRedo, !blocksActive && !effectsActive && !animationActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
+        BtnUndo.IsEnabled = MenuUndo.IsEnabled = blocksActive ? _blocks.CanUndo : effectsActive ? _effects.CanUndo(effect) : animationActive ? _animations.CanUndo(clip) : drawActive ? _drawings.CanUndo(drawing) : _session!.CanUndo;
+        BtnRedo.IsEnabled = MenuRedo.IsEnabled = blocksActive ? _blocks.CanRedo : effectsActive ? _effects.CanRedo(effect) : animationActive ? _animations.CanRedo(clip) : drawActive ? _drawings.CanRedo(drawing) : _session!.CanRedo;
+        ToolTip.SetTip(BtnUndo, drawActive && _drawings.UndoText(drawing) is { } step ? $"Undo {step} (Ctrl+Z)" : !blocksActive && !effectsActive && !animationActive && !drawActive && _session!.UndoDescription is { } u ? $"Undo {u} (Ctrl+Z)" : "Undo (Ctrl+Z)");
+        ToolTip.SetTip(BtnRedo, !blocksActive && !effectsActive && !animationActive && !drawActive && _session!.RedoDescription is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)");
         BtnSave.Opacity = dirty ? 1 : 0.6;
 
         var is2D = _session!.Scene.Dimension == SceneDimension.TwoD;
@@ -787,6 +819,7 @@ public partial class MainWindow : Window
         if (Workspaces.SelectedItem == TabBlocks) _blocks.Undo();
         else if (Workspaces.SelectedItem == TabEffects) _effects.Undo(_effectWorkspace.Selected);
         else if (Workspaces.SelectedItem == TabAnimation) _animations.Undo(_animationWorkspace.Selected);
+        else if (Workspaces.SelectedItem == TabDrawing) _drawings.Undo(_drawingWorkspace.Editor.Id);
         else _session?.Undo();
     }
 
@@ -795,6 +828,7 @@ public partial class MainWindow : Window
         if (Workspaces.SelectedItem == TabBlocks) _blocks.Redo();
         else if (Workspaces.SelectedItem == TabEffects) _effects.Redo(_effectWorkspace.Selected);
         else if (Workspaces.SelectedItem == TabAnimation) _animations.Redo(_animationWorkspace.Selected);
+        else if (Workspaces.SelectedItem == TabDrawing) _drawings.Redo(_drawingWorkspace.Editor.Id);
         else _session?.Redo();
     }
 

@@ -25,7 +25,7 @@ public static class AssetFiles
     private static readonly string[] CompoundExtensions =
     [
         Prefabs.Prefab.FileExtension, Particles.ParticleEffect.FileExtension, Animation.AnimationClip.FileExtension,
-        VisualScripting.BlockScriptDocument.FileExtension, Rendering3D.Material.FileExtension, EngineInfo.SceneExtension,
+        VisualScripting.BlockScriptDocument.FileExtension, Rendering3D.Material.FileExtension, EngineInfo.SceneExtension, Drawings.Drawing.FileExtension,
     ];
 
     /// <summary>Splits a file name into the name a person sees and its ending ("Fire.effect.json" → "Fire", ".effect.json").</summary>
@@ -187,7 +187,12 @@ public static class AssetFiles
         try { root = Json.ParseObject(File.ReadAllText(path), new IssueList()); }
         catch (IOException) { return; }
         if (root is null || root["id"] is not JsonValue) return; // not a document with an identity
-        if (!keepId) root["id"] = Ids.New();
+        if (!keepId)
+        {
+            root["id"] = Ids.New();
+            // Two drawings must not write the same picture. The editor makes the new one when it saves.
+            if (path.EndsWith(Drawings.Drawing.FileExtension, StringComparison.OrdinalIgnoreCase)) root["texture"] = Ids.New();
+        }
         if (root["name"] is JsonValue v && v.TryGetValue<string>(out _)) root["name"] = name;
         else if (keepId) return;
         SafeFile.WriteAllText(path, Json.Format(root), backupDirectory);

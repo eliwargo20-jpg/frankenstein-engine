@@ -29,6 +29,9 @@ public sealed class EditorSettings
     /// <summary>A version the person chose to skip; the start-up check doesn't offer it again.</summary>
     public string? SkippedUpdateVersion { get; set; }
 
+    /// <summary>The panels of the Draw page.</summary>
+    public Drawings.DrawLayout Draw { get; set; } = new();
+
     /// <summary>The "make your first game" guide is shown.</summary>
     public bool TutorialActive { get; set; }
     /// <summary>The project file made in the tutorial, or null before it was made.</summary>
@@ -55,6 +58,7 @@ public sealed class EditorSettings
                 if (settings.LeftPanelWidth <= 0) settings.LeftPanelWidth = 260;
                 if (settings.RightPanelWidth <= 0) settings.RightPanelWidth = 320;
                 if (settings.BottomPanelHeight <= 0) settings.BottomPanelHeight = 200;
+                settings.Draw ??= new();
                 return settings;
             }
             if (OverridePath is null && File.Exists(LegacyFilePath)

@@ -4,9 +4,9 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1443 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
+1504 tests, all passing on 2026-12-22 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (1208): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1240): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -25,13 +25,18 @@ dotnet test Tessera.sln
   A project made in the UI Designer was run with a scripted click on its Play button, and the result was checked in a screenshot.
   Start values, objects as values, messages with values, tiles, camera and saving are in `Phase3/ObjectBlockTests.cs`. `Games/` plays the whole game made
   with blocks (58 tests, about a minute, one of them with only a gamepad); it was also run in a window by a bot with every weapon, both bosses and 340 enemies.
-- `tests/Tessera.Editor.Tests` (158): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+  Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
+- `tests/Tessera.Editor.Tests` (187): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
   reports drawn on the blocks, the Debugger tab, selecting several objects, the move, rotate and resize handles, shaping a polygon collider (moving, adding and removing corners, undo, Escape), prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), update checking against a pretend GitHub CLI and a pretend public GitHub page (versions, release details, every problem message, the
   installer fingerprint check, how often it checks, skipped versions), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery), effect controls and connecting pieces with the mouse in `EffectConnectTests.cs`, and animations (adding frames from the picture, moving and stretching them on the timeline, times and events, cutting pictures, the preview, files moved or deleted outside, putting them on objects in the whole window). The UI Designer (adding, dropping, moving, resizing, snapping, attaching, stretching, renaming variables, opening blocks) is in `UiDesignerTests.cs`. **The rest of the editor is checked by hand** with
   the list below.
+
+  The Draw page is used through its canvas, buttons and keys in `DrawingPageTests.cs`: layout, every tool, shapes, brush and eraser, selections, layers,
+  zoom, the live preview during a stroke, costumes, conversion, saving, recovery, import, export, a 2048 × 2048 canvas with 20 layers, and the way into a scene and an
+  animation. The page was also checked in pictures of the whole window, and a drawing whose costume is switched by a block in the running game.
 
 - `tests/CrimsonCircle.Tests` (77): plays the example game through keys and mouse without a window: its 20 acceptance points, every
   weapon, enemy, boss, evolution and menu, saved runs, and a bot that plays a whole run.

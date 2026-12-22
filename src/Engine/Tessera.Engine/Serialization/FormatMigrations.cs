@@ -5,7 +5,7 @@ using Tessera.Validation;
 namespace Tessera.Serialization;
 
 /// <summary>Kinds of versioned documents.</summary>
-public enum DocumentKind { Project, Scene, AssetMeta, VisualScript, Material, ParticleEffect, Prefab }
+public enum DocumentKind { Project, Scene, AssetMeta, VisualScript, Material, ParticleEffect, Prefab, Drawing }
 
 /// <summary>
 /// Upgrades documents written by older engine versions to <see cref="EngineInfo.FormatVersion"/>. Each step converts

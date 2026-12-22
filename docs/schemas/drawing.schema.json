@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Drawing (Drawings/<Name>.drawing.json)",
+  "description": "The source of a picture made on the Draw page. The game never reads it: saving in the editor writes its costumes into one picture, and objects use that by the id in \"texture\". Positions are pixels from the top left. A field or type this version doesn't know is reported, and the file isn't opened for editing, so nothing in it gets lost.",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "id",
+    "texture",
+    "costumes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "texture": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+      "description": "Asset id of the picture made from this drawing."
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2048,
+      "default": 256
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2048,
+      "default": 256
+    },
+    "crisp": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pixel art: no soft edges, and the picture gets filter Point."
+    },
+    "origin": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The point an object turns around, from 0, 0 (top left) to 1, 1 (bottom right)."
+    },
+    "costumes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/costume"
+      }
+    }
+  },
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    },
+    "costume": {
+      "type": "object",
+      "required": [
+        "id",
+        "layers"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "Vector",
+            "Bitmap"
+          ]
+        },
+        "layers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/layer"
+          },
+          "description": "The first one is at the back."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "layer": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "blend": {
+          "enum": [
+            "Normal",
+            "Multiply",
+            "Screen",
+            "Add"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "description": "Vector costumes only; the first one is at the back."
+        },
+        "pixels": {
+          "type": "string",
+          "description": "Bitmap costumes only: RGBA bytes row by row, compressed and written as Base64. Left out or empty: nothing is painted."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "item": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/path"
+        },
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/group"
+        }
+      ]
+    },
+    "path": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "path"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fill": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "None",
+                "Solid",
+                "Linear",
+                "Radial"
+              ]
+            },
+            "a": {
+              "$ref": "#/$defs/color"
+            },
+            "b": {
+              "$ref": "#/$defs/color"
+            },
+            "angle": {
+              "type": "number",
+              "description": "Degrees, for Linear."
+            }
+          },
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false
+        },
+        "stroke": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cap": {
+              "enum": [
+                "Round",
+                "Flat",
+                "Square"
+              ]
+            },
+            "join": {
+              "enum": [
+                "Round",
+                "Sharp",
+                "Cut"
+              ]
+            },
+            "dash": {
+              "enum": [
+                "Solid",
+                "Dashed",
+                "Dotted"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false
+        },
+        "contours": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "nodes"
+            ],
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 7,
+                  "maxItems": 7,
+                  "description": "x, y, handle in x, y, handle out x, y (both from the point), 1 when the point is round."
+                }
+              }
+            },
+            "patternProperties": {
+              "^_": {}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string",
+          "default": "Arial"
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 1
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 6,
+          "maxItems": 6,
+          "description": "Where it is and how it is turned and stretched."
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Its measured size."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "group"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    }
+  }
+}
