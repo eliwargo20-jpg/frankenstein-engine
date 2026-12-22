@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.8.0)
+# Known issues and limitations (v0.9.0)
 
 ## Phase 1 (application shell)
 - **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
@@ -25,7 +25,7 @@
 - **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
 - **Changing scenes** stops all sounds and music, and takes no objects along: use game variables for what the next scene needs to know.
   Scenes are read when the game goes to them, without a loading screen, so a very large one can make the picture stand still for a moment.
-- **Projects with the scene blocks need a version after 0.8.0.** Version 0.8.0 reports errors for them. The files are not changed.
+- **Projects with the scene blocks need 0.9.0.** Version 0.8.0 reports errors for them. The files are not changed.
 - **Projects with keyboard and gamepad menus need 0.7.0.** Version 0.6.0 reports errors for them. The files are not changed.
 - **Projects with start values or the new blocks need 0.6.0.** Version 0.5.0 reports errors for them. The files are not changed.
 - **Hundreds of objects with scripts** cost time: about 340 enemies took 10 ms per frame on a laptop. Thousands will not run smoothly.

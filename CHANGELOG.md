@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0, Frankenstein Engine (2026-12-22)
 
 ### Added
 - **Games with several scenes:** blocks "change scene to …", "change scene to … with a fade of … seconds", "restart this scene", "scene name" and
