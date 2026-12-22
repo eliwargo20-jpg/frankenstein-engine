@@ -12,23 +12,22 @@ Reviewed 2026-12-18 from the license metadata and files inside the installed NuG
 | GLFW natives (through Silk.NET) | 3.4.0 | Windows and input | Zlib |
 | **Silk.NET.OpenAL.Soft.Native** | 1.23.1 | Sound output | **LGPL-2.0-or-later** |
 | NVorbis | 0.10.5 | OGG decoding | MIT |
-| **StbImageSharp, StbImageWriteSharp** | 2.30.15, 1.16.7 | Image reading and writing | **none stated in the package** |
+| StbImageSharp, StbImageWriteSharp | 2.30.15, 1.16.7 | Image reading and writing | Public domain or MIT; public domain |
 | Microsoft.CodeAnalysis.CSharp | 4.11.0 | C# scripts | MIT |
 | Box2D.NET | 3.1.654 | 2D physics (added 2026-12-20) | MIT |
 | **Inter SemiBold** (font, as an image) | 3.019 | Text in games | SIL Open Font License 1.1 |
 | xunit, Microsoft.NET.Test.Sdk, Avalonia.Headless.XUnit | 2.9.2, 17.12.0, 11.2.3 | Tests only | not reviewed (not distributed) |
 
-The game font is an image made from Inter by `tools/make_font_atlas.py`. Its license is in
-`src/Engine/Tessera.Engine/Rendering2D/Fonts/` and is copied to `licenses/` next to the editor, the CLI and every exported game.
+The full notices are in `src/Engine/Tessera.Engine/Licenses/` (the game font's next to the font). They are copied to `licenses/` next to
+the editor, the CLI and every exported game. `LicenseTests` fails when a shipped library or its version is missing from them, so
+update `THIRD-PARTY-NOTICES.txt` together with a package. The license files of .NET come from its 8.0.34 runtime package.
+
+Confirmed in the source repositories on 2026-12-21: StbImageSharp is public domain or MIT and StbImageWriteSharp public domain (both say so
+in their README); Avalonia's Inter font is under the same SIL Open Font License as the game font. OpenAL Soft is LGPL 2 "or later", and
+the notices use version 2.1. It ships as a separate, replaceable DLL: keep it that way (no static linking or single-file bundling that hides it).
 
 ## Before the first public release
-1. Ship a third-party notices file with the editor and with exported games. Today only the game font's license is included.
-2. OpenAL Soft is LGPL. It ships as a separate, replaceable DLL; keep it that way (no static linking or single-file bundling
-   that hides it) and include its license.
-3. Confirm the Stb packages' license in their source repositories.
-4. The editor's own copy of Inter (Avalonia.Fonts.Inter) has its own license; confirm it and include it.
-
-5. The program icon (`src/Editor/Tessera.Editor/Assets/frankenstein.ico`) was made from a picture whose source and license are not
+1. The program icon (`src/Editor/Tessera.Editor/Assets/frankenstein.ico`) was made from a picture whose source and license are not
    recorded, and it resembles the classic film monster. Confirm the right to use it, or replace it. Games exported by the editor carry it too.
 
 ## Platforms

@@ -135,6 +135,10 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 ### Editor (`Tessera.Editor`)
 - **`EditorSession`:** active scene, selection, dirty tracking. All edits go through `Execute(description, action)`, which records a before/after snapshot. Undo and redo are always consistent, and rapid edits (typing) merge into one step; a drag is one batch. It holds the set of selected objects; `Selected` is the last one, for views that show a single object.
 - **`PlayController`:** launches the editor exe with `--run-game --scene-file <temp> --control-stdin`. The game runs in its own process, so a crash can't take the editor down, and unsaved edits can be played without touching scene files.
+- **The tutorial** (`Tutorial/`) never changes a project. `FirstGameTutorial` is a list of steps, each a check of the project and a hint;
+  the current step is the first one that isn't done, so undo, reopening and skipping ahead need no extra code. `MainWindow.Tutorial.cs` gathers
+  the state a few times a second and turns a hint's spots into places in the window; `TutorialBar` and `TutorialHighlight` only draw.
+  Having played, collected and exported can't be read from the project, so those are kept in the editor settings.
 - **`HomeView`** only raises events; `MainWindow` does the work. Going Home keeps the project open.
 - **`MainWindow.Workflow.cs`:** navigation rail, Advanced Mode, layouts, command palette, import and export, script drafts.
 - **`Tokens`:** the only source of editor colors and fonts ([ADR 0004](docs/decisions/0004-design-tokens-and-modes.md)).

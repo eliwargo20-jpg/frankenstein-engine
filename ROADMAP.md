@@ -14,7 +14,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 7 Content tools | Audio tools, menus with keyboard and gamepad, animation state machines, tweens and blending, asset folders, prefabs inside prefabs (asset browser, prefabs, the sprite animation editor and the UI Designer are done) |
 | 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |
-| 10 Polish and expansion | Tutorials, extension API, accessibility review, skeletal animation |
+| 10 Polish and expansion | More tutorials (the first game is done, 2026-12-21), extension API, accessibility review, skeletal animation |
 
 **Block-only engine plan.** [docs/AUDIT_2026-12-20_BLOCK_ONLY.md](docs/AUDIT_2026-12-20_BLOCK_ONLY.md) has the audit and the
 phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text code in the editor; vectors, dictionaries and

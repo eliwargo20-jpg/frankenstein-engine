@@ -1,12 +1,14 @@
-# Known issues and limitations (v0.3.0)
+# Known issues and limitations (v0.4.0)
 
 ## Phase 1 (application shell)
-- **Few automated tests for the editor UI.** Block fields and text drawing are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
+- **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
-- **Samples appear only in a source checkout.** A packaged editor has no `examples` folder, so the section is hidden.
+- **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
 - **Recovery of C# scripts** is built and its storage is tested, but it has not been clicked through in the editor.
-- **No complete third-party notices** ship with the editor or with exported games (only the game font's license); see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+- **The tutorial** is one game, in English only. It follows its own way of building the blocks: another solution that also works can leave a step
+  unfinished. Its frames don't point inside open menus and windows, such as the "+" list or the New Project window; the text says what to choose there.
+- **The program icon's source and license** are not recorded; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ## Crimson Circle (example game)
 - **Balance** was tuned with a simple bot and short runs by hand, not with many players.
@@ -101,9 +103,8 @@
   A click on an element also counts for the block "mouse down?"; use "mouse over any screen element?" to tell them apart. When sprites
   overlap, "when … is clicked" runs for all of them. Renaming an object doesn't change its name in blocks.
 - **The installer is not signed.** Windows SmartScreen can warn about an unknown publisher; signing needs a code-signing certificate.
-- **Update checking needs the GitHub CLI.** It uses `gh` and the account it is signed in with, because the releases are on a private
-  repository. Without `gh`, or signed in with an account that can't see the repository, Help → Check for Updates explains what to do
-  and the start-up check stays quiet. Updates are Windows installers only.
+- **Updates from 0.2.0 and 0.3.0 need the GitHub CLI**, signed in, so most people have to install 0.4.0 by hand once. From 0.4.0 on no
+  account is needed while the GitHub page is public. An update is offered, never installed by itself, and is a Windows installer only.
 - **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
   boxes. Use a Kinematic body for anything that moves.
 - **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 9.

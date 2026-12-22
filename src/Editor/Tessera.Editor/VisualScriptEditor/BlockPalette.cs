@@ -229,6 +229,9 @@ public sealed class BlockPalette : Control
     /// <summary>Where a variable's checkbox and block are, for tests. Null when the palette doesn't show it.</summary>
     public (Rect Check, Rect Block)? VariableAt(string name) => _entries.FirstOrDefault(e => e.Variable?.Name == name) is { } e ? (e.Check, e.Layout!.Bounds) : null;
 
+    /// <summary>Where the first block with this definition id is. Null when the palette doesn't show it.</summary>
+    public Rect? BlockAt(string id) => _entries.FirstOrDefault(e => e.Template?.Block == id)?.Layout?.Bounds;
+
     private Entry? Hit(Point p) => _entries.FirstOrDefault(e => e.Layout is { } l && l.Bounds.Contains(p));
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

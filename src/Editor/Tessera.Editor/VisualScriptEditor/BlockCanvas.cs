@@ -106,6 +106,29 @@ public sealed class BlockCanvas : Control
 
     public IEnumerable<LStack> Stacks => _stacks;
 
+    /// <summary>Blocks are being moved, so the program is incomplete until they are dropped.</summary>
+    public bool IsDragging => _drag != DragKind.None;
+
+    /// <summary>Where a block is in this control: the block itself, or one of its slots.</summary>
+    public Rect? PlaceOf(BlockNode node, string? slot = null)
+    {
+        if (FindLayout(node) is not { } l) return null;
+        if (slot is null) return OnScreen(l.Branches.Count > 0 ? l.Bounds.WithHeight(l.HeaderHeight) : l.Bounds);
+        return l.Items.FirstOrDefault(i => i.Input?.Name == slot)?.Input is { } input ? OnScreen(input.Child?.Bounds ?? input.Bounds) : null;
+    }
+
+    /// <summary>Where a block dropped inside a branch ("body", "then"), or below the block when no branch is named, would go.</summary>
+    public Rect? DropPlaceOf(BlockNode node, string? branch = null)
+    {
+        if (FindLayout(node) is not { } l) return null;
+        if (branch is null) return OnScreen(new Rect(l.Bounds.X, l.Bounds.Bottom - 3, Math.Max(l.Bounds.Width, 90), 12));
+        if (l.Branches.FirstOrDefault(b => b.Name == branch) is not { } into) return null;
+        var top = into.Blocks.Count > 0 ? into.Blocks[^1].Bounds.Bottom - 3 : into.SlotTop.Y;
+        return OnScreen(new Rect(into.SlotTop.X, top, 90, into.Blocks.Count > 0 ? 12 : BlockLayout.EmptyBranch));
+    }
+
+    private Rect OnScreen(Rect world) => new(ToScreen(world.TopLeft), ToScreen(world.BottomRight));
+
     private LNode? FindLayout(BlockNode node)
     {
         foreach (var s in _stacks)

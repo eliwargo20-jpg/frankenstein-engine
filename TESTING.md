@@ -4,7 +4,7 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1288 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
+1304 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
 
 - `tests/Tessera.Engine.Tests` (1085): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
@@ -21,10 +21,11 @@ dotnet test Tessera.sln
   a scene with all seven effects, the value boxes and a question was checked in screenshots, with text typed by scripted input and by key messages sent to the real window.
   Screen elements (layout on several screens, stretching, clicks, sliders, typing, grids, dialogue, their blocks and checks) are in `Phase3/ScreenElementTests.cs`.
   A project made in the UI Designer was run with a scripted click on its Play button, and the result was checked in a screenshot.
-- `tests/Tessera.Editor.Tests` (126): the real editor views without a screen, with simulated clicks and drags. They cover editing
+- `tests/Tessera.Editor.Tests` (142): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+  notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
-  reports drawn on the blocks, the Debugger tab, selecting several objects, the move, rotate and resize handles, shaping a polygon collider (moving, adding and removing corners, undo, Escape), prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), update checking against a pretend GitHub CLI (versions, release details, every problem message, the
+  reports drawn on the blocks, the Debugger tab, selecting several objects, the move, rotate and resize handles, shaping a polygon collider (moving, adding and removing corners, undo, Escape), prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), update checking against a pretend GitHub CLI and a pretend public GitHub page (versions, release details, every problem message, the
   installer fingerprint check, how often it checks, skipped versions), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery), and animations (adding frames from the picture, moving and stretching them on the timeline, times and events, cutting pictures, the preview, files moved or deleted outside, putting them on objects in the whole window). The UI Designer (adding, dropping, moving, resizing, snapping, attaching, stretching, renaming variables, opening blocks) is in `UiDesignerTests.cs`. **The rest of the editor is checked by hand** with
   the list below.
 

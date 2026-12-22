@@ -19,7 +19,7 @@ internal static class BuiltInBlocks
     private static BlockInput Obj(string name, string d = "") => new(name, BlockType.Object, BlockValue.Text(d));
     private static BlockInput Any(string name, string d = "") => new(name, BlockType.Any, BlockValue.Text(d));
     private static BlockInput Var(string name) => new(name, BlockType.Text, BlockValue.Text(""), InputKind.Variable);
-    private static BlockInput KeyIn(string name, string d = "Space") => new(name, BlockType.Text, BlockValue.Text(d), InputKind.Dropdown, InputNames.KeyNames);
+    private static BlockInput KeyIn(string name, string d = "Space") => new(name, BlockType.Text, BlockValue.Text(d), InputKind.Dropdown, InputNames.KeyChoices);
 
     private static BlockValue N(double d) => BlockValue.Number(d);
     private static BlockValue B(bool b) => BlockValue.Boolean(b);

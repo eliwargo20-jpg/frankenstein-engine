@@ -1,0 +1,258 @@
+THIRD-PARTY NOTICES
+
+Frankenstein Engine, and the games made with it, use the software listed here. Thank you to everyone who
+made it. An exported game is made from the same program files as the editor, so keep this folder with the
+game when you share it.
+
+------------------------------------------------------------------------------------------
+Box2D.NET 3.1.654
+
+Used for:  2D physics
+From:      https://github.com/ikpil/Box2D.NET
+License:   MIT License (text 1)
+
+Copyright (c) 2022 Erin Catto
+Copyright (c) 2025 Choi Ikpil
+
+------------------------------------------------------------------------------------------
+Silk.NET 2.22.0 (Core, Maths, OpenGL, GLFW, Input, Windowing, OpenAL)
+
+Used for:  Game window, graphics, input and sound
+From:      https://github.com/dotnet/Silk.NET
+License:   MIT License (text 1)
+
+Copyright (c) 2019-2020 Ultz Limited
+Copyright (c) 2021- .NET Foundation and Contributors
+
+------------------------------------------------------------------------------------------
+GLFW 3.4.0 (glfw3.dll, from Ultz.Native.GLFW)
+
+Used for:  Windows and input
+From:      https://github.com/glfw/glfw
+License:   zlib License (text 2)
+
+Copyright (c) 2002-2006 Marcus Geelnard
+Copyright (c) 2006-2019 Camilla Löwy
+
+------------------------------------------------------------------------------------------
+OpenAL Soft 1.23.1 (soft_oal.dll, from Silk.NET.OpenAL.Soft.Native)
+
+Used for:  Sound output
+From:      https://github.com/kcat/openal-soft/tree/1.23.1 (complete source code)
+License:   GNU Library General Public License, version 2 or later. Used here under version 2.1: see openal-soft-LGPL-2.1.txt
+
+Copyright (C) 1999-2007 by authors.
+
+The library is a separate file that is used unchanged. You may replace soft_oal.dll with your own
+build of it. Parts of it are under the BSD 3-Clause license:
+
+Copyright (c) 2015, Archontis Politis
+Copyright (c) 2019, Anis A. Hireche
+Copyright (c) 2019, Christopher Robinson
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of Spherical-Harmonic-Transform nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------------------
+NVorbis 0.10.5
+
+Used for:  Reading OGG sound files
+From:      https://github.com/NVorbis/NVorbis
+License:   MIT License (text 1)
+
+Copyright (c) 2020 Andrew Ward
+
+------------------------------------------------------------------------------------------
+StbImageSharp 2.30.15 and StbImageWriteSharp 1.16.7
+
+Used for:  Reading and writing pictures
+From:      https://github.com/StbSharp
+License:   StbImageSharp: public domain or MIT. StbImageWriteSharp: public domain.
+
+Made from stb_image and stb_image_write by Sean Barrett and others.
+
+------------------------------------------------------------------------------------------
+.NET 8 and its libraries (System.*, Microsoft.CSharp, Microsoft.Extensions.DependencyModel,
+Microsoft.DotNet.PlatformAbstractions)
+
+Used for:  Runs the program. Included when no separate .NET is needed
+From:      https://github.com/dotnet/runtime
+License:   MIT License: see dotnet-LICENSE.txt and dotnet-THIRD-PARTY-NOTICES.txt
+
+Copyright (c) .NET Foundation and Contributors
+
+------------------------------------------------------------------------------------------
+Roslyn: Microsoft.CodeAnalysis 4.11.0 (Common, CSharp)
+
+Used for:  C# scripts
+From:      https://github.com/dotnet/roslyn
+License:   MIT License (text 1). See also roslyn-ThirdPartyNotices.rtf
+
+Copyright (c) .NET Foundation and Contributors
+
+------------------------------------------------------------------------------------------
+Inter SemiBold 3.019
+
+Used for:  The text in games
+From:      https://github.com/rsms/inter
+License:   SIL Open Font License 1.1: see default-font-LICENSE.txt
+
+Copyright 2020 The Inter Project Authors
+
+------------------------------------------------------------------------------------------
+Avalonia 11.2.3 (with Desktop, Skia, Win32, X11, Native, FreeDesktop, Remote.Protocol,
+Themes.Fluent, Controls.ColorPicker, Fonts.Inter)
+
+Used for:  The editor's windows and buttons. Its Inter font is under the SIL Open Font License: see default-font-LICENSE.txt
+From:      https://github.com/AvaloniaUI/Avalonia
+License:   MIT License (text 1)
+
+Copyright (c) AvaloniaUI OÜ
+
+------------------------------------------------------------------------------------------
+ANGLE (Avalonia.Angle.Windows.Natives 2.1.22045)
+
+Used for:  The editor's graphics on Windows
+From:      https://chromium.googlesource.com/angle/angle
+License:   BSD 3-Clause License
+
+Copyright 2018 The ANGLE Project Authors.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+    Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+    Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following
+    disclaimer in the documentation and/or other materials provided
+    with the distribution.
+
+    Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+    Ltd., nor the names of their contributors may be used to endorse
+    or promote products derived from this software without specific
+    prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------------------
+SkiaSharp 2.88.9
+
+Used for:  The editor's drawing
+From:      https://github.com/mono/SkiaSharp
+License:   MIT License (text 1). See also skiasharp-harfbuzzsharp-THIRD-PARTY-NOTICES.txt
+
+Copyright (c) 2015-2016 Xamarin, Inc.
+Copyright (c) 2017-2018 Microsoft Corporation.
+
+------------------------------------------------------------------------------------------
+HarfBuzzSharp 7.3.0.3
+
+Used for:  The editor's text
+From:      https://github.com/mono/SkiaSharp
+License:   MIT License (text 1). See also skiasharp-harfbuzzsharp-THIRD-PARTY-NOTICES.txt
+
+Copyright (c) 2015-2016 Xamarin, Inc.
+Copyright (c) 2017-2018 Microsoft Corporation.
+
+------------------------------------------------------------------------------------------
+MicroCom.Runtime 0.11.0
+
+Used for:  Used by Avalonia
+From:      https://github.com/kekekeks/MicroCom
+License:   MIT License (text 1)
+
+Copyright (c) 2021 Nikita Tsukanov
+
+------------------------------------------------------------------------------------------
+Tmds.DBus.Protocol 0.20.0
+
+Used for:  Used by Avalonia on Linux
+From:      https://github.com/tmds/Tmds.DBus
+License:   MIT License (text 1)
+
+Copyright 2006 Alp Toker
+Copyright 2010 Other Contributors
+Copyright 2016 Tom Deseyn
+
+==========================================================================================
+TEXT 1: MIT LICENSE
+==========================================================================================
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==========================================================================================
+TEXT 2: ZLIB LICENSE
+==========================================================================================
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would
+   be appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not
+   be misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source
+   distribution.

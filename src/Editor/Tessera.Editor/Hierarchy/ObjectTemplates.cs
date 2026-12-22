@@ -55,7 +55,21 @@ public static class ObjectTemplates
     /// <summary>All templates in menu order.</summary>
     public static IReadOnlyList<ObjectTemplate> All { get; } =
     [
-        new("Empty Object", "GameObject", null),
+        new("Character", "Player", (o, _) =>
+        {
+            o.Tag = "Player";
+            o.AddComponent(new SpriteRenderer { Color = Color.FromBytes(0x4F, 0xA3, 0xF7), Order = 1 });
+            o.AddComponent(new Rigidbody2D { GravityScale = 0 }); // stays where the blocks put it
+            o.AddComponent(new BoxCollider2D());
+        }) { Tip = "Someone to play as. It doesn't fall or move by itself: tell it what to do with blocks" },
+        new("Coin", "Coin", (o, _) =>
+        {
+            var size = new Vector2(0.5f);
+            o.Tag = "Coin";
+            o.AddComponent(new SpriteRenderer { Size = size, Color = Color.FromBytes(0xF2, 0xB8, 0x3C) });
+            o.AddComponent(new BoxCollider2D { Size = size, IsTrigger = true });
+        }) { Tip = "Something to collect. Characters pass through it, and its blocks can notice the touch" },
+        new("Empty Object", "GameObject", null, SeparatorBefore: true),
         new("Sprite", "Sprite", (o, _) => o.AddComponent(new SpriteRenderer())),
         new("Text", "Text", (o, _) => o.AddComponent(new TextRenderer { Text = "Hello!" })),
         new("Score Text (on screen)", "Score Text", (o, _) =>

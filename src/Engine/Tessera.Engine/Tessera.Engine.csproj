@@ -6,7 +6,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Rendering2D\Fonts\default-font.png" LogicalName="Tessera.Fonts.default-font.png" />
     <EmbeddedResource Include="Rendering2D\Fonts\default-font.txt" LogicalName="Tessera.Fonts.default-font.txt" />
-    <!-- The font's license has to travel with the editor and with every exported game. -->
+    <!-- The licenses of everything used have to travel with the editor and with every exported game. -->
+    <None Include="Licenses\**" LinkBase="licenses" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Rendering2D\Fonts\default-font-LICENSE.txt" Link="licenses\default-font-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

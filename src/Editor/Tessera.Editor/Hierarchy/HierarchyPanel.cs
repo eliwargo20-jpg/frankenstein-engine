@@ -25,11 +25,19 @@ public sealed class HierarchyPanel : UserControl
     private bool _syncingSelection;
     private IReadOnlyList<GameObject> _dragged = [];
 
+    /// <summary>The "+" button.</summary>
+    public Control AddButton { get; }
+
+    /// <summary>The row of an object, or null when it isn't listed.</summary>
+    public Control? RowOf(string objectId) => _items.TryGetValue(objectId, out var item) ? item.Header as Control : null;
+
     public HierarchyPanel()
     {
         var addButton = new Button { Classes = { "tool" }, Content = Icons.Make(Icons.Add), HorizontalAlignment = HorizontalAlignment.Right };
         ToolTip.SetTip(addButton, "Create a game object");
+        Avalonia.Automation.AutomationProperties.SetName(addButton, "Add an object");
         addButton.Flyout = BuildCreateMenu(() => null);
+        AddButton = addButton;
 
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         header.Children.Add(new TextBlock { Text = "HIERARCHY", Classes = { "panelTitle" } });

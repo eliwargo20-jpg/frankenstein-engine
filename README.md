@@ -4,6 +4,7 @@
 
 A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
 
+- a "make your first game" tutorial that guides you through the real editor,
 - a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, asset browser, prefabs, console and play mode,
 - an OpenGL runtime (Silk.NET),
 - a documented, Git-friendly JSON project format (`.gameproj`, `*.scene.json`, `*.prefab.json`, `.meta`),

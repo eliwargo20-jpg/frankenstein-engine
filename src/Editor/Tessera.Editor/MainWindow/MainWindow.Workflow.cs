@@ -178,6 +178,7 @@ public partial class MainWindow
             new("Open Project…", "Ctrl+O", () => _ = BrowseOpenProjectAsync()),
             new("Import Project…", "", () => _ = ImportProjectAsync()),
             new("Go to Home", "", () => Navigate(Destination.Home)),
+            new("Tutorial: Make Your First Game", "", () => _ = StartTutorialAsync()),
             new("Full Screen", "F11", ToggleFullscreen),
             new(_settings.AdvancedMode ? "Turn Off Advanced Mode" : "Turn On Advanced Mode", "", () => SetAdvanced(!_settings.AdvancedMode)),
         };
@@ -298,8 +299,10 @@ public partial class MainWindow
 
     private async Task ExportAsync()
     {
+        // The installed editor carries .NET, and a game is a copy of its program files, so then nothing else is needed.
+        var carriesDotNet = File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll"));
         var answer = await Dialogs.Ask(this, "Export",
-            "Windows game: makes a folder with a game you can run without this editor. Players need the .NET 8 runtime.\n\n" +
+            "Windows game: makes a folder with a game you can run without this editor. " + (carriesDotNet ? "It has everything it needs inside." : "Players need the .NET 8 runtime.") + "\n\n" +
             $"Project package: one {ProjectPackage.Extension} file with the whole editable project, for backups or sharing.\n\n" +
             "Other platforms are not available yet.", "Windows Game", "Project Package…", "Cancel");
         if (answer == "Windows Game") { ShowBottom(); await BuildAsync(); }

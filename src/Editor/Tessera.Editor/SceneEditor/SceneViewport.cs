@@ -332,6 +332,17 @@ public sealed partial class SceneViewport : Control
 
     // ------------------------------------------------------------------------------------------------- transforms
 
+    /// <summary>Something is being dragged, so the scene is still changing.</summary>
+    public bool IsDragging => _drag != DragMode.None;
+
+    /// <summary>A square around a place in the scene, in this control.</summary>
+    public Rect PlaceOf(Vector2 world, float size)
+    {
+        var c = ToScreen(world);
+        var half = Math.Max(size * _pixelsPerUnit / 2, 10);
+        return new Rect(c.X - half, c.Y - half, half * 2, half * 2);
+    }
+
     private AvPoint ToScreen(Vector2 world) => new(
         Bounds.Width / 2 + (world.X - _viewCenter.X) * _pixelsPerUnit,
         Bounds.Height / 2 - (world.Y - _viewCenter.Y) * _pixelsPerUnit);

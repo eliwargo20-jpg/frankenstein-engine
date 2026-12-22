@@ -14,7 +14,7 @@ public partial class MainWindow
     /// <summary>Set (to anything) to turn the start-up check off, e.g. in tests.</summary>
     public const string NoUpdateCheckVariable = "FRANKENSTEIN_NO_UPDATE_CHECK";
 
-    private readonly UpdateService _updates = new(new GitHubCli());
+    private readonly UpdateService _updates = new(new GitHubCli(), new PublicReleases());
     private UpdateRelease? _offeredUpdate;
     private bool _updateBusy;
 
@@ -110,7 +110,7 @@ public partial class MainWindow
         }
         var size = release.InstallerSize > 0 ? $" ({release.InstallerSize / (1024.0 * 1024.0):0} MB)" : "";
         var answer = await Dialogs.Ask(this, $"Update to {release.Version}",
-            $"Frankenstein Engine will download the installer{size} from GitHub with your GitHub sign-in, then close and open the installer.\n\nYour projects are not changed.",
+            $"Frankenstein Engine will download the installer{size} from GitHub, then close and open the installer.\n\nYour projects are not changed.",
             "Download and Install", "Cancel");
         if (answer != "Download and Install") return;
         if (!await ConfirmDiscardAsync()) return;

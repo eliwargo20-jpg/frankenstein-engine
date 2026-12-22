@@ -128,7 +128,7 @@ public sealed partial class BlockWorkspace : UserControl
     public BlockWorkspace()
     {
         // ---------- toolbar
-        var newBtn = ToolButton("New Script", "Create a new block script in VisualScripts/");
+        var newBtn = _new = ToolButton("New Script", "Create a new block script in VisualScripts/");
         newBtn.Click += async (_, _) => await NewScriptAsync();
         var rename = ToolButton("Rename", "Rename the open script (its id and file stay the same)");
         rename.Click += async (_, _) => await RenameAsync();
@@ -155,7 +155,7 @@ public sealed partial class BlockWorkspace : UserControl
         foreach (var c in toolbar.Children) c.Margin = new Thickness(0, 0, 6, 4);
 
         // ---------- palette
-        var makeVar = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
+        var makeVar = _makeVariable = ToolButton("Make a Variable", "Create a variable (per object, per scene, or shared by the whole game)");
         makeVar.Click += async (_, _) => await MakeVariableAsync(BlockType.None);
         var makeList = ToolButton("Make a List", "Create a list: a variable that holds many values, such as an inventory or high scores");
         makeList.Click += async (_, _) => await MakeVariableAsync(BlockType.List);
@@ -178,7 +178,7 @@ public sealed partial class BlockWorkspace : UserControl
                 BorderThickness = new Thickness(1.5),
                 Foreground = Tokens.Text,
             };
-            b.Click += (_, _) => { _search.Text = ""; _paletteScroll!.Offset = new Vector(0, _palette.OffsetOf(c)); };
+            b.Click += (_, _) => { _search.Text = ""; _paletteScroll!.Offset = new Vector(0, OffsetFor(c)); };
             _categoryButtons[c] = b;
             categories.Children.Add(b);
         }

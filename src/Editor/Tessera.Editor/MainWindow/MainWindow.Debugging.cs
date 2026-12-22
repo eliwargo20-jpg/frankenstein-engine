@@ -23,10 +23,13 @@ public partial class MainWindow
                 if (_debug.Paused is not null) SetStatus("Ready");
                 _debug.Reset(keepErrors: true);
             }
+            else if (state == PlayState.Playing && TutorialWatch() is { } coin) _play.Watch(coin);
             else if (state == PlayState.Playing && view.WatchedId.Length > 0) _play.Watch(view.WatchedId);
             RefreshDebugger();
+            TutorialPlayState(state);
         });
         _debug.Changed += RefreshDebugger;
+        _debug.Changed += TutorialWatched;
         _blocks.BreakpointsChanged += () =>
         {
             if (_play.State is PlayState.Playing or PlayState.Paused) _play.SetBreakpoints(_blocks.Breakpoints());

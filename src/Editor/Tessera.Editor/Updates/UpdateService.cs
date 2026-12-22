@@ -45,7 +45,7 @@ public readonly record struct AppVersion(Version Number, string PreRelease) : IC
 
 /// <summary>A published release and the installer attached to it (if there is one).</summary>
 public sealed record UpdateRelease(string Tag, AppVersion Version, string Name, DateTimeOffset? PublishedAt,
-    string? InstallerName, long InstallerSize, string? InstallerSha256);
+    string? InstallerName, long InstallerSize, string? InstallerSha256, Uri? InstallerAddress = null);
 
 /// <summary>What a check found.</summary>
 public enum UpdateStatus
@@ -158,10 +158,11 @@ public sealed class GitHubCli : IGitHubCli
 }
 
 /// <summary>
-/// Looks for a newer Frankenstein Engine on the private GitHub repository's Releases page, using the GitHub CLI and the
-/// person's own sign-in, and downloads its installer when asked. Nothing is downloaded or installed on its own.
+/// Looks for a newer Frankenstein Engine on the GitHub repository's Releases page and downloads its installer when asked. Nothing is
+/// downloaded or installed on its own. A public repository needs no account; for a private one it uses the GitHub CLI and the
+/// person's own sign-in.
 /// </summary>
-public sealed class UpdateService(IGitHubCli gh, string repository = UpdateService.DefaultRepository)
+public sealed class UpdateService(IGitHubCli gh, IPublicReleases? web = null, string repository = UpdateService.DefaultRepository)
 {
     /// <summary>Where releases are published.</summary>
     public const string DefaultRepository = "eliwargo20-jpg/frankenstein-engine";
@@ -176,13 +177,26 @@ public sealed class UpdateService(IGitHubCli gh, string repository = UpdateServi
     {
         if (!AppVersion.TryParse(currentVersion, out var current))
             return new UpdateCheckResult(UpdateStatus.Failed, $"This copy's version number \"{currentVersion}\" could not be read.");
-        var result = await gh.RunAsync(
+        string? found = null;
+        if (web is not null)
+        {
+            try { found = await web.LatestAsync(Repository, cancel); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException || ex is OperationCanceledException && !cancel.IsCancellationRequested)
+            {
+                return new UpdateCheckResult(UpdateStatus.Failed, "GitHub could not be reached. Check your internet connection and try again.");
+            }
+        }
+        if (found is null)
+        {
+            var result = await gh.RunAsync(
             ["release", "view", "--repo", Repository, "--json", "tagName,name,publishedAt,assets,isDraft,isPrerelease"],
             TimeSpan.FromSeconds(30), cancel);
-        if (Problem(result) is { } problem) return problem;
+            if (Problem(result) is { } problem) return problem;
+            found = result.Output;
+        }
 
         UpdateRelease? release;
-        try { release = ParseRelease(result.Output); }
+        try { release = ParseRelease(found); }
         catch (JsonException ex) { return new UpdateCheckResult(UpdateStatus.Failed, $"GitHub's answer could not be read: {ex.Message}"); }
         if (release is null) return new UpdateCheckResult(UpdateStatus.Failed, "The latest release has a tag that is not a version number.");
         if (release.Version > current)
@@ -195,7 +209,7 @@ public sealed class UpdateService(IGitHubCli gh, string repository = UpdateServi
     {
         if (result.NotInstalled)
             return new UpdateCheckResult(UpdateStatus.GitHubCliMissing,
-                "Updates are checked with the GitHub CLI, which isn't installed. Install it from cli.github.com, then open a terminal and run:  gh auth login");
+                "No public release was found. If the engine's GitHub page is private, the GitHub CLI is needed to see it, and it isn't installed. Install it from cli.github.com, then open a terminal and run:  gh auth login");
         if (result.ExitCode == 0) return null;
         var error = result.Error.Trim();
         if (Has(error, "gh auth login", "not logged in", "authentication", "HTTP 401"))
@@ -213,18 +227,19 @@ public sealed class UpdateService(IGitHubCli gh, string repository = UpdateServi
 
     private static bool Has(string text, params string[] parts) => parts.Any(p => text.Contains(p, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Reads <c>gh release view --json</c> output. Returns null when the tag is not a version number.</summary>
+    /// <summary>Reads <c>gh release view --json</c> output or the answer of GitHub's public address, which names some fields differently. Returns null when the tag is not a version number.</summary>
     public static UpdateRelease? ParseRelease(string json)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        var tag = root.TryGetProperty("tagName", out var t) ? t.GetString() ?? "" : "";
+        var tag = root.TryGetProperty("tagName", out var t) || root.TryGetProperty("tag_name", out t) ? t.GetString() ?? "" : "";
         if (!AppVersion.TryParse(tag, out var version)) return null;
         var name = root.TryGetProperty("name", out var n) ? n.GetString() ?? tag : tag;
-        DateTimeOffset? published = root.TryGetProperty("publishedAt", out var p) && p.ValueKind == JsonValueKind.String
+        DateTimeOffset? published = (root.TryGetProperty("publishedAt", out var p) || root.TryGetProperty("published_at", out p)) && p.ValueKind == JsonValueKind.String
             && DateTimeOffset.TryParse(p.GetString(), out var when) ? when : null;
         string? installer = null, sha = null;
         long size = 0;
+        Uri? address = null;
         if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var a in assets.EnumerateArray())
@@ -236,10 +251,11 @@ public sealed class UpdateService(IGitHubCli gh, string repository = UpdateServi
                 size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
                 var digest = a.TryGetProperty("digest", out var d) ? d.GetString() : null;
                 if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) sha = digest[7..].ToLowerInvariant();
+                if (a.TryGetProperty("browser_download_url", out var u)) Uri.TryCreate(u.GetString(), UriKind.Absolute, out address);
                 break;
             }
         }
-        return new UpdateRelease(tag, version, name, published, installer, size, sha);
+        return new UpdateRelease(tag, version, name, published, installer, size, sha, address);
     }
 
     /// <summary>
@@ -255,10 +271,21 @@ public sealed class UpdateService(IGitHubCli gh, string repository = UpdateServi
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, release.InstallerName);
         if (File.Exists(path)) File.Delete(path);
-        var result = await gh.RunAsync(
+        if (web is not null && release.InstallerAddress is { } address)
+        {
+            // Only this repository's own release files.
+            if (address.Scheme != Uri.UriSchemeHttps || address.Host != "github.com" || !address.AbsolutePath.StartsWith($"/{Repository}/releases/download/", StringComparison.OrdinalIgnoreCase))
+                throw new UpdateException("The installer's address is not on the engine's GitHub page, so it was not downloaded.");
+            try { await web.DownloadAsync(address, path, cancel); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException || ex is OperationCanceledException && !cancel.IsCancellationRequested)
+            {
+                File.Delete(path);
+                throw new UpdateException("The download stopped. Check your internet connection and try again.");
+            }
+        }
+        else if (Problem(await gh.RunAsync(
             ["release", "download", release.Tag, "--repo", Repository, "--pattern", release.InstallerName, "--dir", folder, "--clobber"],
-            TimeSpan.FromMinutes(15), cancel);
-        if (Problem(result) is { } problem) throw new UpdateException(problem.Message);
+            TimeSpan.FromMinutes(15), cancel)) is { } problem) throw new UpdateException(problem.Message);
         if (!File.Exists(path)) throw new UpdateException("The download finished but the installer file isn't there.");
 
         if (release.InstallerSha256 is { } expected)

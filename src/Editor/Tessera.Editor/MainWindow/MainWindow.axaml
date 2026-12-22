@@ -5,10 +5,12 @@
         xmlns:i="using:Tessera.Editor.Inspector"
         xmlns:d="using:Tessera.Editor.Debugger"
         xmlns:mw="using:Tessera.Editor.MainWindow"
+        xmlns:tu="using:Tessera.Editor.Tutorial"
         x:Class="Tessera.Editor.MainWindow.MainWindow"
         Title="Frankenstein Engine"
         Width="1440" Height="880" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen">
+  <Panel>
   <DockPanel>
     <!-- Main menu -->
     <DockPanel DockPanel.Dock="Top" Background="{StaticResource TsPanel}">
@@ -82,10 +84,12 @@
         <MenuItem x:Name="MenuOpenBuilds" Header="Open Builds Folder" />
       </MenuItem>
       <MenuItem Header="_Help">
+        <MenuItem x:Name="MenuTutorial" Header="_Make Your First Game (Tutorial)" />
         <MenuItem x:Name="MenuDocs" Header="Documentation Folder" />
         <MenuItem x:Name="MenuCheckUpdates" Header="Check for _Updates…" />
         <MenuItem x:Name="MenuAutoUpdates" Header="Check for Updates Automatically" ToggleType="CheckBox" />
         <Separator />
+        <MenuItem x:Name="MenuLicenses" Header="Licenses of the Software Used" />
         <MenuItem x:Name="MenuAbout" Header="About Frankenstein Engine" />
       </MenuItem>
     </Menu>
@@ -133,6 +137,9 @@
         </StackPanel>
       </Grid>
     </Border>
+
+    <!-- Tutorial: what to do next -->
+    <tu:TutorialBar x:Name="Guide" DockPanel.Dock="Top" />
 
     <!-- Status bar -->
     <Border DockPanel.Dock="Bottom" Background="{StaticResource TsPanel}" BorderBrush="{StaticResource TsBorder}" BorderThickness="0,1,0,0" Padding="10,3">
@@ -188,4 +195,7 @@
       <mw:CommandPalette x:Name="Commands" />
     </Panel>
   </DockPanel>
+  <!-- Points at what the tutorial talks about. Never takes clicks. -->
+  <tu:TutorialHighlight x:Name="Highlight" />
+  </Panel>
 </Window>

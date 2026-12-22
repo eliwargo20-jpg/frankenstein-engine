@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-21 · version 0.3.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-21 · version 0.4.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|
@@ -14,13 +14,14 @@ Updated 2026-12-21 · version 0.3.0 · phases follow the Frankenstein Engine spe
 | 7 Content tools | Started | Asset browser, prefabs, the sprite animation editor and the UI Designer done. No audio editor, no animation state machines |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
-| 10 Polish and expansion | Started | 3D runtime and plugin components exist. No tutorials |
+| 10 Polish and expansion | Started | The "make your first game" tutorial is done (2026-12-21). 3D runtime and plugin components exist. No other lessons, no extension API |
 
 ## Phase 1: where things are
 | Feature | Location |
 |---|---|
 | Home screen | `src/Editor/Tessera.Editor/ProjectManager/HomeView.cs` |
 | Navigation rail, modes, layouts, import and export, drafts | `src/Editor/Tessera.Editor/MainWindow/MainWindow.Workflow.cs` |
+| First game tutorial: steps, bar, frames, window | `src/Editor/Tessera.Editor/Tutorial/`, `MainWindow/MainWindow.Tutorial.cs` |
 | Command palette | `src/Editor/Tessera.Editor/MainWindow/CommandPalette.cs` |
 | Theme | `src/Editor/Tessera.Editor/Tokens.cs`, `App.axaml` |
 | Templates, packages, drafts | `src/Engine/Tessera.Engine/Projects/` (`ProjectTemplates`, `ProjectPackage`, `DraftStore`) |

@@ -50,6 +50,8 @@ public static class InputNames
 
     /// <summary>All valid key names (excluding Unknown) in enum order.</summary>
     public static IReadOnlyList<string> KeyNames { get; } = Enum.GetNames<Key>().Where(n => n != nameof(Key.Unknown)).ToArray();
+    /// <summary>The same names with the ones games use most first, for lists to choose from.</summary>
+    public static IReadOnlyList<string> KeyChoices { get; } = new[] { "Space", "Left", "Right", "Up", "Down", "Enter" }.Union(KeyNames).ToArray();
     /// <summary>All valid mouse button names.</summary>
     public static IReadOnlyList<string> MouseButtonNames { get; } = Enum.GetNames<MouseButton>();
     /// <summary>All valid gamepad button names.</summary>

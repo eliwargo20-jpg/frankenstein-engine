@@ -22,12 +22,19 @@ public sealed class EditorSettings
     public bool ShowAllColliders { get; set; }
     /// <summary>Shows expert tools (C#, 3D, physics blocks, validation). Only changes what is visible, never the project.</summary>
     public bool AdvancedMode { get; set; }
-    /// <summary>Look for a newer version (with the GitHub CLI) when the editor starts, at most once a day.</summary>
+    /// <summary>Look for a newer version on GitHub when the editor starts, at most once a day.</summary>
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>When the last update check reached GitHub (UTC).</summary>
     public DateTime? LastUpdateCheckUtc { get; set; }
     /// <summary>A version the person chose to skip; the start-up check doesn't offer it again.</summary>
     public string? SkippedUpdateVersion { get; set; }
+
+    /// <summary>The "make your first game" guide is shown.</summary>
+    public bool TutorialActive { get; set; }
+    /// <summary>The project file made in the tutorial, or null before it was made.</summary>
+    public string? TutorialProject { get; set; }
+    /// <summary>Tutorial steps that can't be read from the project, such as having played the game.</summary>
+    public List<string> TutorialDone { get; set; } = [];
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string? OverridePath => Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS") is { Length: > 0 } f ? f : null;

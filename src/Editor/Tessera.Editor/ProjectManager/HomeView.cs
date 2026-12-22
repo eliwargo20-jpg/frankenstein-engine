@@ -16,11 +16,15 @@ public sealed class HomeView : UserControl
     private readonly StackPanel _recent = new() { Spacing = 4, MaxWidth = 770, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _back = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 9) };
 
+    private readonly Button _tutorial;
+    private readonly Button _new;
+
     /// <summary>New project, with the id of the chosen template (null: let the dialog suggest one).</summary>
     public event Action<string?>? NewRequested;
     public event Action? OpenRequested;
     public event Action? ImportRequested;
     public event Action? BackRequested;
+    public event Action? TutorialRequested;
     public event Action<string>? ProjectRequested;
     public event Action<string>? SampleRequested;
 
@@ -36,6 +40,8 @@ public sealed class HomeView : UserControl
         }
 
         _back.Click += (_, _) => BackRequested?.Invoke();
+        _tutorial = Action("Make Your First Game", "A guide that shows you every step, from an empty project to a finished game", false, () => TutorialRequested?.Invoke());
+        _new = Action("New Project", "Start a new game (Ctrl+Shift+N)", true, () => NewRequested?.Invoke(null));
         var side = new StackPanel
         {
             Spacing = 8,
@@ -47,7 +53,8 @@ public sealed class HomeView : UserControl
                 new TextBlock { Text = "ENGINE", FontSize = 12, FontWeight = FontWeight.SemiBold, LetterSpacing = 6, Foreground = Tokens.Accent, Margin = new Thickness(1, -8, 0, 0) },
                 new TextBlock { Text = EngineInfo.Tagline, Foreground = Tokens.Muted, Margin = new Thickness(0, 0, 0, 18) },
                 _back,
-                Action("New Project", "Start a new game (Ctrl+Shift+N)", true, () => NewRequested?.Invoke(null)),
+                _new,
+                _tutorial,
                 Action("Open Project…", "Open a project that is already on this computer (Ctrl+O)", false, () => OpenRequested?.Invoke()),
                 Action("Import Project…", $"Unpack a {ProjectPackage.Extension} file that someone sent you", false, () => ImportRequested?.Invoke()),
                 new TextBlock { Text = $"Version {EngineInfo.Version}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.Muted, Margin = new Thickness(0, 18, 0, 0) },
@@ -77,9 +84,17 @@ public sealed class HomeView : UserControl
         Content = grid;
     }
 
+    /// <summary>The New Project button.</summary>
+    public Control NewButton => _new;
+
     /// <summary>Updates the recent list and the "back to project" button.</summary>
-    public void Refresh(IReadOnlyList<string> recent, string? openProject)
+    public void Refresh(IReadOnlyList<string> recent, string? openProject, bool tutorialStarted = false, bool tutorialShown = false)
     {
+        _tutorial.Content = tutorialStarted ? "Continue Your First Game" : "Make Your First Game";
+        // Someone new is better off with the guide, so it stands out until there is a project.
+        var guide = recent.Count == 0 && !tutorialShown;
+        _tutorial.Classes.Set("accent", guide);
+        _new.Classes.Set("accent", !guide);
         _back.IsVisible = openProject is not null;
         _back.Content = $"← Back to {openProject}";
         _recent.Children.Clear();
@@ -102,7 +117,7 @@ public sealed class HomeView : UserControl
             b.Click += (_, _) => ProjectRequested?.Invoke(path);
             _recent.Children.Add(b);
         }
-        if (recent.Count == 0) _recent.Children.Add(new TextBlock { Text = "Projects you open appear here. Pick a template below to make your first game.", Foreground = Tokens.Muted });
+        if (recent.Count == 0) _recent.Children.Add(new TextBlock { Text = "Projects you open appear here. New here? Press Make Your First Game.", Foreground = Tokens.Muted });
     }
 
     private static TextBlock Heading(string text) => new() { Text = text, FontSize = 15, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) };

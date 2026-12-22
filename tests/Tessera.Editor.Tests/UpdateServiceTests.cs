@@ -157,4 +157,103 @@ public class UpdateServiceTests : IDisposable
         Assert.False(UpdateSchedule.ShouldOffer(available, "0.3.0"));
         Assert.True(UpdateSchedule.ShouldOffer(available, "0.2.5"));
     }
+
+    // ---- a public repository: no account and no GitHub CLI
+
+    private sealed class FakeWeb(Func<string?> latest, byte[]? file = null) : IPublicReleases
+    {
+        public Uri? Downloaded;
+        public Task<string?> LatestAsync(string repository, CancellationToken cancel) => Task.FromResult(latest());
+        public Task DownloadAsync(Uri address, string path, CancellationToken cancel)
+        {
+            Downloaded = address;
+            return File.WriteAllBytesAsync(path, file!, cancel);
+        }
+    }
+
+    private static FakeGh NoGh() => new(_ => new GitHubCliResult(-1, "", "gh was not found", NotInstalled: true));
+
+    private static string PublicJson(byte[] file, string address = "https://github.com/eliwargo20-jpg/frankenstein-engine/releases/download/v0.4.0/FrankensteinEngine-Setup-0.4.0.exe") =>
+        $$"""
+        {"tag_name":"v0.4.0","name":"Frankenstein Engine 0.4.0","published_at":"2026-12-21T20:00:00Z","assets":[
+          {"name":"FrankensteinEngine-Setup-0.4.0.exe","size":{{file.Length}},"digest":"sha256:{{Convert.ToHexString(SHA256.HashData(file))}}","browser_download_url":"{{address}}"}]}
+        """;
+
+    [Fact]
+    public async Task PublicRelease_IsFoundAndDownloaded_WithoutTheGitHubCli()
+    {
+        byte[] file = [1, 2, 3, 4];
+        var gh = NoGh();
+        var web = new FakeWeb(() => PublicJson(file), file);
+        var updates = new UpdateService(gh, web);
+        var found = await updates.CheckAsync("0.3.0");
+        Assert.Equal(UpdateStatus.UpdateAvailable, found.Status);
+        var path = await updates.DownloadInstallerAsync(found.Latest!, _dir);
+        Assert.Equal(file, File.ReadAllBytes(path));
+        Assert.Empty(gh.Calls);
+        Assert.Equal(UpdateStatus.UpToDate, (await updates.CheckAsync("0.4.0")).Status);
+    }
+
+    [Fact]
+    public async Task PublicDownload_ThatIsDamaged_IsDeleted()
+    {
+        var updates = new UpdateService(NoGh(), new FakeWeb(() => PublicJson([1, 2, 3]), [9, 9, 9]));
+        var found = await updates.CheckAsync("0.3.0");
+        await Assert.ThrowsAsync<UpdateException>(() => updates.DownloadInstallerAsync(found.Latest!, _dir));
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/FrankensteinEngine-Setup-0.4.0.exe")]
+    [InlineData("http://github.com/eliwargo20-jpg/frankenstein-engine/releases/download/v0.4.0/x.exe")]
+    [InlineData("https://github.com/someone/else/releases/download/v0.4.0/x.exe")]
+    public async Task PublicDownload_FromAnotherPlace_IsRefused(string address)
+    {
+        var web = new FakeWeb(() => PublicJson([1], address), [1]);
+        var updates = new UpdateService(NoGh(), web);
+        var found = await updates.CheckAsync("0.3.0");
+        await Assert.ThrowsAsync<UpdateException>(() => updates.DownloadInstallerAsync(found.Latest!, _dir));
+        Assert.Null(web.Downloaded);
+    }
+
+    [Fact]
+    public async Task WithoutInternet_ItSaysSo_AndAPrivatePageStillUsesTheGitHubCli()
+    {
+        var offline = await new UpdateService(NoGh(), new FakeWeb(() => throw new HttpRequestException("no"))).CheckAsync("0.3.0");
+        Assert.Equal(UpdateStatus.Failed, offline.Status);
+        Assert.Contains("internet", offline.Message);
+
+        var gh = new FakeGh(_ => new GitHubCliResult(0, ReleaseJson("v0.5.0"), ""));
+        var hidden = await new UpdateService(gh, new FakeWeb(() => null)).CheckAsync("0.4.0");
+        Assert.Equal(UpdateStatus.UpdateAvailable, hidden.Status);
+        Assert.Single(gh.Calls);
+    }
+
+    /// <summary>A server on this computer that sends a few bytes at a time, and then stops or goes quiet.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SlowDownloads_Finish_AndSilentOnesStop(bool goesQuiet)
+    {
+        using var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        server.Start();
+        using var done = new CancellationTokenSource();
+        var serving = Task.Run(async () =>
+        {
+            using var client = await server.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            _ = await stream.ReadAsync(new byte[4096]);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"));
+            for (int i = 0; i < (goesQuiet ? 3 : 10); i++) { await stream.WriteAsync(new[] { (byte)i }); await Task.Delay(200); }
+            if (goesQuiet) try { await Task.Delay(20000, done.Token); } catch (OperationCanceledException) { }
+        });
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "file.bin");
+        // Ten parts take two seconds together, longer than the one second of silence that is allowed.
+        var download = new PublicReleases(TimeSpan.FromSeconds(1)).DownloadAsync(new Uri($"http://127.0.0.1:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/f"), path, default);
+        if (goesQuiet) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
+        else { await download; Assert.Equal(10, new FileInfo(path).Length); }
+        done.Cancel();
+        await serving;
+    }
 }

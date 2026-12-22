@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         SetupDebugger();
         SetupUpdates();
         SetupNavigation();
+        SetupTutorial();
         ApplyLayout();
         ApplyMode();
 
@@ -213,6 +214,7 @@ public partial class MainWindow : Window
             var docs = FindDocsFolder();
             if (docs is not null) OpenFolder(docs); else Log.Warn("editor", "Documentation folder not found next to the editor.");
         };
+        MenuLicenses.Click += (_, _) => OpenFolder(Path.Combine(AppContext.BaseDirectory, "licenses"));
         MenuLogo.Content = Logo.Make(22);
         MenuAbout.Click += async (_, _) => await Dialogs.About(this, $"About {EngineInfo.ProductName}",
             $"{EngineInfo.ProductName} {EngineInfo.Version}\n{EngineInfo.Tagline}\n{EngineInfo.Notice}\n\nProject format version {EngineInfo.FormatVersion}\n\nA 2D/3D game engine where every game is made with blocks, with an AI-friendly project format.");
@@ -222,6 +224,7 @@ public partial class MainWindow : Window
         _home.ImportRequested += async () => await ImportProjectAsync();
         _home.ProjectRequested += async path => await OpenProjectAsync(path);
         _home.SampleRequested += async path => await OpenSampleAsync(path);
+        _home.TutorialRequested += async () => await StartTutorialAsync();
         _home.BackRequested += () => Navigate(Destination.Scene);
     }
 
@@ -296,8 +299,10 @@ public partial class MainWindow : Window
     private async Task NewProjectAsync(string? templateId = null)
     {
         if (!await ConfirmDiscardAsync()) return;
-        var project = await Dialogs.NewProject(this, ProjectsFolder, templateId);
+        var forTutorial = TutorialNeedsProject;
+        var project = await (forTutorial ? Dialogs.NewProject(this, ProjectsFolder, templateId ?? "blank", FreeProjectName("My First Game")) : Dialogs.NewProject(this, ProjectsFolder, templateId));
         if (project is null) return;
+        if (forTutorial) UseForTutorial(project.ProjectFilePath);
         Log.Info("editor", $"Created project {project.Name} at {project.RootPath}");
         Scripting.ScriptTrust.Trust(project.RootPath); // you made it here, so its future C# scripts may run
         await OpenProjectAsync(project.ProjectFilePath, skipConfirm: true);
@@ -517,7 +522,7 @@ public partial class MainWindow : Window
 
     private void RefreshRecent()
     {
-        _home.Refresh(_settings.RecentProjects, _session?.Project.Name);
+        _home.Refresh(_settings.RecentProjects, _session?.Project.Name, TutorialUnfinished, _settings.TutorialActive);
         MenuRecent.Items.Clear();
         foreach (var path in _settings.RecentProjects)
         {
@@ -597,7 +602,7 @@ public partial class MainWindow : Window
         if (_session is null || _building) return;
         _building = true;
         try { await BuildCoreAsync(_session); }
-        finally { _building = false; }
+        finally { _building = false; RefreshTutorial(); }
     }
 
     private async Task BuildCoreAsync(EditorSession session)
@@ -616,7 +621,11 @@ public partial class MainWindow : Window
         var result = await Task.Run(() => GameBuilder.Build(root, AppContext.BaseDirectory, host, null, writer));
         foreach (var i in result.Issues.Where(i => i.Severity == IssueSeverity.Error)) writer.WriteLine(i);
         Bottom.SetBuildOutput(writer.ToString(), focus: true);
-        if (result.Success) Log.Info("build", $"Build succeeded: {result.Executable}");
+        if (result.Success)
+        {
+            Log.Info("build", $"Build succeeded: {result.Executable}");
+            TutorialEvent(Tutorial.FirstGameTutorial.Exported, session);
+        }
         else { Log.Error("build", "Build failed. See Build Output and Problems."); Bottom.ShowProblems(result.Issues, focus: false); }
     }
 

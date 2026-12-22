@@ -88,11 +88,11 @@ public static class Dialogs
     }
 
     /// <summary>New project dialog. Returns the created project, or null if cancelled.</summary>
-    public static async Task<GameProject?> NewProject(Window owner, string defaultLocation, string? templateId = null)
+    public static async Task<GameProject?> NewProject(Window owner, string defaultLocation, string? templateId = null, string suggestedName = "MyGame")
     {
         var w = MakeWindow("New Project", 560);
         GameProject? created = null;
-        var name = new TextBox { Text = "MyGame", Classes = { "field" } };
+        var name = new TextBox { Text = suggestedName, Classes = { "field" } };
         var template = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = ProjectTemplates.All.Select(t => t.Name).ToList() };
         var about = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, MinHeight = 48 };
         template.SelectionChanged += (_, _) =>

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0, Frankenstein Engine (2026-12-21)
+
+### Added
+- **Make Your First Game:** a tutorial inside the real editor. In 22 small steps you make a character, move it with the arrow keys, add coins
+  and a score, play the game and export it. A bar says what to do, and frames point at the button or block to use and the place it goes.
+  A step moves on only when it is really done in your project, and undoing it goes back. Leave at any time; the home screen, the Help menu
+  and the command palette go on with it or start again.
+- **Character** and **Coin** in the "Add an object" list.
+- **The licenses of all software used** now come with the editor and with every exported game, in the `licenses` folder
+  (Help > Licenses of the Software Used).
+
+### Changed
+- **Checking for updates needs no account any more**, as long as the engine's GitHub page is public. The editor looks at most once a day,
+  and still asks before it downloads or installs anything. A private page is still read with the GitHub CLI (`gh`).
+- Lists of keys start with the ones games use most: Space, the arrows and Enter.
+- The Export window no longer says that players need .NET when the editor puts it into the game itself.
+
 ## 0.3.0, Frankenstein Engine (2026-12-21; includes 0.2.0)
 
 ### Changed: games are made with blocks only
