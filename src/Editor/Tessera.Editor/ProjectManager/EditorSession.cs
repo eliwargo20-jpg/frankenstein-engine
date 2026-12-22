@@ -332,7 +332,14 @@ public sealed class EditorSession
     /// <summary>Discards the autosave (user chose not to keep unsaved changes).</summary>
     public void DiscardRecovery() => Recovery.Clear(Scene.Id);
 
-    public string SerializeScene() => _serializer.Serialize(Scene);
+    /// <summary>The scene for the game that is played from here: without the parts that could not be read.</summary>
+    public string SerializeForPlay() => new SceneSerializer(null, Project.ScriptComponentNames) { LeaveOutDamage = true }.Serialize(Scene);
+
+    /// <summary>True when the scene's file has parts that could not be read. Saving keeps them.</summary>
+    public bool HasDamage => SceneSerializer.HasDamage(Scene);
+
+    /// <summary>Takes the parts away that could not be read. Can be undone.</summary>
+    public void RemoveDamage() => Execute("Remove damaged parts", () => SceneSerializer.RemoveDamage(Scene));
 
     // ------------------------------------------------------------------------------------------- common edit helpers
 

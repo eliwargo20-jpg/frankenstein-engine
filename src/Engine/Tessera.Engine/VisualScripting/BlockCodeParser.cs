@@ -45,7 +45,7 @@ public static partial class BlockCode
     /// damaged documents only, for example one where two scripts share an id.
     /// </summary>
     public static bool CanShow(BlockScriptDocument doc, BlockLibrary? library = null) =>
-        Parse(Print(doc, library), doc, library).Document is { } back && SameProgram(doc, back);
+        !doc.HasDamage && Parse(Print(doc, library), doc, library).Document is { } back && SameProgram(doc, back);
 
     /// <summary>True when two documents mean and show the same.</summary>
     public static bool SameProgram(BlockScriptDocument a, BlockScriptDocument b) => Comparable(a) == Comparable(b);

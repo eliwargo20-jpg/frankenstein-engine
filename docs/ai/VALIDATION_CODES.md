@@ -183,6 +183,7 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1823 | Block code uses something from another language, or something only blocks' files can hold |
 | TS1824 | A start value of an object names no variable of its script, or has the wrong kind (warning; the script's value is used) |
 | TS1825 | A block names a scene the project doesn't have (warning; the block does nothing) |
+| TS1826 | A place in a script holds no readable block. It is kept in the file; repair or delete it. `tessera validate` reports the cause instead (TS1003 to TS1005) |
 
 ## 3D models and materials (TS20xx)
 

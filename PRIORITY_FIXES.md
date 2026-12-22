@@ -1,0 +1,54 @@
+# Priority fixes
+
+From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order. Size: S is under a day, M a few days, L more than a week.
+
+| # | Problem | Severity | Who notices | Needs first | Size |
+|---|---|---|---|---|---|
+| F1 | ~~Damaged blocks and objects are lost on save~~ **Fixed 2026-12-22** | Critical | Few people, but they lose work | | S |
+| F2 | Blocks can't notice 3D collisions | High | Everyone making a 3D game | | S to M |
+| F3 | Undo and opening are slow in big scenes | High | Everyone above a few hundred objects | | M |
+| F11 | No automatic test runs | High | Us | | S |
+| F9 | Exports are large; missing sounds are silent; MP3 doesn't play | Medium | Everyone who shares a game | | M |
+| F10 | No copy and paste for objects and blocks | Medium | Everyone, daily | | M |
+| F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
+| F8 | "Nearest" is slow with many objects | Medium | Games with crowds | | S |
+| F7 | Loops of pure maths take a frame per turn | Medium | People coming from Scratch | A decision | M |
+| F12 | Older editors can't tell that a project is newer | Medium | Friends with an old version | | S |
+| F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
+| F6 | 3D scenes and materials can't be made comfortably | High for 3D | 3D games | F2 | L |
+
+## Details
+
+**F1. Lost blocks and objects. Fixed 2026-12-22.** `KeptJson` holds what can't be read and the writers put it back; tests: `DamagedFilesTests` and `DamagedFilesEditorTests`. Before: `BlockWorkspace.Attach` puts load errors only into the console, and `SaveAll` writes what was read.
+`MainWindow.OpenProjectAsync` warns for scenes and then saves "only the valid data".
+Do: keep the unreadable part and write it back as it was. Until then, open such a file read-only, or ask before the first save and keep a copy that doesn't rotate away.
+Done when: a test damages one block and one object, edits something else, saves, and the damaged text is still in the file.
+
+**F2. 3D events.** `VisualScript` overrides `OnCollisionEnter2D` and `OnTriggerEnter2D` only. The 3D callbacks exist and work for C#.
+Do: handle them too, let "touching?" ask the 3D world, let the physics blocks move a Rigidbody3D or say clearly that they are for 2D, and keep z in "move the camera to".
+Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and the tests pass. The turned ramp stays there until F4, and the missing sound until F9.
+
+**F3. Undo and opening.** Do (the slow search for each object's place in the file went away with F1; measure again first): restore only the objects that changed, then create only the visible rows of the hierarchy.
+Done when: undo with 1,000 objects takes under 0.2 seconds.
+
+**F11. Automatic test runs.** Do: a GitHub workflow that builds and tests on Windows for every push.
+
+**F9. Export and sound.** Do: build a small player without the editor and copy that (the CLI's export is 33 MB, but needs .NET). Tell people when a sound is missing. Refuse MP3 and FLAC at import, or play them; playing them may need a new library, so ask first.
+
+**F10. Copy and paste.** Do: Ctrl+C, Ctrl+X and Ctrl+V for objects (also between scenes) and blocks (also between scripts).
+
+**F5. Sleeping bodies.** `enableSleep = false` was chosen because scripts change things at any time. Do: allow sleep and wake a body whenever a script, a component or a neighbour changes it. Risky: needs tests for each way to change a body.
+
+**F8. Nearest.** Do: find objects by tag in a grid that is built once per frame.
+
+**F7. Loops.** Changing this changes how existing games run. Do: a project setting, on for new projects, that runs loops without waiting or drawing blocks at once.
+
+**F12. Versions.** Do: raise `formatVersion` when something new is written, and say "This project was made with a newer version".
+
+**F4. 3D physics.** Rotation, capsules and mesh shapes are too much to add to the present solver. Decide between a library (ask first; license, size and Windows support have to be checked) and staying with simple shapes. The same `Physics3D` components can stay.
+
+**F6. Making 3D scenes.** Do: cube, sphere, light and character in the "+" menu, a 3D template, a material editor, then textures in the editor's view.
+
+## Not worth doing now
+
+Docking panels, 3D particles, GPU particles, shader blocks, phones, plug-ins, and more Draw page tools. None of them helps while F2 and F3 are open.

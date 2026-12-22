@@ -46,6 +46,9 @@ public sealed class GameObject
     /// <summary>Position of this object in the scene file's "objects" array when loaded from disk (-1 when created in code).</summary>
     public int SourceIndex { get; internal set; } = -1;
 
+    /// <summary>What the scene file says about this object that could not be read. It is written back as it was.</summary>
+    internal Serialization.KeptJson? Kept { get; set; }
+
     /// <summary>Id of the parent object, or null for a root object. Change through <see cref="Scene.SetParent"/>.</summary>
     public string? ParentId { get; internal set; }
 

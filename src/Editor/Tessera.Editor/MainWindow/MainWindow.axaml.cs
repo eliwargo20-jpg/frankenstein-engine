@@ -163,6 +163,7 @@ public partial class MainWindow : Window
         MenuRedo.Click += (_, _) => RedoActive();
         MenuDuplicate.Click += (_, _) => _session?.Duplicate(_session.Selection);
         MenuDelete.Click += (_, _) => _session?.Delete(_session.Selection);
+        MenuRemoveDamage.Click += (_, _) => { if (Workspaces.SelectedItem == TabBlocks) _blocks.RemoveDamage(); else _session?.RemoveDamage(); };
         MenuSelectAll.Click += (_, _) => _session?.SelectAll();
         MenuMove.Click += (_, _) => SetTool(SceneTool.Move);
         MenuRotate.Click += (_, _) => SetTool(SceneTool.Rotate);
@@ -375,8 +376,6 @@ public partial class MainWindow : Window
             var sceneIssues = new IssueList();
             scene = project.LoadScene(sceneId, sceneIssues);
             Bottom.ShowProblems(issues.Items.Concat(sceneIssues.Items).ToList(), focus: sceneIssues.HasErrors);
-            if (sceneIssues.HasErrors)
-                Log.Warn("editor", "The scene has validation errors. Invalid parts were skipped; saving will write only the valid data. See the Problems tab.");
         }
         if (scene is null)
         {
@@ -384,6 +383,7 @@ public partial class MainWindow : Window
             scene.CreateObject("Main Camera").AddComponent(new Camera());
             Log.Info("editor", "The project had no loadable scene; created a new 'Main' scene (unsaved).");
         }
+        WarnAboutDamage(scene);
         AttachSession(new EditorSession(project, scene));
         _settings.AddRecent(project.ProjectFilePath);
         _showHome = false;
@@ -392,6 +392,12 @@ public partial class MainWindow : Window
         Log.Info("editor", $"Opened project '{project.Name}' ({project.Scenes.Count} scene(s), {project.Assets.Assets.Count} asset(s)).");
         await OfferRecoveryAsync();
         await OfferDraftsAsync();
+    }
+
+    private static void WarnAboutDamage(Scene scene)
+    {
+        if (Serialization.SceneSerializer.HasDamage(scene))
+            Log.Warn("editor", $"Parts of the scene '{scene.Name}' are damaged and can't be shown. Saving keeps them in the file as they are. The Problems tab says what is wrong; Edit > Remove Damaged Parts takes them away.");
     }
 
     private async Task OfferRecoveryAsync()
@@ -739,7 +745,8 @@ public partial class MainWindow : Window
         Btn2D.IsChecked = is2D;
         Btn3D.IsChecked = !is2D;
         Btn2D.IsVisible = Btn3D.IsVisible = DimensionSeparator.IsVisible = _settings.AdvancedMode || !is2D;
-        Viewport.Banner = null;
+        MenuRemoveDamage.IsVisible = blocksActive ? _blocks.HasDamage : _session.HasDamage;
+        Viewport.Banner = _session.HasDamage ? "Parts of this scene are damaged and not shown. Saving keeps them in the file." : null;
         if (Viewport.IsVisible != is2D)
         {
             Viewport.IsVisible = is2D;

@@ -27,6 +27,9 @@ public sealed class Scene
     public string Name { get; set; }
     public SceneDimension Dimension { get; set; } = SceneDimension.TwoD;
 
+    /// <summary>What the scene file holds that could not be read, such as damaged objects. It is written back as it was.</summary>
+    internal Serialization.KeptJson? Kept { get; set; }
+
     /// <summary>Runtime services while the scene is playing (set by the runtime); null in the editor. Not serialized.</summary>
     public GameServices? Services { get; set; }
 

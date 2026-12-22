@@ -2,7 +2,7 @@
 
 All files are UTF-8 JSON. Comments (`//`, `/* */`) and trailing commas are accepted when reading. The engine writes
 2-space indentation, LF line endings and stable key order, so diffs stay small. Keys that start with `_` are ignored
-everywhere and can hold notes.
+everywhere and can hold notes. The editor keeps them in scenes, scripts and prefabs, and also keeps whatever it can't read there. Comments are not written back.
 
 ```
 MyGame/

@@ -105,6 +105,7 @@ public partial class MainWindow
         var scene = project.LoadScene(id, issues);
         Bottom.ShowProblems(issues.Items, issues.HasErrors);
         if (scene is null) return false;
+        WarnAboutDamage(scene);
         AttachSession(new EditorSession(project, scene));
         return true;
     }

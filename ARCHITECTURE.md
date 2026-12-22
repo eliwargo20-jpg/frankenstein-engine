@@ -30,8 +30,8 @@ the runtime never references the editor.
 
 | Assembly | Folders (spec module names) | Depends on |
 |---|---|---|
-| Tessera.Engine | Core, EntityComponentSystem, SceneManagement, Serialization, AssetManagement, Projects, Validation, Debugging, Extensibility | BCL only |
-| Tessera.Rendering | Rendering, Rendering2D (Rendering3D in Phase 5) | Engine, Silk.NET.OpenGL, StbImageSharp, StbImageWriteSharp |
+| Tessera.Engine | Core, EntityComponentSystem, SceneManagement, Serialization, AssetManagement, Projects, Validation, Debugging, Extensibility | Box2D.NET |
+| Tessera.Rendering | Rendering, Rendering2D, Rendering3D | Engine, Silk.NET.OpenGL, StbImageSharp, StbImageWriteSharp |
 | Tessera.Runtime | GameLoop, SceneRuntime, GameWindow, BuildSystem | Engine, Rendering, Silk.NET.Windowing/Input |
 | Tessera.Cli | ProjectCommands, Validation, BuildCommands, RunCommands | Engine, Runtime |
 | Tessera.Editor | MainWindow, SceneEditor, Hierarchy, Inspector, ProjectManager, Debugger | Engine, Runtime, Avalonia |
@@ -204,6 +204,10 @@ pieces:
 The core engine has no Roslyn dependency. `ScriptDeclarations` finds `[ComponentInfo("X")]` names by text search, so
 `SceneSerializer` can keep unknown script components as `MissingComponent` placeholders, holding their raw JSON with
 warning TS1907, instead of dropping them.
+
+The same holds for everything a reader can't use: `KeptJson` carries wrong values, unknown fields and skipped entries of scenes, prefabs
+and block scripts, and the writers put them back at their place (`BlockNode.IsDamaged` for whole blocks). A value somebody changes
+replaces the kept one. Games and copies never get them: `SceneSerializer.LeaveOutDamage`.
 
 Runtime and builds:
 - `GameLauncher.Prepare` compiles and loads scripts (trusted or `--trust-scripts`) before reading scenes.

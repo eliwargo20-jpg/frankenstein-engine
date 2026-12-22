@@ -1,0 +1,23 @@
+# Roadmap after the audit
+
+2026-12-22. Reliability comes before new features. The F numbers are explained in [PRIORITY_FIXES.md](PRIORITY_FIXES.md).
+This replaces the phase table that was in [ROADMAP.md](ROADMAP.md); that file keeps the history.
+
+A step is finished when its test is in the repository and it works in a real game project.
+
+| Step | Work | Finished when |
+|---|---|---|
+| **1. Nothing gets lost** | F1 damaged parts are kept (**done**), F12 newer projects are recognized, F11 tests run on every push | A damaged block and object survive a save |
+| **2. Blocks work in 3D** | F2 collision and touch events, physics and camera blocks | The 3D entries in `BlockBehaviourTests` pass, except the turned ramp |
+| **3. Big scenes** | F3 undo and opening, F8 "nearest", F5 sleeping bodies | Undo under 0.2 s with 1,000 objects; 1,000 boxes at rest cost almost nothing |
+| **4. Everyday comfort** | F10 copy and paste, restoring a backup, deleting and renaming scripts, F9 smaller exports and messages for missing sounds | None of these needs a file manager |
+| **5. A profiler** | What each script, body and effect costs | Acceptance test 11 passes |
+| **6. Sounds, tweens** | Audio tools, glide and tween blocks, own fonts, F7 faster loops | Each used in an example game |
+| **7. 3D that can be made** | F6 menu, template, materials, then F4 physics | A small 3D game made with blocks only, as Crimson Circle was for 2D |
+| **8. Later** | Linux and macOS, state machines, skeletal animation, more lessons, plug-ins, phones | |
+
+**Postponed on purpose:** docking panels, GPU particles, shaders, consoles, phones.
+
+**Decisions to make along the way:**
+- 3D physics: a library, or simple shapes only (before step 7).
+- Loops: a project setting for new projects (step 6).

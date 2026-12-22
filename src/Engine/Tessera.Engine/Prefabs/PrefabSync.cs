@@ -172,7 +172,7 @@ public static class PrefabSync
     public static int UpdateInstances(Scene scene, PrefabLibrary library, IssueList issues, string? onlyPrefabId = null)
     {
         int changed = 0;
-        var serializer = new SceneSerializer();
+        var serializer = new SceneSerializer { LeaveOutDamage = true };
         foreach (var root in InstanceRoots(scene, library))
         {
             var link = root.Prefab!;
@@ -256,7 +256,7 @@ public static class PrefabSync
         if (!Owned("active")) o.Active = po.Active;
         if (!Owned("tag")) o.Tag = po.Tag;
 
-        var serializer = new SceneSerializer();
+        var serializer = new SceneSerializer { LeaveOutDamage = true };
         var mine = Keyed(o.Components.Where(c => !link.Added.Contains(c.Id)));
         var theirs = Keyed(po.Components);
         foreach (var (key, pc) in theirs)
@@ -306,7 +306,7 @@ public static class PrefabSync
     public static bool RecordOverrides(Scene scene, PrefabLibrary library, IReadOnlyCollection<GameObject>? onlyRoots = null)
     {
         bool changed = false;
-        var serializer = new SceneSerializer();
+        var serializer = new SceneSerializer { LeaveOutDamage = true };
         foreach (var root in onlyRoots?.Where(r => r.Scene == scene && r.Prefab is not null && IsInstanceRoot(r, library)) ?? InstanceRoots(scene, library))
         {
             if (library.Get(root.Prefab!.PrefabId) is not { Root: { } prefabRoot } prefab) continue;
@@ -394,7 +394,7 @@ public static class PrefabSync
     /// </summary>
     private static List<GameObject> Copy(IReadOnlyList<GameObject> objects, IReadOnlyDictionary<string, string> ids)
     {
-        var serializer = new SceneSerializer();
+        var serializer = new SceneSerializer { LeaveOutDamage = true };
         var issues = new IssueList();
         var result = new List<GameObject>();
         foreach (var src in objects)

@@ -23,6 +23,9 @@ public abstract class Component
     /// </summary>
     public int SourceIndex { get; internal set; } = -1;
 
+    /// <summary>What the scene file says about this component that could not be read. It is written back as it was.</summary>
+    internal Serialization.KeptJson? Kept { get; set; }
+
     /// <summary>The object this component is attached to.</summary>
     public GameObject? GameObject { get; internal set; }
 

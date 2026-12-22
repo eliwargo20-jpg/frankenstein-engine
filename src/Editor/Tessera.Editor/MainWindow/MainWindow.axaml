@@ -39,6 +39,7 @@
         <MenuItem x:Name="MenuDelete" Header="De_lete" InputGesture="Delete" />
         <MenuItem x:Name="MenuRename" Header="Re_name" InputGesture="F2" />
         <MenuItem x:Name="MenuSelectAll" Header="Select _All" InputGesture="Ctrl+A" />
+        <MenuItem x:Name="MenuRemoveDamage" Header="Remove Dama_ged Parts" IsVisible="False" ToolTip.Tip="Takes the parts away that could not be read from the file. You can undo this." />
         <Separator />
         <MenuItem x:Name="MenuMove" Header="_Move Objects" InputGesture="W" ToggleType="Radio" IsChecked="True" />
         <MenuItem x:Name="MenuRotate" Header="_Rotate Objects" InputGesture="E" ToggleType="Radio" />

@@ -37,10 +37,28 @@ public sealed class BlockNode
     public string? Comment { get; set; }
     /// <summary>JSON path of this block in the file it was loaded from (diagnostics only).</summary>
     public string Path { get; set; } = "";
+    /// <summary>What in this block could not be read. It is written back as it was.</summary>
+    internal KeptJson? Kept { get; set; }
+
+    /// <summary>The block id of <see cref="IsDamaged"/> blocks. No block has it, so they never run.</summary>
+    public const string DamagedId = "damaged";
+    /// <summary>
+    /// True for a place in the file that holds no readable block. It is a block like any other for moving and deleting, and is
+    /// written back exactly as it was found.
+    /// </summary>
+    public bool IsDamaged => Raw is not null;
+    /// <summary>What the file has here: one value, or several when the rest of a list is too much to read.</summary>
+    internal IReadOnlyList<JsonNode?>? Raw { get; private init; }
+    /// <summary>The value stands where a list of blocks should be.</summary>
+    internal bool IsWholeList { get; private init; }
+
+    internal static BlockNode Damaged(JsonNode? raw, string path, bool wholeList = false) => Damaged([raw?.DeepClone()], path, wholeList);
+    internal static BlockNode Damaged(IReadOnlyList<JsonNode?> raw, string path, bool wholeList = false) =>
+        new(DamagedId) { Raw = raw, Path = path, IsWholeList = wholeList };
 
     public BlockNode Clone()
     {
-        var c = new BlockNode(Block) { Function = Function, Parameter = Parameter, Comment = Comment, Path = Path };
+        var c = new BlockNode(Block) { Function = Function, Parameter = Parameter, Comment = Comment, Path = Path, Kept = Kept, Raw = Raw, IsWholeList = IsWholeList };
         foreach (var (k, v) in Inputs) c.Inputs[k] = v.Clone();
         foreach (var (k, v) in Branches) c.Branches[k] = v.Select(n => n.Clone()).ToList();
         return c;
@@ -70,9 +88,13 @@ public sealed class BlockVariable
     public bool IsDictionary => Default.Type == BlockType.Dictionary;
     /// <summary>List, Dictionary, or None for a variable that holds one value.</summary>
     public BlockType Container => Default.IsContainer ? Default.Type : BlockType.None;
+    internal KeptJson? Kept { get; set; }
 }
 
-public sealed record BlockParameter(string Name, BlockType Type);
+public sealed record BlockParameter(string Name, BlockType Type)
+{
+    internal KeptJson? Kept { get; init; }
+}
 
 /// <summary>A custom block ("make a block"): a named function with parameters, optional result and local variables.</summary>
 public sealed class BlockFunction
@@ -88,6 +110,7 @@ public sealed class BlockFunction
     public Vector2 Position { get; set; }
     public bool Collapsed { get; set; }
     public string Path { get; set; } = "";
+    internal KeptJson? Kept { get; set; }
 }
 
 /// <summary>An independent stack: an event hat followed by statements.</summary>
@@ -100,6 +123,7 @@ public sealed class BlockStack
     public Vector2 Position { get; set; }
     public bool Collapsed { get; set; }
     public string Path { get; set; } = "";
+    internal KeptJson? Kept { get; set; }
 }
 
 public sealed class BlockComment
@@ -109,12 +133,13 @@ public sealed class BlockComment
     public Vector2 Position { get; set; }
     /// <summary>Id of the script stack the comment belongs to, or null for a free comment.</summary>
     public string? AttachedTo { get; set; }
+    internal KeptJson? Kept { get; set; }
 }
 
 /// <summary>
 /// A visual (block) script document: <c>VisualScripts/&lt;Name&gt;.blocks.json</c>. A tree, not a graph: scripts are stacks of
 /// statements whose inputs nest reporter blocks. Loading never throws; problems go to an <see cref="IssueList"/> with
-/// JSON paths. Semantic checks (block ids, types, variables) are done by <see cref="BlockCompiler"/>.
+/// JSON paths. What can't be read is kept and written back as it was (<see cref="HasDamage"/>). Semantic checks (block ids, types, variables) are done by <see cref="BlockCompiler"/>.
 /// </summary>
 public sealed class BlockScriptDocument
 {
@@ -132,6 +157,7 @@ public sealed class BlockScriptDocument
     public List<BlockComment> Comments { get; } = new();
     /// <summary>Project-relative path when loaded from disk.</summary>
     public string? RelativePath { get; set; }
+    private KeptJson? Kept { get; set; }
 
     private static readonly string[] DocKeys = ["formatVersion", "id", "name", "description", "variables", "functions", "scripts", "comments"];
     private static readonly string[] VarKeys = ["name", "scope", "default", "show"];
@@ -157,6 +183,7 @@ public sealed class BlockScriptDocument
 
         public BlockScriptDocument? ReadDocument(JsonObject root)
         {
+            int first = issues.Items.Count;
             Json.CheckUnknownKeys(root, DocKeys, "", issues, "block script");
             var id = Json.ReadId(root, "id", "", issues, required: true);
             if (id is null) return null;
@@ -166,52 +193,61 @@ public sealed class BlockScriptDocument
                 Name = Json.ReadString(root, "name", "", issues, required: false, fallback: id) ?? id,
                 Description = Json.ReadString(root, "description", "", issues, required: false, fallback: "") ?? "",
             };
-            foreach (var (o, p) in Objects(root, "variables", ""))
-                if (ReadVariable(o, p) is { } v) doc.Variables.Add(v);
-            foreach (var (o, p) in Objects(root, "functions", ""))
-                if (ReadFunction(o, p) is { } f) doc.Functions.Add(f);
-            int scriptCount = 0;
-            foreach (var (o, p) in Objects(root, "scripts", ""))
+            KeptJson? kept = null;
+            ReadList(root, "variables", "", ref kept, ReadVariable, doc.Variables);
+            ReadList(root, "functions", "", ref kept, ReadFunction, doc.Functions);
+            ReadList(root, "scripts", "", ref kept, (o, p) =>
             {
-                if (++scriptCount > MaxScripts)
-                {
+                if (doc.Scripts.Count < MaxScripts) return ReadStack(o, p);
+                if (!_tooManyScripts)
                     issues.Error(VisualScriptIssueCodes.TooLarge, $"More than {MaxScripts} scripts in one file; the rest are ignored.", p, "Split the scripts into several files.");
-                    break;
-                }
-                if (ReadStack(o, p) is { } s) doc.Scripts.Add(s);
-            }
-            foreach (var (o, p) in Objects(root, "comments", ""))
+                _tooManyScripts = true;
+                return null;
+            }, doc.Scripts);
+            ReadList(root, "comments", "", ref kept, (o, p) =>
             {
+                int before = issues.Items.Count;
                 Json.CheckUnknownKeys(o, CommentKeys, p, issues, "comment");
-                doc.Comments.Add(new BlockComment
+                var c = new BlockComment
                 {
                     Id = Json.ReadId(o, "id", p, issues, required: false) ?? Ids.New(),
                     Text = Json.ReadString(o, "text", p, issues, required: false, fallback: "") ?? "",
                     Position = ReadPosition(o, p),
                     AttachedTo = o["attachedTo"] is null ? null : Json.ReadId(o, "attachedTo", p, issues, required: false),
-                });
-            }
+                };
+                c.Kept = KeptJson.Collect(o, p, CommentKeys, [], issues, before, () => CommentJson(c), except: ["id"]);
+                return c;
+            }, doc.Comments);
+            doc.Kept = KeptJson.Collect(root, "", DocKeys, ["variables", "functions", "scripts", "comments"], issues, first, doc.ToJson, kept);
             return doc;
         }
 
-        private IEnumerable<(JsonObject, string)> Objects(JsonObject parent, string key, string path)
+        private bool _tooManyScripts;
+
+        /// <summary>Reads the entries of a list. An entry that is no object, or that gives nothing, is kept as it is.</summary>
+        private void ReadList<T>(JsonObject parent, string key, string path, ref KeptJson? kept, Func<JsonObject, string, T?> read, List<T> into) where T : class
         {
-            if (!parent.TryGetPropertyValue(key, out var node) || node is null) yield break;
+            if (!parent.TryGetPropertyValue(key, out var node) || node is null) return;
             var p = Json.Join(path, key);
             if (node is not JsonArray arr)
             {
                 issues.Error(IssueCodes.WrongType, $"\"{key}\" must be an array, but got {Json.Describe(node)}.", p, $"Write \"{key}\": [ ... ].");
-                yield break;
+                return;
             }
             for (int i = 0; i < arr.Count; i++)
             {
-                if (arr[i] is JsonObject o) yield return (o, $"{p}[{i}]");
+                if (arr[i] is JsonObject o)
+                {
+                    if (read(o, $"{p}[{i}]") is { } item) { into.Add(item); continue; }
+                }
                 else issues.Error(IssueCodes.WrongType, $"Each entry of \"{key}\" must be an object, but got {Json.Describe(arr[i])}.", $"{p}[{i}]");
+                (kept ??= new()).Skip(key, i, arr[i]);
             }
         }
 
         private BlockVariable? ReadVariable(JsonObject o, string p)
         {
+            int first = issues.Items.Count;
             Json.CheckUnknownKeys(o, VarKeys, p, issues, "variable");
             var name = Json.ReadString(o, "name", p, issues, required: true);
             if (string.IsNullOrWhiteSpace(name)) return null;
@@ -227,6 +263,7 @@ public sealed class BlockScriptDocument
                     _ => ReadLiteral(d, Json.Join(p, "default")),
                 }) ?? BlockValue.Zero;
             v.Show = Json.ReadBool(o, "show", p, issues, false);
+            v.Kept = KeptJson.Collect(o, p, VarKeys, [], issues, first, () => VarJson(v));
             return v;
         }
 
@@ -252,6 +289,7 @@ public sealed class BlockScriptDocument
 
         private BlockFunction? ReadFunction(JsonObject o, string p)
         {
+            int first = issues.Items.Count;
             Json.CheckUnknownKeys(o, FuncKeys, p, issues, "function");
             var name = Json.ReadString(o, "name", p, issues, required: true);
             if (string.IsNullOrWhiteSpace(name)) return null;
@@ -264,16 +302,20 @@ public sealed class BlockScriptDocument
                 Path = p,
             };
             f.Returns = ReadType(o, "returns", p, BlockType.None);
-            foreach (var (po, pp) in Objects(o, "params", p))
+            KeptJson? kept = null;
+            ReadList(o, "params", p, ref kept, (po, pp) =>
             {
+                int before = issues.Items.Count;
                 Json.CheckUnknownKeys(po, ParamKeys, pp, issues, "parameter");
                 var pn = Json.ReadString(po, "name", pp, issues, required: true);
-                if (string.IsNullOrWhiteSpace(pn)) continue;
-                f.Parameters.Add(new BlockParameter(pn.Trim(), ReadType(po, "type", pp, BlockType.Any)));
-            }
-            foreach (var (lo, lp) in Objects(o, "locals", p))
-                if (ReadVariable(lo, lp) is { } v) f.Locals.Add(v);
+                if (string.IsNullOrWhiteSpace(pn)) return null;
+                var param = new BlockParameter(pn.Trim(), ReadType(po, "type", pp, BlockType.Any));
+                return param with { Kept = KeptJson.Collect(po, pp, ParamKeys, [], issues, before, () => ParamJson(param)) };
+            }, f.Parameters);
+            ReadList(o, "locals", p, ref kept, ReadVariable, f.Locals);
             ReadStatements(o, "body", p, f.Body, 0);
+            // The body keeps what it can't read as damaged blocks, so it is never kept a second time here.
+            f.Kept = KeptJson.Collect(o, p, FuncKeys, ["params", "locals"], issues, first, () => FunctionJson(f), kept, except: ["body"]);
             return f;
         }
 
@@ -288,6 +330,7 @@ public sealed class BlockScriptDocument
 
         private BlockStack? ReadStack(JsonObject o, string p)
         {
+            int first = issues.Items.Count;
             Json.CheckUnknownKeys(o, ScriptKeys, p, issues, "script");
             var s = new BlockStack
             {
@@ -296,9 +339,16 @@ public sealed class BlockScriptDocument
                 Collapsed = Json.ReadBool(o, "collapsed", p, issues, false),
                 Path = p,
             };
-            if (o["event"] is JsonObject ev) s.Event = ReadNode(ev, Json.Join(p, "event"), 0) ?? s.Event;
+            var at = Json.Join(p, "event");
+            if (o["event"] is JsonObject ev) s.Event = ReadNode(ev, at, 0) ?? BlockNode.Damaged(ev, at);
+            else if (o["event"] is { } odd)
+            {
+                issues.Error(IssueCodes.WrongType, $"\"event\" must be a block object, but got {Json.Describe(odd)}.", at, "Write \"event\": { \"block\": \"events.whenGameStarts\" }.");
+                s.Event = BlockNode.Damaged(odd, at);
+            }
             else s.Event = null; // loose stack: reported (as a warning) by the compiler
             ReadStatements(o, "body", p, s.Body, 0);
+            s.Kept = KeptJson.Collect(o, p, ScriptKeys, [], issues, first, () => StackJson(s), except: ["id", "event", "body"]);
             return s;
         }
 
@@ -309,6 +359,7 @@ public sealed class BlockScriptDocument
             if (node is not JsonArray arr)
             {
                 issues.Error(IssueCodes.WrongType, $"\"{key}\" must be an array of blocks, but got {Json.Describe(node)}.", p, $"Write \"{key}\": [ {{ \"block\": \"...\" }} ].");
+                into.Add(BlockNode.Damaged(node, p, wholeList: true));
                 return;
             }
             for (int i = 0; i < arr.Count; i++)
@@ -317,9 +368,17 @@ public sealed class BlockScriptDocument
                 {
                     issues.Error(IssueCodes.WrongType, $"Each statement must be a block object, but got {Json.Describe(arr[i])}.", $"{p}[{i}]",
                         "Write { \"block\": \"<block id>\", \"inputs\": { ... } }.");
+                    into.Add(BlockNode.Damaged(arr[i], $"{p}[{i}]"));
                     continue;
                 }
                 if (ReadNode(o, $"{p}[{i}]", depth) is { } n) into.Add(n);
+                else if (_blocks > MaxBlocks)
+                {
+                    // Too much to read: the rest of the list is kept in one piece instead of as thousands of blocks.
+                    into.Add(BlockNode.Damaged(arr.Skip(i).Select(e => e?.DeepClone()).ToList(), $"{p}[{i}]"));
+                    return;
+                }
+                else into.Add(BlockNode.Damaged(o, $"{p}[{i}]"));
             }
         }
 
@@ -336,6 +395,7 @@ public sealed class BlockScriptDocument
                     issues.Error(VisualScriptIssueCodes.TooLarge, $"More than {MaxBlocks} blocks in one file; the rest are ignored.", p, "Split the scripts into several files.");
                 return null;
             }
+            int first = issues.Items.Count;
             Json.CheckUnknownKeys(o, NodeKeys, p, issues, "block");
             var id = Json.ReadString(o, "block", p, issues, required: true);
             if (string.IsNullOrWhiteSpace(id)) return null;
@@ -349,8 +409,8 @@ public sealed class BlockScriptDocument
                 {
                     foreach (var (k, v) in io)
                     {
-                        var arg = ReadArg(v, Json.JoinKey(Json.Join(p, "inputs"), k), depth + 1);
-                        if (arg is not null) n.Inputs[k] = arg;
+                        var at = Json.JoinKey(Json.Join(p, "inputs"), k);
+                        n.Inputs[k] = ReadArg(v, at, depth + 1) ?? new BlockArg(BlockNode.Damaged(v, at));
                     }
                 }
                 else issues.Error(IssueCodes.WrongType, $"\"inputs\" must be an object, but got {Json.Describe(ins)}.", Json.Join(p, "inputs"), "Write \"inputs\": { \"name\": value }.");
@@ -368,6 +428,7 @@ public sealed class BlockScriptDocument
                 }
                 else issues.Error(IssueCodes.WrongType, $"\"branches\" must be an object, but got {Json.Describe(br)}.", Json.Join(p, "branches"), "Write \"branches\": { \"then\": [ ... ] }.");
             }
+            n.Kept = KeptJson.Collect(o, p, NodeKeys, ["inputs", "branches"], issues, first, () => (JsonObject)NodeJson(n)!);
             return n;
         }
 
@@ -399,7 +460,7 @@ public sealed class BlockScriptDocument
                     if (s.Length > 10_000)
                     {
                         issues.Error(VisualScriptIssueCodes.TooLarge, "Text value longer than 10000 characters.", p, "Shorten the text.");
-                        return BlockValue.Text(s[..10_000]);
+                        return null;
                     }
                     return BlockValue.Text(s);
                 case JsonValue when Json.TryNumber(v, out var d): return BlockValue.Number(d);
@@ -442,7 +503,12 @@ public sealed class BlockScriptDocument
 
         static void AssignList(List<BlockNode> list, string path)
         {
-            for (int i = 0; i < list.Count; i++) AssignNode(list[i], $"{path}[{i}]");
+            int at = 0;
+            foreach (var n in list)
+            {
+                AssignNode(n, n.IsWholeList && list.Count == 1 ? path : $"{path}[{at}]");
+                at += n.Raw?.Count ?? 1;
+            }
         }
 
         static void AssignNode(BlockNode n, string path)
@@ -476,7 +542,58 @@ public sealed class BlockScriptDocument
         }
     }
 
+    // =================================================================================================== damage
+
+    /// <summary>True when the file has parts that could not be read. They do nothing, and are written back as they were.</summary>
+    public bool HasDamage =>
+        Kept?.HasDamage == true
+        || Variables.Any(v => v.Kept?.HasDamage == true)
+        || Functions.Any(f => f.Kept?.HasDamage == true || f.Parameters.Any(p => p.Kept?.HasDamage == true) || f.Locals.Any(v => v.Kept?.HasDamage == true))
+        || Scripts.Any(s => s.Kept?.HasDamage == true)
+        || Comments.Any(c => c.Kept?.HasDamage == true)
+        || AllNodes().Any(n => n.IsDamaged || n.Kept?.HasDamage == true);
+
+    /// <summary>Takes every part away that could not be read, so that the document can be used again without them.</summary>
+    public void RemoveDamage()
+    {
+        Kept = Kept?.WithoutDamage();
+        foreach (var v in Variables.Concat(Functions.SelectMany(f => f.Locals))) v.Kept = v.Kept?.WithoutDamage();
+        foreach (var c in Comments) c.Kept = c.Kept?.WithoutDamage();
+        foreach (var f in Functions)
+        {
+            f.Kept = f.Kept?.WithoutDamage();
+            for (int i = 0; i < f.Parameters.Count; i++) f.Parameters[i] = f.Parameters[i] with { Kept = f.Parameters[i].Kept?.WithoutDamage() };
+            Clean(f.Body);
+        }
+        foreach (var s in Scripts)
+        {
+            s.Kept = s.Kept?.WithoutDamage();
+            if (s.Event?.IsDamaged == true) s.Event = null; // the blocks below it stay, as a loose stack
+            if (s.Event is not null) Clean([s.Event]);
+            Clean(s.Body);
+        }
+
+        static void Clean(List<BlockNode> list)
+        {
+            list.RemoveAll(n => n.IsDamaged);
+            foreach (var n in list)
+            {
+                n.Kept = n.Kept?.WithoutDamage();
+                foreach (var (key, arg) in n.Inputs.ToList())
+                    if (arg.Node?.IsDamaged == true) n.Inputs.Remove(key);
+                    else if (arg.Node is { } child) Clean([child]);
+                foreach (var b in n.Branches.Values) Clean(b);
+            }
+        }
+    }
+
     // =================================================================================================== writing
+
+    private static JsonObject With(KeptJson? kept, JsonObject json)
+    {
+        kept?.WriteTo(json);
+        return json;
+    }
 
     /// <summary>Deterministic JSON (stable key order, LF, trailing newline) for clean diffs.</summary>
     public string Serialize() => Json.Format(ToJson());
@@ -491,37 +608,44 @@ public sealed class BlockScriptDocument
         };
         if (Description.Length > 0) root["description"] = Description;
         root["variables"] = new JsonArray(Variables.Select(v => (JsonNode)VarJson(v)).ToArray());
-        root["functions"] = new JsonArray(Functions.Select(f =>
+        root["functions"] = new JsonArray(Functions.Select(f => (JsonNode)FunctionJson(f)).ToArray());
+        root["scripts"] = new JsonArray(Scripts.Select(s => (JsonNode)StackJson(s)).ToArray());
+        if (Comments.Count > 0) root["comments"] = new JsonArray(Comments.Select(c => (JsonNode)CommentJson(c)).ToArray());
+        return With(Kept, root);
+    }
+
+    private static JsonObject FunctionJson(BlockFunction f)
+    {
+        var o = new JsonObject
         {
-            var o = new JsonObject
-            {
-                ["name"] = f.Name,
-                ["params"] = new JsonArray(f.Parameters.Select(p => (JsonNode)new JsonObject { ["name"] = p.Name, ["type"] = TypeName(p.Type) }).ToArray()),
-                ["returns"] = TypeName(f.Returns),
-            };
-            if (f.Locals.Count > 0) o["locals"] = new JsonArray(f.Locals.Select(v => (JsonNode)VarJson(v)).ToArray());
-            if (f.Instant) o["instant"] = true;
-            o["position"] = Json.Vec(f.Position);
-            if (f.Collapsed) o["collapsed"] = true;
-            o["body"] = Stmts(f.Body);
-            return (JsonNode)o;
-        }).ToArray());
-        root["scripts"] = new JsonArray(Scripts.Select(s =>
-        {
-            var o = new JsonObject { ["id"] = s.Id, ["position"] = Json.Vec(s.Position) };
-            if (s.Collapsed) o["collapsed"] = true;
-            if (s.Event is not null) o["event"] = NodeJson(s.Event);
-            o["body"] = Stmts(s.Body);
-            return (JsonNode)o;
-        }).ToArray());
-        if (Comments.Count > 0)
-            root["comments"] = new JsonArray(Comments.Select(c =>
-            {
-                var o = new JsonObject { ["id"] = c.Id, ["text"] = c.Text, ["position"] = Json.Vec(c.Position) };
-                if (c.AttachedTo is not null) o["attachedTo"] = c.AttachedTo;
-                return (JsonNode)o;
-            }).ToArray());
-        return root;
+            ["name"] = f.Name,
+            ["params"] = new JsonArray(f.Parameters.Select(p => (JsonNode)ParamJson(p)).ToArray()),
+            ["returns"] = TypeName(f.Returns),
+        };
+        if (f.Locals.Count > 0) o["locals"] = new JsonArray(f.Locals.Select(v => (JsonNode)VarJson(v)).ToArray());
+        if (f.Instant) o["instant"] = true;
+        o["position"] = Json.Vec(f.Position);
+        if (f.Collapsed) o["collapsed"] = true;
+        o["body"] = Stmts(f.Body);
+        return With(f.Kept, o);
+    }
+
+    private static JsonObject ParamJson(BlockParameter p) => With(p.Kept, new JsonObject { ["name"] = p.Name, ["type"] = TypeName(p.Type) });
+
+    private static JsonObject StackJson(BlockStack s)
+    {
+        var o = new JsonObject { ["id"] = s.Id, ["position"] = Json.Vec(s.Position) };
+        if (s.Collapsed) o["collapsed"] = true;
+        if (s.Event is not null) o["event"] = NodeJson(s.Event);
+        o["body"] = Stmts(s.Body);
+        return With(s.Kept, o);
+    }
+
+    private static JsonObject CommentJson(BlockComment c)
+    {
+        var o = new JsonObject { ["id"] = c.Id, ["text"] = c.Text, ["position"] = Json.Vec(c.Position) };
+        if (c.AttachedTo is not null) o["attachedTo"] = c.AttachedTo;
+        return With(c.Kept, o);
     }
 
     private static JsonObject VarJson(BlockVariable v)
@@ -532,21 +656,26 @@ public sealed class BlockScriptDocument
             : v.Default.AsDictionary() is { } dict ? new JsonObject(dict.Items.Select(e => new KeyValuePair<string, JsonNode?>(e.Key, LiteralJson(e.Value))))
             : LiteralJson(v.Default);
         if (v.Show) o["show"] = true;
-        return o;
+        return With(v.Kept, o);
     }
 
     private static string TypeName(BlockType t) => t.ToString().ToLowerInvariant();
 
-    private static JsonArray Stmts(List<BlockNode> nodes) => new(nodes.Select(n => (JsonNode)NodeJson(n)).ToArray());
+    private static JsonNode? Stmts(List<BlockNode> nodes) =>
+        nodes is [{ IsWholeList: true, Raw: [var all] }] ? all?.DeepClone()
+        : new JsonArray(nodes.SelectMany(n => n.Raw is { } raw ? raw.Select(r => r?.DeepClone()) : [NodeJson(n)]).ToArray());
 
     private static JsonNode? ArgJson(BlockArg a)
     {
         if (a.Node is { } n)
         {
-            if (n.Block == "variables.get" && n.Inputs.TryGetValue("variable", out var v) && v.Literal is { } name && n.Branches.Count == 0)
+            if (n.Block == "variables.get" && n.Inputs.TryGetValue("variable", out var v) && v.Literal is { } name && Plain(1))
                 return new JsonObject { ["var"] = name.AsText() };
-            if (n.Block == "functions.parameter" && n.Parameter is not null) return new JsonObject { ["param"] = n.Parameter };
+            if (n.Block == "functions.parameter" && n.Parameter is not null && Plain(0)) return new JsonObject { ["param"] = n.Parameter };
             return NodeJson(n);
+
+            // The short form has no place for anything else.
+            bool Plain(int inputs) => n.Inputs.Count == inputs && n.Branches.Count == 0 && n.Kept is null && string.IsNullOrEmpty(n.Comment);
         }
         return LiteralJson(a.Literal ?? BlockValue.EmptyText);
     }
@@ -558,8 +687,9 @@ public sealed class BlockScriptDocument
         _ => v.AsText(),
     };
 
-    private static JsonObject NodeJson(BlockNode n)
+    private static JsonNode? NodeJson(BlockNode n)
     {
+        if (n.Raw is { } raw) return raw[0]?.DeepClone();
         var o = new JsonObject { ["block"] = n.Block };
         if (n.Function is not null) o["function"] = n.Function;
         if (n.Parameter is not null) o["parameter"] = n.Parameter;
@@ -576,6 +706,6 @@ public sealed class BlockScriptDocument
             o["branches"] = br;
         }
         if (!string.IsNullOrEmpty(n.Comment)) o["comment"] = n.Comment;
-        return o;
+        return With(n.Kept, o);
     }
 }

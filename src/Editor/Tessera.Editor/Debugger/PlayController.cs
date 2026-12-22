@@ -40,7 +40,7 @@ public sealed class PlayController
         if (State != PlayState.Stopped) return;
         var playDir = Path.Combine(session.Project.InternalPath, "play");
         var sceneFile = Path.Combine(playDir, session.Scene.Id + EngineInfo.SceneExtension);
-        SafeFile.WriteAllText(sceneFile, session.SerializeScene());
+        SafeFile.WriteAllText(sceneFile, session.SerializeForPlay());
 
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the editor executable.");
         var psi = new ProcessStartInfo(exe)

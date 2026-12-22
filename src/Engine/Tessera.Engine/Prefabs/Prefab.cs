@@ -128,6 +128,15 @@ public sealed class Prefab
     {
         var content = new Scene(Name, Id);
         foreach (var o in objects) content.AddRaw(o, o.ParentId);
+        // What could not be read in the prefab's file stays with it.
+        content.Kept = Content.Kept;
+        foreach (var o in content.Objects)
+        {
+            if (Content.Find(o.Id) is not { } old) continue;
+            o.Kept ??= old.Kept;
+            foreach (var c in o.Components.Where(c => c.Kept is null))
+                c.Kept = old.Components.Where(b => b.TypeName == c.TypeName).ElementAtOrDefault(o.Components.Where(b => b.TypeName == c.TypeName).TakeWhile(b => b != c).Count())?.Kept;
+        }
         Content = content;
     }
 
@@ -136,13 +145,15 @@ public sealed class Prefab
         serializer ??= new SceneSerializer();
         var objects = new JsonArray();
         foreach (var o in Content.Objects) objects.Add(serializer.ObjectToJson(o));
-        return Json.Format(new JsonObject
+        var json = new JsonObject
         {
             ["formatVersion"] = EngineInfo.FormatVersion,
             ["id"] = Id,
             ["name"] = Name,
             ["objects"] = objects,
-        });
+        };
+        Content.Kept?.WriteTo(json);
+        return Json.Format(json);
     }
 
     /// <summary>Reads a prefab file. Returns null only when the file cannot be used at all (bad JSON, no id, newer format).</summary>
@@ -150,6 +161,7 @@ public sealed class Prefab
     {
         var root = Json.ParseObject(text, issues);
         if (root is null || !FormatMigrations.Migrate(DocumentKind.Prefab, root, issues, out _)) return null;
+        int first = issues.Items.Count;
         Json.CheckUnknownKeys(root, Keys, "", issues, "prefab");
         var id = Json.ReadId(root, "id", "", issues, required: true);
         if (id is null) return null;
@@ -160,30 +172,19 @@ public sealed class Prefab
         {
             issues.Error(PrefabIssueCodes.PrefabStructure, "A prefab needs \"objects\": an array with at least one object.", "objects",
                 "Make prefabs in the editor: right-click an object in the Hierarchy and choose Make Prefab.");
+            Collect();
             return prefab;
         }
         serializer ??= new SceneSerializer();
-        var componentIds = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < objs.Count; i++)
-        {
-            var path = $"objects[{i}]";
-            if (objs[i] is not JsonObject oj)
-            {
-                issues.Error(IssueCodes.WrongType, $"Each object must be a JSON object, but got {Json.Describe(objs[i])}.", path);
-                continue;
-            }
-            var obj = serializer.ReadObject(oj, path, issues, componentIds, out var parent);
-            if (obj is null) continue;
-            obj.Prefab = null; // prefabs inside prefabs are not supported; the objects are plain parts of this one
-            if (!prefab.Content.AddRaw(obj, parent))
-                issues.Error(IssueCodes.DuplicateObjectId, $"Object id '{obj.Id}' is used more than once in this prefab.", $"{path}.id");
-        }
+        // Prefabs inside prefabs are not supported; the objects are plain parts of this one.
+        serializer.ReadObjects(objs, prefab.Content, issues, "prefab", obj => obj.Prefab = null);
+        Collect();
         foreach (var o in prefab.Content.Objects)
             if (o.ParentId is not null && prefab.Content.Find(o.ParentId) is null)
             {
                 issues.Error(PrefabIssueCodes.PrefabStructure, $"Object '{o.Name}' has parent '{o.ParentId}', which is not in this prefab.", null,
                     "Set \"parent\" to the id of an object in this prefab.");
-                o.ParentId = null;
+                SceneSerializer.DropParent(o);
             }
         var roots = prefab.Content.Roots.ToList();
         if (roots.Count > 1)
@@ -191,6 +192,8 @@ public sealed class Prefab
                 $"A prefab has one top object, but this one has {roots.Count} ({string.Join(", ", roots.Select(r => $"'{r.Name}'"))}). Only '{roots[0].Name}' is used.",
                 "objects", "Make the other objects children of the first one.");
         return prefab;
+
+        void Collect() => prefab.Content.Kept = KeptJson.Collect(root, "", Keys, ["objects"], issues, first, () => JsonNode.Parse(prefab.Serialize(serializer))!.AsObject(), prefab.Content.Kept);
     }
 
     /// <summary>

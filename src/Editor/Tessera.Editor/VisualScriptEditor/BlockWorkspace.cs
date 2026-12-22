@@ -56,7 +56,7 @@ public sealed partial class BlockWorkspace : UserControl
     private readonly TextBox _fieldEditor = new() { IsVisible = false, FontSize = 12, Padding = new Thickness(4, 1), MinHeight = 0, MinWidth = 40 };
     private readonly AvCanvas _overlay = new();
     private LInput? _editing;
-    private readonly Button _attach, _save;
+    private readonly Button _attach, _save, _removeDamage;
     private readonly DockPanel _paletteDock;
     private readonly Panel _canvasHost;
 
@@ -140,6 +140,9 @@ public sealed partial class BlockWorkspace : UserControl
         comment.Click += async (_, _) => await AddCommentAsync(null, Canvas.FreeSpot());
         var cleanUp = ToolButton("Clean Up", "Line the scripts up in a column");
         cleanUp.Click += (_, _) => CleanUp();
+        _removeDamage = ToolButton("Remove Damaged Parts", "Takes everything away that could not be read from this script's file. You can undo this.");
+        _removeDamage.IsVisible = false;
+        _removeDamage.Click += (_, _) => RemoveDamage();
         var resetView = ToolButton("100%", "Reset zoom and scroll");
         resetView.Click += (_, _) => Canvas.ResetView();
         _scriptBox.SelectionChanged += (_, _) =>
@@ -150,7 +153,7 @@ public sealed partial class BlockWorkspace : UserControl
         var toolbar = new WrapPanel // wraps on narrow windows, so no button is ever cut off
         {
             Margin = new Thickness(8, 6, 2, 2),
-            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _status },
+            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _removeDamage, _status },
         };
         foreach (var c in toolbar.Children) c.Margin = new Thickness(0, 0, 6, 4);
 
@@ -353,6 +356,8 @@ public sealed partial class BlockWorkspace : UserControl
             foreach (var doc in lib.All.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
                 _scripts.Add(new OpenScript { Doc = doc, Saved = doc.Serialize() });
             foreach (var i in issues.Items.Where(i => i.Severity == IssueSeverity.Error)) Log.Warn("blocks", i.ToString());
+            foreach (var s in _scripts.Where(s => s.Doc.HasDamage))
+                Log.Warn("blocks", $"Parts of the script '{s.Doc.Name}' are damaged and can't run. Saving keeps them in the file as they are. The Blocks page shows where they are.");
         }
         RefreshCombo();
         Open(_scripts.FirstOrDefault());
@@ -535,6 +540,15 @@ public sealed partial class BlockWorkspace : UserControl
 
     // ================================================================================================ editing
 
+    /// <summary>True when the open script's file has parts that could not be read. Saving keeps them.</summary>
+    public bool HasDamage => _current?.Doc.HasDamage == true;
+
+    /// <summary>Takes the parts away that could not be read. Can be undone.</summary>
+    public void RemoveDamage()
+    {
+        if (HasDamage) Edit("Remove damaged parts", () => _current!.Doc.RemoveDamage());
+    }
+
     /// <summary>Runs an edit of the open document with undo support.</summary>
     private void Edit(string description, Action edit)
     {
@@ -617,8 +631,15 @@ public sealed partial class BlockWorkspace : UserControl
             var doc = _current.Doc;
             doc.AssignPaths();
             var byPath = doc.AllNodes().Where(n => n.Path.Length > 0).GroupBy(n => n.Path).ToDictionary(g => g.Key, g => g.First());
-            var compiled = BlockCompiler.Compile(doc, new IssueList());
-            foreach (var issue in compiled.Issues)
+            var issues = BlockCompiler.Compile(doc, new IssueList()).Issues;
+            if (doc.HasDamage)
+            {
+                // Only reading the file says what is wrong with it. The text is that of the blocks as they are now, so the places are right.
+                var read = new IssueList();
+                BlockScriptDocument.Deserialize(doc.Serialize(), read);
+                issues = [.. read.Items, .. issues.Where(i => i.Code != VisualScriptIssueCodes.DamagedBlock)];
+            }
+            foreach (var issue in issues)
             {
                 var node = NodeFor(issue.JsonPath, byPath);
                 _problems.Add((issue, node));
@@ -648,10 +669,11 @@ public sealed partial class BlockWorkspace : UserControl
         bool has = _current is not null;
         _attach.IsEnabled = has && _session?.Selected is not null;
         _save.IsEnabled = IsDirty;
+        _removeDamage.IsVisible = HasDamage;
         int errors = _problems.Count(p => p.Issue.Severity == IssueSeverity.Error);
         int warnings = _problems.Count - errors;
         _status.Text = !has ? (_session is null ? "" : "No block scripts yet: press New Script.")
-            : $"{_current!.Doc.AllNodes().Count()} blocks · {errors} error(s) · {warnings} warning(s){(_current.Dirty ? " · unsaved" : "")}";
+            : $"{_current!.Doc.AllNodes().Count()} blocks · {errors} error(s) · {warnings} warning(s){(HasDamage ? " · damaged parts are kept in the file" : "")}{(_current.Dirty ? " · unsaved" : "")}";
         StateChanged?.Invoke();
     }
 

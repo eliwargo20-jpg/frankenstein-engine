@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- An audit of what really works, with a list of fixes and an updated status and roadmap.
+- Tests that make and play whole games in the real window, and tests for 46 blocks that had none.
+- **Remove Damaged Parts** (Edit menu, and on the Blocks page) takes everything away that could not be read from a scene or script. It can be undone.
+
+### Fixed
+- **Damaged blocks and objects are no longer lost when you save.** Whatever can't be read in a script, scene or prefab stays in the file, in its place.
+  Damaged blocks show on the Blocks page as "damaged block, kept as it is" and can be moved or deleted, and the errors are listed there
+  (new code TS1826). The scene view says when parts of the scene are damaged.
+- Notes in scenes, scripts and prefabs (keys that start with `_`) are kept when the editor saves the file.
+- A comment on a variable or parameter block inside another block is saved.
+
 ## 0.9.0, Frankenstein Engine (2026-12-22)
 
 ### Added

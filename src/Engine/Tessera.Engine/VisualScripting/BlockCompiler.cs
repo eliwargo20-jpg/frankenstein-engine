@@ -382,6 +382,12 @@ public static class BlockCompiler
 
         private void UnknownBlock(BlockNode node, string path)
         {
+            if (node.IsDamaged)
+            {
+                issues.Error(VisualScriptIssueCodes.DamagedBlock, "A block here is damaged and can't be read. It is kept in the file as it is.", path,
+                    "Repair it in the file, or delete it on the Blocks page.");
+                return;
+            }
             if (IsCodeBlock(node))
             {
                 // C# blocks exist only while the project's scripts are loaded (validation never runs scripts), so a missing

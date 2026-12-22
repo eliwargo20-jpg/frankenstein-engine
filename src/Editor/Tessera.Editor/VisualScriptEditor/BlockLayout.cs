@@ -150,10 +150,10 @@ public sealed class BlockLayout
     }
 
     /// <summary>Builds a block's layout with coordinates relative to (0,0); <see cref="Place"/> moves it into position.</summary>
-    public LNode Build(BlockNode node)
+    public LNode Build(BlockNode node, bool isValue = false)
     {
         var def = _lib.Get(node.Block);
-        var shape = def?.Shape ?? BlockShape.Stack;
+        var shape = def?.Shape ?? (isValue && node.IsDamaged ? BlockShape.Reporter : BlockShape.Stack);
         var category = def?.Category ?? BlockCategories.Debug;
         var l = new LNode { Node = node, Definition = def, Shape = shape, Color = ColorOf(category) };
 
@@ -163,7 +163,8 @@ public sealed class BlockLayout
         string? elseLabel = null;
         if (def?.Control == BlockControl.IfElse && label.Contains(" / ")) { elseLabel = label[(label.IndexOf(" / ", StringComparison.Ordinal) + 3)..]; label = label[..label.IndexOf(" / ", StringComparison.Ordinal)]; }
 
-        if (def?.Control == BlockControl.CallFunction)
+        if (node.IsDamaged) tokens.Add(("damaged block, kept as it is", null));
+        else if (def?.Control == BlockControl.CallFunction)
         {
             var fn = Document?.Functions.FirstOrDefault(f => string.Equals(f.Name, node.Function, StringComparison.OrdinalIgnoreCase));
             tokens.Add((node.Function ?? "?", null));
@@ -198,7 +199,7 @@ public sealed class BlockLayout
             }
         }
 
-        bool isValue = l.Shape is BlockShape.Reporter or BlockShape.Boolean;
+        isValue = l.Shape is BlockShape.Reporter or BlockShape.Boolean;
         double x = isValue ? (l.Shape == BlockShape.Boolean ? Pad + 6 : Pad + 2) : Pad;
         double itemsH = 0;
         foreach (var (text, input) in tokens)
@@ -290,7 +291,7 @@ public sealed class BlockLayout
         {
             if (arg.Node is { } child)
             {
-                var cl = Build(child);
+                var cl = Build(child, isValue: true);
                 cl.ParentInput = input;
                 input.Child = cl;
             }

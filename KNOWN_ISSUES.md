@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.9.0)
 
 ## Phase 1 (application shell)
-- **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 196 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -88,12 +88,13 @@
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
-- **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures have to be put together in a paint program first.
+- **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
 - **3D physics is simple:** axis-aligned boxes and spheres, no rotation, and every pair of shapes is checked every step (fine for hundreds of colliders, not thousands). Fast, thin objects can still tunnel.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- No 3D block categories yet.
+- **Blocks for 3D only move and turn things.** Collision and touch events, "touching?" and the 2D physics blocks don't work with 3D bodies ([F2](PRIORITY_FIXES.md)).
+- **The "+" menu has no 3D objects.** Add an empty object and give it a Mesh Renderer or Light in the Inspector. Materials are edited as files.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
@@ -138,9 +139,8 @@
   account is needed while the GitHub page is public. An update is offered, never installed by itself, and is a Windows installer only.
 - **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
   boxes. Use a Kinematic body for anything that moves.
-- **Builds are framework-dependent:** they need the .NET 8 runtime installed. A build made from the editor also contains the editor's Avalonia DLLs (about 30 MB extra). CLI builds are smaller. Self-contained players come in Phase 9.
-- **Panels** can be resized and shown/hidden (View menu), and sizes persist. They can't be docked or rearranged yet.
-- **Undo** stores whole-scene snapshots. That's fine for scenes up to a few thousand objects; a command-based diff undo is planned before large-scene work.
+- **Games exported from a development build or the CLI need the .NET 8 runtime.** Those from the installed editor don't, but they contain the whole editor: about 120 MB even for a tiny game.
+- **Undo is slow in big scenes:** about 2.5 seconds with 1,000 objects and 6 with 2,000. It reads the whole scene again and rebuilds the whole hierarchy ([F3](PRIORITY_FIXES.md)).
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
 - **Only one scene is open at a time** in the editor. Switch with the scene menu above the objects. Renaming, copying or deleting a scene asks to save first and can't be undone with Ctrl+Z;
   changed files are kept in the backup folder and deleted scenes in the trash.
@@ -149,4 +149,6 @@
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).
 
 ## Bugs
-- None open. Report issues with the output of `tessera validate --json` and the editor console.
+- **Damaged parts are kept in scripts, scenes and prefabs only.** Effects, animations and settings files with a damaged part haven't been checked. The last ten versions of a file are in `.tessera` inside the project.
+- **"Move the camera to" ignores z in 3D scenes**, and "play sound" with a sound that doesn't exist says nothing.
+- All findings of the audit of 2026-12-22 are in [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md). Report issues with the output of `tessera validate --json` and the editor console.

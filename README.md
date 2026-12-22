@@ -5,13 +5,14 @@
 A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/macOS planned) with:
 
 - a "make your first game" tutorial that guides you through the real editor,
-- a desktop editor (Avalonia) with hierarchy, inspector, 2D scene view, asset browser, prefabs, console and play mode,
+- a desktop editor (Avalonia) with hierarchy, inspector, 2D and 3D scene view, Draw page, UI designer, asset browser, prefabs, console and play mode,
 - an OpenGL runtime (Silk.NET),
 - a documented, Git-friendly JSON project format (`.gameproj`, `*.scene.json`, `*.prefab.json`, `.meta`),
 - a CLI that AI coding agents can use to create, validate, inspect, run and build games without the editor,
-- Scratch-style **block** programming and C# scripting that share one engine API (C# blocks, blocks callable from C#).
+- Scratch-style **block** programming: the editor makes games with blocks only. C# files still work as an extension for trusted projects, edited outside the editor.
 
-**Status:** see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for what works, [ROADMAP.md](ROADMAP.md) for what's next, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
+**Status:** 2D games can be made, played and exported with blocks. 3D is early: scenes render well, but blocks can't react to 3D collisions yet. See
+[UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md) for what works, [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md) for what's next, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
 
 ## Build and run
 
@@ -82,8 +83,11 @@ computer that installs it needs nothing.
 | Document | Contents |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data flow, subsystem designs, block-script IR design |
-| [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | State of every phase and the next milestone |
-| [ROADMAP.md](ROADMAP.md) | Remaining work by phase, and history |
+| [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md), [PRIORITY_FIXES.md](PRIORITY_FIXES.md) | What was tested, what is broken, and what to fix first |
+| [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md) | State of every phase |
+| [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | Where each feature is in the code |
+| [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md) | What comes next |
+| [ROADMAP.md](ROADMAP.md) | History of the finished phases |
 | [TESTING.md](TESTING.md) | Automated tests, editor checklist, acceptance tests |
 | [docs/decisions/](docs/decisions/README.md) | Architecture decision records |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) | Dependencies and licenses |

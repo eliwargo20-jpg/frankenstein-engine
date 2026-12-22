@@ -53,4 +53,6 @@ public static class VisualScriptIssueCodes
     public const string StartValue = "TS1824";
     /// <summary>warning: a block names a scene the project doesn't have.</summary>
     public const string UnknownScene = "TS1825";
+    /// <summary>error: a place in the file holds no readable block. It is kept as it is, but the script can't run.</summary>
+    public const string DamagedBlock = "TS1826";
 }

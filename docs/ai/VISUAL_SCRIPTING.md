@@ -205,7 +205,7 @@ TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large 
 TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
 TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing ·
 TS1822 block code can't be read · TS1823 code of another language ·
-TS1824 start value that fits no variable · TS1825 unknown scene name.
+TS1824 start value that fits no variable · TS1825 unknown scene name · TS1826 damaged block, kept as it is.
 
 Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
 block).
