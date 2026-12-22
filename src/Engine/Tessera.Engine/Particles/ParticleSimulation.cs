@@ -60,7 +60,7 @@ public sealed class ParticleSimulation
 
     private readonly ParticleContext _c = new();
     private readonly ParticleEvents _events = new();
-    private readonly (SubEffect Settings, ParticleSimulation Simulation, Sampler Count)[] _added;
+    private (SubEffect Settings, ParticleSimulation Simulation, Sampler Count, int Index)[] _added;
     private readonly ParticleBudget? _budget;
     private uint _rng;
     private float _carry, _distanceCarry, _round, _delay, _left, _trailTime;
@@ -68,8 +68,8 @@ public sealed class ParticleSimulation
     private bool _placed, _emitting, _held;
 
     // What "Whole effect" and the settings of this layer change: here alone, and together with everything above.
-    private readonly ParticleStyle _own, _style;
-    private readonly float _layerDelay;
+    private ParticleStyle _own, _style;
+    private float _layerDelay;
     private float _drawScale = 1, _delta;
     /// <summary>Seconds of the effect since the last step.</summary>
     private float Ahead => _left * _style.Speed;
@@ -79,29 +79,75 @@ public sealed class ParticleSimulation
 
     private ParticleSimulation(ParticleProgram program, int seed, ParticleTuning? tuning, ParticleBudget? budget, in ParticleStyle outer, SubEffect? layer)
     {
-        _own = layer is null ? ParticleStyle.Of(program.Effect.Whole) : ParticleStyle.Of(program.Effect.Whole).In(ParticleStyle.Of(layer));
+        Program = program;
+        Seed = seed;
+        _budget = budget;
+        SetStyle(outer, layer);
+        Particles = NewStore();
+        (_c.Particles, _c.Events) = (Particles, _events);
+        if (tuning is not null) _c.Tuning = tuning;
+        var style = _style;
+        _added = program.Added.Select((a, i) => (a.Settings, new ParticleSimulation(a.Program, seed + 7919 * (i + 1), tuning, budget, style, a.Settings), a.Count, a.Index)).ToArray();
+        WantEvents();
+        _rng = Scramble(seed);
+    }
+
+    private void SetStyle(in ParticleStyle outer, SubEffect? layer)
+    {
+        _own = layer is null ? ParticleStyle.Of(Program.Effect.Whole) : ParticleStyle.Of(Program.Effect.Whole).In(ParticleStyle.Of(layer));
         _style = _own.In(outer);
         // More particles above already start more of these.
         if (layer is { When: not SubEffectWhen.Together }) _style = _style with { Amount = _own.Amount };
         _layerDelay = layer is { When: SubEffectWhen.Together } ? layer.Delay * _own.Speed : 0;
+    }
+
+    private ParticleStore NewStore() => new((int)Math.Clamp(Program.Effect.Main.MaxParticles * MathF.Max(1, _style.Amount), 1, ParticleEffect.MaxParticles),
+        Program.Effect.Trail is { Enabled: true, Connect: false }, Program.Effect.Trail.Detail);
+
+    /// <summary>
+    /// Goes on with another version of the same effect, for example with other values for its controls. Particles that are alive
+    /// stay. What they got at their start, such as their speed and start color, does not change any more; the rest does at once.
+    /// </summary>
+    public void Change(ParticleProgram program)
+    {
+        if (!ReferenceEquals(program, Program)) Change(program, ParticleStyle.None, null);
+    }
+
+    private void Change(ParticleProgram program, in ParticleStyle outer, SubEffect? layer)
+    {
         Program = program;
-        Seed = seed;
-        _budget = budget;
-        Particles = new ParticleStore((int)Math.Clamp(program.Effect.Main.MaxParticles * MathF.Max(1, _style.Amount), 1, ParticleEffect.MaxParticles),
-            program.Effect.Trail is { Enabled: true, Connect: false }, program.Effect.Trail.Detail);
-        (_c.Particles, _c.Events) = (Particles, _events);
-        if (tuning is not null) _c.Tuning = tuning;
-        var style = _style;
-        _added = program.Added.Select((a, i) => (a.Settings, new ParticleSimulation(a.Program, seed + 7919 * (i + 1), tuning, budget, style, a.Settings), a.Count)).ToArray();
+        SetStyle(outer, layer);
+        var store = NewStore();
+        store.TakeOver(Particles);
+        _c.Particles = Particles = store;
+        var (before, style) = (_added, _style);
+        bool playing = IsEmitting;
+        _added = new (SubEffect, ParticleSimulation, Sampler, int)[program.Added.Count];
+        for (int i = 0; i < _added.Length; i++)
+        {
+            var a = program.Added[i];
+            var same = Array.Find(before, b => b.Index == a.Index && b.Simulation.Program.Effect.Id == a.Program.Effect.Id).Simulation;
+            if (same is not null) same.Change(a.Program, style, a.Settings);
+            else
+            {
+                same = new ParticleSimulation(a.Program, Seed + 7919 * (a.Index + 1), _c.Tuning, _budget, style, a.Settings);
+                if (a.Settings.When == SubEffectWhen.Together && playing) { same.Play(); same.IsHeld = _held; }
+            }
+            _added[i] = (a.Settings, same, a.Count, a.Index);
+        }
+        WantEvents();
+    }
+
+    private void WantEvents()
+    {
         _events.WantBirth = _added.Any(a => a.Settings.When == SubEffectWhen.Birth);
         _events.WantDeath = _added.Any(a => a.Settings.When == SubEffectWhen.Death);
         _events.WantHit = _added.Any(a => a.Settings.When == SubEffectWhen.Hit);
         _events.WantAlive = _added.Any(a => a.Settings.When == SubEffectWhen.WhileAlive);
-        _rng = Scramble(seed);
     }
 
-    public ParticleProgram Program { get; }
-    public ParticleStore Particles { get; }
+    public ParticleProgram Program { get; private set; }
+    public ParticleStore Particles { get; private set; }
     public int Seed { get; private set; }
     /// <summary>Seconds since <see cref="Play"/>.</summary>
     public float Time => _c.Time;

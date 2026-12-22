@@ -19,11 +19,8 @@ namespace Tessera.Editor.Effects;
 /// The modules of one effect as cards: switch on and off, fold, reset, and edit every setting. The cards are made from
 /// <see cref="EffectSetting"/>, so they always show exactly what the file format has. All edits go through <see cref="EffectStore"/>.
 /// </summary>
-public sealed class EffectModulesView : UserControl
+public sealed partial class EffectModulesView : UserControl
 {
-    /// <summary>Finds a module or list entry in the effect as it is now. Undo replaces the effect, so it is never remembered.</summary>
-    private delegate EffectPart? Find(ParticleEffect effect);
-
     private const float Biggest = 1e6f; // for settings without limits of their own
     private static readonly HashSet<string> Unfolded = new(StringComparer.Ordinal) { "main", "emission", "shape" };
 
@@ -61,9 +58,14 @@ public sealed class EffectModulesView : UserControl
     {
         _cards.Children.Clear();
         _refresh.Clear();
+        _places.Clear();
         _search.IsVisible = _store.Get(_id) is not null;
         if (_store.Get(_id) is not { } effect) return;
-        if (Filter.Length == 0) _cards.Children.Add(EffectLayers.Card(_store, effect, id => OpenRequested?.Invoke(id), () => Stacked?.Invoke(), LayerSettings, Adjust));
+        if (Filter.Length == 0)
+        {
+            _cards.Children.Add(ControlsCard(effect));
+            _cards.Children.Add(_places["layers"] = EffectLayers.Card(_store, effect, id => OpenRequested?.Invoke(id), () => Stacked?.Invoke(), LayerSettings, Adjust));
+        }
         foreach (var m in effect.Modules) if (Filter.Length == 0 || Has(m.Title) || Found(m.GetType()).Any()) _cards.Children.Add(Card(m));
         if (_cards.Children.Count == 0) _cards.Children.Add(new TextBlock { Text = "No setting found.", Classes = { "muted" }, FontSize = 12, Margin = new Thickness(12, 4) });
         Refresh();
@@ -91,6 +93,7 @@ public sealed class EffectModulesView : UserControl
         int index = effect.SubEffects.Effects.IndexOf(layer);
         var body = new StackPanel();
         AddSettings(body, layer, e => e.SubEffects.Effects.ElementAtOrDefault(index), $"subEffects.effects[{index}]", s => !LayerKeys.Contains(s.Key) && s.Key is not ("shown" or "behind"));
+        AddAddedControls(body, layer, e => e.SubEffects.Effects.ElementAtOrDefault(index), $"subEffects.effects[{index}]");
         return body;
     }
 
@@ -130,7 +133,7 @@ public sealed class EffectModulesView : UserControl
         var reset = new Button { Classes = { "tool" }, Padding = new Thickness(4), Content = Icons.Make(Icons.Restart, 12) };
         AutomationProperties.SetName(reset, $"Reset {module.Title}");
         ToolTip.SetTip(reset, "Set everything in this module back to the start values");
-        reset.Click += (_, _) => { Edit($"Reset {module.Title}", e => { if (Now(e) is { } m) CopyDefaults(m); }); Rebuild(); };
+        reset.Click += (_, _) => { Edit($"Reset {module.Title}", e => { if (Now(e) is { } m) { CopyDefaults(m); m.Links.Clear(); } }); Rebuild(); };
 
         var copy = new MenuItem { Header = "Copy these settings" };
         copy.Click += (_, _) =>
@@ -143,11 +146,21 @@ public sealed class EffectModulesView : UserControl
         paste.Click += (_, _) =>
         {
             if (_copied is not { } from || from.Key != key) return;
-            Edit($"Paste {module.Title}", e => Now(e)?.CopyFrom(from));
+            Edit($"Paste {module.Title}", e => { Now(e)?.CopyFrom(from); e.DropBrokenLinks(); }); // the other effect may not have the same controls
             Rebuild();
         };
         var menu = new MenuFlyout { Items = { copy, paste } };
-        menu.Opening += (_, _) => paste.IsEnabled = _copied?.Key == key;
+        var toggle = EffectSocket.SwitchOf(module);
+        menu.Opening += (_, _) =>
+        {
+            paste.IsEnabled = _copied?.Key == key;
+            while (menu.Items.Count > 2) menu.Items.RemoveAt(2);
+            if (toggle is null || _store.Get(_id) is not { } e) return;
+            menu.Items.Add(new Separator());
+            var group = new MenuItem { Header = "On or Off" };
+            foreach (var item in toggle.Menu(e, EditAndRebuild)) group.Items.Add(item);
+            menu.Items.Add(group);
+        };
         var more = new Button { Classes = { "tool" }, Padding = new Thickness(5, 3), Content = "⋯", Flyout = menu };
         AutomationProperties.SetName(more, $"Copy or paste {module.Title}");
         ToolTip.SetTip(more, "Copy these settings to the same card of another effect");
@@ -164,6 +177,12 @@ public sealed class EffectModulesView : UserControl
                 Edit($"{(use ? "Use" : "Switch off")} {module.Title}", e => { if (Now(e) is { } m) m.Enabled = use; });
                 if (use) { Unfolded.Add(key); ShowFold(); }
             };
+            if (_store.Get(_id) is { } now && toggle?.From(now) is { } by && now.TypeOf(by) is not null)
+            {
+                on.IsEnabled = false;
+                ToolTip.SetTip(on, $"The control {EffectSocket.SourceName(now, by)} switches this on and off. Disconnect it in the ⋯ menu.");
+                ToolTip.SetShowOnDisabled(on, true);
+            }
             DockPanel.SetDock(on, Dock.Left);
             header.Children.Add(on);
             _refresh.Add(() => body.Opacity = _store.Get(_id) is { } e && Now(e) is { Enabled: false } ? 0.55 : 1);
@@ -178,7 +197,7 @@ public sealed class EffectModulesView : UserControl
         bool all = Filter.Length == 0 || Has(module.Title);
         var found = Found(module.GetType()).ToHashSet();
         AddSettings(body, module, Now, key, s => all || found.Contains(s));
-        return new Border { Classes = { "card" }, Child = new StackPanel { Children = { header, body } } };
+        return _places[key] = new Border { Classes = { "card" }, Child = new StackPanel { Children = { header, body } } };
     }
 
     /// <summary>Gives every setting of <paramref name="part"/> the value a new effect has.</summary>
@@ -200,7 +219,7 @@ public sealed class EffectModulesView : UserControl
         else s.Set(part, s.Get(fresh));
     }
 
-    private void AddSettings(StackPanel body, EffectPart part, Find find, string path, Func<EffectSetting, bool>? only = null)
+    private void AddSettings(StackPanel body, EffectPart part, FindPart find, string path, Func<EffectSetting, bool>? only = null)
     {
         var grid = InspectorPanel.Grid2();
         grid.ColumnDefinitions[0].Width = new GridLength(104);
@@ -211,11 +230,14 @@ public sealed class EffectModulesView : UserControl
             if (typeof(IList).IsAssignableFrom(s.Type)) { body.Children.Add(ListEditor(s, find, $"{path}.{s.Key}")); continue; }
             var editor = Editor(part, s, find, $"{path}.{s.Key}");
             AutomationProperties.SetName(editor, s.Info.Label);
-            var label = InspectorPanel.AddRow(grid, row++, s.Info.Label, editor, s.Info.Help + (Draggable(s) ? "\n\nDrag left or right to change it. Hold Shift for small steps." : "") + "\n\nRight-click to reset it.");
+            var socket = part is EffectControl ? null : EffectSocket.Of(s, find);
+            if (socket is not null) editor = WithLink(editor, socket);
+            var label = InspectorPanel.AddRow(grid, row++, s.Info.Label, editor, s.Info.Help + (Draggable(s) ? "\n\nDrag left or right to change it. Hold Shift for small steps." : "") + (socket is null ? "\n\nRight-click to reset it." : "\n\nRight-click to reset it, or to make it a simple control."));
             label.Background = Brushes.Transparent; // the whole label takes clicks
             var toDefault = new MenuItem { Header = $"Reset \"{s.Info.Label}\"" };
-            toDefault.Click += (_, _) => { Edit($"Reset {s.Info.Label}", e => { if (find(e) is { } p) CopyDefault(s, p, Fresh(p)); }); Rebuild(); };
+            toDefault.Click += (_, _) => { Edit($"Reset {s.Info.Label}", e => { if (find(e) is { } p) { CopyDefault(s, p, Fresh(p)); p.Links.Remove(s.Key); } }); Rebuild(); };
             label.ContextMenu = new ContextMenu { Items = { toDefault } };
+            if (socket is not null) AddLinkMenu(label.ContextMenu, socket);
             if (Draggable(s)) MakeDraggable(label, s, find, $"{path}.{s.Key}");
             bool layer = part is SubEffect && path.StartsWith("subEffects.effects", StringComparison.Ordinal) && only is null && !LayerKeys.Contains(s.Key);
             if (s.Info.ShowWhen is not null || layer)
@@ -227,7 +249,7 @@ public sealed class EffectModulesView : UserControl
     private static bool Draggable(EffectSetting s) => s.Type == typeof(float) || s.Type == typeof(int) || s.Type == typeof(ParticleValue);
 
     /// <summary>Dragging the name of a number changes it. Curves are scaled as a whole. One drag is one undo step.</summary>
-    private void MakeDraggable(TextBlock label, EffectSetting s, Find find, string path)
+    private void MakeDraggable(TextBlock label, EffectSetting s, FindPart find, string path)
     {
         label.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.SizeWestEast);
         (double X, object Value, int Drag)? start = null;
@@ -274,7 +296,7 @@ public sealed class EffectModulesView : UserControl
     private static ParticleCurve Scaled(ParticleCurve c, float by, EffectSetting s) => c.Times(by).Within(Low(s), High(s));
 
     /// <summary>Bursts and added effects: a small card for each entry.</summary>
-    private Control ListEditor(EffectSetting s, Find find, string path)
+    private Control ListEditor(EffectSetting s, FindPart find, string path)
     {
         var type = s.Type.GetGenericArguments()[0];
         var one = type == typeof(ParticleBurst) ? "burst" : "effect";
@@ -292,7 +314,9 @@ public sealed class EffectModulesView : UserControl
             {
                 Children = { new DockPanel { Children = { remove, new TextBlock { Text = $"{char.ToUpperInvariant(one[0])}{one[1..]} {i + 1}", FontSize = 12, VerticalAlignment = VerticalAlignment.Center } } } },
             };
-            AddSettings(card, (EffectPart)items[i]!, e => find(e) is { } p && (IList)s.Get(p)! is var l && index < l.Count ? (EffectPart)l[index]! : null, $"{path}[{i}]");
+            FindPart entry = e => find(e) is { } p && (IList)s.Get(p)! is var l && index < l.Count ? (EffectPart)l[index]! : null;
+            AddSettings(card, (EffectPart)items[i]!, entry, $"{path}[{i}]");
+            if (items[i] is SubEffect { When: not SubEffectWhen.Together } added) AddAddedControls(card, added, entry, $"{path}[{i}]");
             panel.Children.Add(new Border { BorderBrush = Tokens.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 3), Child = card });
         }
         var add = new Button { Content = $"Add {one}", FontSize = 12, IsEnabled = items.Count < ParticleEffect.MaxListItems };
@@ -304,7 +328,7 @@ public sealed class EffectModulesView : UserControl
 
     // ------------------------------------------------------------------------------------------------ editors
 
-    private Control Editor(EffectPart part, EffectSetting s, Find find, string path)
+    private Control Editor(EffectPart part, EffectSetting s, FindPart find, string path)
     {
         object? Now() => _store.Get(_id) is { } e && find(e) is { } p ? s.Get(p) : s.Get(part);
         void Set(object? value) => Edit($"Change {s.Info.Label}", e => { if (find(e) is { } p) s.Set(p, value); }, path);

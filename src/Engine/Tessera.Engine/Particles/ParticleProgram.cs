@@ -43,6 +43,18 @@ public sealed class ParticleStore(int capacity, bool trails, int trailPoints = P
         Array.Resize(ref TrailCount, n);
     }
 
+    /// <summary>Goes on with the particles of another store, as many as fit. Ribbons of another length start again.</summary>
+    internal void TakeOver(ParticleStore other)
+    {
+        Count = Math.Min(other.Count, Capacity);
+        (Position, Velocity, Motion, Age, Lifetime, Size) = (other.Position, other.Velocity, other.Motion, other.Age, other.Lifetime, other.Size);
+        (Rotation, StartColor, Seed) = (other.Rotation, other.StartColor, other.Seed);
+        if (!HasTrails) return;
+        bool same = other.HasTrails && other.Points == Points;
+        Trail = same ? other.Trail : new Vector2[Position.Length * Points];
+        TrailCount = same ? other.TrailCount : new byte[Position.Length];
+    }
+
     internal void Move(int from, int to)
     {
         Position[to] = Position[from]; Velocity[to] = Velocity[from]; Motion[to] = Motion[from];
@@ -142,7 +154,7 @@ public readonly struct Sampler
     private readonly float _a, _b;
     private readonly float[]? _curve, _curve2;
 
-    public Sampler(ParticleValue v) => (_a, _b, _curve, _curve2) = (v.Min, v.Max - v.Min, v.Curve?.Bake(), v.Curve2?.Bake());
+    public Sampler(ParticleValue v) => (_a, _b, _curve, _curve2) = (v.Min, v.Max - v.Min, v.Curve?.Baked, v.Curve2?.Baked);
 
     /// <summary>Always 0.</summary>
     public bool IsZero => _curve is null && _a == 0 && _b == 0;
@@ -178,13 +190,14 @@ public sealed class ParticleProgram
     public ParticleEffect Effect { get; }
     public IReadOnlyList<IParticleStep> Birth { get; }
     public IReadOnlyList<IParticleStep> Update { get; }
-    public IReadOnlyList<(SubEffect Settings, ParticleProgram Program, Sampler Count)> Added { get; }
+    /// <summary>The effects that are played too. Index is the place in the list of the effect, also when others before it are not shown.</summary>
+    public IReadOnlyList<(SubEffect Settings, ParticleProgram Program, Sampler Count, int Index)> Added { get; }
 
     internal readonly Sampler StartDelay, Rate, RateOverDistance, SizeX, SizeY, TrailWidth, Aspect;
     internal readonly Sampler[] BurstCounts;
     internal readonly Color[]? Colors, SpeedColors, TrailColors;
 
-    private ParticleProgram(ParticleEffect e, List<IParticleStep> birth, List<IParticleStep> update, List<(SubEffect, ParticleProgram, Sampler)> added)
+    private ParticleProgram(ParticleEffect e, List<IParticleStep> birth, List<IParticleStep> update, List<(SubEffect, ParticleProgram, Sampler, int)> added)
     {
         (Effect, Birth, Update, Added) = (e, birth, update, added);
         StartDelay = new(e.Main.StartDelay);
@@ -201,11 +214,16 @@ public sealed class ParticleProgram
     }
 
     /// <summary>Makes the program of <paramref name="source"/>. Later changes to the effect do not change it.</summary>
-    public static ParticleProgram Compile(ParticleEffect source, ParticleEffectLibrary? library = null) => Compile(source, library, 0);
+    /// <param name="source">The effect.</param>
+    /// <param name="library">Where the effects it adds are.</param>
+    /// <param name="values">Values for the controls of the effect.</param>
+    public static ParticleProgram Compile(ParticleEffect source, ParticleEffectLibrary? library = null, EffectValues? values = null) => Compile(source, library, 0, values ?? EffectValues.None);
 
-    private static ParticleProgram Compile(ParticleEffect source, ParticleEffectLibrary? library, int depth)
+    private static ParticleProgram Compile(ParticleEffect source, ParticleEffectLibrary? library, int depth, EffectValues values)
     {
-        var e = source.Clone();
+        var e = source.Snapshot();
+        var solver = new EffectSolver(e, values);
+        solver.Apply();
         var m = e.Main;
         var birth = new List<IParticleStep> { new ShapeStep(e.Shape.Enabled ? e.Shape : new ShapeModule { Kind = EmitterShape.Point }), new StartStep(m) };
         var update = new List<IParticleStep>();
@@ -222,11 +240,11 @@ public sealed class ParticleProgram
         update.Add(new MoveStep(e.Velocity.Enabled ? e.Velocity : null));
         if (e.Collision.Enabled) update.Add(new CollisionStep(e.Collision));
 
-        var added = new List<(SubEffect, ParticleProgram, Sampler)>();
+        var added = new List<(SubEffect, ParticleProgram, Sampler, int)>();
         if (e.SubEffects.Enabled && library is not null && depth < MaxDepth)
-            foreach (var s in e.SubEffects.Effects)
-                if (s.Shown && library.Get(s.Effect.Id) is { } sub)
-                    added.Add((s, Compile(sub, library, depth + 1), new Sampler(s.Count)));
+            for (int i = 0; i < e.SubEffects.Effects.Count; i++)
+                if (e.SubEffects.Effects[i] is { Shown: true } s && library.Get(s.Effect.Id) is { } sub)
+                    added.Add((s, Compile(sub, library, depth + 1, solver.For(s)), new Sampler(s.Count), i));
         return new ParticleProgram(e, birth, update, added);
     }
 }

@@ -19,6 +19,8 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
     private ParticleEffectLibrary? _library;
     private ParticleSimulation? _simulation;
     private int _revision, _plays;
+    private EffectValues _controls = EffectValues.None;
+    private bool _controlsChanged;
     private Action<string>? _send;
 
     [Property("The particle effect to play (Effects/*.effect.json).", AssetType = AssetType.ParticleEffect)]
@@ -41,6 +43,18 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
 
     [Property("Tints the whole effect. White = as designed.")]
     public Color Tint { get => _tuning.Tint; set => _tuning.Tint = value; }
+
+    [Property("Values for the controls of the effect, for this object only. Controls that are not set stay as the effect was made.")]
+    public EffectValues Controls
+    {
+        get => _controls;
+        set
+        {
+            value ??= EffectValues.None;
+            if (value.Equals(_controls)) return;
+            (_controls, _controlsChanged) = (value, true);
+        }
+    }
 
     [Property("Remove this object from the scene when the effect is over.")]
     public bool RemoveWhenDone { get; set; }
@@ -73,19 +87,49 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
         }
     }
 
-    /// <summary>Plays an effect (by name or id) once at a place. The object it makes removes itself. Returns null when there is no such effect.</summary>
-    public static ParticleSystem2D? Spawn(Scene scene, string effect, float x, float y)
+    /// <summary>The control with this name or id. Null when the effect has none like that.</summary>
+    public EffectControl? FindControl(string control)
     {
-        if (scene.Services is not { } game || !float.IsFinite(x) || !float.IsFinite(y)) return null;
-        var library = ParticleEffectLibrary.For(game);
-        var found = library.Get(effect) ?? library.All.FirstOrDefault(e => string.Equals(e.Name, effect, StringComparison.OrdinalIgnoreCase));
-        if (found is null) return null;
+        if (Game is { } game) _library = ParticleEffectLibrary.For(game);
+        return _library?.Get(Effect.Id)?.FindControl(control);
+    }
+
+    /// <summary>
+    /// Changes a control of the effect for this object, also while it plays. Numbers stay inside the range of the control.
+    /// Returns false when the effect has no such control or it holds something else.
+    /// </summary>
+    public bool SetControl(string control, EffectValue value)
+    {
+        if (FindControl(control) is not { } c || c.Accept(value) is not { } v) return false;
+        Controls = Controls.With(c.Id, v);
+        return true;
+    }
+
+    public bool SetControl(string control, float value) => SetControl(control, EffectValue.Of(value));
+    public bool SetControl(string control, Color value) => SetControl(control, EffectValue.Of(value));
+    public bool SetControl(string control, bool value) => SetControl(control, EffectValue.Of(value));
+
+    /// <summary>The value a control has for this object. Null when the effect has no such control.</summary>
+    public EffectValue? GetControl(string control) => FindControl(control) is { } c ? c.Accept(Controls.Get(c.Id)) ?? c.Accept(c.Value) : null;
+
+    /// <summary>Plays an effect (by name or id) once at a place. The object it makes removes itself. Returns null when there is no such effect.</summary>
+    public static ParticleSystem2D? Spawn(Scene scene, string effect, float x, float y, EffectValues? controls = null)
+    {
+        if (scene.Services is null || !float.IsFinite(x) || !float.IsFinite(y) || FindEffect(scene, effect) is not { } found) return null;
         var o = scene.CreateObject(found.Name);
         o.Transform!.Position = new System.Numerics.Vector3(x, y, 0);
-        var system = new ParticleSystem2D { Effect = new AssetRef(found.Id), PlayOnStart = false, RemoveWhenDone = true, Order = 100 };
+        var system = new ParticleSystem2D { Effect = new AssetRef(found.Id), PlayOnStart = false, RemoveWhenDone = true, Order = 100, Controls = controls ?? EffectValues.None };
         o.AddComponent(system);
         system.Play();
         return system;
+    }
+
+    /// <summary>The project's effect with this id or name.</summary>
+    public static ParticleEffect? FindEffect(Scene scene, string effect)
+    {
+        if (scene.Services is not { } game) return null;
+        var library = ParticleEffectLibrary.For(game);
+        return library.Get(effect) ?? library.All.FirstOrDefault(e => string.Equals(e.Name, effect, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Puts the object at a place in the world.</summary>
@@ -135,6 +179,7 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
     public override void OnLateUpdate(float deltaTime) // after the object moved
     {
         if (Game is not { } game || _simulation is null) return;
+        ApplyControls();
         ParticleBudget.For(game).Track(_simulation, game.Time.FrameCount);
         _simulation.Advance(deltaTime, Pose());
         _simulation.TakeMessages(_send ??= message => VisualScripting.BlockMessageBus.For(game).Broadcast(message));
@@ -151,6 +196,7 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
         _library = library;
         if (changed && (!Ensure() || !_simulation!.IsPlaying)) _simulation?.Play();
         if (_simulation is null) return;
+        ApplyControls();
         _simulation.Advance(deltaTime, Pose());
         if (!_simulation.IsPlaying) _simulation.Restart(NextSeed()); // one-time effects repeat while the object is selected
     }
@@ -169,16 +215,29 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
         return o?.Scene is { } scene ? new EmitterPose(EmitterPose.From(scene.GetWorldMatrix(o)), Game?.Physics2D, o) : new EmitterPose(System.Numerics.Matrix3x2.Identity);
     }
 
+    /// <summary>Lets the running effect follow <see cref="Controls"/>. However often they were set, this happens once per frame.</summary>
+    private void ApplyControls()
+    {
+        if (!_controlsChanged || _simulation is null || _library is null) return;
+        _controlsChanged = false;
+        if (_library.ProgramOf(_simulation.Program.Effect.Id, _controls) is { } program) _simulation.Change(program);
+    }
+
     /// <summary>Makes the simulation if there is none yet, or if the effect was changed or swapped.</summary>
     private bool Ensure()
     {
         if (Game is { } game) _library = ParticleEffectLibrary.For(game);
         if (_library is null) return false;
-        if (_simulation is not null && _revision == _library.Revision && _simulation.Program.Effect.Id == Effect.Id) return true;
+        if (_simulation is not null && _revision == _library.Revision && _simulation.Program.Effect.Id == Effect.Id)
+        {
+            ApplyControls();
+            return true;
+        }
         _simulation?.Stop(clear: true);
         _simulation = null;
         _revision = _library.Revision;
-        if (_library.ProgramOf(Effect.Id) is not { } program) return false;
+        if (_library.ProgramOf(Effect.Id, _controls) is not { } program) return false;
+        _controlsChanged = false;
         var budget = Game is { } g ? ParticleBudget.For(g) : null;
         _simulation = new ParticleSimulation(program, NextSeed(), _tuning, budget);
         budget?.Track(_simulation);
@@ -194,13 +253,32 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
         return unchecked(h + 104729 * ++_plays);
     }
 
-    /// <summary>Reports particle systems without an effect. Missing effects are found by the general asset check.</summary>
-    public static void Validate(Scene scene, IssueList issues)
+    /// <summary>Reports particle systems without an effect, and values for controls the effect does not have. Missing effects are found by the general asset check.</summary>
+    public static void Validate(Scene scene, IssueList issues, AssetDatabase? assets = null)
     {
+        var effects = new Dictionary<string, ParticleEffect?>();
         for (int i = 0; i < scene.Objects.Count; i++)
             for (int j = 0; j < scene.Objects[i].Components.Count; j++)
-                if (scene.Objects[i].Components[j] is ParticleSystem2D { Effect.IsEmpty: true })
-                    issues.Warning(ParticleIssueCodes.NoEffect, $"The particle system on '{scene.Objects[i].Name}' has no effect, so it shows nothing.",
-                        Serialization.JsonPaths.Component(scene, i, j) + ".effect", "Pick an effect in the Inspector.");
+            {
+                if (scene.Objects[i].Components[j] is not ParticleSystem2D system) continue;
+                var (name, path) = (scene.Objects[i].Name, Serialization.JsonPaths.Component(scene, i, j));
+                if (system.Effect.Id is not { } id)
+                    issues.Warning(ParticleIssueCodes.NoEffect, $"The particle system on '{name}' has no effect, so it shows nothing.", path + ".effect", "Pick an effect in the Inspector.");
+                else if (system.Controls.Count > 0)
+                {
+                    if (!effects.TryGetValue(id, out var effect)) effects[id] = effect = Read(assets?.Get(id));
+                    if (effect is null) continue;
+                    foreach (var (control, value) in system.Controls)
+                        if (effect.Controls.FirstOrDefault(c => c.Id == control)?.Type != value.Type)
+                            issues.Warning(ParticleIssueCodes.UnknownControl, $"'{name}' sets \"{control}\" to {value}, but the effect '{effect.Name}' has no such control.", $"{path}.controls.{control}", "Remove it, or add the control to the effect.");
+                }
+            }
+
+        static ParticleEffect? Read(AssetEntry? entry)
+        {
+            if (entry is not { Type: AssetType.ParticleEffect }) return null;
+            try { return ParticleEffect.Deserialize(File.ReadAllText(entry.FullPath), new IssueList()); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
     }
 }

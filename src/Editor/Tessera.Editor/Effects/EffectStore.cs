@@ -90,6 +90,24 @@ public sealed class EffectStore
         return true;
     }
 
+    /// <summary>Gives an effect and its layers a color, a size and a speed control. They look the same until the controls are used.</summary>
+    public bool AddSimpleControls(string id)
+    {
+        if (Get(id) is not { } main) return false;
+        var ids = new List<string> { id };
+        for (int i = 0; i < ids.Count; i++) foreach (var used in Get(ids[i])!.UsedEffects) if (Get(used) is not null && !ids.Contains(used)) ids.Add(used);
+        var changed = ids.Select(i => Get(i)!.Clone(i)).ToList();
+        if (!SimpleControls.Add(changed)) return false;
+        foreach (var e in Enumerable.Reverse(changed)) // the main one last, because it uses the controls of the others
+        {
+            var (open, text) = (_open[e.Id], e.Serialize());
+            if (text == open.Now) continue;
+            open.Undo.Push(new UndoStep("Add simple controls", open.Now, text), null);
+            Replace(e.Id, open, text);
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------------------------------------------ layers
 
     /// <summary>What plays together with an effect, from back to front. Null stands for the effect itself.</summary>
@@ -134,23 +152,23 @@ public sealed class EffectStore
     }
 
     /// <summary>Puts a project effect on top of another one. They stay connected: editing the layer changes it everywhere.</summary>
-    public bool Stack(string id, string other)
+    public bool Stack(string id, string other, SubEffectWhen when = SubEffectWhen.Together)
     {
         if (Get(other) is not { } layer || WhyNotStack(id, other) is not null) return false;
-        Edit(id, $"Add layer {layer.Name}", e =>
+        Edit(id, when == SubEffectWhen.Together ? $"Add layer {layer.Name}" : $"Add effect {layer.Name}", e =>
         {
             if (!e.SubEffects.Enabled) e.SubEffects.Effects.RemoveAll(s => s.Effect.IsEmpty); // unused entries of a switched off module
             e.SubEffects.Enabled = true;
-            e.SubEffects.Effects.Add(new SubEffect { When = SubEffectWhen.Together, Effect = new AssetRef(other) });
+            e.SubEffects.Effects.Add(new SubEffect { When = when, Effect = new AssetRef(other) });
         });
         return true;
     }
 
     /// <summary>Copies a preset into the project and puts it on top of an effect. Undo takes the layer away; the copy stays in the project.</summary>
-    public ParticleEffect? Stack(string id, ParticlePreset preset)
+    public ParticleEffect? Stack(string id, ParticlePreset preset, SubEffectWhen when = SubEffectWhen.Together)
     {
         if (WhyNotStack(id, preset) is not null || Add(preset.Build()) is not { } made) return null;
-        return Stack(id, made.Id) ? made : null;
+        return Stack(id, made.Id, when) ? made : null;
     }
 
     /// <summary>Moves the layer at <paramref name="at"/> (see <see cref="LayersOf"/>) one place to the front (1) or back (-1).</summary>

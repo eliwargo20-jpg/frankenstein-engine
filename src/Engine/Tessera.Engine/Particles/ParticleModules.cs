@@ -1,7 +1,10 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Rendering2D;
+using Tessera.Serialization;
+using Tessera.Validation;
 
 namespace Tessera.Particles;
 
@@ -179,6 +182,46 @@ public sealed class SubEffect : EffectPart
     [EffectSetting("Speed", "Plays it faster or slower here.", Min = 0.01, Max = 20)] public float Speed { get; set; } = 1;
     [EffectSetting("Hue", "Moves its colors around the color wheel, in degrees.", Min = -360, Max = 360)] public float Hue { get; set; }
     [EffectSetting("Tint", "Multiplied with its colors. Its opacity counts too.")] public Color Tint { get; set; } = Color.White;
+
+    /// <summary>Values for the controls of the added effect, for this place only.</summary>
+    public EffectValues ControlValues { get; set; } = EffectValues.None;
+    /// <summary>Controls of the added effect (key) that follow a control or calculation of this effect (value). They win over <see cref="ControlValues"/>.</summary>
+    public Dictionary<string, string> ControlLinks { get; } = new(StringComparer.Ordinal);
+
+    private protected override void WriteHead(JsonObject o)
+    {
+        if (ControlValues.Count == 0 && ControlLinks.Count == 0) return;
+        var controls = ControlValues.ToJson();
+        foreach (var (id, from) in ControlLinks.OrderBy(l => l.Key, StringComparer.Ordinal))
+            controls[id] = controls[id] is { } value ? new JsonObject { ["from"] = from, ["value"] = value.DeepClone() } : new JsonObject { ["from"] = from };
+        o["controls"] = controls;
+    }
+
+    private protected override void CopyHead(EffectPart to)
+    {
+        var s = (SubEffect)to;
+        s.ControlValues = ControlValues;
+        s.ControlLinks.Clear();
+        foreach (var (id, from) in ControlLinks) s.ControlLinks[id] = from;
+    }
+
+    private protected override bool ReadHead(string key, JsonNode? node, string path, IssueList issues)
+    {
+        if (key != "controls") return false;
+        var at = Json.Join(path, key);
+        if (node is not JsonObject controls || controls.Count > EffectValues.MaxCount) { issues.Error(ParticleIssueCodes.InvalidSetting, "\"controls\" must be an object such as { \"color\": \"#FF0000\", \"size\": { \"from\": \"power\" } }.", at); return true; }
+        foreach (var (id, n) in controls)
+        {
+            var link = n as JsonObject;
+            var value = EffectValue.FromJson(link is null ? n : link["value"]);
+            var from = link?["from"] is JsonValue f && f.TryGetValue<string>(out var text) && text.Length is > 0 and <= 64 ? text : null;
+            if (link is null ? value is null : from is null || (link["value"] is not null && value is null))
+            { issues.Error(ParticleIssueCodes.InvalidSetting, $"\"{id}\" must be a number, a color, true or false, or {{ \"from\": id of a control }}.", Json.Join(at, id)); continue; }
+            if (value is { } v) ControlValues = ControlValues.With(id, v);
+            if (from is not null) ControlLinks[id] = from;
+        }
+        return true;
+    }
 }
 
 public sealed class SubEffectsModule() : EffectModule("subEffects", "More effects", "Adds other effects: next to this one, or where particles appear, end or hit something.")

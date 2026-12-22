@@ -567,6 +567,8 @@ public class ParticleEffectTests
                 o["description"] = s.Info.Help + (o.ContainsKey("$ref") && !double.IsNaN(s.Info.Min) ? $" From {s.Info.Min} to {s.Info.Max}." : "");
                 p[s.Key] = o;
             }
+            if (type != typeof(EffectControl)) p["links"] = new JsonObject { ["$ref"] = "#/$defs/links" };
+            if (type == typeof(SubEffect)) p["controls"] = new JsonObject { ["$ref"] = "#/$defs/layerControls" };
             return new JsonObject { ["type"] = "object", ["properties"] = p };
         }
         var modules = new JsonObject();
@@ -587,9 +589,20 @@ public class ParticleEffectTests
             "formatVersion": { "const": 1 },
             "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
             "name": { "type": "string" },
-            "modules": { "type": "object" }
+            "controls": { "type": "array", "maxItems": 32, "description": "Named values that objects, layers and blocks can change. Connect settings to them with \"links\".", "items": {} },
+            "calculations": { "type": "array", "maxItems": 64, "description": "Values worked out from controls or other calculations. Use their id in \"links\" like the id of a control.", "items": {} },
+            "modules": { "type": "object" },
+            "places": { "type": "object", "description": "Where pieces are in the Connect view of the editor.", "additionalProperties": { "$ref": "#/$defs/vector2" } }
           },
           "$defs": {
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+            "controlValue": { "description": "A number, a color, or true or false. It decides the type of the control.", "anyOf": [ { "type": "number" }, { "$ref": "#/$defs/color" }, { "type": "boolean" } ] },
+            "links": { "type": "object", "description": "Setting (key) that follows a control or calculation: its id, or { \"from\": id, \"how\": … }. Set replaces the setting, Multiply keeps its form, Recolor (colors only) keeps white and light.", "additionalProperties": { "oneOf": [
+              { "$ref": "#/$defs/id" },
+              { "type": "object", "required": ["from"], "properties": { "from": { "$ref": "#/$defs/id" }, "how": { "enum": ["Set", "Multiply", "Recolor"] } } } ] } },
+            "layerControls": { "type": "object", "description": "Values for the controls of the added effect, or { \"from\": id } to follow a control of this effect.", "additionalProperties": { "anyOf": [
+              { "$ref": "#/$defs/controlValue" },
+              { "type": "object", "required": ["from"], "properties": { "from": { "$ref": "#/$defs/id" }, "value": { "$ref": "#/$defs/controlValue" } } } ] } },
             "idOrNull": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
             "vector2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             "color": { "type": "string", "pattern": "^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" },
@@ -608,6 +621,14 @@ public class ParticleEffectTests
         }
         """)!;
         root["properties"]!["modules"]!["properties"] = modules;
+        foreach (var (key, type) in new[] { ("controls", typeof(EffectControl)), ("calculations", typeof(EffectCalculation)) })
+        {
+            var part = Part(type, false);
+            part["properties"]!["id"] = new JsonObject { ["$ref"] = "#/$defs/id" };
+            if (type == typeof(EffectControl)) part["properties"]!["value"] = new JsonObject { ["$ref"] = "#/$defs/controlValue" };
+            part["required"] = new JsonArray("id");
+            root["properties"]![key]!["items"] = part;
+        }
         return root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Replace("\r\n", "\n") + "\n";
     }
 

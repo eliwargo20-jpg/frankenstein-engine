@@ -10,6 +10,9 @@
     <Description>Frankenstein Engine desktop editor (Avalonia).</Description>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Tessera.Editor.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

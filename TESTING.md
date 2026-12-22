@@ -4,9 +4,9 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1304 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
+1344 tests, all passing on 2026-12-21 (Windows 11, .NET SDK 8.0.428).
 
-- `tests/Tessera.Engine.Tests` (1085): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1113): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -17,16 +17,17 @@ dotnet test Tessera.sln
   into pieces, bad outlines, capsules standing, lying and riding over a ledge, polygon ramps and L-shapes, rays and overlaps,
   jumping up through a platform, fast falls, walking through from the side, dropping through, upside-down and moving platforms,
   the checks TS1565–TS1567 and saving points in a scene file) with the two one-way blocks. A scene with all of them was run with `tessera run --debug-physics` and checked in screenshots. How effects look was checked in screenshots of the running game.
+  Effect controls (links, calculations, layers, own values of objects, their blocks and checks, and every linkable setting of three presets turned into a control) are in `Phase6/EffectControlTests.cs`.
   Renaming variables, values shown on the screen, think, ask and answer, touching color and graphic effects are in `Phase3/ScratchBlockTests.cs`;
   a scene with all seven effects, the value boxes and a question was checked in screenshots, with text typed by scripted input and by key messages sent to the real window.
   Screen elements (layout on several screens, stretching, clicks, sliders, typing, grids, dialogue, their blocks and checks) are in `Phase3/ScreenElementTests.cs`.
   A project made in the UI Designer was run with a scripted click on its Play button, and the result was checked in a screenshot.
-- `tests/Tessera.Editor.Tests` (142): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (154): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
   reports drawn on the blocks, the Debugger tab, selecting several objects, the move, rotate and resize handles, shaping a polygon collider (moving, adding and removing corners, undo, Escape), prefabs (make, apply, revert, unlink, undo, the Inspector bar, the asset browser), update checking against a pretend GitHub CLI and a pretend public GitHub page (versions, release details, every problem message, the
-  installer fingerprint check, how often it checks, skipped versions), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery), and animations (adding frames from the picture, moving and stretching them on the timeline, times and events, cutting pictures, the preview, files moved or deleted outside, putting them on objects in the whole window). The UI Designer (adding, dropping, moving, resizing, snapping, attaching, stretching, renaming variables, opening blocks) is in `UiDesignerTests.cs`. **The rest of the editor is checked by hand** with
+  installer fingerprint check, how often it checks, skipped versions), and particle effects (store, module cards, makers, layers, curves, gradients, search, dragging numbers, copying cards, preview, undo, saving and recovery), effect controls and connecting pieces with the mouse in `EffectConnectTests.cs`, and animations (adding frames from the picture, moving and stretching them on the timeline, times and events, cutting pictures, the preview, files moved or deleted outside, putting them on objects in the whole window). The UI Designer (adding, dropping, moving, resizing, snapping, attaching, stretching, renaming variables, opening blocks) is in `UiDesignerTests.cs`. **The rest of the editor is checked by hand** with
   the list below.
 
 - `tests/CrimsonCircle.Tests` (77): plays the example game through keys and mouse without a window: its 20 acceptance points, every
@@ -50,7 +51,7 @@ $env:FRANKENSTEIN_SETTINGS = "$env:TEMP\frank-test.json"
 7. Text: add a Score Text, drag it, type two lines in the Inspector, make a list and pick it in a block.
 8. Logic ▸ Code: change a step, switch to Blocks and back, undo once, type a mistake and save: the mistake stays on screen and the saved script still works.
 9. Scene: drag a box around objects, turn and resize them (E, R), undo once, change one field for all in the Inspector, drag them onto a parent in the hierarchy.
-10. Effects: add a preset, stack two others on it, move one behind, change a curve and a color, undo, drag the preview, put it into the scene, save, reopen. Delete a curve point with the Delete key: no object may disappear.
+10. Effects: add a preset, stack two others on it, move one behind, change a curve and a color, undo, drag the preview, put it into the scene, save, reopen. Delete a curve point with the Delete key: no object may disappear. Press Connect: pull a wire off, connect it again, drop one on an empty place, undo. Give two objects different colors in the Inspector and play.
 11. Play, pause, stop. Export a Windows game and start it without the editor. Export a package and import it.
 
 ## Installer

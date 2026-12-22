@@ -409,9 +409,15 @@ public static class ParticlePresets
     // ------------------------------------------------------------------------------------------------ helpers
 
     private static ParticlePreset One(string id, string name, string category, string description, ParticleShape shape, SpriteBlend blend, Action<ParticleEffect> set) =>
-        new(id, name, category, description, () => [Effect(name, shape, blend, set)]);
+        new(id, name, category, description, () => WithControls([Effect(name, shape, blend, set)]));
 
-    private static ParticlePreset Many(string id, string name, string category, string description, Func<IReadOnlyList<ParticleEffect>> build) => new(id, name, category, description, build);
+    private static ParticlePreset Many(string id, string name, string category, string description, Func<IReadOnlyList<ParticleEffect>> build) => new(id, name, category, description, () => WithControls(build()));
+
+    private static IReadOnlyList<ParticleEffect> WithControls(IReadOnlyList<ParticleEffect> effects)
+    {
+        SimpleControls.Add(effects);
+        return effects;
+    }
 
     internal static ParticleEffect Effect(string name, ParticleShape shape, SpriteBlend blend, Action<ParticleEffect> set)
     {

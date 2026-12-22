@@ -106,7 +106,7 @@ The specification's phases, mapped onto what exists. Each phase ends with workin
 | 2 Visual programming core | Typed values (vector, color, dictionary), for each, events with values, timers; block debugger (breakpoints, step, watches, highlighting); a game made entirely with blocks | Milestone 1 starts it |
 | 3 Complete 2D | Box2D.NET physics with rotation and joints, 2D lights and normal maps, tweens and timeline, grid pathfinding, UI blocks | |
 | 4 Complete 3D | BepuPhysics, skeletal animation, environment (sky, fog), post-processing, DotRecast navigation, terrain | |
-| 5 Advanced editors | UI designer, visual shader editor, VFX graph, animation state machines | |
+| 5 Advanced editors | UI designer, visual shader editor, VFX graph (done 2026-12-21 as the Connect view), animation state machines | |
 | 6 Professional tools | Profiler, docking layouts, build presets, Linux and macOS builds | |
 | 7 Advanced | Networking, large worlds, procedural generation, plugin ecosystem | |
 

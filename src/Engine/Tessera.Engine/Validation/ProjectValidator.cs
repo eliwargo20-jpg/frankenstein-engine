@@ -125,7 +125,7 @@ public static class ProjectValidator
             Animation.AnimationLibrary.ValidateScene(scene, issues);
             Tilemaps.Tilemap2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleEmitter2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
-            Particles.ParticleSystem2D.Validate(scene, issues);
+            Particles.ParticleSystem2D.Validate(scene, issues, assets);
             Gameplay.GameplayValidation.Validate(scene, issues);
             Rendering2D.TextValidation.Validate(scene, issues);
             UI.UiValidation.Validate(scene, issues);

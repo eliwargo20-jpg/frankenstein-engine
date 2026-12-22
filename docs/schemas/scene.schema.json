@@ -357,6 +357,7 @@
         "speedFactor": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 },
         "lifetimeFactor": { "type": "number", "minimum": 0.01, "maximum": 100, "default": 1 },
         "tint": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
+        "controls": { "type": "object", "default": {}, "description": "Values for the controls of the effect, by control id, for this object only: a number, a color or true/false.", "additionalProperties": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/color" }, { "type": "boolean" }] } },
         "removeWhenDone": { "type": "boolean", "default": false, "description": "Remove the object when the effect is over." },
         "layer": { "type": "integer", "default": 0 },
         "order": { "type": "integer", "default": 1 }

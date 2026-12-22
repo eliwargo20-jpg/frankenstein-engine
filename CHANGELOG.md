@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0, Frankenstein Engine (2026-12-21)
+
+### Added
+- **Effect controls:** an effect can show chosen settings, such as color, size or speed, as simple controls. Every object that uses the
+  effect has its own values in the Inspector, so one slash can be red here and blue there. All presets and makers have Color, Size and Speed.
+- **Connect:** a view in the Effects workspace that shows an effect as pieces joined by wires. Drag wires between controls, calculations,
+  modules and added effects.
+- **Blocks for controls:** set, change and read a control while the game runs, and show an effect with a control set.
+
 ## 0.4.0, Frankenstein Engine (2026-12-21)
 
 ### Added
@@ -150,7 +159,7 @@
 - A number typed into a block field that takes anything was stored as text.
 - An error while drawing a scene could freeze the editor. It is now logged once and shown in the view.
 
-## Unreleased: Phase 5, 3D
+## 0.5.0, Frankenstein Engine (2026-12-21): Phase 5, 3D
 
 ### Added
 - **3D renderer** (OpenGL, forward):
@@ -170,7 +179,7 @@
 ### Changed
 - A component property may no longer be named `Type` or `Id`. They would collide with the `"type"`/`"id"` keys in scene files, so registration now fails with a clear message.
 
-## Unreleased: Phase 4, C# scripting
+## 0.5.0, Frankenstein Engine (2026-12-21): Phase 4, C# scripting
 
 ### Added
 - **C# scripts** in `Scripts/**/*.cs`, compiled with Roslyn (new `Tessera.Scripting` project). Common namespaces are imported automatically. Compiler errors and warnings are TS1901/TS1902 with file, line and column.
@@ -184,7 +193,7 @@
 - **Editor snapshots:** `TesseraEditor --render-code`.
 - **Example and docs:** `examples/ScriptedTessera` and `docs/ai/CSHARP_SCRIPTING.md`.
 
-## Unreleased: Phase 3, block programming
+## 0.5.0, Frankenstein Engine (2026-12-21): Phase 3, block programming
 
 ### Added
 - **Scratch-style block scripts** in `VisualScripts/*.blocks.json`: scripts start from event hats and hold statement stacks with nested value blocks. There are no node graphs.
@@ -215,7 +224,7 @@
 ### Changed
 - A stack without an event hat ("loose stack") now loads and is reported as warning TS1811 instead of an error, so the editor can keep unattached blocks.
 
-## Unreleased: Phase 2, 2D game development
+## 0.5.0, Frankenstein Engine (2026-12-21): Phase 2, 2D game development
 
 ### Added
 - **Input:** keyboard, mouse and gamepad state with per-frame edges; named actions and axes in `Settings/input.json`; scripted input for automated runs (`tessera run --input`).

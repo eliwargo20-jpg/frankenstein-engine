@@ -73,6 +73,10 @@ public sealed class ParticleCurve
         return 2 * left * right / (left + right);
     }
 
+    private float[]? _baked;
+    /// <summary>The result of <see cref="Bake"/>, made once. Do not change it.</summary>
+    internal float[] Baked => _baked ??= Bake();
+
     public float[] Bake()
     {
         var r = new float[Samples + 1];

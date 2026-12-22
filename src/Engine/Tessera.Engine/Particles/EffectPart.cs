@@ -28,6 +28,10 @@ public static class ParticleIssueCodes
     public const string EmitsNothing = "TS1686";
     /// <summary>A ParticleSystem2D has no effect.</summary>
     public const string NoEffect = "TS1687";
+    /// <summary>A connection of an effect that leads nowhere, does not fit, or goes in a circle.</summary>
+    public const string BrokenLink = "TS1688";
+    /// <summary>A layer or object sets a control its effect does not have.</summary>
+    public const string UnknownControl = "TS1689";
 }
 
 /// <summary>Describes one setting of an effect: what the Inspector calls it, what it does and which numbers make sense.</summary>
@@ -66,6 +70,17 @@ public sealed class EffectSetting
         return parts[1].Split(',').Contains(value, StringComparer.OrdinalIgnoreCase) != not;
     }
 
+    /// <summary>Whether a control of this type can be connected to the setting. Numbers without limits, such as bit masks, can't be.</summary>
+    public bool Takes(EffectValueType type) => type switch
+    {
+        EffectValueType.Number => (Type == typeof(float) || Type == typeof(int) || Type == typeof(ParticleValue)) && !double.IsNaN(Info.Min),
+        EffectValueType.Color => Type == typeof(Color) || Type == typeof(ParticleGradient),
+        _ => Type == typeof(bool),
+    };
+
+    /// <summary>The type of control that fits, or null when none does.</summary>
+    public EffectValueType? Accepts => Enum.GetValues<EffectValueType>().Where(Takes).Select(t => (EffectValueType?)t).FirstOrDefault();
+
     public static IReadOnlyList<EffectSetting> Of(Type type)
     {
         lock (Cache)
@@ -83,20 +98,57 @@ public abstract class EffectPart
 {
     /// <summary>Settings from the file this version does not know. They are written back unchanged.</summary>
     private JsonObject? _unknown;
+    private JsonObject? _unknownLinks;
+
+    /// <summary>What drives the settings of this part, by the key of the setting. Settings that are not in it keep their own value.</summary>
+    public Dictionary<string, EffectLink> Links { get; } = new(StringComparer.Ordinal);
 
     public JsonObject ToJson()
     {
         var o = new JsonObject();
         WriteHead(o);
         foreach (var s in EffectSetting.Of(GetType())) o[s.Key] = Write(s.Get(this));
+        if (Links.Count > 0 || _unknownLinks is not null)
+        {
+            var links = new JsonObject();
+            foreach (var (key, link) in Links.OrderBy(l => l.Key, StringComparer.Ordinal)) links[key] = link.ToJson();
+            if (_unknownLinks is not null) foreach (var (k, v) in _unknownLinks) links.TryAdd(k, v?.DeepClone());
+            o["links"] = links;
+        }
         if (_unknown is not null) foreach (var (k, v) in _unknown) o.TryAdd(k, v?.DeepClone());
         return o;
     }
+
+    /// <summary>A quick independent copy for playing, without what this version does not know.</summary>
+    internal EffectPart Snapshot()
+    {
+        var copy = (EffectPart)Activator.CreateInstance(GetType())!;
+        CopyTo(copy);
+        return copy;
+    }
+
+    internal void CopyTo(EffectPart to)
+    {
+        foreach (var s in EffectSetting.Of(GetType()))
+        {
+            var value = s.Get(this);
+            if (value is not IList list) { s.Set(to, value); continue; } // all other values never change
+            var target = (IList)s.Get(to)!;
+            target.Clear();
+            foreach (EffectPart part in list) target.Add(part.Snapshot());
+        }
+        to.Links.Clear();
+        foreach (var (key, link) in Links) to.Links[key] = link;
+        CopyHead(to);
+    }
+
+    private protected virtual void CopyHead(EffectPart to) { }
 
     /// <summary>Takes over all settings of another part of the same kind, also whether a module is switched on.</summary>
     public void CopyFrom(EffectPart other)
     {
         if (other.GetType() != GetType()) throw new ArgumentException("Both parts must be of the same kind.", nameof(other));
+        Links.Clear();
         Read(other.ToJson(), "", new IssueList());
     }
 
@@ -127,11 +179,30 @@ public abstract class EffectPart
         foreach (var (key, node) in o)
         {
             if (ReadHead(key, node, path, issues)) continue;
+            if (key == "links") { ReadLinks(node, Json.Join(path, key), issues); continue; }
             var s = settings.FirstOrDefault(x => x.Key == key);
             var at = Json.Join(path, key);
             if (s is not null) { ReadSetting(s, node, at, issues); continue; }
             (_unknown ??= new JsonObject())[key] = node?.DeepClone();
             issues.Warning(ParticleIssueCodes.UnknownSetting, $"This version doesn't know the setting \"{key}\". It is kept in the file but does nothing.", at);
+        }
+    }
+
+    /// <summary>Whether something can be connected to the setting with this key.</summary>
+    public bool CanLink(string key) => key == EffectModule.EnabledKey ? this is EffectModule { Always: false } : EffectSetting.Of(GetType()).Any(s => s.Key == key && s.Accepts is not null);
+
+    private void ReadLinks(JsonNode? node, string path, IssueList issues)
+    {
+        if (node is not JsonObject links) { issues.Error(ParticleIssueCodes.InvalidSetting, "\"links\" must be an object such as { \"size\": \"power\" }.", path); return; }
+        foreach (var (key, n) in links)
+        {
+            if (EffectLink.FromJson(n) is not { } link) issues.Error(ParticleIssueCodes.InvalidSetting, $"\"{key}\" must be the id of a control or calculation, or {{ \"from\": id, \"how\": \"Set\", \"Multiply\" or \"Recolor\" }}.", Json.Join(path, key));
+            else if (CanLink(key)) Links[key] = link;
+            else
+            {
+                (_unknownLinks ??= new JsonObject())[key] = n?.DeepClone();
+                issues.Warning(ParticleIssueCodes.UnknownSetting, $"Nothing can be connected to \"{key}\" in this version. The connection is kept in the file but does nothing.", Json.Join(path, key));
+            }
         }
     }
 
@@ -193,6 +264,9 @@ public abstract class EffectPart
 /// <summary>One section of an effect, shown as a card in the Inspector. Switched-off modules keep their settings.</summary>
 public abstract class EffectModule(string key, string title, string help, bool always = false) : EffectPart
 {
+    /// <summary>The key under which the switch of a module can be connected.</summary>
+    public const string EnabledKey = "enabled";
+
     public string Key { get; } = key;
     public string Title { get; } = title;
     public string Help { get; } = help;
@@ -201,6 +275,7 @@ public abstract class EffectModule(string key, string title, string help, bool a
     public bool Enabled { get; set; } = always;
 
     private protected override void WriteHead(JsonObject o) { if (!Always) o["enabled"] = Enabled; }
+    private protected override void CopyHead(EffectPart to) => ((EffectModule)to).Enabled = Enabled;
 
     private protected override bool ReadHead(string key, JsonNode? node, string path, IssueList issues)
     {

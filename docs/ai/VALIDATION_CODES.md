@@ -134,6 +134,8 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1685 | warning | Effects start each other in a circle or too deep |
 | TS1686 | warning | The effect never makes a particle |
 | TS1687 | warning | `ParticleSystem2D` without an effect |
+| TS1688 | warning | A link names a control or calculation that does not exist, does not fit or goes in a circle; the setting keeps its own value |
+| TS1689 | warning | A layer or object sets a control its effect does not have |
 
 ### Gameplay components: [GAMEPLAY_COMPONENTS.md](GAMEPLAY_COMPONENTS.md)
 | Code | Meaning |

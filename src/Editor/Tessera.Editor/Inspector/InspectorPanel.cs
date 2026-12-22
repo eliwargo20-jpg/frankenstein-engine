@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -71,6 +72,39 @@ public sealed class InspectorPanel : UserControl
         ToolTip.SetTip(open, has ? "Shows this animation in the Animation workspace, where you can change it" : "Opens the Animation workspace. Make an animation there, then press Use on Object.");
         open.Click += (_, _) => EditAnimationRequested?.Invoke(has ? animator.Clip.Id : null);
         stack.Children.Add(open);
+    }
+
+    /// <summary>The controls of the effect with the values of these objects. Only when all of them play the same effect.</summary>
+    private void AddEffectControls(StackPanel stack, IReadOnlyList<ParticleSystem2D> systems)
+    {
+        if (_effects?.Get(systems[0].Effect.Id) is not { Controls.Count: > 0 } effect || systems.Any(x => x.Effect != systems[0].Effect)) return;
+        var s = _session!;
+        stack.Children.Add(new TextBlock { Text = $"Controls of {effect.Name}", FontWeight = FontWeight.SemiBold, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
+        stack.Children.Add(new TextBlock { Text = systems.Count == 1 ? "Only for this object." : $"For these {systems.Count} objects. Changing one gives it to all of them.", Classes = { "muted" }, FontSize = 11 });
+        var grid = Grid2();
+        int row = 0;
+        foreach (var control in effect.Controls)
+        {
+            var id = control.Id;
+            void Change(string what, Func<EffectValues, EffectValues> to, string? key = null) =>
+                s.Execute(what, () => { foreach (var x in systems) x.Controls = to(x.Controls); }, ChangeSource.Inspector, key);
+            var reset = new Button { Classes = { "tool" }, Content = Icons.Make(Icons.Restart, 11), Padding = new Thickness(4), Margin = new Thickness(4, 0, 0, 0) };
+            void ShowReset() => reset.IsEnabled = systems.Any(x => x.Controls.Get(id) is not null);
+            var field = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            void ShowEditor() => field.Content = EffectControlEditor.Make(control, () => control.Accept(systems[0].Controls.Get(id)) ?? control.Value, v =>
+            {
+                Change($"Change {control.Name}", c => c.With(id, v), $"{string.Join(",", systems.Select(x => x.Id))}.controls.{id}");
+                ShowReset();
+            });
+            AutomationProperties.SetName(reset, $"Reset {control.Name}");
+            ToolTip.SetTip(reset, $"Use the value of the effect again ({control.Value})");
+            reset.Click += (_, _) => { Change($"Reset {control.Name}", c => c.Without(id)); ShowEditor(); ShowReset(); };
+            DockPanel.SetDock(reset, Dock.Right);
+            ShowEditor();
+            ShowReset();
+            AddRow(grid, row++, control.Name, new DockPanel { Children = { reset, field } }, control.Help);
+        }
+        stack.Children.Add(grid);
     }
 
     /// <summary>For particle systems: buttons to make or open an effect, and the modules of the chosen one.</summary>
@@ -397,11 +431,12 @@ public sealed class InspectorPanel : UserControl
             removeMissing.Click += (_, _) => s.Execute($"Remove {comp.TypeName}", () => RemoveAll(comps), structural: true);
             stack.Children.Add(removeMissing);
         }
+        if (comp is ParticleSystem2D) AddEffectControls(stack, comps.Cast<ParticleSystem2D>().ToList());
         if (desc is not null)
         {
             var grid = Grid2();
             int row = 0;
-            foreach (var p in desc.Properties)
+            foreach (var p in desc.Properties.Where(p => p.Kind != PropertyKind.EffectValues)) // shown above, with the names the effect gives them
                 AddRow(grid, row++, p.DisplayName, BuildEditor(comps, p), p.Description);
             stack.Children.Add(grid);
         }

@@ -5,7 +5,7 @@ Schema: [effect.schema.json](../schemas/effect.schema.json). Example: `examples/
 
 **In the editor:** the Effects workspace has the project's effects, 30 presets to copy, a live preview and a card for every module.
 The same cards are in the Inspector of an object with a `ParticleSystem2D`, and a selected one plays in the scene view.
-Files can also be written by hand. The node-based VFX Graph does not exist yet.
+**Connect** shows an effect as pieces joined by wires. Files can also be written by hand.
 
 ## Smallest effect
 ```json
@@ -15,7 +15,8 @@ Every module and setting that is left out has its default value. Play it from a 
 ```json
 { "id": "campfire.fx", "type": "ParticleSystem2D", "effect": "fx-fire" }
 ```
-The component also has `playOnStart`, `rateFactor`, `sizeFactor`, `speedFactor`, `lifetimeFactor`, `tint`, `removeWhenDone`, `layer` and `order`.
+The component also has `playOnStart`, `rateFactor`, `sizeFactor`, `speedFactor`, `lifetimeFactor`, `tint`, `removeWhenDone`, `layer`, `order`
+and `controls` (see [Controls](#controls)).
 
 ## Modules
 All are under `modules`. Each one except `whole`, `main` and `look` has `enabled`.
@@ -39,6 +40,41 @@ The schema explains every setting. Every setting has a card in the editor, and a
 - **Drag the name of a number** left or right to change it (Shift: small steps). 100 pixels double it; a curve is scaled as a whole.
 - **Right-click a name** to reset it, and use **⋯** on a card to copy its settings to the same card of another effect.
 - Opening a layer keeps the whole effect playing while you change it. **In Whole Effect** switches that off, **Back** returns.
+
+## Controls
+A control is a number, color or switch that an effect shows to the outside. Settings are linked to it, so one control can change many of
+them. All presets and makers come with **Color**, **Size** and **Speed**. **Add Color, Size and Speed** gives them to an older effect.
+```json
+"controls": [ { "id": "power", "name": "Power", "value": 1, "min": 0.1, "max": 5 } ],
+"calculations": [ { "id": "sparks", "kind": "Multiply", "links": { "a": "power" }, "b": 3 } ],
+"modules": {
+  "main": { "links": { "size": "power" } },
+  "force": { "enabled": true, "links": { "whirl": "sparks" } }
+}
+```
+- `links` of a module, burst or calculation names the setting and the control or calculation it follows. The long form
+  `{ "from": "color", "how": "Recolor" }` also says how: `Set` replaces the value, `Multiply` scales it (and keeps curves and random
+  ranges), `Recolor` gives it another color but keeps light, dark and see-through parts. `enabled` of a module can be linked to a switch.
+- `calculations` work out a value from others: Add, Subtract, Multiply, Divide, Smaller, Bigger, Between, Choose, MixColors, ChooseColor.
+- **Every object has its own values:** `"controls": { "power": 2, "color": "#FF2020" }` on its `ParticleSystem2D`. What is not listed
+  follows the effect. The Inspector shows them at the top of the component.
+- An entry under `subEffects` can have `controls` too: a value, or `{ "from": "<id>" }` to follow a control of the outer effect.
+- Blocks change them while the game runs, and particles that are already there stay. A new color or size of new particles shows only on
+  particles made after the change.
+- **Not linkable:** pictures, choices from a list, texts, positions with x and y, and whole numbers without a limit (such as a seed).
+- At most 32 controls and 64 calculations.
+
+## Connecting pieces
+**Connect** in the Effects workspace opens a view below the preview. It edits the same effect as the cards; nothing is stored twice.
+- Drag from a dot to a setting or a piece. Fitting pieces stay bright. Round dots are numbers, diamonds colors, squares switches, and
+  triangles switch a piece on.
+- Drop a wire on an empty place to make a new calculation, module or added effect there. Pull a wire off its end to remove it.
+- Pulling the triangle wire off a module switches it off. It keeps its settings.
+- The right-click menu does all of this without dragging. Arrow keys choose a piece, Ctrl+arrows move it, Enter shows its settings,
+  Shift+F10 opens its menu, Delete removes it.
+- `places` in the file remembers where pieces were put. It does not change the effect.
+
+It arranges and connects the modules above. It is not a language for programming single particles.
 
 ## Values
 A number setting can be a number, `{ "random": [0.5, 1.1] }`, a curve, or a random value between two curves. Curves have up to 32 keys
@@ -80,11 +116,12 @@ not loaded, and its file is not touched.
 
 ## Blocks
 The VFX category can play, stop, clear, pause, restart, burst and show an effect at a place; turn emission on and off; set rate, size,
-speed, lifetime, color and position; wait until it is over; and read the particle count and whether it plays.
+speed, lifetime, color and position; set, change and read a control; show an effect with one control set (a red slash and a blue slash
+from one design); wait until it is over; and read the particle count and whether it plays.
 `tessera blocks --category VFX` lists them.
 
 ## The older `ParticleEmitter2D`
 It keeps working, see [TILEMAPS_AND_PARTICLES.md](TILEMAPS_AND_PARTICLES.md). Use `ParticleSystem2D` for new effects.
 
 ## Validation
-TS1680–TS1687, see [VALIDATION_CODES.md](VALIDATION_CODES.md).
+TS1680–TS1689, see [VALIDATION_CODES.md](VALIDATION_CODES.md).

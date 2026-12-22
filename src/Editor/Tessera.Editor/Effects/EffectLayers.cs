@@ -126,20 +126,26 @@ internal static class EffectLayers
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            var mine = new MenuItem { Header = "In this project" };
-            foreach (var e in store.All.Where(e => e.Id != id))
-                mine.Items.Add(Item(e.Name, "Uses the same effect, so later changes to it show here too.", store.WhyNotStack(id, e.Id), () => store.Stack(id, e.Id)));
-            mine.IsEnabled = mine.Items.Count > 0;
-            menu.Items.Add(mine);
-            foreach (var category in ParticlePresets.Categories)
-            {
-                var group = new MenuItem { Header = category };
-                foreach (var p in ParticlePresets.All.Where(p => p.Category == category))
-                    group.Items.Add(Item(p.Name, p.Description, store.WhyNotStack(id, p), () => store.Stack(id, p) is not null));
-                menu.Items.Add(group);
-            }
+            foreach (var item in Choices(store, id, SubEffectWhen.Together, stacked)) menu.Items.Add(item);
         };
         return menu;
+    }
+
+    /// <summary>Menu entries for everything that can be added to an effect. They add it with <paramref name="when"/>.</summary>
+    internal static IEnumerable<MenuItem> Choices(EffectStore store, string id, SubEffectWhen when, Action stacked)
+    {
+        var mine = new MenuItem { Header = "In this project" };
+        foreach (var e in store.All.Where(e => e.Id != id))
+            mine.Items.Add(Item(e.Name, "Uses the same effect, so later changes to it show here too.", store.WhyNotStack(id, e.Id), () => store.Stack(id, e.Id, when)));
+        mine.IsEnabled = mine.Items.Count > 0;
+        yield return mine;
+        foreach (var category in ParticlePresets.Categories)
+        {
+            var group = new MenuItem { Header = category };
+            foreach (var p in ParticlePresets.All.Where(p => p.Category == category))
+                group.Items.Add(Item(p.Name, p.Description, store.WhyNotStack(id, p), () => store.Stack(id, p, when) is not null));
+            yield return group;
+        }
 
         MenuItem Item(string name, string tip, string? problem, Func<bool> add)
         {

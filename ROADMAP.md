@@ -10,7 +10,7 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 | 2 Block editor, 3 Program runtime | Variable tools and the remaining Scratch blocks (think, ask and answer, touching color, graphic effects) are done (2026-12-21); sound effects such as pitch are left |
 | 5 Code mode | Removed from the editor on 2026-12-20: games are made with blocks only. The text form stays in the engine for the command line |
 | 4 Scene editor | Locking, editor-only visibility, a group command |
-| **6 2D engine (next)** | The VFX Graph with exposed parameters, then materials and a profiler (Box2D with turning bodies, joints, capsules, polygons and one-way platforms is in since 2026-12-21) |
+| 6 2D engine | Materials and a profiler (effect controls and the Connect view are done, 2026-12-21; Box2D with turning bodies, joints, capsules, polygons and one-way platforms is in since 2026-12-21) |
 | 7 Content tools | Audio tools, menus with keyboard and gamepad, animation state machines, tweens and blending, asset folders, prefabs inside prefabs (asset browser, prefabs, the sprite animation editor and the UI Designer are done) |
 | 8 Debugging | Breakpoints in blocks (done), C# debugging, profiler, more automated editor UI tests |
 | 9 Export | Windows without a .NET install, then Linux and macOS. Android and iOS only after a trial on a device |

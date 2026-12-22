@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.4.0)
+# Known issues and limitations (v0.5.0)
 
 ## Phase 1 (application shell)
 - **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
@@ -30,7 +30,12 @@
 - **Removing a layer** keeps its effect in the project, so unused copies of presets can pile up. Delete them in the Effects list.
 - **Deleting an effect** can't be undone with Ctrl+Z; a copy is in the project's backup folder. Only the open scene is checked for objects that use it.
 - **"Change to Particle System"** does not change blocks or scripts that use the old emitter.
-- **CPU only.** There is no GPU simulation and no node-based VFX Graph.
+- **CPU only.** There is no GPU simulation.
+- **Connect works with modules, not single particles.** Pieces are the modules, controls, calculations and added effects. There are no pieces that program what one particle does, as in other engines' VFX graphs.
+- **Some settings can't follow a control:** pictures, choices from a list, texts, x/y positions and whole numbers without a limit.
+- **Changing a color or size while playing** can show only on new particles when the setting is a start value. Particles that are already there keep theirs.
+- **Effects made before 0.5.0** have no controls until you press "Add Color, Size and Speed".
+- **Projects with controls need 0.5.0.** Version 0.4.0 keeps controls inside effect files but ignores them, and it reports errors and does not run a game whose objects have their own control values or whose scripts use the new blocks. The files are not changed.
 - **Overlapping additive particles** can lose their color and turn yellow or white in the middle, because the picture has no HDR.
 
 ## Lists and text

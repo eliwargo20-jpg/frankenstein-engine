@@ -41,6 +41,63 @@ public sealed class ParticleEffect
     public LookModule Look { get; } = new();
     public TrailModule Trail { get; } = new();
 
+    public const int MaxControls = 32, MaxCalculations = 64;
+
+    /// <summary>Named values that objects, layers and blocks can change without changing the effect.</summary>
+    public List<EffectControl> Controls { get; } = new();
+    /// <summary>Values worked out from the controls.</summary>
+    public List<EffectCalculation> Calculations { get; } = new();
+    /// <summary>Where pieces are in the Connect view, by the key of the piece. Only for the editor; missing ones are placed by themselves.</summary>
+    public Dictionary<string, System.Numerics.Vector2> Places { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The control with this id, or else with this name.</summary>
+    public EffectControl? FindControl(string idOrName) =>
+        Controls.FirstOrDefault(c => c.Id == idOrName) ?? Controls.FirstOrDefault(c => string.Equals(c.Name, idOrName, StringComparison.OrdinalIgnoreCase)) ?? Controls.FirstOrDefault(c => string.Equals(c.Id, idOrName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The type of the control or calculation with this id. Null when there is none.</summary>
+    public EffectValueType? TypeOf(string id) => Controls.FirstOrDefault(c => c.Id == id)?.Type ?? Calculations.FirstOrDefault(c => c.Id == id)?.Type;
+
+    /// <summary>Everything whose settings can be connected, with its path in the file: modules, their entries and calculations.</summary>
+    public IEnumerable<(EffectPart Part, string Path)> Parts()
+    {
+        foreach (var m in Modules) yield return (m, $"modules.{m.Key}");
+        for (int i = 0; i < Emission.Bursts.Count; i++) yield return (Emission.Bursts[i], $"modules.emission.bursts[{i}]");
+        for (int i = 0; i < SubEffects.Effects.Count; i++) yield return (SubEffects.Effects[i], $"modules.subEffects.effects[{i}]");
+        for (int i = 0; i < Calculations.Count; i++) yield return (Calculations[i], $"calculations[{i}]");
+    }
+
+    /// <summary>Removes a control or calculation together with everything connected to it. The connected settings get their own values back.</summary>
+    public void RemoveSource(string id)
+    {
+        Controls.RemoveAll(c => c.Id == id);
+        Calculations.RemoveAll(c => c.Id == id);
+        Places.Remove(id);
+        DropBrokenLinks();
+    }
+
+    /// <summary>Takes away connections whose control or calculation is gone or has the wrong type.</summary>
+    public void DropBrokenLinks()
+    {
+        foreach (var (part, _) in Parts())
+        {
+            foreach (var (key, link) in part.Links.ToList()) if (!Fits(part, key, link)) part.Links.Remove(key);
+            if (part is SubEffect s) foreach (var (key, from) in s.ControlLinks.ToList()) if (TypeOf(from) is null) s.ControlLinks.Remove(key);
+        }
+    }
+
+    internal bool Fits(EffectPart part, string key, EffectLink link) => TypeOf(link.From) is { } type
+        && (key == EffectModule.EnabledKey ? type == EffectValueType.Switch : EffectSetting.Of(part.GetType()).Any(s => s.Key == key && s.Takes(type)));
+
+    /// <summary>A quick copy for playing.</summary>
+    internal ParticleEffect Snapshot()
+    {
+        var copy = new ParticleEffect { Id = Id, Name = Name, RelativePath = RelativePath };
+        for (int i = 0; i < Modules.Count; i++) Modules[i].CopyTo(copy.Modules[i]);
+        foreach (var c in Controls) copy.Controls.Add((EffectControl)c.Snapshot());
+        foreach (var c in Calculations) copy.Calculations.Add((EffectCalculation)c.Snapshot());
+        return copy;
+    }
+
     /// <summary>All modules in the order the Inspector shows them.</summary>
     public IReadOnlyList<EffectModule> Modules { get; }
 
@@ -57,7 +114,7 @@ public sealed class ParticleEffect
         var e = new ParticleEffect { Id = id, Name = Json.ReadString(root, "name", "", issues, required: false, fallback: id) ?? id };
         foreach (var (key, node) in root)
         {
-            if (key is "formatVersion" or "id" or "name" or "modules") continue;
+            if (key is "formatVersion" or "id" or "name" or "modules" or "controls" or "calculations" or "places") continue;
             e._unknown[key] = node?.DeepClone();
             if (key == "$schema") continue;
             issues.Warning(ParticleIssueCodes.UnknownSetting, $"This version doesn't know \"{key}\". It is kept in the file but does nothing.", key);
@@ -75,7 +132,32 @@ public sealed class ParticleEffect
                 else issues.Error(ParticleIssueCodes.InvalidSetting, $"\"{key}\" must be an object.", path);
             }
         else if (root["modules"] is not null) issues.Error(ParticleIssueCodes.InvalidEffect, "\"modules\" must be an object.", "modules");
+        ReadList(root, "controls", e.Controls, MaxControls, issues);
+        ReadList(root, "calculations", e.Calculations, MaxCalculations, issues);
+        foreach (var c in e.Controls) if (c.Name.Length == 0) c.Name = c.Id;
+        foreach (var twice in e.Controls.Select(c => c.Id).Concat(e.Calculations.Select(c => c.Id)).GroupBy(i => i).Where(g => g.Count() > 1))
+            issues.Error(ParticleIssueCodes.InvalidSetting, $"The id \"{twice.Key}\" is used by more than one control or calculation.", "controls", "Give each its own id.");
+        if (root["places"] is JsonObject places)
+        {
+            foreach (var (key, node) in places)
+                if (e.Places.Count < 256 && node is JsonArray { Count: 2 } p && ParticleCurve.Number(p[0], out var x) && ParticleCurve.Number(p[1], out var y)) e.Places[key] = new(x, y);
+        }
+        else if (root["places"] is not null) issues.Error(ParticleIssueCodes.InvalidEffect, "\"places\" must be an object.", "places");
         return issues.Items.Count(i => i.Severity == IssueSeverity.Error) == before ? e : null;
+    }
+
+    private static void ReadList<T>(JsonObject root, string key, List<T> list, int most, IssueList issues) where T : EffectPart, new()
+    {
+        if (root[key] is null) return;
+        if (root[key] is not JsonArray items || items.Count > most || items.Any(i => i is not JsonObject)) { issues.Error(ParticleIssueCodes.InvalidEffect, $"\"{key}\" must be a list of at most {most} {{ … }} entries.", key); return; }
+        for (int i = 0; i < items.Count; i++)
+        {
+            var part = new T();
+            var item = (JsonObject)items[i]!;
+            if (item["id"] is null) issues.Error(ParticleIssueCodes.InvalidSetting, "\"id\" is missing.", $"{key}[{i}]", "Give it a short id such as \"power\".");
+            part.Read(item, $"{key}[{i}]", issues);
+            list.Add(part);
+        }
     }
 
     public string Serialize()
@@ -83,7 +165,11 @@ public sealed class ParticleEffect
         var modules = new JsonObject();
         foreach (var m in Modules) modules[m.Key] = m.ToJson();
         foreach (var (k, v) in _unknownModules) modules.TryAdd(k, v?.DeepClone());
-        var root = new JsonObject { ["formatVersion"] = EngineInfo.FormatVersion, ["id"] = Id, ["name"] = Name, ["modules"] = modules };
+        var root = new JsonObject { ["formatVersion"] = EngineInfo.FormatVersion, ["id"] = Id, ["name"] = Name };
+        if (Controls.Count > 0) root["controls"] = new JsonArray(Controls.Select(c => (JsonNode)c.ToJson()).ToArray());
+        if (Calculations.Count > 0) root["calculations"] = new JsonArray(Calculations.Select(c => (JsonNode)c.ToJson()).ToArray());
+        root["modules"] = modules;
+        if (Places.Count > 0) root["places"] = new JsonObject(Places.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)Json.Vec(p.Value))));
         foreach (var (k, v) in _unknown) root.TryAdd(k, v?.DeepClone());
         return Json.Format(root);
     }
@@ -140,6 +226,9 @@ public sealed class ParticleEffectLibrary
     public const long MaxFileBytes = 1024 * 1024;
     private readonly Dictionary<string, ParticleEffect> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParticleProgram> _programs = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, string Values), ParticleProgram> _changed = new();
+    /// <summary>How many programs with changed controls are remembered.</summary>
+    private const int MaxChanged = 128;
 
     public static readonly AssetDatabase.DocumentIndexer Indexer = Index;
 
@@ -154,6 +243,7 @@ public sealed class ParticleEffectLibrary
     {
         _byId[e.Id] = e;
         _programs.Clear(); // an effect can be part of others
+        _changed.Clear();
         Revision++;
     }
 
@@ -161,6 +251,7 @@ public sealed class ParticleEffectLibrary
     {
         _byId.Remove(id);
         _programs.Clear();
+        _changed.Clear();
         Revision++;
     }
 
@@ -170,6 +261,15 @@ public sealed class ParticleEffectLibrary
         if (Get(id) is not { } e) return null;
         if (!_programs.TryGetValue(e.Id, out var p)) _programs[e.Id] = p = ParticleProgram.Compile(e, this);
         return p;
+    }
+
+    /// <summary>The program of an effect with other values for its controls. Objects with the same values share one.</summary>
+    public ParticleProgram? ProgramOf(string? id, EffectValues values)
+    {
+        if (values.Count == 0 || Get(id) is not { Controls.Count: > 0 } e) return ProgramOf(id);
+        if (_changed.TryGetValue((e.Id, values.Key), out var p)) return p;
+        if (_changed.Count >= MaxChanged) _changed.Clear(); // values that change all the time
+        return _changed[(e.Id, values.Key)] = ParticleProgram.Compile(e, this, values);
     }
 
     public static ParticleEffectLibrary Load(string projectRoot, IssueList issues)
@@ -237,11 +337,39 @@ public sealed class ParticleEffectLibrary
                     ? $"'{e.Name}' adds itself, directly or through another effect."
                     : $"'{e.Name}' adds effects that add effects, {depth} deep.",
                 "modules.subEffects", $"Only {ParticleProgram.MaxDepth} levels are played; deeper ones are skipped.");
+        ValidateLinks(e, issues);
         bool rate = e.Emission.Enabled && (e.Emission.Rate.Range().High > 0 || e.Emission.RateOverDistance.Range().High > 0 || e.Emission.Bursts.Any(b => b.Count.Range().High > 0 && b.Time < e.Main.Duration));
         bool startedByOthers = _byId.Values.Any(o => o.SubEffects.Enabled && o.SubEffects.Effects.Any(s => s.When != SubEffectWhen.Together && s.Effect.Id == e.Id));
         if (!rate && !startedByOthers && !(e.SubEffects.Enabled && e.SubEffects.Effects.Any(s => s.When == SubEffectWhen.Together)))
             issues.Warning(ParticleIssueCodes.EmitsNothing, $"'{e.Name}' makes no particles on its own.", "modules.emission", "Set \"Per second\" above 0 or add a burst under Emission. Blocks can also emit particles.");
     }
+
+    private void ValidateLinks(ParticleEffect e, IssueList issues)
+    {
+        void Broken(string path, string problem, string hint) => issues.Warning(ParticleIssueCodes.BrokenLink, $"'{e.Name}': {problem}", path, hint);
+        foreach (var (part, path) in e.Parts())
+        {
+            foreach (var (key, link) in part.Links)
+                if (e.TypeOf(link.From) is null) Broken($"{path}.links.{key}", $"\"{key}\" is connected to \"{link.From}\", which does not exist.", "Connect it to another control, or remove the connection.");
+                else if (!e.Fits(part, key, link)) Broken($"{path}.links.{key}", $"\"{link.From}\" does not fit \"{key}\", so the connection does nothing.", "Connect numbers to numbers, colors to colors and switches to switches.");
+            if (part is not SubEffect s || Get(s.Effect.Id) is not { } added) continue;
+            foreach (var id in s.ControlValues.Select(v => v.Key).Concat(s.ControlLinks.Keys).Distinct())
+            {
+                var type = s.ControlLinks.TryGetValue(id, out var from) ? e.TypeOf(from) : s.ControlValues.Get(id)?.Type;
+                if (added.Controls.FirstOrDefault(c => c.Id == id) is not { } control)
+                    issues.Warning(ParticleIssueCodes.UnknownControl, $"'{e.Name}' sets \"{id}\" of '{added.Name}', which has no such control.", $"{path}.controls.{id}", "Remove it, or add the control to the other effect.");
+                else if (type != control.Type) Broken($"{path}.controls.{id}", $"what is connected to \"{control.Name}\" of '{added.Name}' does not exist or does not fit.", "Connect something else, or remove the connection.");
+            }
+        }
+        foreach (var c in e.Calculations)
+            if (LeadsTo(e, c, c.Id, [])) Broken("calculations", $"the calculation \"{c.Id}\" depends on itself.", "Remove one of the connections of the circle.");
+    }
+
+    private static bool LeadsTo(ParticleEffect e, EffectCalculation c, string id, HashSet<string> seen) =>
+        c.Links.Values.Any(l => l.From == id || (seen.Add(l.From) && e.Calculations.FirstOrDefault(x => x.Id == l.From) is { } next && LeadsTo(e, next, id, seen)));
+
+    /// <summary>Whether connecting <paramref name="from"/> to the calculation <paramref name="to"/> would close a circle.</summary>
+    public static bool MakesCircle(ParticleEffect e, string from, string to) => from == to || (e.Calculations.FirstOrDefault(c => c.Id == from) is { } c && LeadsTo(e, c, to, []));
 
     /// <summary>How many levels of effects an effect adds: 0 for none, 1 if it adds simple effects. <see cref="int.MaxValue"/> if it adds itself.</summary>
     public int DepthOf(string id) => Get(id) is { } e ? DepthOf(e, []) : 0;

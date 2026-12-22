@@ -18,6 +18,10 @@ public sealed class EffectWorkspace : UserControl
     private readonly EffectStore _store;
     private readonly EffectPreview _preview = new();
     private readonly EffectModulesView _modules;
+    private readonly EffectConnectView _connect;
+    private readonly ToggleButton _showConnect = new() { Content = "Connect", FontSize = 12, Padding = new Thickness(8, 4) };
+    private readonly Grid _middle;
+    private GridLength _connectHeight = new(1.2, GridUnitType.Star); // as the user left it
     private readonly StackPanel _list = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBox _search = new() { Classes = { "field" }, Watermark = "Search effects and presets", Margin = new Thickness(8, 4) };
     private readonly Button _back = Text("← Back", "Back to the whole effect");
@@ -35,6 +39,7 @@ public sealed class EffectWorkspace : UserControl
     /// <summary>The right panel of this workspace.</summary>
     public Control Modules { get; }
     public EffectPreview Preview => _preview;
+    public EffectConnectView Connect => _connect;
     public EffectModulesView ModulesView => _modules;
     /// <summary>The selected effect of the project, or null.</summary>
     public string? Selected => _effect;
@@ -97,7 +102,13 @@ public sealed class EffectWorkspace : UserControl
         _stack.MaxWidth = 190;
         ToolTip.SetShowOnDisabled(_stack, true);
         _stack.Click += (_, _) => StackPreset();
-        _modules.OpenRequested += id =>
+        _connect = new EffectConnectView(store);
+        _connect.Canvas.PieceChosen += _modules.Reveal;
+        ToolTip.SetTip(_showConnect, "Shows the effect as pieces that you connect with wires");
+        _showConnect.IsCheckedChanged += (_, _) => ShowConnect();
+        _connect.Canvas.OpenRequested += OpenLayer;
+        _modules.OpenRequested += OpenLayer;
+        void OpenLayer(string id)
         {
             // Going into a layer keeps the effect around it, going anywhere else does not.
             var from = _around ?? _effect;
@@ -105,7 +116,7 @@ public sealed class EffectWorkspace : UserControl
             if (from is null || _effect is null || from == _effect || !Contains(from, _effect)) return;
             _around = from;
             ShowSelection();
-        };
+        }
         ToolTip.SetTip(_inWhole, "Plays the effect this layer belongs to while you change the layer. Switch it off to see only the layer.");
         _inWhole.IsCheckedChanged += (_, _) => ShowSelection();
         _back.Click += (_, _) => Select(_around);
@@ -124,7 +135,7 @@ public sealed class EffectWorkspace : UserControl
         foreach (var c in new Control[] { heading, _search }) { DockPanel.SetDock(c, Dock.Top); left.Children.Add(c); }
         left.Children.Add(new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _back, _inWhole, _stack, _add, _toScene, _duplicate, _rename, _delete } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _back, _inWhole, _showConnect, _stack, _add, _toScene, _duplicate, _rename, _delete } };
         DockPanel.SetDock(actions, Dock.Right);
         var bar = new Border
         {
@@ -132,7 +143,13 @@ public sealed class EffectWorkspace : UserControl
             Child = new DockPanel { Children = { actions, _title } },
         };
         DockPanel.SetDock(bar, Dock.Top);
-        var center = new DockPanel { Children = { bar, _preview } };
+        var split = new GridSplitter { ResizeDirection = GridResizeDirection.Rows, Background = Tokens.Border, Height = 5 };
+        AutomationProperties.SetName(split, "Resize the Connect view");
+        Grid.SetRow(split, 1);
+        Grid.SetRow(_connect, 2);
+        _middle = new Grid { RowDefinitions = new RowDefinitions("*,Auto,0"), Children = { _preview, split, _connect } };
+        _connect.IsVisible = split.IsVisible = false;
+        var center = new DockPanel { Children = { bar, _middle } };
 
         var leftBorder = new Border { Classes = { "panel" }, BorderThickness = new Thickness(0, 0, 1, 0), Child = left };
         Grid.SetColumn(center, 1);
@@ -215,6 +232,17 @@ public sealed class EffectWorkspace : UserControl
         ShowTitle();
     }
 
+    private void ShowConnect()
+    {
+        bool show = _showConnect.IsChecked == true;
+        if (_middle.RowDefinitions[2].Height is { Value: > 0 } now) _connectHeight = now;
+        _middle.RowDefinitions[2].Height = show ? _connectHeight : new GridLength(0);
+        _middle.RowDefinitions[2].MinHeight = _middle.RowDefinitions[0].MinHeight = show ? 120 : 0;
+        _middle.Children[1].IsVisible = _connect.IsVisible = show;
+        // Nothing is prepared for it while it is closed.
+        _connect.Show(show ? _effect : null, _preset is not null ? "Press \"Add to Project\" first. Then you can connect its pieces here." : "Choose one of your effects on the left.");
+    }
+
     private void ShowSelection()
     {
         if (_preset is { } p)
@@ -224,6 +252,7 @@ public sealed class EffectWorkspace : UserControl
         }
         else _preview.Canvas.Show(_store.Library, _around is not null && _inWhole.IsChecked == true ? _around : _effect, _store.Project);
         _modules.Show(_effect);
+        ShowConnect();
         _hint.IsVisible = _effect is null && _maker is null;
         _makerView.IsVisible = _maker is not null;
         _hint.Text = _preset is not null ? $"{_preset.Description}\n\nPress \"Add to Project\" to use this preset and change it.{(_store.Get(_last) is { } last ? $"\n\nPress \"Stack on {last.Name}\" to play it together with that effect." : "")}" : "Choose an effect on the left, or one under \"Make your own\" to build one with sliders.";

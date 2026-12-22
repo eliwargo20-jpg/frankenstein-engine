@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-21 · version 0.4.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-21 · version 0.5.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|
@@ -10,7 +10,7 @@ Updated 2026-12-21 · version 0.4.0 · phases follow the Frankenstein Engine spe
 | 3 Program runtime | Mostly | Sound effects such as pitch. Think, ask and answer, touching color and graphic effects were added on 2026-12-21 |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
-| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Missing: VFX Graph, materials |
+| 6 2D engine | Mostly | 2D physics runs on Box2D since 2026-12-20, with turning bodies, turned colliders, joints, capsule and polygon colliders and one-way platforms since 2026-12-21. Effects have controls and a Connect view since 2026-12-21. Missing: materials, profiler |
 | 7 Content tools | Started | Asset browser, prefabs, the sprite animation editor and the UI Designer done. No audio editor, no animation state machines |
 | 8 Debugging | Started | Console, problems list and a block debugger: breakpoints, next block, next frame, live variables, running blocks and failed blocks shown on the blocks. No C# debugger or profiler |
 | 9 Export | Started | Windows only. Games exported from a development build need the .NET 8 runtime; those from a self-contained copy don't |
@@ -59,9 +59,11 @@ How to use them: [docs/ai/UI.md](docs/ai/UI.md).
 | Curve and gradient editors | Done | `CurveEditor`, `GradientEditor` |
 | Effects workspace with preview | Done | `EffectWorkspace`, `EffectPreview` |
 | Selected effects play in the scene view | Done | `SceneViewport`, `ParticlePainter` |
-| VFX Graph, exposed parameters, materials and shaders, GPU simulation, profiler | **Not built** | |
+| Controls, links and calculations; own values for every object and layer | Done | `EffectControls`, `EffectConnections` (engine), `EffectModulesView.Controls`, `InspectorPanel` |
+| Connect view: pieces and wires | Done | `EffectPieces` (what is shown), `EffectConnectCanvas`, `EffectConnectView`, `EffectSocket` |
+| Pieces that program single particles, materials and shaders, GPU simulation, profiler | **Not built** | |
 
-Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSettingsTests.cs` (every setting must change the result) and `tests/Tessera.Editor.Tests/EffectEditorTests.cs`.
+Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSettingsTests.cs` (every setting must change the result), `EffectControlTests.cs`, and `EffectEditorTests.cs` and `EffectConnectTests.cs` in `tests/Tessera.Editor.Tests`.
 
 ## Lists and text: where things are
 | Feature | Location |
@@ -156,4 +158,4 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Tests | `tests/Tessera.Engine.Tests/Phase2/ShapesOneWayTests.cs`, `tests/Tessera.Editor.Tests/SelectionTests.cs` |
 
 ## Next milestone
-**2D engine (Phase 6):** the VFX Graph with exposed parameters, then materials and a profiler.
+Crimson Circle rebuilt with blocks, then menus with keyboard and gamepad, then audio tools.

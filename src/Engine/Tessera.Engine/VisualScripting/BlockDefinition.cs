@@ -53,6 +53,10 @@ public enum BlockSuggestion
     ScreenElement,
     /// <summary>Names of the project's pictures.</summary>
     Picture,
+    /// <summary>Names of the project's particle effects.</summary>
+    Effect,
+    /// <summary>Names of the controls of the project's particle effects.</summary>
+    EffectControl,
 }
 
 /// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>

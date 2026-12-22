@@ -21,6 +21,109 @@
     "name": {
       "type": "string"
     },
+    "controls": {
+      "type": "array",
+      "maxItems": 32,
+      "description": "Named values that objects, layers and blocks can change. Connect settings to them with \"links\".",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What it is called in the Inspector and in blocks."
+          },
+          "help": {
+            "type": "string",
+            "description": "A short explanation for the Inspector."
+          },
+          "min": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000,
+            "description": "The left end of the slider. Lower numbers are raised to it."
+          },
+          "max": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000,
+            "description": "The right end of the slider. Higher numbers are lowered to it."
+          },
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "value": {
+            "$ref": "#/$defs/controlValue"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "calculations": {
+      "type": "array",
+      "maxItems": 64,
+      "description": "Values worked out from controls or other calculations. Use their id in \"links\" like the id of a control.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "Add",
+              "Subtract",
+              "Multiply",
+              "Divide",
+              "Smaller",
+              "Bigger",
+              "Between",
+              "Choose",
+              "MixColors",
+              "ChooseColor"
+            ],
+            "description": "Between: Mix 0 gives A, 1 gives B, 0.5 the middle. Choose: A when the switch is on, B when it is off."
+          },
+          "a": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "description": "The first number."
+          },
+          "b": {
+            "type": "number",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "description": "The second number."
+          },
+          "colorA": {
+            "$ref": "#/$defs/color",
+            "description": "The first color."
+          },
+          "colorB": {
+            "$ref": "#/$defs/color",
+            "description": "The second color."
+          },
+          "mix": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "0 is A, 1 is B."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "On is A, off is B."
+          },
+          "links": {
+            "$ref": "#/$defs/links"
+          },
+          "id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
     "modules": {
       "type": "object",
       "properties": {
@@ -72,6 +175,9 @@
             "tint": {
               "$ref": "#/$defs/color",
               "description": "Multiplied with all colors."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Changes this effect together with all its layers and added effects."
@@ -173,6 +279,9 @@
               "minimum": 0,
               "maximum": 9999999,
               "description": "0 looks different every time. Any other number always looks the same."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "How long the effect runs and what every new particle starts with."
@@ -224,10 +333,16 @@
                     "minimum": 0,
                     "maximum": 1,
                     "description": "1 = always happens, 0.5 = half of the time."
+                  },
+                  "links": {
+                    "$ref": "#/$defs/links"
                   }
                 }
               },
               "description": "Many particles at one moment."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "How many particles appear, and when."
@@ -348,6 +463,9 @@
               "minimum": 0,
               "maximum": 1000,
               "description": "Moves every particle a random bit, up to this many units."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Where particles appear and which way they fly."
@@ -504,6 +622,9 @@
                 "OldestInFront"
               ],
               "description": "Which particles are drawn on top."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "The picture of a particle and how it is drawn."
@@ -549,6 +670,9 @@
               "minimum": 0.01,
               "maximum": 60,
               "description": "Changes per second."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Changes color and opacity while a particle lives. It is mixed with the start color."
@@ -604,6 +728,9 @@
               "minimum": 0,
               "maximum": 60,
               "description": "How many times per second it pulses."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Lets particles grow or shrink. 1 is the start size."
@@ -635,6 +762,9 @@
               "minimum": 0,
               "maximum": 60,
               "description": "How many times per second it swings."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Lets particles spin."
@@ -676,6 +806,9 @@
             "maxSpeed": {
               "$ref": "#/$defs/value",
               "description": "Units per second. From 0 to 10000."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Extra movement on top of the start speed."
@@ -747,6 +880,9 @@
             "drag": {
               "$ref": "#/$defs/value",
               "description": "Slows particles down. 0 is none. From 0 to 100."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Pushes particles the whole time: wind, magnets, turbulence and air resistance."
@@ -811,6 +947,9 @@
             "message": {
               "type": "string",
               "description": "Broadcast this message when particles hit something (at most once per frame). Blocks can use \"when I receive\". Empty sends nothing."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Lets particles hit things."
@@ -922,6 +1061,9 @@
             "hideParticles": {
               "type": "boolean",
               "description": "Draw only the ribbons."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Every particle draws a ribbon behind it."
@@ -1017,18 +1159,106 @@
                   "tint": {
                     "$ref": "#/$defs/color",
                     "description": "Multiplied with its colors. Its opacity counts too."
+                  },
+                  "links": {
+                    "$ref": "#/$defs/links"
+                  },
+                  "controls": {
+                    "$ref": "#/$defs/layerControls"
                   }
                 }
               },
               "description": "Effects that belong to this one."
+            },
+            "links": {
+              "$ref": "#/$defs/links"
             }
           },
           "description": "Adds other effects: next to this one, or where particles appear, end or hit something."
         }
       }
+    },
+    "places": {
+      "type": "object",
+      "description": "Where pieces are in the Connect view of the editor.",
+      "additionalProperties": {
+        "$ref": "#/$defs/vector2"
+      }
     }
   },
   "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "controlValue": {
+      "description": "A number, a color, or true or false. It decides the type of the control.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/color"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    },
+    "links": {
+      "type": "object",
+      "description": "Setting (key) that follows a control or calculation: its id, or { \"from\": id, \"how\": … }. Set replaces the setting, Multiply keeps its form, Recolor (colors only) keeps white and light.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/id"
+          },
+          {
+            "type": "object",
+            "required": [
+              "from"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/id"
+              },
+              "how": {
+                "enum": [
+                  "Set",
+                  "Multiply",
+                  "Recolor"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "layerControls": {
+      "type": "object",
+      "description": "Values for the controls of the added effect, or { \"from\": id } to follow a control of this effect.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/controlValue"
+          },
+          {
+            "type": "object",
+            "required": [
+              "from"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/id"
+              },
+              "value": {
+                "$ref": "#/$defs/controlValue"
+              }
+            }
+          }
+        ]
+      }
+    },
     "idOrNull": {
       "type": [
         "string",

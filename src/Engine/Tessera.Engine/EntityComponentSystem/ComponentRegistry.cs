@@ -32,6 +32,8 @@ public enum PropertyKind
     IntList,
     /// <summary>JSON array of [x, y] points, e.g. a polygon outline [[0, 0], [1, 0], [0, 1]].</summary>
     PointList,
+    /// <summary>JSON object with numbers, colors and switches by name, e.g. { "size": 2, "color": "#FF0000" }.</summary>
+    EffectValues,
 }
 
 /// <summary>Metadata for one serialized component property.</summary>
@@ -245,6 +247,7 @@ public sealed class ComponentRegistry
         if (t.IsEnum) return PropertyKind.Enum;
         if (t == typeof(int[])) return PropertyKind.IntList;
         if (t == typeof(Vector2[])) return PropertyKind.PointList;
+        if (t == typeof(Particles.EffectValues)) return PropertyKind.EffectValues;
         return null;
     }
 }

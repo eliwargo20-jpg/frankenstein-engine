@@ -71,6 +71,7 @@ public abstract class EffectMaker : EffectPart
             main.SubEffects.Effects[^1].Behind = back;
             all.Add(layer);
         }
+        SimpleControls.Add(all);
         return all;
     }
 }
