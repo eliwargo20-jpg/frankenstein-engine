@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1, Frankenstein Engine (2026-12-22)
 
 ### Added
 - An audit of what really works, with a list of fixes and an updated status and roadmap.
