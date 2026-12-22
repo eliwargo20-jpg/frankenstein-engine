@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0, Frankenstein Engine (2026-12-22)
 
 ### Added
 - **Draw page:** make the pictures of your game in the editor, with shapes that stay sharp or with pixels. Tools on the left, a live preview in the

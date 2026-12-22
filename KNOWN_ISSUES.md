@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.7.0)
+# Known issues and limitations (v0.8.0)
 
 ## Phase 1 (application shell)
 - **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
@@ -46,7 +46,7 @@
 - **Pixels to shapes** suits simple pictures with few colors. Photos give very many shapes.
 - **SVG import** leaves out filters, masks, clip paths, patterns, style sheets (`<style>`) and pictures inside; the page says so.
 - **Deleting a drawing** can't be undone with Ctrl+Z. A copy is in the project's backup folder, and the picture stays.
-- **Projects with costume blocks need the version after 0.7.0.** Version 0.7.0 reports errors for them. The files are not changed.
+- **Projects with costume blocks need 0.8.0.** Version 0.7.0 reports errors for them. The files are not changed.
 
 ## Particle effects
 - **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
