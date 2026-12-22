@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0, Frankenstein Engine (2026-12-21)
 
 ### Added
 - **Crimson Circle made only with blocks** (`examples/CrimsonCircleBlocks`): the example game again, with 28 weapons, 13 enemies and bosses, seeded
@@ -181,7 +181,7 @@
 - A number typed into a block field that takes anything was stored as text.
 - An error while drawing a scene could freeze the editor. It is now logged once and shown in the view.
 
-## 0.5.0, Frankenstein Engine (2026-12-21): Phase 5, 3D
+## Before 0.2.0: Phase 5, 3D
 
 ### Added
 - **3D renderer** (OpenGL, forward):
@@ -201,7 +201,7 @@
 ### Changed
 - A component property may no longer be named `Type` or `Id`. They would collide with the `"type"`/`"id"` keys in scene files, so registration now fails with a clear message.
 
-## 0.5.0, Frankenstein Engine (2026-12-21): Phase 4, C# scripting
+## Before 0.2.0: Phase 4, C# scripting
 
 ### Added
 - **C# scripts** in `Scripts/**/*.cs`, compiled with Roslyn (new `Tessera.Scripting` project). Common namespaces are imported automatically. Compiler errors and warnings are TS1901/TS1902 with file, line and column.
@@ -215,7 +215,7 @@
 - **Editor snapshots:** `TesseraEditor --render-code`.
 - **Example and docs:** `examples/ScriptedTessera` and `docs/ai/CSHARP_SCRIPTING.md`.
 
-## 0.5.0, Frankenstein Engine (2026-12-21): Phase 3, block programming
+## Before 0.2.0: Phase 3, block programming
 
 ### Added
 - **Scratch-style block scripts** in `VisualScripts/*.blocks.json`: scripts start from event hats and hold statement stacks with nested value blocks. There are no node graphs.
@@ -246,7 +246,7 @@
 ### Changed
 - A stack without an event hat ("loose stack") now loads and is reported as warning TS1811 instead of an error, so the editor can keep unattached blocks.
 
-## 0.5.0, Frankenstein Engine (2026-12-21): Phase 2, 2D game development
+## Before 0.2.0: Phase 2, 2D game development
 
 ### Added
 - **Input:** keyboard, mouse and gamepad state with per-frame edges; named actions and axes in `Settings/input.json`; scripted input for automated runs (`tessera run --input`).

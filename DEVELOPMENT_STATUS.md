@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-21 · version 0.5.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-21 · version 0.6.0 · phases follow the Frankenstein Engine specification.
 
 | Phase | State | What is missing |
 |---|---|---|

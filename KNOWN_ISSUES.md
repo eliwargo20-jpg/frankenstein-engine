@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.5.0)
+# Known issues and limitations (v0.6.0)
 
 ## Phase 1 (application shell)
 - **Few automated tests for the editor UI.** Block fields, text drawing and the whole tutorial are covered; the rest is checked by hand. See [TESTING.md](TESTING.md).
@@ -24,7 +24,7 @@
 - **No structures, enums or color type.** Colors are texts such as `#FF7A2A`; dictionaries and lists don't nest.
 - **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
 - **No blocks to change scenes.** One game lives in one scene for now.
-- **Projects with start values or the new blocks need a version after 0.5.0.** Version 0.5.0 reports errors for them. The files are not changed.
+- **Projects with start values or the new blocks need 0.6.0.** Version 0.5.0 reports errors for them. The files are not changed.
 - **Hundreds of objects with scripts** cost time: about 340 enemies took 10 ms per frame on a laptop. Thousands will not run smoothly.
 
 ## Assets and prefabs
