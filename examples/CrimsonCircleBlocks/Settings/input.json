@@ -1,0 +1,102 @@
+{
+  "formatVersion": 1,
+  "actions": {
+    "Fire": {
+      "keys": [],
+      "mouseButtons": [
+        "Left"
+      ],
+      "gamepadButtons": [
+        "RightBumper"
+      ]
+    },
+    "Dash": {
+      "keys": [
+        "Space"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": [
+        "A"
+      ]
+    },
+    "Special": {
+      "keys": [
+        "E"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": [
+        "X"
+      ]
+    },
+    "Pause": {
+      "keys": [
+        "Escape",
+        "P"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": [
+        "Start"
+      ]
+    },
+    "Inventory": {
+      "keys": [
+        "Tab"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": [
+        "Back"
+      ]
+    },
+    "Confirm": {
+      "keys": [
+        "Enter"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": [
+        "A"
+      ]
+    },
+    "Fists": {
+      "keys": [
+        "D1"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": []
+    },
+    "Weapon": {
+      "keys": [
+        "D2"
+      ],
+      "mouseButtons": [],
+      "gamepadButtons": []
+    }
+  },
+  "axes": {
+    "MoveX": {
+      "negativeKeys": [
+        "A",
+        "Left"
+      ],
+      "positiveKeys": [
+        "D",
+        "Right"
+      ],
+      "gamepadAxis": "LeftX",
+      "deadZone": 0.2,
+      "invert": false
+    },
+    "MoveY": {
+      "negativeKeys": [
+        "S",
+        "Down"
+      ],
+      "positiveKeys": [
+        "W",
+        "Up"
+      ],
+      "gamepadAxis": "LeftY",
+      "deadZone": 0.2,
+      "invert": false
+    }
+  }
+}

@@ -35,7 +35,72 @@ public sealed class Scene
 
     public GameObject? Find(string? id) => id is null ? null : _byId.GetValueOrDefault(id);
 
-    public GameObject? FindByName(string name) => _objects.FirstOrDefault(o => o.Name == name);
+    /// <summary>The first object with this name.</summary>
+    public GameObject? FindByName(string name)
+    {
+        BuildIndex();
+        return _byName.TryGetValue(name, out var found) ? found.First : null;
+    }
+
+    /// <summary>
+    /// All objects with this tag (upper and lower case are the same), also switched-off ones. The list changes when objects
+    /// appear or disappear: copy it before doing either while going through it.
+    /// </summary>
+    public IReadOnlyList<GameObject> FindByTag(string tag)
+    {
+        BuildIndex();
+        return _byTag.TryGetValue(tag, out var found) ? found : [];
+    }
+
+    // Names and tags are looked up many times a frame by block scripts, so they are kept in an index. Adding an object and
+    // removing one with a name of its own keep it up to date; everything else makes the next search build it again.
+    private readonly Dictionary<string, (GameObject First, int Count)> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _copyNumbers = new(StringComparer.Ordinal);
+    private bool _indexed;
+
+    internal void ForgetIndex() => _indexed = false;
+
+    private void BuildIndex()
+    {
+        if (_indexed) return;
+        _byName.Clear();
+        foreach (var list in _byTag.Values) list.Clear();
+        foreach (var o in _objects) Index(o);
+        _indexed = true;
+    }
+
+    private void Index(GameObject o)
+    {
+        _byName[o.Name] = _byName.TryGetValue(o.Name, out var same) ? (same.First, same.Count + 1) : (o, 1);
+        if (o.Tag.Length == 0) return;
+        if (!_byTag.TryGetValue(o.Tag, out var list)) _byTag[o.Tag] = list = [];
+        list.Add(o);
+    }
+
+    private void Unindex(GameObject o)
+    {
+        if (!_indexed) return;
+        if (_byName.TryGetValue(o.Name, out var same) && same.Count > 1) { _indexed = false; return; }
+        _byName.Remove(o.Name);
+        if (o.Tag.Length > 0 && _byTag.TryGetValue(o.Tag, out var list)) list.Remove(o);
+    }
+
+    /// <summary>Goes up whenever an object or component is removed, so the runtime knows when to clean up.</summary>
+    public long Removals { get; private set; }
+
+    internal void CountRemoval() => Removals++;
+
+    /// <summary>"name (n)" that no object has, without looking at all of them. For copies made while the game runs.</summary>
+    internal string CopyName(string name)
+    {
+        BuildIndex();
+        int n = _copyNumbers.GetValueOrDefault(name);
+        string made;
+        do made = $"{name} ({++n})"; while (_byName.ContainsKey(made));
+        _copyNumbers[name] = n;
+        return made;
+    }
 
     /// <summary>Root objects in sibling order.</summary>
     public IEnumerable<GameObject> Roots => _objects.Where(o => o.ParentId is null || !_byId.ContainsKey(o.ParentId));
@@ -75,7 +140,16 @@ public sealed class Scene
         obj.ParentId = parentId;
         obj.Scene = this;
         _byId[obj.Id] = obj;
-        if (index < 0 || index > _objects.Count) _objects.Add(obj); else _objects.Insert(index, obj);
+        if (index < 0 || index >= _objects.Count)
+        {
+            _objects.Add(obj);
+            if (_indexed) Index(obj);
+        }
+        else
+        {
+            _objects.Insert(index, obj);
+            _indexed = false;
+        }
     }
 
     /// <summary>Adds an object keeping its ParentId as-is (used by the deserializer, which validates afterwards).</summary>
@@ -86,6 +160,7 @@ public sealed class Scene
         obj.Scene = this;
         _byId[obj.Id] = obj;
         _objects.Add(obj);
+        if (_indexed) Index(obj);
         return true;
     }
 
@@ -100,8 +175,10 @@ public sealed class Scene
         {
             _objects.Remove(o);
             _byId.Remove(o.Id);
+            Unindex(o);
             o.Scene = null;
         }
+        CountRemoval();
         return removed;
     }
 
@@ -133,6 +210,7 @@ public sealed class Scene
         if (obj is null) return;
         _objects.Remove(obj);
         _objects.Insert(Math.Clamp(newIndex, 0, _objects.Count), obj);
+        _indexed = false;
     }
 
     public int IndexOf(GameObject obj) => _objects.IndexOf(obj);

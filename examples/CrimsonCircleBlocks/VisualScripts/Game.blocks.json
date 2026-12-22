@@ -1,0 +1,3287 @@
+{
+  "formatVersion": 1,
+  "id": "game",
+  "name": "Game",
+  "description": "Leads through title, run, level-up and end. Keeps the time, the experience and everything that is saved.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    },
+    {
+      "name": "runTime",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "clock",
+      "scope": "scene",
+      "default": "0:00"
+    },
+    {
+      "name": "wave",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "strength",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "level",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "experience",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "needed",
+      "scope": "scene",
+      "default": 6
+    },
+    {
+      "name": "killed",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "bosses",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "chests",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "taken",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "dealt",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "earned",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "seed",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "fixedSeed",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "chosenBiome",
+      "scope": "scene",
+      "default": -1
+    },
+    {
+      "name": "biome",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "mapReady",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "middle",
+      "scope": "scene",
+      "default": ""
+    },
+    {
+      "name": "health",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "maxHealth",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "bonus",
+      "scope": "scene",
+      "default": {}
+    },
+    {
+      "name": "owned",
+      "scope": "scene",
+      "default": []
+    },
+    {
+      "name": "passives",
+      "scope": "scene",
+      "default": []
+    },
+    {
+      "name": "starter",
+      "scope": "scene",
+      "default": "Blood Bolt"
+    },
+    {
+      "name": "shards",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "best",
+      "scope": "scene",
+      "default": {}
+    },
+    {
+      "name": "volume",
+      "scope": "scene",
+      "default": 60
+    },
+    {
+      "name": "particles",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "shakeOn",
+      "scope": "scene",
+      "default": true
+    },
+    {
+      "name": "numbersOn",
+      "scope": "scene",
+      "default": true
+    },
+    {
+      "name": "canContinue",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "fromChest",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "bossesToWin",
+      "default": 3
+    },
+    {
+      "name": "paid",
+      "default": 0
+    },
+    {
+      "name": "levelsWaiting",
+      "default": 0
+    },
+    {
+      "name": "chestsWaiting",
+      "default": 0
+    },
+    {
+      "name": "wanted",
+      "default": -1
+    },
+    {
+      "name": "one",
+      "default": ""
+    },
+    {
+      "name": "all",
+      "default": []
+    },
+    {
+      "name": "levels",
+      "default": {}
+    }
+  ],
+  "functions": [
+    {
+      "name": "enter",
+      "params": [
+        {
+          "name": "next",
+          "type": "any"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "state",
+            "value": {
+              "param": "next"
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "param": "next"
+                },
+                "b": "playing"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "scene.setTimeScale",
+                "inputs": {
+                  "scale": 1
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "scene.setTimeScale",
+                "inputs": {
+                  "scale": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "screen"
+          }
+        }
+      ]
+    },
+    {
+      "name": "clear",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 468],
+      "body": [
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Enemy"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Enemy Shot"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Shot"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Zone"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Pickup"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Orb"
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Mark"
+          }
+        },
+        {
+          "block": "lists.clear",
+          "inputs": {
+            "list": "owned"
+          }
+        },
+        {
+          "block": "lists.clear",
+          "inputs": {
+            "list": "passives"
+          }
+        },
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Weapon",
+            "list": "all"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "all"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "level",
+                  "object": {
+                    "var": "one"
+                  },
+                  "value": 0
+                }
+              },
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "dealt",
+                  "object": {
+                    "var": "one"
+                  },
+                  "value": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Upgrade",
+            "list": "all"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "all"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "level",
+                  "object": {
+                    "var": "one"
+                  },
+                  "value": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "runTime",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "clock",
+            "value": "0:00"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "wave",
+            "value": 1
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "strength",
+            "value": 1
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "level",
+            "value": 1
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "experience",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "needed",
+            "value": 6
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "killed",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "bosses",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "chests",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "taken",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "dealt",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "paid",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "levelsWaiting",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "chestsWaiting",
+            "value": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "maxHealth",
+            "value": 100
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "health",
+            "value": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "pay",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 2128],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "earned",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": {
+                      "block": "math.add",
+                      "inputs": {
+                        "a": {
+                          "block": "math.floor",
+                          "inputs": {
+                            "value": {
+                              "block": "math.divide",
+                              "inputs": {
+                                "a": {
+                                  "var": "killed"
+                                },
+                                "b": 12
+                              }
+                            }
+                          }
+                        },
+                        "b": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "block": "math.subtract",
+                              "inputs": {
+                                "a": {
+                                  "var": "level"
+                                },
+                                "b": 1
+                              }
+                            },
+                            "b": 2
+                          }
+                        }
+                      }
+                    },
+                    "b": {
+                      "block": "math.multiply",
+                      "inputs": {
+                        "a": {
+                          "var": "bosses"
+                        },
+                        "b": 25
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "math.floor",
+                  "inputs": {
+                    "value": {
+                      "block": "math.divide",
+                      "inputs": {
+                        "a": {
+                          "var": "runTime"
+                        },
+                        "b": 30
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "shards",
+            "amount": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "var": "earned"
+                },
+                "b": {
+                  "var": "paid"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "paid",
+            "value": {
+              "var": "earned"
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "var": "runTime"
+                },
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "time",
+                    "dictionary": "best"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": "time",
+                  "value": {
+                    "block": "math.round",
+                    "inputs": {
+                      "value": {
+                        "var": "runTime"
+                      }
+                    }
+                  },
+                  "dictionary": "best"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "var": "level"
+                },
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "level",
+                    "dictionary": "best"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": "level",
+                  "value": {
+                    "var": "level"
+                  },
+                  "dictionary": "best"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "dictionaries.change",
+          "inputs": {
+            "key": "runs",
+            "amount": 1,
+            "dictionary": "best"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "store"
+        }
+      ]
+    },
+    {
+      "name": "store",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 2732],
+      "body": [
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "shards"
+            },
+            "name": "shards"
+          }
+        },
+        {
+          "block": "saving.saveDictionary",
+          "inputs": {
+            "dictionary": "best",
+            "name": "best"
+          }
+        },
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "starter"
+            },
+            "name": "starter"
+          }
+        },
+        {
+          "block": "dictionaries.clear",
+          "inputs": {
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Perk",
+            "list": "all"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "all"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": {
+                    "block": "objects.about",
+                    "inputs": {
+                      "part": "name",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "level",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "dictionary": "levels"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "saving.saveDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "perks"
+          }
+        },
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "volume"
+            },
+            "name": "volume"
+          }
+        },
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "particles"
+            },
+            "name": "particles"
+          }
+        },
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "shakeOn"
+            },
+            "name": "shake"
+          }
+        },
+        {
+          "block": "saving.save",
+          "inputs": {
+            "value": {
+              "var": "numbersOn"
+            },
+            "name": "numbers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "load",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 3424],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "shards",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "shards",
+                "default": 0
+              }
+            }
+          }
+        },
+        {
+          "block": "saving.loadDictionary",
+          "inputs": {
+            "dictionary": "best",
+            "name": "best"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "starter",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "starter",
+                "default": "Blood Bolt"
+              }
+            }
+          }
+        },
+        {
+          "block": "saving.loadDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "perks"
+          }
+        },
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Perk",
+            "list": "all"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "all"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "level",
+                  "object": {
+                    "var": "one"
+                  },
+                  "value": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": 0,
+                      "b": {
+                        "block": "dictionaries.get",
+                        "inputs": {
+                          "key": {
+                            "block": "objects.about",
+                            "inputs": {
+                              "part": "name",
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          },
+                          "dictionary": "levels"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "volume",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "volume",
+                "default": 60
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "particles",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "particles",
+                "default": 100
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "shakeOn",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "shake",
+                "default": true
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "numbersOn",
+            "value": {
+              "block": "saving.load",
+              "inputs": {
+                "name": "numbers",
+                "default": true
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "canContinue",
+            "value": {
+              "block": "saving.exists",
+              "inputs": {
+                "name": "run"
+              }
+            }
+          }
+        },
+        {
+          "block": "sound.setVolume",
+          "inputs": {
+            "volume": {
+              "var": "volume"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "forgetRun",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 4160],
+      "body": [
+        {
+          "block": "saving.forget",
+          "inputs": {
+            "name": "run"
+          }
+        },
+        {
+          "block": "saving.forget",
+          "inputs": {
+            "name": "run levels"
+          }
+        },
+        {
+          "block": "saving.forget",
+          "inputs": {
+            "name": "run dealt"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "canContinue",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "saveRun",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 4412],
+      "body": [
+        {
+          "block": "dictionaries.clear",
+          "inputs": {
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "owned"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": {
+                    "block": "objects.about",
+                    "inputs": {
+                      "part": "name",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "level",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "dictionary": "levels"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "passives"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": {
+                    "block": "objects.about",
+                    "inputs": {
+                      "part": "name",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "level",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "dictionary": "levels"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "saving.saveDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run levels"
+          }
+        },
+        {
+          "block": "dictionaries.clear",
+          "inputs": {
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "owned"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": {
+                    "block": "objects.about",
+                    "inputs": {
+                      "part": "name",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "dealt",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "dictionary": "levels"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "saving.saveDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run dealt"
+          }
+        },
+        {
+          "block": "dictionaries.clear",
+          "inputs": {
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "seed",
+            "value": {
+              "var": "seed"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "biome",
+            "value": {
+              "var": "biome"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "time",
+            "value": {
+              "var": "runTime"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "level",
+            "value": {
+              "var": "level"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "experience",
+            "value": {
+              "var": "experience"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "health",
+            "value": {
+              "var": "health"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "killed",
+            "value": {
+              "var": "killed"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "bosses",
+            "value": {
+              "var": "bosses"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "chests",
+            "value": {
+              "var": "chests"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "taken",
+            "value": {
+              "var": "taken"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "dealt",
+            "value": {
+              "var": "dealt"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "paid",
+            "value": {
+              "var": "paid"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "levels waiting",
+            "value": {
+              "var": "levelsWaiting"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "dictionaries.set",
+          "inputs": {
+            "key": "chests waiting",
+            "value": {
+              "var": "chestsWaiting"
+            },
+            "dictionary": "levels"
+          }
+        },
+        {
+          "block": "saving.saveDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "canContinue",
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "loadRun",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 5632],
+      "body": [
+        {
+          "block": "saving.loadDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "runTime",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "time",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "level",
+            "value": {
+              "block": "math.max",
+              "inputs": {
+                "a": 1,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "level",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "experience",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "experience",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "killed",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "killed",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "bosses",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "bosses",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "chests",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "chests",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "taken",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "taken",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "dealt",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "dealt",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "paid",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "paid",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "levelsWaiting",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "levels waiting",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "chestsWaiting",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "chests waiting",
+                    "dictionary": "levels"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "needed",
+            "value": {
+              "block": "functions.call",
+              "function": "need"
+            }
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "tellTime"
+        },
+        {
+          "block": "saving.loadDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run levels"
+          }
+        },
+        {
+          "block": "dictionaries.keys",
+          "inputs": {
+            "dictionary": "levels",
+            "list": "all"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "all"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "block": "objects.about",
+                        "inputs": {
+                          "part": "name",
+                          "object": {
+                            "var": "one"
+                          }
+                        }
+                      },
+                      "b": {
+                        "var": "one"
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "objects.setVariable",
+                      "inputs": {
+                        "variable": "level",
+                        "object": {
+                          "var": "one"
+                        },
+                        "value": {
+                          "block": "dictionaries.get",
+                          "inputs": {
+                            "key": {
+                              "var": "one"
+                            },
+                            "dictionary": "levels"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "block": "objects.about",
+                              "inputs": {
+                                "part": "tag",
+                                "object": {
+                                  "var": "one"
+                                }
+                              }
+                            },
+                            "b": "Weapon"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "lists.add",
+                            "inputs": {
+                              "item": {
+                                "block": "objects.named",
+                                "inputs": {
+                                  "object": {
+                                    "var": "one"
+                                  }
+                                }
+                              },
+                              "list": "owned"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "lists.add",
+                            "inputs": {
+                              "item": {
+                                "block": "objects.named",
+                                "inputs": {
+                                  "object": {
+                                    "var": "one"
+                                  }
+                                }
+                              },
+                              "list": "passives"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "saving.loadDictionary",
+          "inputs": {
+            "dictionary": "levels",
+            "name": "run dealt"
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "owned"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "dealt",
+                  "object": {
+                    "var": "one"
+                  },
+                  "value": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": 0,
+                      "b": {
+                        "block": "dictionaries.get",
+                        "inputs": {
+                          "key": {
+                            "block": "objects.about",
+                            "inputs": {
+                              "part": "name",
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          },
+                          "dictionary": "levels"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "need",
+      "params": [],
+      "returns": "number",
+      "instant": true,
+      "position": [40, 6852],
+      "body": [
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "math.round",
+              "inputs": {
+                "value": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": {
+                      "block": "math.add",
+                      "inputs": {
+                        "a": 6,
+                        "b": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "block": "math.subtract",
+                              "inputs": {
+                                "a": {
+                                  "var": "level"
+                                },
+                                "b": 1
+                              }
+                            },
+                            "b": 5
+                          }
+                        }
+                      }
+                    },
+                    "b": {
+                      "block": "math.power",
+                      "inputs": {
+                        "a": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": {
+                              "var": "level"
+                            },
+                            "b": 1
+                          }
+                        },
+                        "b": 1.7
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "gain",
+      "params": [
+        {
+          "name": "amount",
+          "type": "any"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 7016],
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "experience",
+            "amount": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "param": "amount"
+                },
+                "b": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "dictionaries.get",
+                      "inputs": {
+                        "key": "Experience",
+                        "dictionary": "bonus"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.lessThan",
+              "inputs": {
+                "a": {
+                  "var": "experience"
+                },
+                "b": {
+                  "var": "needed"
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "experience",
+                  "amount": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": 0,
+                      "b": {
+                        "var": "needed"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "level",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "levelsWaiting",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "needed",
+                  "value": {
+                    "block": "functions.call",
+                    "function": "need"
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "health",
+                  "value": {
+                    "block": "math.min",
+                    "inputs": {
+                      "a": {
+                        "var": "maxHealth"
+                      },
+                      "b": {
+                        "block": "math.add",
+                        "inputs": {
+                          "a": {
+                            "var": "health"
+                          },
+                          "b": {
+                            "block": "math.multiply",
+                            "inputs": {
+                              "a": {
+                                "var": "maxHealth"
+                              },
+                              "b": 0.04
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "level up"
+                }
+              },
+              {
+                "block": "events.broadcastValue",
+                "inputs": {
+                  "message": "sound",
+                  "value": "level"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "tellTime",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 15016],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "wave",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "math.floor",
+                  "inputs": {
+                    "value": {
+                      "block": "math.divide",
+                      "inputs": {
+                        "a": {
+                          "var": "runTime"
+                        },
+                        "b": 30
+                      }
+                    }
+                  }
+                },
+                "b": 1
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "strength",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "math.divide",
+                      "inputs": {
+                        "a": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": 0.31,
+                            "b": {
+                              "var": "runTime"
+                            }
+                          }
+                        },
+                        "b": 60
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": 0.0372,
+                    "b": {
+                      "block": "math.power",
+                      "inputs": {
+                        "a": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "var": "runTime"
+                            },
+                            "b": 60
+                          }
+                        },
+                        "b": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "clock",
+            "value": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.join",
+                      "inputs": {
+                        "a": {
+                          "block": "math.floor",
+                          "inputs": {
+                            "value": {
+                              "block": "math.divide",
+                              "inputs": {
+                                "a": {
+                                  "var": "runTime"
+                                },
+                                "b": 60
+                              }
+                            }
+                          }
+                        },
+                        "b": ":"
+                      }
+                    },
+                    "b": {
+                      "block": "math.floor",
+                      "inputs": {
+                        "value": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "block": "math.modulo",
+                              "inputs": {
+                                "a": {
+                                  "var": "runTime"
+                                },
+                                "b": 60
+                              }
+                            },
+                            "b": 10
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "math.floor",
+                  "inputs": {
+                    "value": {
+                      "block": "math.modulo",
+                      "inputs": {
+                        "a": {
+                          "var": "runTime"
+                        },
+                        "b": 10
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "makeMap",
+      "params": [
+        {
+          "name": "number",
+          "type": "any"
+        }
+      ],
+      "returns": "none",
+      "position": [40, 7576],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "seed",
+            "value": {
+              "param": "number"
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "mapReady",
+            "value": false
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "enter",
+          "inputs": {
+            "next": "building"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "clear"
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "make map"
+          }
+        },
+        {
+          "block": "logic.waitUntil",
+          "inputs": {
+            "condition": {
+              "var": "mapReady"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "7ffc8fefed47408ca4ec07d7678ff24b",
+      "position": [40, 7960],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "scene.setTimeScale",
+          "inputs": {
+            "scale": 0
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "load"
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "fixedSeed"
+                },
+                "b": 0
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "makeMap",
+                "inputs": {
+                  "number": {
+                    "block": "math.random",
+                    "inputs": {
+                      "from": 1,
+                      "to": 999999
+                    }
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "functions.call",
+                "function": "makeMap",
+                "inputs": {
+                  "number": {
+                    "var": "fixedSeed"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "reset"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "enter",
+          "inputs": {
+            "next": "title"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2331fff9e6734b43bd33656e64ef938b",
+      "position": [40, 8476],
+      "event": {
+        "block": "events.whenGameStarts",
+        "comment": "The clock of the run. Outside of \"playing\" the time of the game stands still."
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "state"
+                      },
+                      "b": "playing"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.change",
+                      "inputs": {
+                        "variable": "runTime",
+                        "amount": {
+                          "block": "scene.frameTime"
+                        }
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "tellTime"
+                    },
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.greaterThan",
+                          "inputs": {
+                            "a": {
+                              "var": "levelsWaiting"
+                            },
+                            "b": 0
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "levelsWaiting",
+                              "amount": -1
+                            }
+                          },
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "fromChest",
+                              "value": false
+                            }
+                          },
+                          {
+                            "block": "functions.call",
+                            "function": "enter",
+                            "inputs": {
+                              "next": "choice"
+                            }
+                          },
+                          {
+                            "block": "events.broadcast",
+                            "inputs": {
+                              "message": "make choices"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.if",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.greaterThan",
+                                "inputs": {
+                                  "a": {
+                                    "var": "chestsWaiting"
+                                  },
+                                  "b": 0
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "variables.change",
+                                  "inputs": {
+                                    "variable": "chestsWaiting",
+                                    "amount": -1
+                                  }
+                                },
+                                {
+                                  "block": "variables.set",
+                                  "inputs": {
+                                    "variable": "fromChest",
+                                    "value": true
+                                  }
+                                },
+                                {
+                                  "block": "functions.call",
+                                  "function": "enter",
+                                  "inputs": {
+                                    "next": "choice"
+                                  }
+                                },
+                                {
+                                  "block": "events.broadcast",
+                                  "inputs": {
+                                    "message": "make choices"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "316532cca119469795f805de1d205eea",
+      "position": [40, 9520],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "new run"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.or",
+              "inputs": {
+                "a": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "state"
+                    },
+                    "b": "title"
+                  }
+                },
+                "b": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "state"
+                    },
+                    "b": "over"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "forgetRun"
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "fixedSeed"
+                      },
+                      "b": 0
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "makeMap",
+                      "inputs": {
+                        "number": {
+                          "block": "math.random",
+                          "inputs": {
+                            "from": 1,
+                            "to": 999999
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "functions.call",
+                      "function": "makeMap",
+                      "inputs": {
+                        "number": {
+                          "var": "fixedSeed"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "scene.objectExists",
+                        "inputs": {
+                          "object": {
+                            "var": "starter"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "starter",
+                        "value": "Blood Bolt"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": {
+                    "block": "objects.named",
+                    "inputs": {
+                      "object": {
+                        "var": "starter"
+                      }
+                    }
+                  },
+                  "list": "owned"
+                }
+              },
+              {
+                "block": "objects.setVariable",
+                "inputs": {
+                  "variable": "level",
+                  "object": {
+                    "var": "starter"
+                  },
+                  "value": 1
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "recalculate"
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "reset"
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "store"
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "playing"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "75c00a915f89471fbc2aa28a8d8d2f63",
+      "position": [40, 10388],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "continue run"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "state"
+                    },
+                    "b": "title"
+                  }
+                },
+                "b": {
+                  "var": "canContinue"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "wanted",
+                  "value": {
+                    "var": "chosenBiome"
+                  }
+                }
+              },
+              {
+                "block": "saving.loadDictionary",
+                "inputs": {
+                  "dictionary": "levels",
+                  "name": "run"
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "chosenBiome",
+                  "value": {
+                    "block": "dictionaries.get",
+                    "inputs": {
+                      "key": "biome",
+                      "dictionary": "levels"
+                    }
+                  }
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "makeMap",
+                "inputs": {
+                  "number": {
+                    "block": "dictionaries.get",
+                    "inputs": {
+                      "key": "seed",
+                      "dictionary": "levels"
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "chosenBiome",
+                  "value": {
+                    "var": "wanted"
+                  }
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "loadRun"
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "recalculate"
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "reset"
+                }
+              },
+              {
+                "block": "saving.loadDictionary",
+                "inputs": {
+                  "dictionary": "levels",
+                  "name": "run"
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "health",
+                  "value": {
+                    "block": "math.clamp",
+                    "inputs": {
+                      "value": {
+                        "block": "dictionaries.get",
+                        "inputs": {
+                          "key": "health",
+                          "dictionary": "levels"
+                        }
+                      },
+                      "min": 1,
+                      "max": 100000
+                    }
+                  }
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "paused"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "4d4cb7dc1b9848f8b6835953ac867536",
+      "position": [40, 11080],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "experience"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "gain",
+          "inputs": {
+            "amount": {
+              "block": "events.messageValue"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "65abab6aa75244358169c2fc22dc9d99",
+      "position": [40, 11244],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "chest"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "chests",
+            "amount": 1
+          }
+        },
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "chestsWaiting",
+            "amount": 1
+          }
+        },
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "sound",
+            "value": "level"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0812a03eeee44f948c28a44e26acc8c4",
+      "position": [40, 11496],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "chosen"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "recalculate"
+          }
+        },
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "sound",
+            "value": "pick"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "enter",
+          "inputs": {
+            "next": "playing"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bd7f1739f58240babb81c7c0da76ecbf",
+      "position": [40, 11748],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "hero died"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "playing"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "pay"
+              },
+              {
+                "block": "functions.call",
+                "function": "forgetRun"
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "over"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "3edf6c3048ca46909efd987a391131be",
+      "position": [40, 12088],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "boss down"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "bosses",
+            "amount": 1
+          }
+        },
+        {
+          "block": "objects.deleteAll",
+          "inputs": {
+            "tag": "Enemy Shot"
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "bosses"
+                },
+                "b": {
+                  "var": "bossesToWin"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "dictionaries.change",
+                "inputs": {
+                  "key": "wins",
+                  "amount": 1,
+                  "dictionary": "best"
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "pay"
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "won"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "88a7a795feec4695a4063765dd5e9085",
+      "position": [40, 12516],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "play on"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.or",
+              "inputs": {
+                "a": {
+                  "block": "logic.or",
+                  "inputs": {
+                    "a": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "state"
+                        },
+                        "b": "won"
+                      }
+                    },
+                    "b": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "state"
+                        },
+                        "b": "paused"
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "state"
+                    },
+                    "b": "inventory"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "playing"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5d6e418e333647bf948607bbbfd0fdc9",
+      "position": [40, 12768],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "save and leave"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "paused"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "saveRun"
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "title"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "78443850e8164562acbdf9cdd6c463be",
+      "position": [40, 13064],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "give up"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "paused"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "pay"
+              },
+              {
+                "block": "functions.call",
+                "function": "forgetRun"
+              },
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "over"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "265785c65d574cfe8bf921f220174e1e",
+      "position": [40, 13404],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "to title"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "won"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "forgetRun"
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "enter",
+          "inputs": {
+            "next": "title"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ee2e59e1a8ba49008156a2566327c161",
+      "position": [40, 13700],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "store"
+        }
+      },
+      "body": [
+        {
+          "block": "sound.setVolume",
+          "inputs": {
+            "volume": {
+              "var": "volume"
+            }
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "store"
+        }
+      ]
+    },
+    {
+      "id": "e6f1f76a7db448a1a23bef4ac4ce3fd3",
+      "position": [40, 13908],
+      "event": {
+        "block": "events.whenActionPressed",
+        "inputs": {
+          "action": "Pause"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "playing"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "paused"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.or",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "state"
+                          },
+                          "b": "paused"
+                        }
+                      },
+                      "b": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "state"
+                          },
+                          "b": "inventory"
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "enter",
+                      "inputs": {
+                        "next": "playing"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "3db0aaaeab954a878a0b51473da8ce3e",
+      "position": [40, 14336],
+      "event": {
+        "block": "events.whenActionPressed",
+        "inputs": {
+          "action": "Inventory"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "playing"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "enter",
+                "inputs": {
+                  "next": "inventory"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "state"
+                      },
+                      "b": "inventory"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "enter",
+                      "inputs": {
+                        "next": "playing"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c6748ca237ab4eb99c040b7e4857dbf5",
+      "position": [40, 14764],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "shake"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "var": "shakeOn"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "camera.shake",
+                "inputs": {
+                  "strength": {
+                    "block": "events.messageValue"
+                  },
+                  "seconds": 0.35
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": "1accce5a994c4e44a46a67217b0c5a29",
+      "text": "Shards are paid once: ending a run that was won before pays only what came after.",
+      "position": [40, 15016]
+    },
+    {
+      "id": "20184fb160c6457db7da099ff76eff47",
+      "text": "What follows from the time: the wave, how strong enemies are and the clock.",
+      "position": [40, 15268]
+    }
+  ]
+}

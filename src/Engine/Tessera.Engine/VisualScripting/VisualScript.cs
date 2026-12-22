@@ -25,12 +25,18 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private readonly Dictionary<GameObject, int> _touching = new();
     private BlockContext? _context;
     private CompiledBlockScript? _program;
-    private bool _subscribed;
     private Animation.SpriteAnimator? _animator; // set while this script listens to it
     private UI.UiInput? _ui; // the same
 
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
     public AssetRef Script { get; set; }
+
+    /// <summary>Start values of the script's own variables on this object, by name.</summary>
+    [Property("Start values of this object's variables, by name. Variables that are not here start with the value of the script.")]
+    public ScriptValues StartValues { get; set; } = ScriptValues.None;
+
+    private BlockMessageBus? _bus; // set while this script listens to messages
+    private bool _broken;
 
     /// <summary>The running script stacks, for the debugger.</summary>
     internal IEnumerable<ScriptThread> DebugThreads => _threads.Where(t => !t.Done);
@@ -54,18 +60,15 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     /// <summary>Reads an object variable of this script instance (tests, debugging, C# interop). Zero when unknown.</summary>
     public BlockValue GetVariable(string name)
     {
-        if (_program is null || _context is null) return BlockValue.Zero;
-        for (int i = 0; i < _program.ObjectVariables.Count; i++)
-            if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase)) return _context.ObjectVars[i];
-        return SharedVariables.For(Game).Read(name);
+        if (!Prepare()) return BlockValue.Zero;
+        return _program!.ObjectSlots.TryGetValue(name, out int i) ? _context!.ObjectVars[i] : SharedVariables.For(Game).Live(name) ?? BlockValue.Zero;
     }
 
     /// <summary>This script's own variable with that name, or null.</summary>
     internal BlockValue? FindObjectVariable(string name)
     {
         if (_program is null || _context is null) return null;
-        int i = _program.ObjectVariables.FindIndex(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
-        return i < 0 ? null : _context.ObjectVars[i];
+        return _program.ObjectSlots.TryGetValue(name, out int i) ? _context.ObjectVars[i] : null;
     }
 
     /// <summary>The text in this object's speech bubble, or empty.</summary>
@@ -121,24 +124,17 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     public bool SetVariable(string name, BlockValue value)
     {
         static BlockType Container(BlockValue v) => v.IsContainer ? v.Type : BlockType.None;
-        if (_program is null || _context is null) return false;
-        for (int i = 0; i < _program.ObjectVariables.Count; i++)
-            if (string.Equals(_program.ObjectVariables[i].Name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                if (Container(_context.ObjectVars[i]) != Container(value)) return false;
-                _context.ObjectVars[i] = value.Fresh();
-                return true;
-            }
-        var shared = SharedVariables.For(Game);
-        foreach (var scope in new[] { VariableScope.Scene, VariableScope.Global })
+        if (!Prepare()) return false;
+        if (_program!.ObjectSlots.TryGetValue(name, out int i))
         {
-            var vars = shared.Get(scope);
-            if (!vars.TryGetValue(name, out var old)) continue;
-            if (Container(old) != Container(value)) return false;
-            vars[name] = value.Fresh();
+            if (Container(_context!.ObjectVars[i]) != Container(value)) return false;
+            _context.ObjectVars[i] = value.Fresh();
             return true;
         }
-        return false;
+        var shared = SharedVariables.For(Game);
+        if (shared.Live(name) is not { } old || Container(old) != Container(value)) return false;
+        shared.Store(name)[name] = value.Fresh();
+        return true;
     }
 
     /// <summary>Sends a message to every block script in the scene ("when I receive").</summary>
@@ -192,26 +188,39 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         _ => BlockValue.Text(o.ToString()),
     };
 
-    public override void OnStart()
+    /// <summary>
+    /// Makes the script's variables, so other objects can read and change them before this one has started: a copy made a moment
+    /// ago, or a switched-off object that only holds settings. False when there is no working script.
+    /// </summary>
+    internal bool Prepare()
     {
-        if (Game is not { } game || GameObject is null) return;
-        if (Script.IsEmpty) { Log.Warn("script", $"VisualScript on '{GameObject.Name}' has no script selected."); return; }
+        if (_context is not null) return true;
+        if (_broken || Game is not { } game || GameObject is null) return false;
+        _broken = true; // report problems only once
+        if (Script.IsEmpty) { Log.Warn("script", $"VisualScript on '{GameObject.Name}' has no script selected."); return false; }
         var lib = VisualScriptLibrary.For(game);
         _program = lib.GetCompiled(Script.Id);
-        if (_program is null) { Log.Error("script", $"VisualScript on '{GameObject.Name}': no block script with id '{Script.Id}'."); return; }
+        if (_program is null) { Log.Error("script", $"VisualScript on '{GameObject.Name}': no block script with id '{Script.Id}'."); return false; }
         if (_program.HasErrors)
         {
             foreach (var i in _program.Issues.Where(i => i.Severity == Validation.IssueSeverity.Error)) Log.Error("script", i.ToString());
             Log.Error("script", $"Block script '{_program.Document.Name}' on '{GameObject.Name}' has errors and was not started.");
             _program = null;
-            return;
+            return false;
         }
         foreach (var i in _program.Issues.Where(i => i.Code == VisualScriptIssueCodes.UnknownBlock && i.Severity == Validation.IssueSeverity.Warning))
             Log.Warn("script", i.ToString());
         _context = new BlockContext(this, _program);
-        BlockMessageBus.For(game).Subscribe(this);
         SharedVariables.For(game).Declare(_program);
-        _subscribed = true;
+        _broken = false;
+        return true;
+    }
+
+    public override void OnStart()
+    {
+        if (!Prepare() || _program is null || Game is not { } game || GameObject is null) return;
+        _bus = BlockMessageBus.For(game);
+        _bus.Subscribe(this);
         if (_program.Stacks.Any(s => s.Event is HatEvent.AnimationEvent or HatEvent.AnimationFinished))
         {
             _animator = GameObject.GetComponent<Animation.SpriteAnimator>();
@@ -249,7 +258,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             }
         }
         if (_ui is not null && input.WasMousePressed(Input.MouseButton.Left)) ClickSprites();
-        for (int i = 0; i < _threads.Count; i++)
+        int most = _threads.Count + 1000; // scripts that keep starting each other go on in the next frame, instead of never ending this one
+        for (int i = 0; i < _threads.Count && i < most; i++)
         {
             if (GameObject?.Scene is null) return; // destroyed by its own script
             _threads[i].Step(_context, deltaTime);
@@ -261,8 +271,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     {
         foreach (var t in _threads) t.Stop();
         _threads.Clear();
-        if (_subscribed) BlockMessageBus.For(Game).Unsubscribe(this);
-        _subscribed = false;
+        _bus?.Unsubscribe(this); // not through Game: a removed object isn't in the scene any more
+        _bus = null;
         if (_ui is not null)
         {
             _ui.Clicked -= OnElementClicked;
@@ -327,12 +337,19 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     public override void OnTriggerEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag, c); }
     public override void OnTriggerExit2D(Collision2D c) => Touch(c.Other, -1);
 
-    internal void OnMessage(string message)
+    internal void OnMessage(string message) => OnMessage(message, BlockValue.Nothing, null);
+
+    /// <summary>
+    /// Starts the scripts for this message. A running one starts again. Messages with a value are all heard, also when several
+    /// come before the script had its turn: three hits with a damage value are three hits.
+    /// </summary>
+    internal void OnMessage(string message, BlockValue value, GameObject? sender)
     {
-        if (_program is null) return;
+        if (!Prepare() || _program is null) return;
+        bool each = value.Type != BlockType.None && GameObject is { Scene: { } scene } && scene.IsActiveInHierarchy(GameObject);
         foreach (var s in _program.Stacks)
             if (s.Event == HatEvent.MessageReceived && string.Equals(s.Argument, message, StringComparison.OrdinalIgnoreCase))
-                Start(s, null, restart: true);
+                Start(s, null, restart: true, each: each, value: value, sender: sender);
     }
 
     internal bool IsTouching(string tag)
@@ -355,20 +372,25 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         {
             if (s.Event != hat) continue;
             if (tag is not null && s.Argument.Length > 0 && !string.Equals(s.Argument, tag, StringComparison.OrdinalIgnoreCase)) continue;
-            Start(s, other, restart: false, contact);
+            Start(s, other, restart: false, contact, each: other is not null);
         }
     }
 
-    private void Start(CompiledStack stack, GameObject? other, bool restart, Collision2D? contact = null)
+    /// <param name="each">Don't replace or skip starts that are still waiting for their turn in this frame.</param>
+    private void Start(CompiledStack stack, GameObject? other, bool restart, Collision2D? contact = null, bool each = false, BlockValue value = default, GameObject? sender = null)
     {
         if (_context is null) return;
         foreach (var t in _threads)
         {
             if (t.Script != stack || t.Done) continue;
+            if (each && !t.Begun && (restart || t.EventOther != other)) continue;
             if (!restart) return; // already running: like Scratch, don't start a second copy
             t.Stop();
         }
-        _threads.Add(new ScriptThread(stack, stack.Body.Run(_context), other) { EventContact = contact });
+        _threads.Add(new ScriptThread(stack, stack.Body.Run(_context), other)
+        {
+            EventContact = contact, MessageSender = sender, MessageValue = value.Type is BlockType.None or BlockType.Any ? BlockValue.EmptyText : value,
+        });
     }
 
     /// <summary>Copies an object (and its children) into the scene at a world position; copies run "when I start as a copy".</summary>
@@ -376,9 +398,9 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     {
         if (GameObject?.Scene is not { } scene || template.Scene != scene) return;
         if (scene.Objects.Count >= 20_000) { _context?.WarnOnce("spawn-limit", "The scene already has 20000 objects; no more copies are made."); return; }
-        var clones = new SceneSerializer().CloneWithNewIds([template], scene);
-        if (clones.Count == 0) return;
+        var clones = ObjectCopier.Copy(template, scene);
         var root = clones[0];
+        root.Name = scene.CopyName(template.Name);
         if (template.GetComponent<SpriteRenderer>() is { } original && root.GetComponent<SpriteRenderer>() is { } copy) copy.Effects = original.Effects; // not part of the saved object
         foreach (var c in clones)
         {
@@ -394,7 +416,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
                 delta = Vector3.TransformNormal(delta, inv);
             t.Position += delta;
         }
-        root.Name = scene.UniqueName(template.Name, root.ParentId);
+        root.Active = true; // a switched-off object is a handy template
+        if (_context is not null) _context.LastCopy = root;
     }
 }
 

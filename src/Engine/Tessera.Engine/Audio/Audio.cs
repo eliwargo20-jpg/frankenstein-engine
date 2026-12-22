@@ -236,8 +236,11 @@ public sealed class AudioSource : Component
     {
         if (Game?.Audio is not { } audio || Clip.IsEmpty) return;
         if (_handle != 0) audio.Stop(_handle);
+        _audio = audio;
         _handle = audio.Play(Clip.Id!, new AudioPlayOptions(Volume, Pitch, Loop, Spatial ? WorldPosition : null, MaxDistance));
     }
+
+    private IAudioPlayer? _audio;
 
     public void Stop()
     {
@@ -250,7 +253,12 @@ public sealed class AudioSource : Component
         if (_handle != 0 && Spatial && Game?.Audio is { } audio) audio.SetPosition(_handle, WorldPosition);
     }
 
-    public override void OnDestroy() => Stop();
+    /// <summary>A loop ends with its object; a short sound, such as that of a coin that was just taken, is played to its end.</summary>
+    public override void OnDestroy()
+    {
+        if (_handle != 0 && Loop) _audio?.Stop(_handle); // not through Game: a removed object isn't in the scene any more
+        _handle = 0;
+    }
 
     private Vector3 WorldPosition => GameObject?.Scene is { } s ? s.GetWorldMatrix(GameObject).Translation : Vector3.Zero;
 }

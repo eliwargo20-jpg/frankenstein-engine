@@ -1,0 +1,402 @@
+{
+  "formatVersion": 1,
+  "id": "nova",
+  "name": "Nova",
+  "description": "A ring that grows and hits everything it passes once. Without a weapon it belongs to an enemy.",
+  "variables": [
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "radius",
+      "default": 4
+    },
+    {
+      "name": "life",
+      "default": 0.45
+    },
+    {
+      "name": "damage",
+      "default": 0
+    },
+    {
+      "name": "age",
+      "default": 0
+    },
+    {
+      "name": "hitPlayer",
+      "default": false
+    },
+    {
+      "name": "one",
+      "default": ""
+    },
+    {
+      "name": "found",
+      "default": []
+    },
+    {
+      "name": "seen",
+      "default": []
+    }
+  ],
+  "functions": [
+    {
+      "name": "step",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "reach",
+          "default": 0
+        },
+        {
+          "name": "far",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "age",
+            "amount": {
+              "block": "scene.frameTime"
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "reach",
+            "value": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "radius"
+                },
+                "b": {
+                  "block": "math.min",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "math.divide",
+                      "inputs": {
+                        "a": {
+                          "var": "age"
+                        },
+                        "b": {
+                          "var": "life"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "reach"
+                },
+                "b": 2.1
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": 100,
+                "b": {
+                  "block": "math.subtract",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "math.power",
+                      "inputs": {
+                        "a": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "var": "age"
+                            },
+                            "b": {
+                              "var": "life"
+                            }
+                          }
+                        },
+                        "b": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "weapon"
+                },
+                "b": ""
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "far",
+                  "value": {
+                    "block": "movement.distanceTo",
+                    "inputs": {
+                      "object": "Player"
+                    }
+                  }
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.and",
+                        "inputs": {
+                          "a": {
+                            "block": "logic.not",
+                            "inputs": {
+                              "value": {
+                                "var": "hitPlayer"
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "logic.lessThan",
+                            "inputs": {
+                              "a": {
+                                "var": "far"
+                              },
+                              "b": {
+                                "block": "math.add",
+                                "inputs": {
+                                  "a": {
+                                    "var": "reach"
+                                  },
+                                  "b": 0.2
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "far"
+                          },
+                          "b": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": {
+                                "var": "reach"
+                              },
+                              "b": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "hitPlayer",
+                        "value": true
+                      }
+                    },
+                    {
+                      "block": "events.send",
+                      "inputs": {
+                        "message": "hurt",
+                        "value": {
+                          "var": "damage"
+                        },
+                        "object": "Player"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "objects.findNear",
+                "inputs": {
+                  "tag": "Enemy",
+                  "distance": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": {
+                        "var": "reach"
+                      },
+                      "b": 0.4
+                    }
+                  },
+                  "position": {
+                    "block": "vectors.myPosition"
+                  },
+                  "list": "found"
+                }
+              },
+              {
+                "block": "lists.forEach",
+                "inputs": {
+                  "variable": "one",
+                  "list": "found"
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "lists.contains",
+                              "inputs": {
+                                "list": "seen",
+                                "item": {
+                                  "var": "one"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "lists.add",
+                            "inputs": {
+                              "item": {
+                                "var": "one"
+                              },
+                              "list": "seen"
+                            }
+                          },
+                          {
+                            "block": "events.send",
+                            "inputs": {
+                              "message": "hit",
+                              "value": {
+                                "var": "weapon"
+                              },
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "a3d78c2305b3498b890a3c36b711e359",
+      "position": [40, 996],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "age"
+                    },
+                    "b": {
+                      "var": "life"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "step"
+              }
+            ]
+          }
+        },
+        {
+          "block": "graphics.hide",
+          "comment": "It stays a moment longer, unseen: enemies still ask where the hit came from."
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 0.1
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

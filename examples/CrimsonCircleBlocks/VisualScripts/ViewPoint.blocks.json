@@ -1,0 +1,225 @@
+{
+  "formatVersion": 1,
+  "id": "view-point",
+  "name": "View Point",
+  "description": "The camera follows this point: the player, and a little ahead to where the mouse is.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    },
+    {
+      "name": "ahead",
+      "default": ""
+    }
+  ],
+  "functions": [
+    {
+      "name": "look",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "ahead",
+            "value": {
+              "block": "vectors.subtract",
+              "inputs": {
+                "a": {
+                  "block": "vectors.make",
+                  "inputs": {
+                    "x": {
+                      "block": "input.mouseX"
+                    },
+                    "y": {
+                      "block": "input.mouseY"
+                    }
+                  }
+                },
+                "b": {
+                  "block": "vectors.positionOf",
+                  "inputs": {
+                    "object": "Player"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "playing"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "vectors.goTo",
+                "inputs": {
+                  "position": {
+                    "block": "vectors.add",
+                    "inputs": {
+                      "a": {
+                        "block": "vectors.positionOf",
+                        "inputs": {
+                          "object": "Player"
+                        }
+                      },
+                      "b": {
+                        "block": "vectors.scale",
+                        "inputs": {
+                          "vector": {
+                            "block": "vectors.normalize",
+                            "inputs": {
+                              "vector": {
+                                "var": "ahead"
+                              }
+                            }
+                          },
+                          "amount": {
+                            "block": "math.multiply",
+                            "inputs": {
+                              "a": 1.3,
+                              "b": {
+                                "block": "math.min",
+                                "inputs": {
+                                  "a": 1,
+                                  "b": {
+                                    "block": "math.divide",
+                                    "inputs": {
+                                      "a": {
+                                        "block": "vectors.length",
+                                        "inputs": {
+                                          "vector": {
+                                            "var": "ahead"
+                                          }
+                                        }
+                                      },
+                                      "b": 8
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.and",
+                        "inputs": {
+                          "a": {
+                            "block": "logic.not",
+                            "inputs": {
+                              "value": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "state"
+                                  },
+                                  "b": "paused"
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "logic.not",
+                            "inputs": {
+                              "value": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "state"
+                                  },
+                                  "b": "choice"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.not",
+                        "inputs": {
+                          "value": {
+                            "block": "logic.equals",
+                            "inputs": {
+                              "a": {
+                                "var": "state"
+                              },
+                              "b": "inventory"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "vectors.goTo",
+                      "inputs": {
+                        "position": {
+                          "block": "vectors.positionOf",
+                          "inputs": {
+                            "object": "Player"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "2e2d8219c9454387a8bd51e7fd2d1e64",
+      "position": [40, 512],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "look"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

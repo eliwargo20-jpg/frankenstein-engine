@@ -152,10 +152,14 @@ public static class BlockCategories
     public const string Motion3D = "3D Motion";
     public const string Vfx = "VFX";
     public const string Ui = "User Interface";
+    public const string Objects = "Objects";
+    public const string Camera = "Camera";
+    public const string Tiles = "Tiles";
+    public const string Saving = "Saving";
 
     /// <summary>Category order in the palette.</summary>
     public static readonly IReadOnlyList<string> Order =
-        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Text, Ui, Animation, Vfx, Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene, Functions, Code, Debug];
+        [Events, Logic, Movement, Transform, Physics, Motion3D, Input, Graphics2D, Camera, Text, Ui, Animation, Vfx, Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Objects, Tiles, Saving, Scene, Functions, Code, Debug];
 
     private static readonly Dictionary<string, string> Colors = new()
     {
@@ -181,6 +185,10 @@ public static class BlockCategories
         [Motion3D] = "#2E8FA8",
         [Vfx] = "#E0533A",
         [Ui] = "#3F9BD9",
+        [Objects] = "#D0674E",
+        [Camera] = "#5B7FD1",
+        [Tiles] = "#7A9A3C",
+        [Saving] = "#B08A3E",
     };
 
     /// <summary>"#RRGGBB" color of a category (grey for unknown/plugin categories).</summary>

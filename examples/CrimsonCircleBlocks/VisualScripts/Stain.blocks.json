@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "id": "stain",
+  "name": "Stain",
+  "description": "Blood on the ground that fades after a while.",
+  "variables": [
+    {
+      "name": "color",
+      "default": "#B3122B"
+    },
+    {
+      "name": "size",
+      "default": 1
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "d34b0ed8654c480287713e275037559e",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setFrame",
+          "inputs": {
+            "frame": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 3
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": 70
+          }
+        },
+        {
+          "block": "transform.setRotation",
+          "inputs": {
+            "degrees": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 360
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "var": "size"
+            }
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 25
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": 45
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 2
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": 20
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 2
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "formatVersion": 1,
+  "id": "fx-embers",
+  "name": "Embers",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.3,
+          0.7
+        ]
+      },
+      "speed": {
+        "random": [
+          0.5,
+          3
+        ]
+      },
+      "size": {
+        "random": [
+          0.1,
+          0.22
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World"
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Flame",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#FFE9A8"
+          },
+          {
+            "time": 0.5,
+            "color": "#FF7A2A"
+          },
+          {
+            "time": 1.0,
+            "color": "#B3122B"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 0.6,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 3,
+      "y": 4
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.3
+    }
+  }
+}

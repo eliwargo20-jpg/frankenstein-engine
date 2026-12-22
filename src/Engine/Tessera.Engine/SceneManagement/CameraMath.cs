@@ -26,6 +26,7 @@ public static class CameraMath
     {
         var world = scene.GetWorldMatrix(cameraObject);
         Matrix4x4.Decompose(world, out _, out var rot, out var pos);
+        if (cameraObject.GetComponent<Camera>() is { } camera) pos += new Vector3(camera.ShakeOffset, 0);
         var noScale = Matrix4x4.CreateFromQuaternion(rot) * Matrix4x4.CreateTranslation(pos);
         return Matrix4x4.Invert(noScale, out var inv) ? inv : Matrix4x4.Identity;
     }

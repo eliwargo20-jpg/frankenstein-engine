@@ -68,6 +68,7 @@ Runs a block script on this object. An object may have several.
 | Property | Type | Default | Notes |
 |---|---|---|---|
 | `script` | block script id or `null` | `null` | The `id` inside a `VisualScripts/*.blocks.json` file; see [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md) |
+| `startValues` | object | `{}` | Own start values for the script's object variables, by name: `{ "health": 50, "drops": ["coin"] }` |
 
 ## 3D components
 `MeshRenderer`, `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CharacterController3D` and `CameraFollow3D` are

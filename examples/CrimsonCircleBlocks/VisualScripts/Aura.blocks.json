@@ -1,0 +1,94 @@
+{
+  "formatVersion": 1,
+  "id": "aura",
+  "name": "Aura",
+  "description": "The ring that shows how far an aura reaches.",
+  "variables": [
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "85f6a3faac6f4d0d914b1c07dab46459",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": 55
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "rangeNow",
+                    "object": {
+                      "var": "weapon"
+                    }
+                  }
+                },
+                "b": 2
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "vectors.goTo",
+                "inputs": {
+                  "position": {
+                    "block": "vectors.positionOf",
+                    "inputs": {
+                      "object": "Player"
+                    }
+                  }
+                }
+              },
+              {
+                "block": "transform.rotateBy",
+                "inputs": {
+                  "degrees": {
+                    "block": "math.multiply",
+                    "inputs": {
+                      "a": 45,
+                      "b": {
+                        "block": "scene.frameTime"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

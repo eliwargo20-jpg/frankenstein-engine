@@ -34,6 +34,8 @@ public sealed class CompiledBlockScript
 
     internal readonly List<CompiledStack> StackList = new();
     internal readonly List<BlockVariable> ObjectVariables = new();
+    /// <summary>Number of each object variable in <see cref="ObjectVariables"/>, by name.</summary>
+    internal readonly Dictionary<string, int> ObjectSlots = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<string, CompiledFunction> Functions = new(StringComparer.OrdinalIgnoreCase);
     internal readonly Dictionary<string, BlockValue> SharedDefaults = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -119,7 +121,7 @@ public static class BlockCompiler
                     continue;
                 }
                 int slot = -1;
-                if (v.Scope == VariableScope.Object) { slot = _out.ObjectVariables.Count; _out.ObjectVariables.Add(v); }
+                if (v.Scope == VariableScope.Object) { slot = _out.ObjectVariables.Count; _out.ObjectVariables.Add(v); _out.ObjectSlots[v.Name] = slot; }
                 else _out.SharedDefaults.TryAdd(v.Name, v.Default);
                 _vars[v.Name] = (v, slot);
             }

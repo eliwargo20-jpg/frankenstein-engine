@@ -16,7 +16,7 @@ internal static class BuiltInVectorBlocks
     private static BlockValue N(double d) => BlockValue.Number(d);
 
     /// <summary>A vector input: an object gives its position in the world, everything else converts.</summary>
-    private static Vector3 In(BlockContext c, BlockValue v)
+    internal static Vector3 In(BlockContext c, BlockValue v)
     {
         if (v.AsObject() is { Scene: { } s } o) return s.GetWorldMatrix(o).Translation;
         return v.AsVector();

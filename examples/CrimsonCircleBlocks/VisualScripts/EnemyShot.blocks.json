@@ -1,0 +1,180 @@
+{
+  "formatVersion": 1,
+  "id": "enemy-shot",
+  "name": "Enemy Shot",
+  "description": "A shot of an enemy. It hurts the player and ends at walls.",
+  "variables": [
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "angle",
+      "default": 0
+    },
+    {
+      "name": "speed",
+      "default": 6
+    },
+    {
+      "name": "damage",
+      "default": 8
+    },
+    {
+      "name": "radius",
+      "default": 0.2
+    },
+    {
+      "name": "life",
+      "default": 5
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "3b8c30cb3e67457b9bc1978dfdbc5156",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "var": "radius"
+            }
+          }
+        },
+        {
+          "block": "physics.setVelocityTo",
+          "inputs": {
+            "velocity": {
+              "block": "vectors.scale",
+              "inputs": {
+                "vector": {
+                  "block": "vectors.fromAngle",
+                  "inputs": {
+                    "degrees": {
+                      "var": "angle"
+                    }
+                  }
+                },
+                "amount": {
+                  "var": "speed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.or",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.greaterThan",
+                      "inputs": {
+                        "a": {
+                          "var": "life"
+                        },
+                        "b": 0
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "tiles.isSolid",
+                  "inputs": {
+                    "map": "Ground",
+                    "position": {
+                      "block": "vectors.myPosition"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "life",
+                  "amount": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": 0,
+                      "b": {
+                        "block": "scene.frameTime"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "vfx.position",
+          "inputs": {
+            "object": "Smoke",
+            "x": {
+              "block": "movement.x"
+            },
+            "y": {
+              "block": "movement.y"
+            }
+          }
+        },
+        {
+          "block": "vfx.burst",
+          "inputs": {
+            "count": 2,
+            "object": "Smoke"
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    },
+    {
+      "id": "fe3952dd2f7143cc9ded2bb2b7fbd679",
+      "position": [40, 556],
+      "event": {
+        "block": "events.whenTriggerEnter",
+        "inputs": {
+          "tag": "Player"
+        }
+      },
+      "body": [
+        {
+          "block": "events.send",
+          "inputs": {
+            "message": "hurt",
+            "value": {
+              "var": "damage"
+            },
+            "object": "Player"
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

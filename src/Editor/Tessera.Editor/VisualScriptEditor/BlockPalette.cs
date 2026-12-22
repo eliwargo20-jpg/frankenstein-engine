@@ -46,7 +46,7 @@ public sealed class BlockPalette : Control
 
     /// <summary>Categories that beginners don't see until they turn on Advanced Mode. Scripts that use them still work.</summary>
     public static readonly IReadOnlySet<string> AdvancedCategories =
-        new HashSet<string> { BlockCategories.Physics, BlockCategories.Motion3D, BlockCategories.Dictionaries, BlockCategories.Vectors, BlockCategories.Code };
+        new HashSet<string> { BlockCategories.Physics, BlockCategories.Motion3D, BlockCategories.Dictionaries, BlockCategories.Vectors, BlockCategories.Objects, BlockCategories.Tiles, BlockCategories.Code };
 
     private bool _showAdvanced = true;
     public bool ShowAdvanced

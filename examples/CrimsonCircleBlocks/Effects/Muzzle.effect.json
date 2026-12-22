@@ -1,0 +1,103 @@
+{
+  "formatVersion": 1,
+  "id": "fx-muzzle",
+  "name": "Muzzle",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.05,
+          0.12
+        ]
+      },
+      "speed": {
+        "random": [
+          3,
+          8
+        ]
+      },
+      "size": {
+        "random": [
+          0.14,
+          0.26
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World"
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Spark",
+      "blend": "Additive",
+      "stretch": 0.05,
+      "align": true
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 1.0,
+            "color": "#FFC93C"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 0.6,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 3,
+      "y": 0
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Cone",
+      "radius": 0.03,
+      "angle": 40,
+      "rotation": -90
+    }
+  }
+}

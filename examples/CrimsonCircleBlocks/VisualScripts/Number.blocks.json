@@ -1,0 +1,85 @@
+{
+  "formatVersion": 1,
+  "id": "number",
+  "name": "Number",
+  "description": "A number or a word that rises and disappears.",
+  "variables": [
+    {
+      "name": "words",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "big",
+      "default": false
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "76612d2cb5e04756999ee36b3f029310",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "text.set",
+          "inputs": {
+            "text": {
+              "var": "words"
+            }
+          }
+        },
+        {
+          "block": "text.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "var": "big"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "text.setSize",
+                "inputs": {
+                  "size": 0.62
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 42
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "movement.changeY",
+                "inputs": {
+                  "dy": 0.025
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "formatVersion": 1,
+  "id": "sounds",
+  "name": "Sounds",
+  "description": "Plays the sounds, and keeps a crowd from playing the same one fifty times at once.",
+  "variables": [
+    {
+      "name": "loud",
+      "default": {
+        "hit": 20,
+        "die": 24,
+        "orb": 18,
+        "shot": 28,
+        "magic": 25,
+        "fire": 28,
+        "zap": 25,
+        "void": 35,
+        "explode": 35,
+        "dash": 35,
+        "hurt": 45,
+        "boss": 60,
+        "level": 55,
+        "pick": 45
+      }
+    },
+    {
+      "name": "last",
+      "default": {}
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "5718ed9e7f9d4308a612066c25af51e6",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "sound"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "block": "math.subtract",
+                  "inputs": {
+                    "a": {
+                      "block": "scene.timer"
+                    },
+                    "b": {
+                      "block": "dictionaries.get",
+                      "inputs": {
+                        "key": {
+                          "block": "events.messageValue"
+                        },
+                        "dictionary": "last"
+                      }
+                    }
+                  }
+                },
+                "b": 0.05
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "dictionaries.set",
+                "inputs": {
+                  "key": {
+                    "block": "events.messageValue"
+                  },
+                  "value": {
+                    "block": "scene.timer"
+                  },
+                  "dictionary": "last"
+                }
+              },
+              {
+                "block": "sound.playVolume",
+                "inputs": {
+                  "sound": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "snd-",
+                      "b": {
+                        "block": "events.messageValue"
+                      }
+                    }
+                  },
+                  "volume": {
+                    "block": "dictionaries.get",
+                    "inputs": {
+                      "key": {
+                        "block": "events.messageValue"
+                      },
+                      "dictionary": "loud"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

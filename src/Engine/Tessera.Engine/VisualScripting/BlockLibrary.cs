@@ -23,6 +23,10 @@ public sealed class BlockLibrary
         foreach (var d in BuiltInDictionaryBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInVectorBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInTextBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInObjectBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInCameraBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInTileBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInSaveBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInEffectBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInScratchBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInUiBlocks.All()) lib.Register(d);

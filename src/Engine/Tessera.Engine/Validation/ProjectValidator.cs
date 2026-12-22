@@ -129,6 +129,7 @@ public static class ProjectValidator
             Gameplay.GameplayValidation.Validate(scene, issues);
             Rendering2D.TextValidation.Validate(scene, issues);
             UI.UiValidation.Validate(scene, issues);
+            VisualScripting.ScriptValues.Validate(scene, issues, assets);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

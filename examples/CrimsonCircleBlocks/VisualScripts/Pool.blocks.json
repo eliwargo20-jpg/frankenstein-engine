@@ -1,0 +1,293 @@
+{
+  "formatVersion": 1,
+  "id": "pool",
+  "name": "Pool",
+  "description": "A poisonous pool that an enemy left behind.",
+  "variables": [
+    {
+      "name": "color",
+      "default": "#C2D04A"
+    },
+    {
+      "name": "radius",
+      "default": 1.7
+    },
+    {
+      "name": "life",
+      "default": 6
+    },
+    {
+      "name": "damage",
+      "default": 12
+    },
+    {
+      "name": "age",
+      "default": 0
+    },
+    {
+      "name": "beat",
+      "default": 0.35
+    }
+  ],
+  "functions": [
+    {
+      "name": "step",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "age",
+            "amount": {
+              "block": "scene.frameTime"
+            }
+          }
+        },
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "beat",
+            "amount": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": {
+                      "var": "radius"
+                    },
+                    "b": 2.7
+                  }
+                },
+                "b": {
+                  "block": "math.min",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "math.add",
+                      "inputs": {
+                        "a": 0.3,
+                        "b": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "var": "age"
+                            },
+                            "b": 4
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": 100,
+                "b": {
+                  "block": "math.clamp",
+                  "inputs": {
+                    "value": {
+                      "block": "math.multiply",
+                      "inputs": {
+                        "a": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": {
+                              "var": "life"
+                            },
+                            "b": {
+                              "var": "age"
+                            }
+                          }
+                        },
+                        "b": 2
+                      }
+                    },
+                    "min": 0,
+                    "max": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.greaterThan",
+                  "inputs": {
+                    "a": {
+                      "var": "beat"
+                    },
+                    "b": 0
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "beat",
+                  "value": 0.35
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.lessThan",
+                    "inputs": {
+                      "a": {
+                        "block": "movement.distanceTo",
+                        "inputs": {
+                          "object": "Player"
+                        }
+                      },
+                      "b": {
+                        "var": "radius"
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "events.send",
+                      "inputs": {
+                        "message": "burn",
+                        "value": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "var": "damage"
+                            },
+                            "b": 0.35
+                          }
+                        },
+                        "object": "Player"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "vfx.position",
+                "inputs": {
+                  "object": "Poison Bubbles",
+                  "x": {
+                    "block": "movement.x"
+                  },
+                  "y": {
+                    "block": "movement.y"
+                  }
+                }
+              },
+              {
+                "block": "vfx.burst",
+                "inputs": {
+                  "count": 2,
+                  "object": "Poison Bubbles"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "33e86af618cf4f7ab25b04739cce04ca",
+      "position": [40, 688],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "transform.setRotation",
+          "inputs": {
+            "degrees": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 360
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "age"
+                    },
+                    "b": {
+                      "var": "life"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "step"
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

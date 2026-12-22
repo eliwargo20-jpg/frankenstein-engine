@@ -27,7 +27,7 @@ namespace Tessera.Editor.Inspector;
 /// With several objects selected it shows what they have in common; a change applies to all of them, and fields whose values
 /// differ stay empty until something is entered.
 /// </summary>
-public sealed class InspectorPanel : UserControl
+public sealed partial class InspectorPanel : UserControl
 {
     private readonly StackPanel _content = new() { Spacing = 0 };
     private EditorSession? _session;
@@ -432,11 +432,12 @@ public sealed class InspectorPanel : UserControl
             stack.Children.Add(removeMissing);
         }
         if (comp is ParticleSystem2D) AddEffectControls(stack, comps.Cast<ParticleSystem2D>().ToList());
+        if (comp is VisualScripting.VisualScript) AddStartValues(stack, comps.Cast<VisualScripting.VisualScript>().ToList());
         if (desc is not null)
         {
             var grid = Grid2();
             int row = 0;
-            foreach (var p in desc.Properties.Where(p => p.Kind != PropertyKind.EffectValues)) // shown above, with the names the effect gives them
+            foreach (var p in desc.Properties.Where(p => p.Kind is not (PropertyKind.EffectValues or PropertyKind.ScriptValues))) // shown above, with their names
                 AddRow(grid, row++, p.DisplayName, BuildEditor(comps, p), p.Description);
             stack.Children.Add(grid);
         }

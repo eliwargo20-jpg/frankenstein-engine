@@ -406,7 +406,7 @@ public sealed partial class SceneViewport : Control
         foreach (var d in _queue.Sprites) if (d is { Owner: not null, Batched: false }) drawn.Add(d.Owner);
         foreach (var o in scene.Objects)
         {
-            if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o)) continue;
+            if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o) || IsHiddenElement(o)) continue;
             var wm = ShownMatrix(scene, o);
             var p = ToScreen(new Vector2(wm.M41, wm.M42));
             if (o.GetComponent<Camera>() is { } cam) DrawCameraFrame(ctx, scene, o, cam);
@@ -1054,12 +1054,15 @@ public sealed partial class SceneViewport : Control
         var r = 8 / _pixelsPerUnit;
         foreach (var o in scene.Objects)
         {
-            if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o)) continue;
+            if (!scene.IsActiveInHierarchy(o) || drawn.Contains(o) || IsHiddenElement(o)) continue;
             var wm = ShownMatrix(scene, o);
             if (Vector2.Distance(new Vector2(wm.M41, wm.M42), world) <= r) return o;
         }
         return null;
     }
+
+    /// <summary>Screen elements that aren't showing get no dot: a game's menus lie on top of each other. The Hierarchy still selects them.</summary>
+    private bool IsHiddenElement(GameObject o) => o.GetComponent<UiElement>() is not null && !_session!.IsSelected(o);
 
     private static bool InQuad(Vector2 p, ReadOnlySpan<Vector2> q)
     {

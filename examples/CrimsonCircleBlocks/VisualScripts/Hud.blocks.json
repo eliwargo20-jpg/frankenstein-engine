@@ -1,0 +1,5366 @@
+{
+  "formatVersion": 1,
+  "id": "hud",
+  "name": "Hud",
+  "description": "Everything on the screen: bars, menus, cards, the blood altar and the summary. Shows the right screen for what the game is doing.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    },
+    {
+      "name": "runTime",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "level",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "experience",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "needed",
+      "scope": "scene",
+      "default": 6
+    },
+    {
+      "name": "health",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "maxHealth",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "healthText",
+      "scope": "scene",
+      "default": "100 / 100"
+    },
+    {
+      "name": "clock",
+      "scope": "scene",
+      "default": "0:00"
+    },
+    {
+      "name": "killed",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "bosses",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "chests",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "taken",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "dealt",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "earned",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "seed",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "biome",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "chosenBiome",
+      "scope": "scene",
+      "default": -1
+    },
+    {
+      "name": "bonus",
+      "scope": "scene",
+      "default": {}
+    },
+    {
+      "name": "owned",
+      "scope": "scene",
+      "default": []
+    },
+    {
+      "name": "passives",
+      "scope": "scene",
+      "default": []
+    },
+    {
+      "name": "options",
+      "scope": "scene",
+      "default": []
+    },
+    {
+      "name": "starter",
+      "scope": "scene",
+      "default": "Blood Bolt"
+    },
+    {
+      "name": "shards",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "best",
+      "scope": "scene",
+      "default": {}
+    },
+    {
+      "name": "volume",
+      "scope": "scene",
+      "default": 60
+    },
+    {
+      "name": "particles",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "shakeOn",
+      "scope": "scene",
+      "default": true
+    },
+    {
+      "name": "numbersOn",
+      "scope": "scene",
+      "default": true
+    },
+    {
+      "name": "canContinue",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "fromChest",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "hands",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "pickupRange",
+      "scope": "scene",
+      "default": 2.3
+    },
+    {
+      "name": "dashWait",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "dashEvery",
+      "scope": "scene",
+      "default": 1.7
+    },
+    {
+      "name": "novaWait",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "novaEvery",
+      "scope": "scene",
+      "default": 13
+    },
+    {
+      "name": "bossName",
+      "scope": "scene",
+      "default": ""
+    },
+    {
+      "name": "theBoss",
+      "scope": "scene",
+      "default": ""
+    },
+    {
+      "name": "page",
+      "default": ""
+    },
+    {
+      "name": "one",
+      "default": ""
+    },
+    {
+      "name": "i",
+      "default": 0
+    },
+    {
+      "name": "words",
+      "default": ""
+    },
+    {
+      "name": "most",
+      "default": 1
+    },
+    {
+      "name": "perks",
+      "default": []
+    },
+    {
+      "name": "starters",
+      "default": []
+    },
+    {
+      "name": "places",
+      "default": [
+        "Blood Crypt",
+        "Corrupted Forest",
+        "Arcane Ruins",
+        "Ashlands"
+      ]
+    },
+    {
+      "name": "wasReady",
+      "default": {}
+    }
+  ],
+  "functions": [
+    {
+      "name": "showOnly",
+      "params": [
+        {
+          "name": "screen",
+          "type": "text"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Title Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Altar Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Settings Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Choice Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Pause Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Build Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "End Screen"
+          }
+        },
+        {
+          "block": "ui.hide",
+          "inputs": {
+            "element": "Loading Screen"
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "param": "screen"
+                    },
+                    "b": ""
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": {
+                    "param": "screen"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "showScreen",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 644],
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "title"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Bars"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Bars"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "building"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Bars"
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "showOnly",
+                "inputs": {
+                  "screen": "Loading Screen"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "page"
+                      },
+                      "b": "settings"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "fillSettings"
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "showOnly",
+                      "inputs": {
+                        "screen": "Settings Screen"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "var": "page"
+                            },
+                            "b": "altar"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "fillAltar"
+                          },
+                          {
+                            "block": "functions.call",
+                            "function": "showOnly",
+                            "inputs": {
+                              "screen": "Altar Screen"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "state"
+                                  },
+                                  "b": "title"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "fillTitle"
+                                },
+                                {
+                                  "block": "functions.call",
+                                  "function": "showOnly",
+                                  "inputs": {
+                                    "screen": "Title Screen"
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "logic.ifElse",
+                                  "inputs": {
+                                    "condition": {
+                                      "block": "logic.equals",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "state"
+                                        },
+                                        "b": "choice"
+                                      }
+                                    }
+                                  },
+                                  "branches": {
+                                    "then": [
+                                      {
+                                        "block": "functions.call",
+                                        "function": "showOnly",
+                                        "inputs": {
+                                          "screen": "Choice Screen"
+                                        }
+                                      }
+                                    ],
+                                    "else": [
+                                      {
+                                        "block": "logic.ifElse",
+                                        "inputs": {
+                                          "condition": {
+                                            "block": "logic.equals",
+                                            "inputs": {
+                                              "a": {
+                                                "var": "state"
+                                              },
+                                              "b": "paused"
+                                            }
+                                          }
+                                        },
+                                        "branches": {
+                                          "then": [
+                                            {
+                                              "block": "ui.setText",
+                                              "inputs": {
+                                                "text": {
+                                                  "block": "math.join",
+                                                  "inputs": {
+                                                    "a": "Map seed ",
+                                                    "b": {
+                                                      "var": "seed"
+                                                    }
+                                                  }
+                                                },
+                                                "element": "Pause Text"
+                                              }
+                                            },
+                                            {
+                                              "block": "functions.call",
+                                              "function": "showOnly",
+                                              "inputs": {
+                                                "screen": "Pause Screen"
+                                              }
+                                            }
+                                          ],
+                                          "else": [
+                                            {
+                                              "block": "logic.ifElse",
+                                              "inputs": {
+                                                "condition": {
+                                                  "block": "logic.equals",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "var": "state"
+                                                    },
+                                                    "b": "inventory"
+                                                  }
+                                                }
+                                              },
+                                              "branches": {
+                                                "then": [
+                                                  {
+                                                    "block": "functions.call",
+                                                    "function": "fillBuild"
+                                                  },
+                                                  {
+                                                    "block": "functions.call",
+                                                    "function": "showOnly",
+                                                    "inputs": {
+                                                      "screen": "Build Screen"
+                                                    }
+                                                  }
+                                                ],
+                                                "else": [
+                                                  {
+                                                    "block": "logic.ifElse",
+                                                    "inputs": {
+                                                      "condition": {
+                                                        "block": "logic.or",
+                                                        "inputs": {
+                                                          "a": {
+                                                            "block": "logic.equals",
+                                                            "inputs": {
+                                                              "a": {
+                                                                "var": "state"
+                                                              },
+                                                              "b": "over"
+                                                            }
+                                                          },
+                                                          "b": {
+                                                            "block": "logic.equals",
+                                                            "inputs": {
+                                                              "a": {
+                                                                "var": "state"
+                                                              },
+                                                              "b": "won"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "branches": {
+                                                      "then": [
+                                                        {
+                                                          "block": "functions.call",
+                                                          "function": "fillEnd"
+                                                        },
+                                                        {
+                                                          "block": "functions.call",
+                                                          "function": "showOnly",
+                                                          "inputs": {
+                                                            "screen": "End Screen"
+                                                          }
+                                                        }
+                                                      ],
+                                                      "else": [
+                                                        {
+                                                          "block": "functions.call",
+                                                          "function": "showOnly",
+                                                          "inputs": {
+                                                            "screen": ""
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "onOff",
+      "params": [
+        {
+          "name": "value",
+          "type": "boolean"
+        }
+      ],
+      "returns": "text",
+      "instant": true,
+      "position": [40, 2744],
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "param": "value"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": "on"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": "off"
+          }
+        }
+      ]
+    },
+    {
+      "name": "asClock",
+      "params": [
+        {
+          "name": "seconds",
+          "type": "number"
+        }
+      ],
+      "returns": "text",
+      "instant": true,
+      "position": [40, 3040],
+      "body": [
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.join",
+                      "inputs": {
+                        "a": {
+                          "block": "math.floor",
+                          "inputs": {
+                            "value": {
+                              "block": "math.divide",
+                              "inputs": {
+                                "a": {
+                                  "param": "seconds"
+                                },
+                                "b": 60
+                              }
+                            }
+                          }
+                        },
+                        "b": ":"
+                      }
+                    },
+                    "b": {
+                      "block": "math.floor",
+                      "inputs": {
+                        "value": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "block": "math.modulo",
+                              "inputs": {
+                                "a": {
+                                  "param": "seconds"
+                                },
+                                "b": 60
+                              }
+                            },
+                            "b": 10
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "math.floor",
+                  "inputs": {
+                    "value": {
+                      "block": "math.modulo",
+                      "inputs": {
+                        "a": {
+                          "param": "seconds"
+                        },
+                        "b": 10
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillTitle",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 3204],
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "var": "canContinue"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Continue Button"
+                }
+              },
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "New run (ends the saved one)",
+                  "element": "New Button"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Continue Button"
+                }
+              },
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "New run",
+                  "element": "New Button"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Weapon: ",
+                "b": {
+                  "var": "starter"
+                }
+              }
+            },
+            "element": "Starter Button"
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.lessThan",
+              "inputs": {
+                "a": {
+                  "var": "chosenBiome"
+                },
+                "b": 0
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "Map: Surprise me",
+                  "element": "Map Button"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Map: ",
+                      "b": {
+                        "block": "lists.item",
+                        "inputs": {
+                          "index": {
+                            "block": "math.add",
+                            "inputs": {
+                              "a": {
+                                "var": "chosenBiome"
+                              },
+                              "b": 1
+                            }
+                          },
+                          "list": "places"
+                        }
+                      }
+                    }
+                  },
+                  "element": "Map Button"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": "Blood altar (",
+                    "b": {
+                      "var": "shards"
+                    }
+                  }
+                },
+                "b": " shards)"
+              }
+            },
+            "element": "Altar Button"
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "block": "dictionaries.get",
+                  "inputs": {
+                    "key": "runs",
+                    "dictionary": "best"
+                  }
+                },
+                "b": 0
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": {
+                        "block": "math.join",
+                        "inputs": {
+                          "a": {
+                            "block": "math.join",
+                            "inputs": {
+                              "a": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.join",
+                                    "inputs": {
+                                      "a": "Best time ",
+                                      "b": {
+                                        "block": "functions.call",
+                                        "function": "asClock",
+                                        "inputs": {
+                                          "seconds": {
+                                            "block": "dictionaries.get",
+                                            "inputs": {
+                                              "key": "time",
+                                              "dictionary": "best"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "b": "    Best level "
+                                }
+                              },
+                              "b": {
+                                "block": "dictionaries.get",
+                                "inputs": {
+                                  "key": "level",
+                                  "dictionary": "best"
+                                }
+                              }
+                            }
+                          },
+                          "b": "    Wins "
+                        }
+                      },
+                      "b": {
+                        "block": "math.add",
+                        "inputs": {
+                          "a": 0,
+                          "b": {
+                            "block": "dictionaries.get",
+                            "inputs": {
+                              "key": "wins",
+                              "dictionary": "best"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "element": "Best Text"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "",
+                  "element": "Best Text"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillSettings",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 4160],
+      "body": [
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": "Sound: ",
+                    "b": {
+                      "var": "volume"
+                    }
+                  }
+                },
+                "b": " %"
+              }
+            },
+            "element": "Sound Button"
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": "Particles: ",
+                    "b": {
+                      "var": "particles"
+                    }
+                  }
+                },
+                "b": " %"
+              }
+            },
+            "element": "Particles Button"
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Screen shake: ",
+                "b": {
+                  "block": "functions.call",
+                  "function": "onOff",
+                  "inputs": {
+                    "value": {
+                      "var": "shakeOn"
+                    }
+                  }
+                }
+              }
+            },
+            "element": "Shake Button"
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Damage numbers: ",
+                "b": {
+                  "block": "functions.call",
+                  "function": "onOff",
+                  "inputs": {
+                    "value": {
+                      "var": "numbersOn"
+                    }
+                  }
+                }
+              }
+            },
+            "element": "Numbers Button"
+          }
+        }
+      ]
+    },
+    {
+      "name": "priceOf",
+      "params": [
+        {
+          "name": "perk",
+          "type": "any"
+        }
+      ],
+      "returns": "number",
+      "instant": true,
+      "position": [40, 4456],
+      "body": [
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "price",
+                    "object": {
+                      "param": "perk"
+                    }
+                  }
+                },
+                "b": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": {
+                      "block": "objects.getVariable",
+                      "inputs": {
+                        "variable": "level",
+                        "object": {
+                          "param": "perk"
+                        }
+                      }
+                    },
+                    "b": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillAltar",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "full",
+          "default": false
+        }
+      ],
+      "instant": true,
+      "position": [40, 4620],
+      "body": [
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "var": "shards"
+                },
+                "b": " blood shards. These upgrades stay for every run."
+              }
+            },
+            "element": "Altar Text"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "perks"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "full",
+                  "value": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "block": "objects.getVariable",
+                            "inputs": {
+                              "variable": "level",
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "objects.getVariable",
+                            "inputs": {
+                              "variable": "maxLevel",
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "objects.about",
+                    "inputs": {
+                      "part": "name",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "element": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Perk Name ",
+                      "b": {
+                        "var": "i"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "about",
+                      "object": {
+                        "var": "one"
+                      }
+                    }
+                  },
+                  "element": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Perk Text ",
+                      "b": {
+                        "var": "i"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": {
+                        "block": "math.join",
+                        "inputs": {
+                          "a": {
+                            "block": "objects.getVariable",
+                            "inputs": {
+                              "variable": "level",
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          },
+                          "b": " / "
+                        }
+                      },
+                      "b": {
+                        "block": "objects.getVariable",
+                        "inputs": {
+                          "variable": "maxLevel",
+                          "object": {
+                            "var": "one"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "element": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Perk Level ",
+                      "b": {
+                        "var": "i"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "picture",
+                "inputs": {
+                  "element": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Perk Icon ",
+                      "b": {
+                        "var": "i"
+                      }
+                    }
+                  },
+                  "thing": {
+                    "var": "one"
+                  }
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "var": "full"
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": "Full",
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Perk Price ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": {
+                              "block": "functions.call",
+                              "function": "priceOf",
+                              "inputs": {
+                                "perk": {
+                                  "var": "one"
+                                }
+                              }
+                            },
+                            "b": " shards"
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Perk Price ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.or",
+                    "inputs": {
+                      "a": {
+                        "var": "full"
+                      },
+                      "b": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "block": "functions.call",
+                            "function": "priceOf",
+                            "inputs": {
+                              "perk": {
+                                "var": "one"
+                              }
+                            }
+                          },
+                          "b": {
+                            "var": "shards"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "ui.setEnabled",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Perk ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "state": "off"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.setEnabled",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Perk ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "state": "on"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "buy",
+      "params": [
+        {
+          "name": "number",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 5620],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "one",
+            "value": {
+              "block": "lists.item",
+              "inputs": {
+                "index": {
+                  "param": "number"
+                },
+                "list": "perks"
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.lessThan",
+                      "inputs": {
+                        "a": {
+                          "var": "shards"
+                        },
+                        "b": {
+                          "block": "functions.call",
+                          "function": "priceOf",
+                          "inputs": {
+                            "perk": {
+                              "var": "one"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "block": "objects.getVariable",
+                      "inputs": {
+                        "variable": "level",
+                        "object": {
+                          "var": "one"
+                        }
+                      }
+                    },
+                    "b": {
+                      "block": "objects.getVariable",
+                      "inputs": {
+                        "variable": "maxLevel",
+                        "object": {
+                          "var": "one"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "shards",
+                  "amount": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": 0,
+                      "b": {
+                        "block": "functions.call",
+                        "function": "priceOf",
+                        "inputs": {
+                          "perk": {
+                            "var": "one"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "objects.changeVariable",
+                "inputs": {
+                  "variable": "level",
+                  "object": {
+                    "var": "one"
+                  },
+                  "amount": 1
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "store"
+                }
+              },
+              {
+                "block": "events.broadcastValue",
+                "inputs": {
+                  "message": "sound",
+                  "value": "pick"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "fillAltar"
+        }
+      ]
+    },
+    {
+      "name": "picture",
+      "params": [
+        {
+          "name": "element",
+          "type": "text"
+        },
+        {
+          "name": "thing",
+          "type": "any"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 6092],
+      "body": [
+        {
+          "block": "ui.setFrame",
+          "inputs": {
+            "frame": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "icon",
+                "object": {
+                  "param": "thing"
+                }
+              }
+            },
+            "element": {
+              "param": "element"
+            }
+          }
+        },
+        {
+          "block": "ui.setColor",
+          "inputs": {
+            "element": {
+              "param": "element"
+            },
+            "color": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "color",
+                "object": {
+                  "param": "thing"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "rarityColor",
+      "params": [
+        {
+          "name": "rarity",
+          "type": "text"
+        }
+      ],
+      "returns": "text",
+      "instant": true,
+      "position": [40, 6300],
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "param": "rarity"
+                },
+                "b": "Rare"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": "#6FD3FF"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "param": "rarity"
+                },
+                "b": "Epic"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": "#A56BFF"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "param": "rarity"
+                },
+                "b": "Legendary"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": "#FFC93C"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": "#9AA3B5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillCard",
+      "params": [
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "card",
+          "type": "any"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "kind",
+          "default": ""
+        },
+        {
+          "name": "up",
+          "default": 0
+        },
+        {
+          "name": "shown",
+          "default": ""
+        },
+        {
+          "name": "text",
+          "default": ""
+        }
+      ],
+      "instant": true,
+      "position": [40, 6860],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "kind",
+            "value": {
+              "block": "objects.about",
+              "inputs": {
+                "part": "tag",
+                "object": {
+                  "param": "card"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "shown",
+            "value": {
+              "param": "card"
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "Evolution"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "shown",
+                  "value": {
+                    "block": "objects.named",
+                    "inputs": {
+                      "object": {
+                        "block": "objects.getVariable",
+                        "inputs": {
+                          "variable": "result",
+                          "object": {
+                            "param": "card"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "up",
+            "value": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "level",
+                "object": {
+                  "var": "shown"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "text",
+            "value": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "about",
+                "object": {
+                  "var": "shown"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "objects.about",
+              "inputs": {
+                "part": "name",
+                "object": {
+                  "var": "shown"
+                }
+              }
+            },
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Name ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "Evolution"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Evolution of ",
+                      "b": {
+                        "block": "objects.getVariable",
+                        "inputs": {
+                          "variable": "weapon",
+                          "object": {
+                            "param": "card"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "element": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "Card Level ",
+                      "b": {
+                        "param": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "kind"
+                          },
+                          "b": "Weapon"
+                        }
+                      },
+                      "b": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "up"
+                          },
+                          "b": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": "New weapon",
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Card Level ",
+                            "b": {
+                              "param": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "var": "kind"
+                            },
+                            "b": "Weapon"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "ui.setText",
+                            "inputs": {
+                              "text": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.join",
+                                    "inputs": {
+                                      "a": {
+                                        "block": "math.join",
+                                        "inputs": {
+                                          "a": "Level ",
+                                          "b": {
+                                            "var": "up"
+                                          }
+                                        }
+                                      },
+                                      "b": " > "
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "math.add",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "up"
+                                      },
+                                      "b": 1
+                                    }
+                                  }
+                                }
+                              },
+                              "element": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": "Card Level ",
+                                  "b": {
+                                    "param": "number"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "text",
+                              "value": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.join",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "text"
+                                      },
+                                      "b": "\n\n"
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "objects.getVariable",
+                                    "inputs": {
+                                      "variable": "nextText",
+                                      "object": {
+                                        "param": "card"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "kind"
+                                  },
+                                  "b": "Upgrade"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "ui.setText",
+                                  "inputs": {
+                                    "text": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "math.join",
+                                          "inputs": {
+                                            "a": {
+                                              "block": "math.join",
+                                              "inputs": {
+                                                "a": {
+                                                  "block": "math.join",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "block": "math.join",
+                                                      "inputs": {
+                                                        "a": "Level ",
+                                                        "b": {
+                                                          "var": "up"
+                                                        }
+                                                      }
+                                                    },
+                                                    "b": " > "
+                                                  }
+                                                },
+                                                "b": {
+                                                  "block": "math.add",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "var": "up"
+                                                    },
+                                                    "b": 1
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "b": " of "
+                                          }
+                                        },
+                                        "b": {
+                                          "block": "objects.getVariable",
+                                          "inputs": {
+                                            "variable": "maxLevel",
+                                            "object": {
+                                              "param": "card"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "element": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": "Card Level ",
+                                        "b": {
+                                          "param": "number"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "ui.setText",
+                                  "inputs": {
+                                    "text": "",
+                                    "element": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": "Card Level ",
+                                        "b": {
+                                          "param": "number"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "var": "text"
+            },
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Text ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.join",
+                      "inputs": {
+                        "a": {
+                          "block": "objects.getVariable",
+                          "inputs": {
+                            "variable": "rarity",
+                            "object": {
+                              "var": "shown"
+                            }
+                          }
+                        },
+                        "b": "   ["
+                      }
+                    },
+                    "b": {
+                      "param": "number"
+                    }
+                  }
+                },
+                "b": "]"
+              }
+            },
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Rarity ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setColor",
+          "inputs": {
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Rarity ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            },
+            "color": {
+              "block": "functions.call",
+              "function": "rarityColor",
+              "inputs": {
+                "rarity": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "rarity",
+                    "object": {
+                      "var": "shown"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setColor",
+          "inputs": {
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Level ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            },
+            "color": {
+              "block": "functions.call",
+              "function": "rarityColor",
+              "inputs": {
+                "rarity": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "rarity",
+                    "object": {
+                      "var": "shown"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setColor",
+          "inputs": {
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Edge ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            },
+            "color": {
+              "block": "functions.call",
+              "function": "rarityColor",
+              "inputs": {
+                "rarity": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "rarity",
+                    "object": {
+                      "var": "shown"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "picture",
+          "inputs": {
+            "element": {
+              "block": "math.join",
+              "inputs": {
+                "a": "Card Icon ",
+                "b": {
+                  "param": "number"
+                }
+              }
+            },
+            "thing": {
+              "var": "shown"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "levelText",
+      "params": [
+        {
+          "name": "weapon",
+          "type": "any"
+        }
+      ],
+      "returns": "text",
+      "instant": true,
+      "position": [40, 8388],
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "evolved",
+                "object": {
+                  "param": "weapon"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": {
+                        "block": "objects.about",
+                        "inputs": {
+                          "part": "name",
+                          "object": {
+                            "param": "weapon"
+                          }
+                        }
+                      },
+                      "b": "  evolved"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "objects.about",
+                      "inputs": {
+                        "part": "name",
+                        "object": {
+                          "param": "weapon"
+                        }
+                      }
+                    },
+                    "b": "  level "
+                  }
+                },
+                "b": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "level",
+                    "object": {
+                      "param": "weapon"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillBuild",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 8684],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "owned"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "one",
+                        "value": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "owned"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Weapon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "picture",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "thing": {
+                          "var": "one"
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "functions.call",
+                          "function": "levelText",
+                          "inputs": {
+                            "weapon": {
+                              "var": "one"
+                            }
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Name ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": {
+                              "block": "math.join",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.join",
+                                  "inputs": {
+                                    "a": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "math.join",
+                                          "inputs": {
+                                            "a": {
+                                              "block": "math.join",
+                                              "inputs": {
+                                                "a": {
+                                                  "block": "math.join",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "block": "math.join",
+                                                      "inputs": {
+                                                        "a": {
+                                                          "block": "math.join",
+                                                          "inputs": {
+                                                            "a": {
+                                                              "block": "math.round",
+                                                              "inputs": {
+                                                                "value": {
+                                                                  "block": "objects.getVariable",
+                                                                  "inputs": {
+                                                                    "variable": "damage",
+                                                                    "object": {
+                                                                      "var": "one"
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            },
+                                                            "b": " "
+                                                          }
+                                                        },
+                                                        "b": {
+                                                          "block": "objects.getVariable",
+                                                          "inputs": {
+                                                            "variable": "element",
+                                                            "object": {
+                                                              "var": "one"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "b": " damage every "
+                                                  }
+                                                },
+                                                "b": {
+                                                  "block": "math.divide",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "block": "math.round",
+                                                      "inputs": {
+                                                        "value": {
+                                                          "block": "math.multiply",
+                                                          "inputs": {
+                                                            "a": {
+                                                              "block": "objects.getVariable",
+                                                              "inputs": {
+                                                                "variable": "everyNow",
+                                                                "object": {
+                                                                  "var": "one"
+                                                                }
+                                                              }
+                                                            },
+                                                            "b": 100
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "b": 100
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "b": " s, x"
+                                          }
+                                        },
+                                        "b": {
+                                          "block": "objects.getVariable",
+                                          "inputs": {
+                                            "variable": "countNow",
+                                            "object": {
+                                              "var": "one"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "b": ", "
+                                  }
+                                },
+                                "b": {
+                                  "block": "math.round",
+                                  "inputs": {
+                                    "value": {
+                                      "block": "objects.getVariable",
+                                      "inputs": {
+                                        "variable": "dealt",
+                                        "object": {
+                                          "var": "one"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "b": " dealt"
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Text ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Weapon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 8
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "passives"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "one",
+                        "value": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "passives"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Upgrade ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "picture",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Upgrade Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "thing": {
+                          "var": "one"
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": {
+                              "block": "math.join",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.join",
+                                  "inputs": {
+                                    "a": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "objects.about",
+                                          "inputs": {
+                                            "part": "name",
+                                            "object": {
+                                              "var": "one"
+                                            }
+                                          }
+                                        },
+                                        "b": "  "
+                                      }
+                                    },
+                                    "b": {
+                                      "block": "objects.getVariable",
+                                      "inputs": {
+                                        "variable": "level",
+                                        "object": {
+                                          "var": "one"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "b": "/"
+                              }
+                            },
+                            "b": {
+                              "block": "objects.getVariable",
+                              "inputs": {
+                                "variable": "maxLevel",
+                                "object": {
+                                  "var": "one"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Upgrade Name ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Build Upgrade ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.join",
+                      "inputs": {
+                        "a": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": {
+                              "block": "math.join",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.join",
+                                  "inputs": {
+                                    "a": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "math.join",
+                                          "inputs": {
+                                            "a": {
+                                              "block": "math.join",
+                                              "inputs": {
+                                                "a": "Health ",
+                                                "b": {
+                                                  "block": "math.ceiling",
+                                                  "inputs": {
+                                                    "value": {
+                                                      "var": "health"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "b": "/"
+                                          }
+                                        },
+                                        "b": {
+                                          "block": "math.round",
+                                          "inputs": {
+                                            "value": {
+                                              "var": "maxHealth"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "b": "    Armor "
+                                  }
+                                },
+                                "b": {
+                                  "block": "math.add",
+                                  "inputs": {
+                                    "a": 0,
+                                    "b": {
+                                      "block": "dictionaries.get",
+                                      "inputs": {
+                                        "key": "Armor",
+                                        "dictionary": "bonus"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "b": "    Speed +"
+                          }
+                        },
+                        "b": {
+                          "block": "math.round",
+                          "inputs": {
+                            "value": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "dictionaries.get",
+                                  "inputs": {
+                                    "key": "MoveSpeed",
+                                    "dictionary": "bonus"
+                                  }
+                                },
+                                "b": 100
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "b": " %    Pickup range "
+                  }
+                },
+                "b": {
+                  "block": "math.divide",
+                  "inputs": {
+                    "a": {
+                      "block": "math.round",
+                      "inputs": {
+                        "value": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "var": "pickupRange"
+                            },
+                            "b": 10
+                          }
+                        }
+                      }
+                    },
+                    "b": 10
+                  }
+                }
+              }
+            },
+            "element": "Build Hero"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillEnd",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 9948],
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "state"
+                },
+                "b": "won"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "THE CIRCLE IS BROKEN",
+                  "element": "End Title"
+                }
+              },
+              {
+                "block": "ui.setColor",
+                "inputs": {
+                  "element": "End Title",
+                  "color": "#FFC93C"
+                }
+              },
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Keep Fighting Button"
+                }
+              },
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Again Button"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "YOU FELL",
+                  "element": "End Title"
+                }
+              },
+              {
+                "block": "ui.setColor",
+                "inputs": {
+                  "element": "End Title",
+                  "color": "#E8274B"
+                }
+              },
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Keep Fighting Button"
+                }
+              },
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Again Button"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "ui.setText",
+          "inputs": {
+            "text": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.join",
+                      "inputs": {
+                        "a": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": {
+                              "block": "math.join",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.join",
+                                  "inputs": {
+                                    "a": {
+                                      "block": "math.join",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "math.join",
+                                          "inputs": {
+                                            "a": {
+                                              "block": "math.join",
+                                              "inputs": {
+                                                "a": {
+                                                  "block": "math.join",
+                                                  "inputs": {
+                                                    "a": {
+                                                      "block": "math.join",
+                                                      "inputs": {
+                                                        "a": {
+                                                          "block": "math.join",
+                                                          "inputs": {
+                                                            "a": {
+                                                              "block": "math.join",
+                                                              "inputs": {
+                                                                "a": {
+                                                                  "block": "math.join",
+                                                                  "inputs": {
+                                                                    "a": {
+                                                                      "block": "math.join",
+                                                                      "inputs": {
+                                                                        "a": {
+                                                                          "block": "math.join",
+                                                                          "inputs": {
+                                                                            "a": {
+                                                                              "block": "math.join",
+                                                                              "inputs": {
+                                                                                "a": {
+                                                                                  "block": "math.join",
+                                                                                  "inputs": {
+                                                                                    "a": {
+                                                                                      "var": "clock"
+                                                                                    },
+                                                                                    "b": "\n"
+                                                                                  }
+                                                                                },
+                                                                                "b": {
+                                                                                  "var": "level"
+                                                                                }
+                                                                              }
+                                                                            },
+                                                                            "b": "\n"
+                                                                          }
+                                                                        },
+                                                                        "b": {
+                                                                          "var": "killed"
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "b": "\n"
+                                                                  }
+                                                                },
+                                                                "b": {
+                                                                  "var": "bosses"
+                                                                }
+                                                              }
+                                                            },
+                                                            "b": "\n"
+                                                          }
+                                                        },
+                                                        "b": {
+                                                          "block": "math.round",
+                                                          "inputs": {
+                                                            "value": {
+                                                              "var": "dealt"
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "b": "\n"
+                                                  }
+                                                },
+                                                "b": {
+                                                  "block": "math.round",
+                                                  "inputs": {
+                                                    "value": {
+                                                      "var": "taken"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "b": "\n"
+                                          }
+                                        },
+                                        "b": {
+                                          "var": "chests"
+                                        }
+                                      }
+                                    },
+                                    "b": "\n"
+                                  }
+                                },
+                                "b": {
+                                  "block": "lists.item",
+                                  "inputs": {
+                                    "index": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "biome"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "list": "places"
+                                  }
+                                }
+                              }
+                            },
+                            "b": " "
+                          }
+                        },
+                        "b": {
+                          "var": "seed"
+                        }
+                      }
+                    },
+                    "b": "\n+"
+                  }
+                },
+                "b": {
+                  "var": "earned"
+                }
+              }
+            },
+            "element": "End Values"
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "most",
+            "value": 1
+          }
+        },
+        {
+          "block": "lists.forEach",
+          "inputs": {
+            "variable": "one",
+            "list": "owned"
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "most",
+                  "value": {
+                    "block": "math.max",
+                    "inputs": {
+                      "a": {
+                        "var": "most"
+                      },
+                      "b": {
+                        "block": "objects.getVariable",
+                        "inputs": {
+                          "variable": "dealt",
+                          "object": {
+                            "var": "one"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "owned"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "one",
+                        "value": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "owned"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Weapon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "functions.call",
+                          "function": "levelText",
+                          "inputs": {
+                            "weapon": {
+                              "var": "one"
+                            }
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Name ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "math.round",
+                          "inputs": {
+                            "value": {
+                              "block": "objects.getVariable",
+                              "inputs": {
+                                "variable": "dealt",
+                                "object": {
+                                  "var": "one"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Dealt ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setMax",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Bar ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "value": {
+                          "var": "most"
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setValue",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Bar ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "value": {
+                          "block": "objects.getVariable",
+                          "inputs": {
+                            "variable": "dealt",
+                            "object": {
+                              "var": "one"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setColor",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Bar ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "color": {
+                          "block": "objects.getVariable",
+                          "inputs": {
+                            "variable": "color",
+                            "object": {
+                              "var": "one"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "End Weapon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillSlots",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 11432],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "owned"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "one",
+                        "value": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "owned"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Weapon Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "picture",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Weapon Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "thing": {
+                          "var": "one"
+                        }
+                      }
+                    },
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "objects.getVariable",
+                          "inputs": {
+                            "variable": "evolved",
+                            "object": {
+                              "var": "one"
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "ui.setText",
+                            "inputs": {
+                              "text": "*",
+                              "element": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": "Weapon Level ",
+                                  "b": {
+                                    "var": "i"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "ui.setText",
+                            "inputs": {
+                              "text": {
+                                "block": "objects.getVariable",
+                                "inputs": {
+                                  "variable": "level",
+                                  "object": {
+                                    "var": "one"
+                                  }
+                                }
+                              },
+                              "element": {
+                                "block": "math.join",
+                                "inputs": {
+                                  "a": "Weapon Level ",
+                                  "b": {
+                                    "var": "i"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Weapon Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": "",
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Weapon Level ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 8
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "passives"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "one",
+                        "value": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "passives"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Upgrade Slot ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "picture",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Upgrade Icon ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "thing": {
+                          "var": "one"
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.setText",
+                      "inputs": {
+                        "text": {
+                          "block": "objects.getVariable",
+                          "inputs": {
+                            "variable": "level",
+                            "object": {
+                              "var": "one"
+                            }
+                          }
+                        },
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Upgrade Level ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Upgrade Slot ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "bars",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 12828],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "healthText",
+            "value": {
+              "block": "math.join",
+              "inputs": {
+                "a": {
+                  "block": "math.join",
+                  "inputs": {
+                    "a": {
+                      "block": "math.ceiling",
+                      "inputs": {
+                        "value": {
+                          "var": "health"
+                        }
+                      }
+                    },
+                    "b": " / "
+                  }
+                },
+                "b": {
+                  "block": "math.round",
+                  "inputs": {
+                    "value": {
+                      "var": "maxHealth"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setMax",
+          "inputs": {
+            "element": "Experience Bar",
+            "value": {
+              "var": "needed"
+            }
+          }
+        },
+        {
+          "block": "ui.setMax",
+          "inputs": {
+            "element": "Health Bar",
+            "value": {
+              "var": "maxHealth"
+            }
+          }
+        },
+        {
+          "block": "ui.setMax",
+          "inputs": {
+            "element": "Dash Bar",
+            "value": {
+              "var": "dashEvery"
+            }
+          }
+        },
+        {
+          "block": "ui.setMax",
+          "inputs": {
+            "element": "Nova Bar",
+            "value": {
+              "var": "novaEvery"
+            }
+          }
+        },
+        {
+          "block": "ui.setValue",
+          "inputs": {
+            "element": "Dash Bar",
+            "value": {
+              "block": "math.max",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "var": "dashWait"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "ui.setValue",
+          "inputs": {
+            "element": "Nova Bar",
+            "value": {
+              "block": "math.max",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "var": "novaWait"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "theBoss"
+                        },
+                        "b": ""
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "scene.objectExists",
+                  "inputs": {
+                    "object": {
+                      "var": "theBoss"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Boss Panel"
+                }
+              },
+              {
+                "block": "ui.setMax",
+                "inputs": {
+                  "element": "Boss Bar",
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "full",
+                      "object": {
+                        "var": "theBoss"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "ui.setValue",
+                "inputs": {
+                  "element": "Boss Bar",
+                  "value": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "health",
+                      "object": {
+                        "var": "theBoss"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "ui.setColor",
+                "inputs": {
+                  "element": "Boss Bar",
+                  "color": {
+                    "block": "objects.getVariable",
+                    "inputs": {
+                      "variable": "color",
+                      "object": {
+                        "var": "theBoss"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Boss Panel"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "health"
+                    },
+                    "b": {
+                      "block": "math.multiply",
+                      "inputs": {
+                        "a": {
+                          "var": "maxHealth"
+                        },
+                        "b": 0.3
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "state"
+                    },
+                    "b": "playing"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Danger"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.hide",
+                "inputs": {
+                  "element": "Danger"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "removeOthers",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 13828],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": {
+              "block": "lists.length",
+              "inputs": {
+                "list": "starters"
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "lists.length",
+              "inputs": {
+                "list": "starters"
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "objects.getVariable",
+                        "inputs": {
+                          "variable": "starter",
+                          "object": {
+                            "block": "lists.item",
+                            "inputs": {
+                              "index": {
+                                "var": "i"
+                              },
+                              "list": "starters"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "lists.delete",
+                      "inputs": {
+                        "index": {
+                          "var": "i"
+                        },
+                        "list": "starters"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": -1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "5834bc602701411aa5d4d528b194f34e",
+      "position": [40, 14256],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "show cards"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "var": "fromChest"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": "TREASURE!",
+                  "element": "Choice Title"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "ui.setText",
+                "inputs": {
+                  "text": {
+                    "block": "math.join",
+                    "inputs": {
+                      "a": "LEVEL ",
+                      "b": {
+                        "var": "level"
+                      }
+                    }
+                  },
+                  "element": "Choice Title"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "i",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 3
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": {
+                            "block": "lists.length",
+                            "inputs": {
+                              "list": "options"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "fillCard",
+                      "inputs": {
+                        "number": {
+                          "var": "i"
+                        },
+                        "card": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "i"
+                            },
+                            "list": "options"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "ui.show",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Card ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "ui.hide",
+                      "inputs": {
+                        "element": {
+                          "block": "math.join",
+                          "inputs": {
+                            "a": "Card ",
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "4346ee0d697646078a7813c7c47acdf0",
+      "position": [40, 15036],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Perk",
+            "list": "perks"
+          }
+        },
+        {
+          "block": "objects.findAll",
+          "inputs": {
+            "tag": "Weapon",
+            "list": "starters"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "removeOthers"
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        },
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "bars"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "717b8affc133463dadbc1c53a2d882d5",
+      "position": [40, 15464],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "screen"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "state"
+                        },
+                        "b": "title"
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "state"
+                        },
+                        "b": "paused"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "page",
+                  "value": ""
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "69032ef60b4e4645bf4cdcd66e94f6c9",
+      "position": [40, 15760],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "power"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "fillSlots"
+        }
+      ]
+    },
+    {
+      "id": "2b9dc6aa8ad04ce69152ca99900876ff",
+      "position": [40, 15924],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "New Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "new run"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b59f6a57d5f1460588d0b41875d9bda2",
+      "position": [40, 16088],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Continue Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "continue run"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5b7579c245e34ca6a4a09cb4cb70661e",
+      "position": [40, 16252],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Starter Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "starter",
+            "value": {
+              "block": "objects.about",
+              "inputs": {
+                "part": "name",
+                "object": {
+                  "block": "lists.item",
+                  "inputs": {
+                    "index": {
+                      "block": "math.add",
+                      "inputs": {
+                        "a": {
+                          "block": "math.modulo",
+                          "inputs": {
+                            "a": {
+                              "block": "lists.numberOf",
+                              "inputs": {
+                                "item": {
+                                  "block": "objects.named",
+                                  "inputs": {
+                                    "object": {
+                                      "var": "starter"
+                                    }
+                                  }
+                                },
+                                "list": "starters"
+                              }
+                            },
+                            "b": {
+                              "block": "lists.length",
+                              "inputs": {
+                                "list": "starters"
+                              }
+                            }
+                          }
+                        },
+                        "b": 1
+                      }
+                    },
+                    "list": "starters"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "f5770d9a6c034e70a75d52215219d967",
+      "position": [40, 16460],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Map Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "chosenBiome",
+            "amount": 1
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "var": "chosenBiome"
+                },
+                "b": 3
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "chosenBiome",
+                  "value": -1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "beed005477124e9ea093229eca161fdc",
+      "position": [40, 16800],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Altar Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "page",
+            "value": "altar"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "92b152c2e63f4329a6b23790127e86a6",
+      "position": [40, 17008],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Title Settings Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "page",
+            "value": "settings"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "940a05fc628a4b088926a34079d2f76b",
+      "position": [40, 17216],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Pause Settings Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "page",
+            "value": "settings"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "1e5aafc3c4984d909f70db0bc926df69",
+      "position": [40, 17424],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Altar Back Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "page",
+            "value": ""
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "7f132000bd894dd292f5e245948b4386",
+      "position": [40, 17632],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Settings Back Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "page",
+            "value": ""
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "9994fdf88af04225a0d51821e35345d9",
+      "position": [40, 17840],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Sound Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "volume",
+            "value": {
+              "block": "math.modulo",
+              "inputs": {
+                "a": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": {
+                      "var": "volume"
+                    },
+                    "b": 20
+                  }
+                },
+                "b": 120
+              }
+            }
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "store"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "98b505a235064693afe0da71a022b29d",
+      "position": [40, 18092],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Particles Button"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "particles"
+                    },
+                    "b": 100
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "particles",
+                  "value": 25
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "particles",
+                  "value": {
+                    "block": "math.multiply",
+                    "inputs": {
+                      "a": {
+                        "var": "particles"
+                      },
+                      "b": 2
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "store"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "db6bf37e202f4612ac72926a3cfd90f8",
+      "position": [40, 18520],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Shake Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "shakeOn",
+            "value": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "shakeOn"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "store"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "9e837a34a15f4e39a3edd53f49254fb7",
+      "position": [40, 18772],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Numbers Button"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "numbersOn",
+            "value": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "numbersOn"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "store"
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "showScreen"
+        }
+      ]
+    },
+    {
+      "id": "f5f94bc4007c4ac0a90e1675ca47e2fb",
+      "position": [40, 19024],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Resume Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "play on"
+          }
+        }
+      ]
+    },
+    {
+      "id": "759eb8e7a67c424bb47a510622426022",
+      "position": [40, 19188],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Save Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "save and leave"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dd84944f51224db9a795b9e27aeb6ccc",
+      "position": [40, 19352],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Give Up Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "give up"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3246d671dece4aee8212b66554ed395b",
+      "position": [40, 19516],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Again Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "new run"
+          }
+        }
+      ]
+    },
+    {
+      "id": "23f8a21915b8470e998280b0d65dee12",
+      "position": [40, 19680],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Keep Fighting Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "play on"
+          }
+        }
+      ]
+    },
+    {
+      "id": "17e4465f4f37447898bd4ff5696c2001",
+      "position": [40, 19844],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "End Title Button"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "to title"
+          }
+        }
+      ]
+    },
+    {
+      "id": "179a2a428e944373baac57f4c4d99e7f",
+      "position": [40, 20008],
+      "event": {
+        "block": "events.whenActionPressed",
+        "inputs": {
+          "action": "Confirm"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "page"
+                },
+                "b": ""
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.or",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "state"
+                          },
+                          "b": "title"
+                        }
+                      },
+                      "b": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "var": "state"
+                          },
+                          "b": "over"
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "events.broadcast",
+                      "inputs": {
+                        "message": "new run"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.or",
+                          "inputs": {
+                            "a": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "var": "state"
+                                },
+                                "b": "won"
+                              }
+                            },
+                            "b": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "var": "state"
+                                },
+                                "b": "paused"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "events.broadcast",
+                            "inputs": {
+                              "message": "play on"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cde661559b734491a3d5471461599b46",
+      "position": [40, 20524],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Card 1"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cfd0966dc99f4ce382d3da6428ad9cd3",
+      "position": [40, 20688],
+      "event": {
+        "block": "events.whenKeyPressed",
+        "inputs": {
+          "key": "D1"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "2ee23cba2fad4bf3acf9a1416d29bd19",
+      "position": [40, 20852],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Card 2"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "298eddfcc48f47f49c9e03fd30196df2",
+      "position": [40, 21016],
+      "event": {
+        "block": "events.whenKeyPressed",
+        "inputs": {
+          "key": "D2"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "3c02273381ba42bd991bdf4e68511ba1",
+      "position": [40, 21180],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Card 3"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "ad9ea9f40e3241689fee50761650b4ed",
+      "position": [40, 21344],
+      "event": {
+        "block": "events.whenKeyPressed",
+        "inputs": {
+          "key": "D3"
+        }
+      },
+      "body": [
+        {
+          "block": "events.broadcastValue",
+          "inputs": {
+            "message": "take card",
+            "value": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "7bc88fe93ae448a1a1f8f947ed50fa7b",
+      "position": [40, 21508],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 1"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "dd3c034196924762a7630f380ca9427a",
+      "position": [40, 21672],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 2"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "30a157743f8647faaabeb40f6bd8eb3d",
+      "position": [40, 21836],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 3"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "4f00a0245ad64bcda675a10ef7ff6b50",
+      "position": [40, 22000],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 4"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "b6d2df250c0046718b447ca383dfdae6",
+      "position": [40, 22164],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 5"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "05ee10515dc548bd8d0086e271006700",
+      "position": [40, 22328],
+      "event": {
+        "block": "ui.whenClicked",
+        "inputs": {
+          "element": "Perk 6"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "buy",
+          "inputs": {
+            "number": 6
+          }
+        }
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": "71d14b38f7e24e12b86daadb59004e5f",
+      "text": "The slots at the bottom. They only change with a new weapon or level.",
+      "position": [40, 22492]
+    }
+  ]
+}

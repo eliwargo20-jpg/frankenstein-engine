@@ -49,4 +49,6 @@ public static class VisualScriptIssueCodes
     public const string CodeSyntax = "TS1822";
     /// <summary>error: block code uses something from another programming language that has no block.</summary>
     public const string CodeUnsupported = "TS1823";
+    /// <summary>warning: an object has a start value for a variable that its block script doesn't have, or that can't hold it.</summary>
+    public const string StartValue = "TS1824";
 }

@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "id": "pointer",
+  "name": "Pointer",
+  "description": "The aim at the mouse.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "64a71e55b41641838baf811751afe440",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "movement.goTo",
+                "inputs": {
+                  "x": {
+                    "block": "input.mouseX"
+                  },
+                  "y": {
+                    "block": "input.mouseY"
+                  }
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "state"
+                      },
+                      "b": "playing"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "graphics.show"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "graphics.hide"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

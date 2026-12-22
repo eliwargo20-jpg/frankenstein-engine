@@ -172,6 +172,7 @@ public static partial class Json
         PropertyKind.IntList => new JsonArray(((int[]?)value ?? []).Select(i => (JsonNode)i).ToArray()),
         PropertyKind.PointList => new JsonArray(((Vector2[]?)value ?? []).Select(v => (JsonNode)Vec(v)).ToArray()),
         PropertyKind.EffectValues => ((Particles.EffectValues?)value ?? Particles.EffectValues.None).ToJson(),
+        PropertyKind.ScriptValues => ((VisualScripting.ScriptValues?)value ?? VisualScripting.ScriptValues.None).ToJson(),
         _ => throw new NotSupportedException(p.Kind.ToString()),
     };
 
@@ -196,6 +197,7 @@ public static partial class Json
             PropertyKind.Enum => "one of: " + string.Join(", ", p.EnumNames.Select(n => $"\"{n}\"")),
             PropertyKind.IntList => "an array of whole numbers, e.g. [0, 1, -1]",
             PropertyKind.PointList => "an array of [x, y] points, e.g. [[0, 0], [1, 0], [0, 1]]",
+            PropertyKind.ScriptValues => "an object with the start values of block variables, e.g. { \"health\": 30, \"drops\": [\"coin\", \"heart\"] }",
             PropertyKind.EffectValues => "an object with numbers, colors and true/false, e.g. { \"size\": 2, \"color\": \"#FF0000\" }",
             _ => p.Kind.ToString(),
         };
@@ -289,6 +291,10 @@ public static partial class Json
                 case PropertyKind.EffectValues:
                     if (Particles.EffectValues.FromJson(node) is not { } values) return Fail();
                     value = values;
+                    break;
+                case PropertyKind.ScriptValues:
+                    if (VisualScripting.ScriptValues.FromJson(node) is not { } starts) return Fail();
+                    value = starts;
                     break;
             }
         }

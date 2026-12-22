@@ -1,0 +1,170 @@
+{
+  "formatVersion": 1,
+  "id": "ring",
+  "name": "Ring",
+  "description": "A ring that grows and fades.",
+  "variables": [
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "size",
+      "default": 3
+    },
+    {
+      "name": "life",
+      "default": 0.4
+    },
+    {
+      "name": "age",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "3dc41c0c135c4fae8dc7bb57c3eb6c87",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "size"
+                },
+                "b": 0.3
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "age"
+                    },
+                    "b": {
+                      "var": "life"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "age",
+                  "amount": {
+                    "block": "scene.frameTime"
+                  }
+                }
+              },
+              {
+                "block": "transform.setScale",
+                "inputs": {
+                  "scale": {
+                    "block": "math.multiply",
+                    "inputs": {
+                      "a": {
+                        "var": "size"
+                      },
+                      "b": {
+                        "block": "math.add",
+                        "inputs": {
+                          "a": 0.3,
+                          "b": {
+                            "block": "math.multiply",
+                            "inputs": {
+                              "a": 0.7,
+                              "b": {
+                                "block": "math.sqrt",
+                                "inputs": {
+                                  "value": {
+                                    "block": "math.min",
+                                    "inputs": {
+                                      "a": 1,
+                                      "b": {
+                                        "block": "math.divide",
+                                        "inputs": {
+                                          "a": {
+                                            "var": "age"
+                                          },
+                                          "b": {
+                                            "var": "life"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "graphics.setOpacity",
+                "inputs": {
+                  "percent": {
+                    "block": "math.multiply",
+                    "inputs": {
+                      "a": 100,
+                      "b": {
+                        "block": "math.subtract",
+                        "inputs": {
+                          "a": 1,
+                          "b": {
+                            "block": "math.divide",
+                            "inputs": {
+                              "a": {
+                                "var": "age"
+                              },
+                              "b": {
+                                "var": "life"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

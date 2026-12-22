@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Crimson Circle made only with blocks** (`examples/CrimsonCircleBlocks`): the example game again, with 28 weapons, 13 enemies and bosses, seeded
+  maps, upgrades, evolutions, a shop and saved runs, and no C#. 54 new blocks made it possible.
+- **Start values:** one block script can serve many objects. Select an object and give its variables their own start values in the Inspector.
+- **Messages with values:** broadcast a message with a value, or send it to one object. "Message value" and "message sender" read it.
+- **Objects as values** (new category Objects): the nearest object with a tag, all of them in a list, and read or change the variables of
+  other objects.
+- **Camera blocks:** shake, zoom, follow, move and limits. **Tile blocks:** read and change tile maps, and find the way around walls.
+- **Saving blocks:** save and load values, lists and dictionaries. They stay when the game is closed.
+- More blocks: set velocity to a vector, picture size, frame of a picture on the screen, split text into a list, letter of a text, contains,
+  random numbers that repeat, game speed and seconds since the last frame.
+
+### Changed
+- Finding objects by name or tag is much faster in scenes with many objects.
+- Hidden screen elements no longer fill the scene view with dots. Select them in the Hierarchy or the UI workspace.
+
+### Fixed
+- Choosing another block script while an object with a script was selected could close the editor or jump back to the object's script.
+- Shared variables that no block had used yet read as 0 for other objects and could not be set by them.
+
 ## 0.5.0, Frankenstein Engine (2026-12-21)
 
 ### Added

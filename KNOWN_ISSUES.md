@@ -16,6 +16,17 @@
 - **A saved run** keeps map, player, weapons, enemies and items, but not shots, zones and status effects such as burning.
 - **No music**, and no gamepad aiming: the gamepad walks and fires, the mouse aims.
 
+## Crimson Circle made with blocks
+- **A saved run** doesn't keep enemies or things on the ground. Menus need the mouse, except for the three cards.
+- **Balance** was compared with the C# version in short runs with a bot, not played for hours.
+
+## Blocks for many objects
+- **No structures, enums or color type.** Colors are texts such as `#FF7A2A`; dictionaries and lists don't nest.
+- **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
+- **No blocks to change scenes.** One game lives in one scene for now.
+- **Projects with start values or the new blocks need a version after 0.5.0.** Version 0.5.0 reports errors for them. The files are not changed.
+- **Hundreds of objects with scripts** cost time: about 340 enemies took 10 ms per frame on a laptop. Thousands will not run smoothly.
+
 ## Assets and prefabs
 - **No prefabs inside prefabs.** A copy inside a prefab is saved as ordinary objects.
 - **Other scenes change when opened.** Applying to a prefab updates the open scene at once; other scenes are updated when they are opened, run or checked.

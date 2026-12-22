@@ -1,0 +1,365 @@
+{
+  "formatVersion": 1,
+  "id": "blade",
+  "name": "Blade",
+  "description": "One of the things that circle around the player.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    },
+    {
+      "name": "particles",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "place",
+      "default": 0
+    },
+    {
+      "name": "turned",
+      "default": 0
+    },
+    {
+      "name": "range",
+      "default": 2
+    },
+    {
+      "name": "speed",
+      "default": 200
+    },
+    {
+      "name": "trail",
+      "default": ""
+    },
+    {
+      "name": "trailWait",
+      "default": 0
+    }
+  ],
+  "functions": [
+    {
+      "name": "step",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "turned",
+            "amount": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "speed"
+                },
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "vectors.goTo",
+          "inputs": {
+            "position": {
+              "block": "vectors.add",
+              "inputs": {
+                "a": {
+                  "block": "vectors.positionOf",
+                  "inputs": {
+                    "object": "Player"
+                  }
+                },
+                "b": {
+                  "block": "vectors.scale",
+                  "inputs": {
+                    "vector": {
+                      "block": "vectors.fromAngle",
+                      "inputs": {
+                        "degrees": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "var": "place"
+                            },
+                            "b": {
+                              "var": "turned"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "amount": {
+                      "var": "range"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.rotateBy",
+          "inputs": {
+            "degrees": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": 800,
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "trailWait",
+            "amount": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "trail"
+                        },
+                        "b": ""
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.greaterThan",
+                      "inputs": {
+                        "a": {
+                          "var": "trailWait"
+                        },
+                        "b": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "trailWait",
+                  "value": 0.12
+                }
+              },
+              {
+                "block": "vfx.position",
+                "inputs": {
+                  "object": {
+                    "var": "trail"
+                  },
+                  "x": {
+                    "block": "movement.x"
+                  },
+                  "y": {
+                    "block": "movement.y"
+                  }
+                }
+              },
+              {
+                "block": "vfx.burst",
+                "inputs": {
+                  "count": {
+                    "block": "math.ceiling",
+                    "inputs": {
+                      "value": {
+                        "block": "math.divide",
+                        "inputs": {
+                          "a": {
+                            "var": "particles"
+                          },
+                          "b": 100
+                        }
+                      }
+                    }
+                  },
+                  "object": {
+                    "var": "trail"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "91c4265e447b4e149717c28b9840bed4",
+      "position": [40, 556],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "range",
+            "value": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "rangeNow",
+                "object": {
+                  "var": "weapon"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "speed",
+            "value": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "block": "objects.getVariable",
+                  "inputs": {
+                    "variable": "speedNow",
+                    "object": {
+                      "var": "weapon"
+                    }
+                  }
+                },
+                "b": 360
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "trail",
+            "value": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "trail",
+                "object": {
+                  "var": "weapon"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "graphics.setFrame",
+          "inputs": {
+            "frame": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "shotLook",
+                "object": {
+                  "var": "weapon"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "areaNow",
+                "object": {
+                  "var": "weapon"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "step"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "50840d4b78db48449c579cf67420820c",
+      "position": [40, 1072],
+      "event": {
+        "block": "events.whenTriggerEnter",
+        "inputs": {
+          "tag": "Enemy"
+        }
+      },
+      "body": [
+        {
+          "block": "events.send",
+          "inputs": {
+            "message": "hit",
+            "value": {
+              "var": "weapon"
+            },
+            "object": {
+              "block": "objects.touched"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

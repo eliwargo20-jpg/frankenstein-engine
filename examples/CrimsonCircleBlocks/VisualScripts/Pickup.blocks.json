@@ -1,0 +1,1029 @@
+{
+  "formatVersion": 1,
+  "id": "pickup",
+  "name": "Pickup",
+  "description": "Something to collect. What it is depends on its start values.",
+  "variables": [
+    {
+      "name": "state",
+      "scope": "scene",
+      "default": "start"
+    },
+    {
+      "name": "health",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "maxHealth",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "pickupRange",
+      "scope": "scene",
+      "default": 2.3
+    },
+    {
+      "name": "kind",
+      "default": "orb"
+    },
+    {
+      "name": "value",
+      "default": 1
+    },
+    {
+      "name": "flying",
+      "default": false
+    },
+    {
+      "name": "speed",
+      "default": 0
+    },
+    {
+      "name": "taken",
+      "default": false
+    },
+    {
+      "name": "guards",
+      "default": 0
+    },
+    {
+      "name": "called",
+      "default": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "fly",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "speed",
+            "value": {
+              "block": "math.min",
+              "inputs": {
+                "a": 26,
+                "b": {
+                  "block": "math.add",
+                  "inputs": {
+                    "a": {
+                      "block": "math.add",
+                      "inputs": {
+                        "a": {
+                          "var": "speed"
+                        },
+                        "b": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": 60,
+                            "b": {
+                              "block": "scene.frameTime"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "b": 0.5
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.lessThan",
+              "inputs": {
+                "a": {
+                  "block": "movement.distanceTo",
+                  "inputs": {
+                    "object": "Player"
+                  }
+                },
+                "b": {
+                  "block": "math.max",
+                  "inputs": {
+                    "a": 0.75,
+                    "b": {
+                      "block": "math.multiply",
+                      "inputs": {
+                        "a": {
+                          "var": "speed"
+                        },
+                        "b": {
+                          "block": "scene.frameTime"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "take"
+              }
+            ],
+            "else": [
+              {
+                "block": "vectors.moveBy",
+                "inputs": {
+                  "offset": {
+                    "block": "vectors.scale",
+                    "inputs": {
+                      "vector": {
+                        "block": "vectors.normalize",
+                        "inputs": {
+                          "vector": {
+                            "block": "vectors.subtract",
+                            "inputs": {
+                              "a": {
+                                "block": "vectors.positionOf",
+                                "inputs": {
+                                  "object": "Player"
+                                }
+                              },
+                              "b": {
+                                "block": "vectors.myPosition"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "amount": {
+                        "block": "math.multiply",
+                        "inputs": {
+                          "a": {
+                            "var": "speed"
+                          },
+                          "b": {
+                            "block": "scene.frameTime"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "say",
+      "params": [
+        {
+          "name": "words",
+          "type": "text"
+        },
+        {
+          "name": "color",
+          "type": "text"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 424],
+      "body": [
+        {
+          "block": "scene.spawnCopy",
+          "inputs": {
+            "object": "Number",
+            "x": {
+              "block": "movement.x"
+            },
+            "y": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "movement.y"
+                },
+                "b": 1
+              }
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "words",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "param": "words"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "color",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "param": "color"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "big",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ring",
+      "params": [
+        {
+          "name": "color",
+          "type": "text"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 720],
+      "body": [
+        {
+          "block": "scene.spawnCopy",
+          "inputs": {
+            "object": "Ring",
+            "x": {
+              "block": "movement.x"
+            },
+            "y": {
+              "block": "movement.y"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "color",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "param": "color"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "size",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "param": "size"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "stand",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "far",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 972],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "far",
+            "value": {
+              "block": "movement.distanceTo",
+              "inputs": {
+                "object": "Player"
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "guarded"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.not",
+                        "inputs": {
+                          "value": {
+                            "var": "called"
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "var": "far"
+                          },
+                          "b": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "called",
+                        "value": true
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "say",
+                      "inputs": {
+                        "words": "GUARDED",
+                        "color": "#FFC93C"
+                      }
+                    },
+                    {
+                      "block": "events.send",
+                      "inputs": {
+                        "message": "ambush",
+                        "value": {
+                          "block": "objects.me"
+                        },
+                        "object": "Waves"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.and",
+                          "inputs": {
+                            "a": {
+                              "var": "called"
+                            },
+                            "b": {
+                              "block": "logic.not",
+                              "inputs": {
+                                "value": {
+                                  "block": "logic.greaterThan",
+                                  "inputs": {
+                                    "a": {
+                                      "var": "guards"
+                                    },
+                                    "b": 0
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "kind",
+                              "value": "chest"
+                            }
+                          },
+                          {
+                            "block": "graphics.setFrame",
+                            "inputs": {
+                              "frame": 5
+                            }
+                          },
+                          {
+                            "block": "functions.call",
+                            "function": "ring",
+                            "inputs": {
+                              "color": "#FFC93C",
+                              "size": 3
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.lessThan",
+                    "inputs": {
+                      "a": {
+                        "var": "far"
+                      },
+                      "b": 1.2
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.or",
+                          "inputs": {
+                            "a": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "var": "kind"
+                                },
+                                "b": "chest"
+                              }
+                            },
+                            "b": {
+                              "block": "logic.lessThan",
+                              "inputs": {
+                                "a": {
+                                  "var": "health"
+                                },
+                                "b": {
+                                  "block": "math.multiply",
+                                  "inputs": {
+                                    "a": {
+                                      "var": "maxHealth"
+                                    },
+                                    "b": 0.95
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "take"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "take",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 1972],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "taken",
+            "value": true
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "orb"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "events.broadcastValue",
+                "inputs": {
+                  "message": "experience",
+                  "value": {
+                    "var": "value"
+                  }
+                }
+              },
+              {
+                "block": "events.broadcastValue",
+                "inputs": {
+                  "message": "sound",
+                  "value": "orb"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "kind"
+                      },
+                      "b": "heart"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "events.send",
+                      "inputs": {
+                        "message": "heal",
+                        "value": 22,
+                        "object": "Player"
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "say",
+                      "inputs": {
+                        "words": "+22",
+                        "color": "#A8E63C"
+                      }
+                    },
+                    {
+                      "block": "events.broadcastValue",
+                      "inputs": {
+                        "message": "sound",
+                        "value": "pick"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "var": "kind"
+                            },
+                            "b": "magnet"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "events.broadcast",
+                            "inputs": {
+                              "message": "magnet"
+                            }
+                          },
+                          {
+                            "block": "events.broadcastValue",
+                            "inputs": {
+                              "message": "sound",
+                              "value": "pick"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "var": "kind"
+                                  },
+                                  "b": "chest"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "vfx.position",
+                                  "inputs": {
+                                    "object": "Critical",
+                                    "x": {
+                                      "block": "movement.x"
+                                    },
+                                    "y": {
+                                      "block": "movement.y"
+                                    }
+                                  }
+                                },
+                                {
+                                  "block": "vfx.burst",
+                                  "inputs": {
+                                    "count": 20,
+                                    "object": "Critical"
+                                  }
+                                },
+                                {
+                                  "block": "events.broadcast",
+                                  "inputs": {
+                                    "message": "chest"
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "events.send",
+                                  "inputs": {
+                                    "message": "heal",
+                                    "value": {
+                                      "block": "math.multiply",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "maxHealth"
+                                        },
+                                        "b": 0.5
+                                      }
+                                    },
+                                    "object": "Player"
+                                  }
+                                },
+                                {
+                                  "block": "functions.call",
+                                  "function": "say",
+                                  "inputs": {
+                                    "words": "HEALED",
+                                    "color": "#A8E63C"
+                                  }
+                                },
+                                {
+                                  "block": "functions.call",
+                                  "function": "ring",
+                                  "inputs": {
+                                    "color": "#A8E63C",
+                                    "size": 5
+                                  }
+                                },
+                                {
+                                  "block": "events.broadcastValue",
+                                  "inputs": {
+                                    "message": "sound",
+                                    "value": "level"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "1feb1c0e85804012ac5d60095b787e41",
+      "position": [40, 3280],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "orb"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "var": "value"
+                          },
+                          "b": 10
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "graphics.setFrame",
+                      "inputs": {
+                        "frame": 2
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.lessThan",
+                              "inputs": {
+                                "a": {
+                                  "var": "value"
+                                },
+                                "b": 3
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "graphics.setFrame",
+                            "inputs": {
+                              "frame": 1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.or",
+              "inputs": {
+                "a": {
+                  "block": "logic.or",
+                  "inputs": {
+                    "a": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "kind"
+                        },
+                        "b": "orb"
+                      }
+                    },
+                    "b": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "var": "kind"
+                        },
+                        "b": "heart"
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.equals",
+                  "inputs": {
+                    "a": {
+                      "var": "kind"
+                    },
+                    "b": "magnet"
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.repeatUntil",
+                "inputs": {
+                  "condition": {
+                    "var": "flying"
+                  }
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "logic.wait",
+                      "inputs": {
+                        "seconds": 0.1
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "block": "movement.distanceTo",
+                              "inputs": {
+                                "object": "Player"
+                              }
+                            },
+                            "b": {
+                              "var": "pickupRange"
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "flying",
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.repeatUntil",
+                "inputs": {
+                  "condition": {
+                    "var": "taken"
+                  }
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "functions.call",
+                      "function": "fly"
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.repeatUntil",
+                "inputs": {
+                  "condition": {
+                    "var": "taken"
+                  }
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "logic.wait",
+                      "inputs": {
+                        "seconds": 0.1
+                      }
+                    },
+                    {
+                      "block": "functions.call",
+                      "function": "stand"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    },
+    {
+      "id": "80d48690059f415ca574bf83f1b513cf",
+      "position": [40, 4544],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "magnet"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "kind"
+                },
+                "b": "orb"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "flying",
+                  "value": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "79278a28506e40a4b6d3cf1412998479",
+      "position": [40, 4796],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "guard down"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "guards",
+            "amount": -1
+          }
+        }
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": "9cc93d3cfd9d4115b72b06bcedecdd2c",
+      "text": "orb, heart, magnet, chest, guarded or shrine",
+      "position": [40, 4960]
+    }
+  ]
+}

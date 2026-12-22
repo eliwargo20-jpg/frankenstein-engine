@@ -94,9 +94,34 @@ public sealed class SceneRunner
             try { Tessera.Audio.AudioFrame.Update(Scene, audio, deltaTime); }
             catch (Exception ex) { Log.Error("audio", $"Audio update failed: {ex.Message}"); }
         }
+        CleanUpRemoved();
+        Services.Get<Tessera.Saving.SaveStore>()?.Update(time.UnscaledDeltaTime);
         time.Time += deltaTime;
         time.FrameCount++;
         UpdateCount++;
+    }
+
+    private long _removals;
+
+    /// <summary>OnDestroy for components that were removed, or whose object was, so nothing keeps listening or uses memory for them.</summary>
+    private void CleanUpRemoved()
+    {
+        if (Scene.Removals == _removals) return;
+        _removals = Scene.Removals;
+        List<Component>? gone = null;
+        foreach (var c in _started) if (c.GameObject?.Scene is null) (gone ??= []).Add(c);
+        if (gone is null) return;
+        foreach (var c in gone)
+        {
+            _started.Remove(c);
+            Destroy(c);
+        }
+    }
+
+    private static void Destroy(Component c)
+    {
+        try { c.OnDestroy(); }
+        catch (Exception ex) { Log.Error("runtime", $"{c.TypeName}.OnDestroy threw: {ex.Message}"); }
     }
 
     /// <summary>
@@ -132,11 +157,9 @@ public sealed class SceneRunner
     public void Shutdown()
     {
         foreach (var c in _started)
-        {
-            try { c.OnDestroy(); }
-            catch (Exception ex) { Log.Error("runtime", $"{c.TypeName}.OnDestroy threw: {ex.Message}"); }
-        }
+            Destroy(c);
         _started.Clear();
+        Services.Get<Tessera.Saving.SaveStore>()?.Flush();
         try { Services.Audio?.StopAll(); } catch (Exception ex) { Log.Error("audio", ex.Message); }
         Scene.Services = null;
     }

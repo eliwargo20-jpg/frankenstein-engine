@@ -34,6 +34,8 @@ public enum PropertyKind
     PointList,
     /// <summary>JSON object with numbers, colors and switches by name, e.g. { "size": 2, "color": "#FF0000" }.</summary>
     EffectValues,
+    /// <summary>JSON object with start values of block variables by name, e.g. { "health": 30, "drops": ["coin"] }.</summary>
+    ScriptValues,
 }
 
 /// <summary>Metadata for one serialized component property.</summary>
@@ -248,6 +250,7 @@ public sealed class ComponentRegistry
         if (t == typeof(int[])) return PropertyKind.IntList;
         if (t == typeof(Vector2[])) return PropertyKind.PointList;
         if (t == typeof(Particles.EffectValues)) return PropertyKind.EffectValues;
+        if (t == typeof(VisualScripting.ScriptValues)) return PropertyKind.ScriptValues;
         return null;
     }
 }

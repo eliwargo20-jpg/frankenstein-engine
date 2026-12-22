@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "id": "evolution",
+  "name": "Evolution",
+  "description": "A weapon and an upgrade that together make a stronger weapon.",
+  "variables": [
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "weaponLevel",
+      "default": 5
+    },
+    {
+      "name": "upgrade",
+      "default": ""
+    },
+    {
+      "name": "upgradeLevel",
+      "default": 2
+    },
+    {
+      "name": "result",
+      "default": ""
+    }
+  ],
+  "functions": [],
+  "scripts": []
+}

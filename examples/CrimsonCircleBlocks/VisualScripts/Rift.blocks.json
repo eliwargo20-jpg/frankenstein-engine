@@ -1,0 +1,444 @@
+{
+  "formatVersion": 1,
+  "id": "rift",
+  "name": "Rift",
+  "description": "Pulls enemies in, hurts them a little at a time and bursts at the end.",
+  "variables": [
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "radius",
+      "default": 2
+    },
+    {
+      "name": "life",
+      "default": 3
+    },
+    {
+      "name": "age",
+      "default": 0
+    },
+    {
+      "name": "beat",
+      "default": 0
+    },
+    {
+      "name": "one",
+      "default": ""
+    },
+    {
+      "name": "found",
+      "default": []
+    }
+  ],
+  "functions": [
+    {
+      "name": "step",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "age",
+            "amount": {
+              "block": "scene.frameTime"
+            }
+          }
+        },
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "beat",
+            "amount": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": 0,
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.rotateBy",
+          "inputs": {
+            "degrees": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": 150,
+                "b": {
+                  "block": "scene.frameTime"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "transform.setScale",
+          "inputs": {
+            "scale": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": {
+                      "var": "radius"
+                    },
+                    "b": 2.4
+                  }
+                },
+                "b": {
+                  "block": "math.min",
+                  "inputs": {
+                    "a": 1,
+                    "b": {
+                      "block": "math.min",
+                      "inputs": {
+                        "a": {
+                          "block": "math.multiply",
+                          "inputs": {
+                            "a": {
+                              "var": "age"
+                            },
+                            "b": 5
+                          }
+                        },
+                        "b": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.subtract",
+                                  "inputs": {
+                                    "a": {
+                                      "var": "life"
+                                    },
+                                    "b": {
+                                      "var": "age"
+                                    }
+                                  }
+                                },
+                                "b": 3
+                              }
+                            },
+                            "b": 0.2
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.greaterThan",
+                  "inputs": {
+                    "a": {
+                      "var": "beat"
+                    },
+                    "b": 0
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "beat",
+                  "value": 0.35
+                }
+              },
+              {
+                "block": "objects.findNear",
+                "inputs": {
+                  "tag": "Enemy",
+                  "distance": {
+                    "block": "math.multiply",
+                    "inputs": {
+                      "a": {
+                        "var": "radius"
+                      },
+                      "b": 1.6
+                    }
+                  },
+                  "position": {
+                    "block": "vectors.myPosition"
+                  },
+                  "list": "found"
+                }
+              },
+              {
+                "block": "lists.forEach",
+                "inputs": {
+                  "variable": "one",
+                  "list": "found"
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "objects.setVariable",
+                      "inputs": {
+                        "variable": "pulledTo",
+                        "object": {
+                          "var": "one"
+                        },
+                        "value": {
+                          "block": "vectors.myPosition"
+                        }
+                      }
+                    },
+                    {
+                      "block": "objects.setVariable",
+                      "inputs": {
+                        "variable": "pulled",
+                        "object": {
+                          "var": "one"
+                        },
+                        "value": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "block": "objects.getVariable",
+                              "inputs": {
+                                "variable": "pull",
+                                "object": {
+                                  "var": "weapon"
+                                }
+                              }
+                            },
+                            "b": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "block": "vectors.distance",
+                              "inputs": {
+                                "a": {
+                                  "block": "vectors.myPosition"
+                                },
+                                "b": {
+                                  "block": "vectors.positionOf",
+                                  "inputs": {
+                                    "object": {
+                                      "var": "one"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "b": {
+                              "block": "math.add",
+                              "inputs": {
+                                "a": {
+                                  "var": "radius"
+                                },
+                                "b": 0.4
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "events.send",
+                            "inputs": {
+                              "message": "hit",
+                              "value": {
+                                "var": "weapon"
+                              },
+                              "object": {
+                                "var": "one"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "vfx.position",
+                "inputs": {
+                  "object": "Shadow Wisps",
+                  "x": {
+                    "block": "movement.x"
+                  },
+                  "y": {
+                    "block": "movement.y"
+                  }
+                }
+              },
+              {
+                "block": "vfx.burst",
+                "inputs": {
+                  "count": 4,
+                  "object": "Shadow Wisps"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "c242555674b9427c813d5ae06f91dd18",
+      "position": [40, 908],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "age"
+                    },
+                    "b": {
+                      "var": "life"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "step"
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.spawnCopy",
+          "inputs": {
+            "object": "Blast",
+            "x": {
+              "block": "movement.x"
+            },
+            "y": {
+              "block": "movement.y"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "weapon",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "var": "weapon"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "color",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "radius",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "var": "radius"
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "effect",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": {
+              "block": "objects.getVariable",
+              "inputs": {
+                "variable": "impact",
+                "object": {
+                  "var": "weapon"
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "objects.setVariable",
+          "inputs": {
+            "variable": "strong",
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "value": true
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

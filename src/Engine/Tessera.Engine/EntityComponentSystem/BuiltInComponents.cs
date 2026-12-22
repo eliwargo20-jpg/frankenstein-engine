@@ -107,4 +107,28 @@ public sealed class Camera : Component
 
     [Property("The game window renders through the first active primary camera.")]
     public bool Primary { get; set; } = true;
+
+    private float _shake;
+    private double _shakeUntil, _shakeSeconds;
+
+    /// <summary>Shakes the picture. It gets weaker until the time is over. A weaker shake doesn't end a stronger one.</summary>
+    public void Shake(float strength, float seconds)
+    {
+        if (Game is not { } game || !(strength > 0) || !(seconds > 0) || !float.IsFinite(strength + seconds)) return;
+        double now = game.Time.Time;
+        double left = now < _shakeUntil ? _shake * (_shakeUntil - now) / _shakeSeconds : 0;
+        if (left > strength) return;
+        (_shake, _shakeSeconds, _shakeUntil) = (strength, seconds, now + seconds);
+    }
+
+    /// <summary>How far the picture is moved by shaking right now, in world units.</summary>
+    public Vector2 ShakeOffset
+    {
+        get
+        {
+            if (_shakeUntil <= 0 || Game is not { } game || game.Time.TimeScale == 0 || game.Time.Time >= _shakeUntil) return Vector2.Zero;
+            double t = game.Time.Time, now = _shake * (_shakeUntil - t) / _shakeSeconds;
+            return new Vector2((float)(now * Math.Sin(t * 91)), (float)(now * Math.Sin(t * 73 + 1.3)));
+        }
+    }
 }

@@ -225,7 +225,8 @@
       "description": "Runs a block script (VisualScripts/*.blocks.json) on this object. An object may have several.",
       "properties": {
         "type": {}, "id": {},
-        "script": { "$ref": "#/$defs/idOrNull", "default": null, "description": "The \"id\" of a .blocks.json file in VisualScripts/." }
+        "script": { "$ref": "#/$defs/idOrNull", "default": null, "description": "The \"id\" of a .blocks.json file in VisualScripts/." },
+        "startValues": { "type": "object", "maxProperties": 256, "description": "Start values of the script's own (\"this object only\") variables on this object, by name. Variables that are not here start with the value of the script.", "additionalProperties": { "anyOf": [{ "type": ["number", "string", "boolean"] }, { "type": "array", "items": { "type": ["number", "string", "boolean"] } }, { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } }] } }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

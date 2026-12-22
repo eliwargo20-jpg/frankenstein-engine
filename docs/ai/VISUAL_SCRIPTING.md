@@ -86,6 +86,11 @@ can run on many objects (each object gets its own `object` variables).
   - A variable keeps a vector as a vector. A vector shows as text like `(3, 4)`.
   - A vector block in a number or true/false input, or a number block in a vector input, is an error (TS1803): take a number out with
     `vectors.part` or `vectors.length`.
+- **Start values:** a `VisualScript` component can give the script's object variables other start values, so one script serves many objects:
+  `{ "type": "VisualScript", "script": "enemy", "startValues": { "health": 50, "drops": ["coin", "heart"] } }`.
+  Only variables with the scope `object`; anything else is the warning TS1824. Numbers, texts, true/false, flat lists and flat dictionaries.
+- **Objects as values:** `objects.named`, `objects.me`, `objects.nearest`, `objects.touched`, `objects.lastCopy` and `events.messageSender` give an
+  object that a variable or list can keep. Every object input takes one. "Exists?" is only true for objects that are switched on.
 - **Custom blocks** (`functions`) take typed `params`.
   - Call one as a step with `{ "block": "functions.call", "function": "Take Damage", "inputs": { "amount": 5 } }`, or as a value when it has `"returns": "number" | "text" | "boolean" | "any"`.
   - `functions.return` ends it. `locals` are variables private to one call.
@@ -110,16 +115,30 @@ can run on many objects (each object gets its own `object` variables).
 | `events.whenActionPressed` (`action`) | an input action from `Settings/input.json` is pressed |
 | `events.whenCollision` (`tag`) | this object's solid collider starts touching an object with that tag (empty = any) |
 | `events.whenTriggerEnter` (`tag`) | a trigger overlap with an object with that tag starts (pickups, hazards) |
-| `events.whenMessage` (`message`) | any script runs `events.broadcast` with that message (case-insensitive) |
+| `events.whenMessage` (`message`) | any script runs `events.broadcast` with that message (case-insensitive), or sends it to this object with `events.send` |
 | `ui.whenClicked`, `ui.whenChanged`, `ui.whenEntered` (`element`) | the player uses a screen element, see [UI.md](UI.md) |
 | `events.whenCreatedAsCopy` | in a copy made by `scene.spawnCopy` (copies don't run "when game starts") |
 
 `events.otherName` and `events.otherTag` report the object that caused a collision or touch event.
+`events.broadcastValue` and `events.send` (`message`, `value`, `object`) give a message a value; inside "when I receive", `events.messageValue` and
+`events.messageSender` read it.
+
+## Many objects, tiles, camera and saving
+
+- **Objects:** `objects.findAll`, `objects.findNear` (nearest first) and `objects.count` work with tags. `objects.getVariable`, `objects.setVariable` and
+  `objects.changeVariable` reach the variables of another object, also of a copy that has just been made (`objects.lastCopy`) and of a switched-off one.
+  A switched-off object is a handy template: its copies are switched on. `findAll` includes switched-off objects, `count` and `deleteAll` don't.
+- **Tiles:** `tiles.*` read and change a `Tilemap` (columns and rows start at 0; -1 is empty). `tiles.wayTo` is the direction to walk to get around solid
+  tiles, and `tiles.stepsTo` the distance; both share one search for all objects with the same target.
+- **Camera:** `camera.shake`, `camera.setZoom`, `camera.follow`, `camera.goTo`, `camera.setLimits`. They change the scene's main 2D camera.
+- **Saving:** `saving.save`/`saving.load` (with a value to use when nothing is saved), and the same for lists and dictionaries. One file for each game, in
+  `%LOCALAPPDATA%\Frankenstein Engine Games`, written at most once a second and at the end. `FRANKENSTEIN_SAVES` names another folder, for tests.
+- **Game speed:** with `scene.setTimeScale` 0 the game stands still. `wait` blocks then don't end, but loops keep running, so menus still work.
 
 ## Block categories
 
 Events, Logic (if/else, loops, wait, and/or/not, comparisons), Movement, Transform, Physics, Input, 2D Graphics, Text,
-Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
+Animation, VFX ([particle effects](PARTICLE_EFFECTS.md)), Sound, Variables, Lists, Dictionaries, Vectors, Objects, Camera, Tiles, Saving, Mathematics, Scene Management (spawn copy, delete, activate, game speed, timer), Functions
 (custom blocks) and Debug (print). User Interface ([UI.md](UI.md)). Run `tessera blocks` to list them all.
 
 Object inputs (e.g. `movement.goToObject`, `scene.setActive`) take an object's **name or id** as text.
@@ -168,7 +187,8 @@ TS1809 return/parameter outside a custom block · TS1810 waiting inside an insta
 TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large / too deep · TS1815 misnamed file ·
 TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
 TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing ·
-TS1822 block code can't be read · TS1823 code of another language.
+TS1822 block code can't be read · TS1823 code of another language ·
+TS1824 start value that fits no variable.
 
 Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
 block).

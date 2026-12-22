@@ -84,6 +84,10 @@ internal static class BuiltInUiBlocks
         yield return new("ui.setPicture", Ui, BlockShape.Stack, "set picture of {element} to {picture}")
         { Inputs = [On("Image"), new("picture", BlockType.Text, BlockValue.EmptyText, Suggest: BlockSuggestion.Picture)], Code = Code("Image = Asset({picture});"),
           Description = "Shows a picture of the project, by its file name, on an image, panel or button. Empty removes the picture.", Execute = SetPicture };
+        yield return new("ui.setFrame", Ui, BlockShape.Stack, "show frame {frame} on {element}")
+        { Inputs = [Num("frame"), On("Image")], Code = "Find({element}).GetComponent<UiImage>().Frame = {frame};",
+          Description = "Which frame of its sprite sheet an image shows. The first one is 0, like in \"switch to frame\"; -1 is the whole picture.",
+          Execute = (c, a) => { if (Find<UiImage>(c, a[1], "an image") is { } i) i.Frame = Math.Max(-1, (int)Math.Clamp(Math.Round(a[0].AsNumber()), -1, 1e6)); } };
         yield return new("ui.setColor", Ui, BlockShape.Stack, "set color of {element} to {color}")
         { Inputs = [On("Panel"), new("color", BlockType.Text, BlockValue.Text("#FFFFFF"))], Code = Code("Color = Color.Parse({color});"),
           Description = "\"#RRGGBB\" or \"#RRGGBBAA\". Changes the letters of a label, the full part of a bar or slider, and the box of everything else.", Execute = SetColor };

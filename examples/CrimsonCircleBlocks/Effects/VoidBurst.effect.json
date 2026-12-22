@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "id": "fx-void-burst",
+  "name": "Void Burst",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.3,
+          0.6
+        ]
+      },
+      "speed": {
+        "random": [
+          3,
+          8
+        ]
+      },
+      "size": {
+        "random": [
+          0.2,
+          0.5
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World"
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Circle",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#FFFFFF"
+          },
+          {
+            "time": 0.5,
+            "color": "#A56BFF"
+          },
+          {
+            "time": 1.0,
+            "color": "#2A1450"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 0.6,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 2,
+      "magnet": 14,
+      "magnetRadius": 6
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.15
+    }
+  }
+}

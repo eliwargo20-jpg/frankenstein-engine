@@ -126,6 +126,7 @@ public partial class MainWindow
         TabEffects.Content = _effectWorkspace;
         EffectSettings.Content = _effectWorkspace.Modules;
         Viewport.Effects = Inspector.Effects = _effects;
+        Inspector.FindScript = id => _blocks.Documents.FirstOrDefault(d => d.Id == id);
         Inspector.EditEffectRequested += EditEffect;
         _effects.Changed += (_, _) => UpdateState();
         _effects.ListChanged += () => { if (!_reloadingEffects) Bottom.Assets.Refresh(rescan: false); UpdateState(); };

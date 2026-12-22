@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "id": "tex-tracer",
+  "type": "Texture",
+  "filter": "Linear",
+  "pixelsPerUnit": 32
+}

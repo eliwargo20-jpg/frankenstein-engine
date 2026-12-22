@@ -1,0 +1,4733 @@
+{
+  "formatVersion": 1,
+  "id": "map",
+  "name": "Map",
+  "description": "Makes a new map from a number: the same number always gives the same map. 6 by 6 rooms of 16 by 16 tiles.",
+  "variables": [
+    {
+      "name": "seed",
+      "scope": "scene",
+      "default": 1
+    },
+    {
+      "name": "biome",
+      "scope": "scene",
+      "default": 0
+    },
+    {
+      "name": "chosenBiome",
+      "scope": "scene",
+      "default": -1
+    },
+    {
+      "name": "mapReady",
+      "scope": "scene",
+      "default": false
+    },
+    {
+      "name": "middle",
+      "scope": "scene",
+      "default": ""
+    },
+    {
+      "name": "rooms",
+      "default": 6
+    },
+    {
+      "name": "size",
+      "default": 96
+    },
+    {
+      "name": "bag",
+      "default": []
+    },
+    {
+      "name": "kinds",
+      "default": []
+    },
+    {
+      "name": "left",
+      "default": 1
+    },
+    {
+      "name": "top",
+      "default": 1
+    },
+    {
+      "name": "turn",
+      "default": 0
+    },
+    {
+      "name": "flip",
+      "default": false
+    },
+    {
+      "name": "row",
+      "default": 0
+    },
+    {
+      "name": "room",
+      "default": 0
+    },
+    {
+      "name": "changed",
+      "default": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "chance",
+      "params": [
+        {
+          "name": "percent",
+          "type": "number"
+        }
+      ],
+      "returns": "boolean",
+      "instant": true,
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.greaterThan",
+                  "inputs": {
+                    "a": {
+                      "block": "math.random",
+                      "inputs": {
+                        "from": 1,
+                        "to": 100
+                      }
+                    },
+                    "b": {
+                      "param": "percent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "put",
+      "params": [
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "type": "number"
+        },
+        {
+          "name": "tile",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "a",
+          "default": 0
+        },
+        {
+          "name": "b",
+          "default": 0
+        },
+        {
+          "name": "c",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 204],
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "param": "x"
+                    },
+                    "b": 16
+                  }
+                },
+                "b": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "param": "y"
+                    },
+                    "b": 16
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "a",
+                  "value": {
+                    "param": "x"
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "b",
+                  "value": {
+                    "param": "y"
+                  }
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "var": "flip"
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "a",
+                        "value": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": 15,
+                            "b": {
+                              "var": "a"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.repeat",
+                "inputs": {
+                  "times": {
+                    "var": "turn"
+                  }
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "c",
+                        "value": {
+                          "var": "a"
+                        }
+                      }
+                    },
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "a",
+                        "value": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": 15,
+                            "b": {
+                              "var": "b"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "b",
+                        "value": {
+                          "var": "c"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "a",
+                  "amount": {
+                    "var": "left"
+                  }
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "b",
+                  "amount": {
+                    "var": "top"
+                  }
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.and",
+                        "inputs": {
+                          "a": {
+                            "block": "logic.and",
+                            "inputs": {
+                              "a": {
+                                "block": "logic.greaterThan",
+                                "inputs": {
+                                  "a": {
+                                    "var": "a"
+                                  },
+                                  "b": 2
+                                }
+                              },
+                              "b": {
+                                "block": "logic.greaterThan",
+                                "inputs": {
+                                  "a": {
+                                    "var": "b"
+                                  },
+                                  "b": 2
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "logic.lessThan",
+                            "inputs": {
+                              "a": {
+                                "var": "a"
+                              },
+                              "b": {
+                                "block": "math.subtract",
+                                "inputs": {
+                                  "a": {
+                                    "var": "size"
+                                  },
+                                  "b": 1
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "var": "b"
+                          },
+                          "b": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": {
+                                "var": "size"
+                              },
+                              "b": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "tiles.set",
+                      "inputs": {
+                        "column": {
+                          "var": "a"
+                        },
+                        "row": {
+                          "var": "b"
+                        },
+                        "map": "Ground",
+                        "tile": {
+                          "param": "tile"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "wall",
+      "params": [
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "i",
+          "default": 0
+        },
+        {
+          "name": "j",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 1072],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "param": "height"
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "i",
+                  "value": 0
+                }
+              },
+              {
+                "block": "logic.repeat",
+                "inputs": {
+                  "times": {
+                    "param": "width"
+                  }
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "param": "x"
+                            },
+                            "b": {
+                              "var": "i"
+                            }
+                          }
+                        },
+                        "y": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "param": "y"
+                            },
+                            "b": {
+                              "var": "j"
+                            }
+                          }
+                        },
+                        "tile": 16
+                      }
+                    },
+                    {
+                      "block": "variables.change",
+                      "inputs": {
+                        "variable": "i",
+                        "amount": 1
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "j",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "arena",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 1544],
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 3,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 11,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 3,
+            "y": 11,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 11,
+            "y": 11,
+            "width": 2,
+            "height": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "pillars",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "i",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 1840],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 9
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "functions.call",
+                    "function": "chance",
+                    "inputs": {
+                      "percent": 80
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "wall",
+                      "inputs": {
+                        "x": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": 2,
+                            "b": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.modulo",
+                                  "inputs": {
+                                    "a": {
+                                      "var": "i"
+                                    },
+                                    "b": 3
+                                  }
+                                },
+                                "b": 5
+                              }
+                            }
+                          }
+                        },
+                        "y": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": 2,
+                            "b": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.floor",
+                                  "inputs": {
+                                    "value": {
+                                      "block": "math.divide",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "i"
+                                        },
+                                        "b": 3
+                                      }
+                                    }
+                                  }
+                                },
+                                "b": 5
+                              }
+                            }
+                          }
+                        },
+                        "width": {
+                          "block": "math.random",
+                          "inputs": {
+                            "from": 1,
+                            "to": 2
+                          }
+                        },
+                        "height": 1
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "corridors",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 2224],
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 10,
+            "y": 4,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 0,
+            "y": 11,
+            "width": 7,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 11,
+            "y": 11,
+            "width": 5,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 8,
+            "y": 7,
+            "width": 1,
+            "height": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "ruins",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "i",
+          "default": 2
+        }
+      ],
+      "instant": true,
+      "position": [40, 2564],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 12
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "functions.call",
+                    "function": "chance",
+                    "inputs": {
+                      "percent": 66
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "var": "i"
+                        },
+                        "y": 2,
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "functions.call",
+                    "function": "chance",
+                    "inputs": {
+                      "percent": 66
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "var": "i"
+                        },
+                        "y": 13,
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "functions.call",
+                    "function": "chance",
+                    "inputs": {
+                      "percent": 66
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": 2,
+                        "y": {
+                          "var": "i"
+                        },
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "functions.call",
+                    "function": "chance",
+                    "inputs": {
+                      "percent": 66
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": 13,
+                        "y": {
+                          "var": "i"
+                        },
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "chamber",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "i",
+          "default": 0
+        },
+        {
+          "name": "dx",
+          "default": 0
+        },
+        {
+          "name": "dy",
+          "default": 0
+        },
+        {
+          "name": "far",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 3344],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 256
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "dx",
+                  "value": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "math.modulo",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": 16
+                        }
+                      },
+                      "b": 7.5
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "dy",
+                  "value": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "math.floor",
+                        "inputs": {
+                          "value": {
+                            "block": "math.divide",
+                            "inputs": {
+                              "a": {
+                                "var": "i"
+                              },
+                              "b": 16
+                            }
+                          }
+                        }
+                      },
+                      "b": 7.5
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "far",
+                  "value": {
+                    "block": "math.sqrt",
+                    "inputs": {
+                      "value": {
+                        "block": "math.add",
+                        "inputs": {
+                          "a": {
+                            "block": "math.multiply",
+                            "inputs": {
+                              "a": {
+                                "var": "dx"
+                              },
+                              "b": {
+                                "var": "dx"
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "math.multiply",
+                            "inputs": {
+                              "a": {
+                                "var": "dy"
+                              },
+                              "b": {
+                                "var": "dy"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.and",
+                        "inputs": {
+                          "a": {
+                            "block": "logic.and",
+                            "inputs": {
+                              "a": {
+                                "block": "logic.greaterThan",
+                                "inputs": {
+                                  "a": {
+                                    "var": "far"
+                                  },
+                                  "b": 5.6
+                                }
+                              },
+                              "b": {
+                                "block": "logic.lessThan",
+                                "inputs": {
+                                  "a": {
+                                    "var": "far"
+                                  },
+                                  "b": 6.8
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "logic.greaterThan",
+                            "inputs": {
+                              "a": {
+                                "block": "math.abs",
+                                "inputs": {
+                                  "value": {
+                                    "var": "dx"
+                                  }
+                                }
+                              },
+                              "b": 1.6
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "block": "math.abs",
+                            "inputs": {
+                              "value": {
+                                "var": "dy"
+                              }
+                            }
+                          },
+                          "b": 1.6
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "var": "dx"
+                            },
+                            "b": 7.5
+                          }
+                        },
+                        "y": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "var": "dy"
+                            },
+                            "b": 7.5
+                          }
+                        },
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "trees",
+      "params": [
+        {
+          "name": "count",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "x",
+          "default": 0
+        },
+        {
+          "name": "y",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 3860],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "param": "count"
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "x",
+                  "value": {
+                    "block": "math.random",
+                    "inputs": {
+                      "from": 1,
+                      "to": 14
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "y",
+                  "value": {
+                    "block": "math.random",
+                    "inputs": {
+                      "from": 1,
+                      "to": 14
+                    }
+                  }
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "put",
+                "inputs": {
+                  "x": {
+                    "var": "x"
+                  },
+                  "y": {
+                    "var": "y"
+                  },
+                  "tile": 16
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "param": "count"
+                          },
+                          "b": 4
+                        }
+                      },
+                      "b": {
+                        "block": "functions.call",
+                        "function": "chance",
+                        "inputs": {
+                          "percent": 25
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "var": "x"
+                            },
+                            "b": 1
+                          }
+                        },
+                        "y": {
+                          "var": "y"
+                        },
+                        "tile": 16
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "crossing",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 4332],
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 2,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 4
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 10,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 13,
+            "y": 2,
+            "width": 1,
+            "height": 4
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 2,
+            "y": 13,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 2,
+            "y": 10,
+            "width": 1,
+            "height": 4
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 10,
+            "y": 13,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "wall",
+          "inputs": {
+            "x": 13,
+            "y": 10,
+            "width": 1,
+            "height": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "pool",
+      "params": [
+        {
+          "name": "radius",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "i",
+          "default": 0
+        },
+        {
+          "name": "x",
+          "default": 0
+        },
+        {
+          "name": "y",
+          "default": 0
+        },
+        {
+          "name": "angle",
+          "default": 0
+        },
+        {
+          "name": "a",
+          "default": 0
+        },
+        {
+          "name": "b",
+          "default": 0
+        },
+        {
+          "name": "dx",
+          "default": 0
+        },
+        {
+          "name": "dy",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 4804],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "x",
+            "value": {
+              "block": "math.divide",
+              "inputs": {
+                "a": {
+                  "block": "math.random",
+                  "inputs": {
+                    "from": 60,
+                    "to": 90
+                  }
+                },
+                "b": 10
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "y",
+            "value": {
+              "block": "math.divide",
+              "inputs": {
+                "a": {
+                  "block": "math.random",
+                  "inputs": {
+                    "from": 60,
+                    "to": 90
+                  }
+                },
+                "b": 10
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "a",
+            "value": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 360
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "b",
+            "value": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 360
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 256
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "dx",
+                  "value": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "math.modulo",
+                        "inputs": {
+                          "a": {
+                            "var": "i"
+                          },
+                          "b": 16
+                        }
+                      },
+                      "b": {
+                        "var": "x"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "dy",
+                  "value": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "math.floor",
+                        "inputs": {
+                          "value": {
+                            "block": "math.divide",
+                            "inputs": {
+                              "a": {
+                                "var": "i"
+                              },
+                              "b": 16
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "var": "y"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "angle",
+                  "value": {
+                    "block": "vectors.angle",
+                    "inputs": {
+                      "vector": {
+                        "block": "vectors.make",
+                        "inputs": {
+                          "x": {
+                            "var": "dx"
+                          },
+                          "y": {
+                            "var": "dy"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.lessThan",
+                    "inputs": {
+                      "a": {
+                        "block": "math.sqrt",
+                        "inputs": {
+                          "value": {
+                            "block": "math.add",
+                            "inputs": {
+                              "a": {
+                                "block": "math.multiply",
+                                "inputs": {
+                                  "a": {
+                                    "var": "dx"
+                                  },
+                                  "b": {
+                                    "var": "dx"
+                                  }
+                                }
+                              },
+                              "b": {
+                                "block": "math.multiply",
+                                "inputs": {
+                                  "a": {
+                                    "var": "dy"
+                                  },
+                                  "b": {
+                                    "var": "dy"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "math.multiply",
+                        "inputs": {
+                          "a": {
+                            "param": "radius"
+                          },
+                          "b": {
+                            "block": "math.add",
+                            "inputs": {
+                              "a": {
+                                "block": "math.add",
+                                "inputs": {
+                                  "a": 0.72,
+                                  "b": {
+                                    "block": "math.multiply",
+                                    "inputs": {
+                                      "a": 0.16,
+                                      "b": {
+                                        "block": "math.sin",
+                                        "inputs": {
+                                          "value": {
+                                            "block": "math.add",
+                                            "inputs": {
+                                              "a": {
+                                                "block": "math.multiply",
+                                                "inputs": {
+                                                  "a": 2,
+                                                  "b": {
+                                                    "var": "angle"
+                                                  }
+                                                }
+                                              },
+                                              "b": {
+                                                "var": "a"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "b": {
+                                "block": "math.multiply",
+                                "inputs": {
+                                  "a": 0.12,
+                                  "b": {
+                                    "block": "math.sin",
+                                    "inputs": {
+                                      "value": {
+                                        "block": "math.add",
+                                        "inputs": {
+                                          "a": {
+                                            "block": "math.multiply",
+                                            "inputs": {
+                                              "a": 3,
+                                              "b": {
+                                                "var": "angle"
+                                              }
+                                            }
+                                          },
+                                          "b": {
+                                            "var": "b"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "put",
+                      "inputs": {
+                        "x": {
+                          "block": "math.modulo",
+                          "inputs": {
+                            "a": {
+                              "var": "i"
+                            },
+                            "b": 16
+                          }
+                        },
+                        "y": {
+                          "block": "math.floor",
+                          "inputs": {
+                            "value": {
+                              "block": "math.divide",
+                              "inputs": {
+                                "a": {
+                                  "var": "i"
+                                },
+                                "b": 16
+                              }
+                            }
+                          }
+                        },
+                        "tile": 32
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "i",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "anyRoom",
+      "params": [],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "pick",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 5496],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "pick",
+            "value": {
+              "block": "math.random",
+              "inputs": {
+                "from": 1,
+                "to": 100
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "var": "biome"
+                },
+                "b": 1
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "pick"
+                          },
+                          "b": 45
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "trees",
+                      "inputs": {
+                        "count": 11
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.greaterThan",
+                              "inputs": {
+                                "a": {
+                                  "var": "pick"
+                                },
+                                "b": 75
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "trees",
+                            "inputs": {
+                              "count": 4
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.not",
+                                "inputs": {
+                                  "value": {
+                                    "block": "logic.greaterThan",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "pick"
+                                      },
+                                      "b": 86
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "arena"
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "ruins"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "pick"
+                          },
+                          "b": 16
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "arena"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.greaterThan",
+                              "inputs": {
+                                "a": {
+                                  "var": "pick"
+                                },
+                                "b": 34
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "pillars"
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.not",
+                                "inputs": {
+                                  "value": {
+                                    "block": "logic.greaterThan",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "pick"
+                                      },
+                                      "b": 52
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "corridors"
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "logic.ifElse",
+                                  "inputs": {
+                                    "condition": {
+                                      "block": "logic.not",
+                                      "inputs": {
+                                        "value": {
+                                          "block": "logic.greaterThan",
+                                          "inputs": {
+                                            "a": {
+                                              "var": "pick"
+                                            },
+                                            "b": 68
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "branches": {
+                                    "then": [
+                                      {
+                                        "block": "functions.call",
+                                        "function": "ruins"
+                                      }
+                                    ],
+                                    "else": [
+                                      {
+                                        "block": "logic.ifElse",
+                                        "inputs": {
+                                          "condition": {
+                                            "block": "logic.not",
+                                            "inputs": {
+                                              "value": {
+                                                "block": "logic.greaterThan",
+                                                "inputs": {
+                                                  "a": {
+                                                    "var": "pick"
+                                                  },
+                                                  "b": 80
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "branches": {
+                                          "then": [
+                                            {
+                                              "block": "functions.call",
+                                              "function": "chamber"
+                                            }
+                                          ],
+                                          "else": [
+                                            {
+                                              "block": "logic.ifElse",
+                                              "inputs": {
+                                                "condition": {
+                                                  "block": "logic.not",
+                                                  "inputs": {
+                                                    "value": {
+                                                      "block": "logic.greaterThan",
+                                                      "inputs": {
+                                                        "a": {
+                                                          "var": "pick"
+                                                        },
+                                                        "b": 90
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "branches": {
+                                                "then": [
+                                                  {
+                                                    "block": "functions.call",
+                                                    "function": "crossing"
+                                                  }
+                                                ],
+                                                "else": [
+                                                  {
+                                                    "block": "functions.call",
+                                                    "function": "trees",
+                                                    "inputs": {
+                                                      "count": 8
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "plan",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 7464],
+      "body": [
+        {
+          "block": "lists.clear",
+          "inputs": {
+            "list": "bag"
+          }
+        },
+        {
+          "block": "lists.clear",
+          "inputs": {
+            "list": "kinds"
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 3
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": "Chest",
+                  "list": "bag"
+                }
+              },
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": "Guarded Chest",
+                  "list": "bag"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 2
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": "Shrine",
+                  "list": "bag"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 4
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": "Pool",
+                  "list": "bag"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": {
+                      "var": "rooms"
+                    },
+                    "b": {
+                      "var": "rooms"
+                    }
+                  }
+                },
+                "b": 13
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "lists.add",
+                "inputs": {
+                  "item": "",
+                  "list": "bag"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "rooms"
+                },
+                "b": {
+                  "var": "rooms"
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "block": "lists.length",
+                        "inputs": {
+                          "list": "kinds"
+                        }
+                      },
+                      "b": 21
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "lists.add",
+                      "inputs": {
+                        "item": "Start",
+                        "list": "kinds"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "row",
+                        "value": {
+                          "block": "math.random",
+                          "inputs": {
+                            "from": 1,
+                            "to": {
+                              "block": "lists.length",
+                              "inputs": {
+                                "list": "bag"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "lists.add",
+                      "inputs": {
+                        "item": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "row"
+                            },
+                            "list": "bag"
+                          }
+                        },
+                        "list": "kinds"
+                      }
+                    },
+                    {
+                      "block": "lists.delete",
+                      "inputs": {
+                        "index": {
+                          "var": "row"
+                        },
+                        "list": "bag"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "drawRoom",
+      "params": [
+        {
+          "name": "kind",
+          "type": "text"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 8640],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "left",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": {
+                      "block": "math.modulo",
+                      "inputs": {
+                        "a": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": {
+                              "var": "room"
+                            },
+                            "b": 1
+                          }
+                        },
+                        "b": {
+                          "var": "rooms"
+                        }
+                      }
+                    },
+                    "b": 16
+                  }
+                },
+                "b": 1
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "top",
+            "value": {
+              "block": "math.add",
+              "inputs": {
+                "a": {
+                  "block": "math.multiply",
+                  "inputs": {
+                    "a": {
+                      "block": "math.floor",
+                      "inputs": {
+                        "value": {
+                          "block": "math.divide",
+                          "inputs": {
+                            "a": {
+                              "block": "math.subtract",
+                              "inputs": {
+                                "a": {
+                                  "var": "room"
+                                },
+                                "b": 1
+                              }
+                            },
+                            "b": {
+                              "var": "rooms"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "b": 16
+                  }
+                },
+                "b": 1
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "turn",
+            "value": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 3
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "flip",
+            "value": {
+              "block": "functions.call",
+              "function": "chance",
+              "inputs": {
+                "percent": 50
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "block": "logic.equals",
+              "inputs": {
+                "a": {
+                  "param": "kind"
+                },
+                "b": "Chest"
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.call",
+                "function": "chamber"
+              }
+            ],
+            "else": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "param": "kind"
+                      },
+                      "b": "Guarded Chest"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "arena"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "param": "kind"
+                            },
+                            "b": "Shrine"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "crossing"
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "param": "kind"
+                                  },
+                                  "b": "Pool"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "trees",
+                                  "inputs": {
+                                    "count": 4
+                                  }
+                                },
+                                {
+                                  "block": "functions.call",
+                                  "function": "pool",
+                                  "inputs": {
+                                    "radius": 5.2
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "logic.if",
+                                  "inputs": {
+                                    "condition": {
+                                      "block": "logic.equals",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "kind"
+                                        },
+                                        "b": ""
+                                      }
+                                    }
+                                  },
+                                  "branches": {
+                                    "then": [
+                                      {
+                                        "block": "functions.call",
+                                        "function": "anyRoom"
+                                      },
+                                      {
+                                        "block": "logic.if",
+                                        "inputs": {
+                                          "condition": {
+                                            "block": "functions.call",
+                                            "function": "chance",
+                                            "inputs": {
+                                              "percent": 16
+                                            }
+                                          }
+                                        },
+                                        "branches": {
+                                          "then": [
+                                            {
+                                              "block": "functions.call",
+                                              "function": "pool",
+                                              "inputs": {
+                                                "radius": 2.6
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.and",
+              "inputs": {
+                "a": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "param": "kind"
+                        },
+                        "b": ""
+                      }
+                    }
+                  }
+                },
+                "b": {
+                  "block": "logic.not",
+                  "inputs": {
+                    "value": {
+                      "block": "logic.equals",
+                      "inputs": {
+                        "a": {
+                          "param": "kind"
+                        },
+                        "b": "Pool"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "tiles.fillPart",
+                "inputs": {
+                  "columns": 6,
+                  "rows": 6,
+                  "column": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": {
+                        "var": "left"
+                      },
+                      "b": 5
+                    }
+                  },
+                  "row": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": {
+                        "var": "top"
+                      },
+                      "b": 5
+                    }
+                  },
+                  "map": "Ground",
+                  "tile": 0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "widen",
+      "params": [
+        {
+          "name": "y",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "x",
+          "default": 3
+        }
+      ],
+      "instant": true,
+      "position": [40, 10080],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "var": "size"
+                },
+                "b": 4
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "block": "tiles.get",
+                        "inputs": {
+                          "column": {
+                            "var": "x"
+                          },
+                          "row": {
+                            "param": "y"
+                          },
+                          "map": "Ground"
+                        }
+                      },
+                      "b": 16
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "tiles.get",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "b": 16
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "logic.if",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.or",
+                                "inputs": {
+                                  "a": {
+                                    "block": "logic.and",
+                                    "inputs": {
+                                      "a": {
+                                        "block": "logic.equals",
+                                        "inputs": {
+                                          "a": {
+                                            "block": "tiles.get",
+                                            "inputs": {
+                                              "column": {
+                                                "block": "math.subtract",
+                                                "inputs": {
+                                                  "a": {
+                                                    "var": "x"
+                                                  },
+                                                  "b": 1
+                                                }
+                                              },
+                                              "row": {
+                                                "block": "math.add",
+                                                "inputs": {
+                                                  "a": {
+                                                    "param": "y"
+                                                  },
+                                                  "b": 1
+                                                }
+                                              },
+                                              "map": "Ground"
+                                            }
+                                          },
+                                          "b": 16
+                                        }
+                                      },
+                                      "b": {
+                                        "block": "logic.not",
+                                        "inputs": {
+                                          "value": {
+                                            "block": "logic.equals",
+                                            "inputs": {
+                                              "a": {
+                                                "block": "tiles.get",
+                                                "inputs": {
+                                                  "column": {
+                                                    "block": "math.subtract",
+                                                    "inputs": {
+                                                      "a": {
+                                                        "var": "x"
+                                                      },
+                                                      "b": 1
+                                                    }
+                                                  },
+                                                  "row": {
+                                                    "param": "y"
+                                                  },
+                                                  "map": "Ground"
+                                                }
+                                              },
+                                              "b": 16
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "logic.and",
+                                    "inputs": {
+                                      "a": {
+                                        "block": "logic.equals",
+                                        "inputs": {
+                                          "a": {
+                                            "block": "tiles.get",
+                                            "inputs": {
+                                              "column": {
+                                                "block": "math.add",
+                                                "inputs": {
+                                                  "a": {
+                                                    "var": "x"
+                                                  },
+                                                  "b": 1
+                                                }
+                                              },
+                                              "row": {
+                                                "block": "math.add",
+                                                "inputs": {
+                                                  "a": {
+                                                    "param": "y"
+                                                  },
+                                                  "b": 1
+                                                }
+                                              },
+                                              "map": "Ground"
+                                            }
+                                          },
+                                          "b": 16
+                                        }
+                                      },
+                                      "b": {
+                                        "block": "logic.not",
+                                        "inputs": {
+                                          "value": {
+                                            "block": "logic.equals",
+                                            "inputs": {
+                                              "a": {
+                                                "block": "tiles.get",
+                                                "inputs": {
+                                                  "column": {
+                                                    "block": "math.add",
+                                                    "inputs": {
+                                                      "a": {
+                                                        "var": "x"
+                                                      },
+                                                      "b": 1
+                                                    }
+                                                  },
+                                                  "row": {
+                                                    "param": "y"
+                                                  },
+                                                  "map": "Ground"
+                                                }
+                                              },
+                                              "b": 16
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "tiles.set",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground",
+                                    "tile": 0
+                                  }
+                                },
+                                {
+                                  "block": "variables.set",
+                                  "inputs": {
+                                    "variable": "changed",
+                                    "value": true
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.and",
+                          "inputs": {
+                            "a": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "tiles.get",
+                                  "inputs": {
+                                    "column": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "b": 16
+                              }
+                            },
+                            "b": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "tiles.get",
+                                  "inputs": {
+                                    "column": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "b": 16
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.lessThan",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.add",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "x"
+                                      },
+                                      "b": 1
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "math.subtract",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "size"
+                                      },
+                                      "b": 1
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "tiles.set",
+                                  "inputs": {
+                                    "column": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground",
+                                    "tile": 0
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "tiles.set",
+                                  "inputs": {
+                                    "column": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground",
+                                    "tile": 0
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "changed",
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.and",
+                          "inputs": {
+                            "a": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "tiles.get",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "b": 16
+                              }
+                            },
+                            "b": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "tiles.get",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "b": 16
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "logic.ifElse",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.lessThan",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.add",
+                                    "inputs": {
+                                      "a": {
+                                        "param": "y"
+                                      },
+                                      "b": 1
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "math.subtract",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "size"
+                                      },
+                                      "b": 1
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "tiles.set",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "map": "Ground",
+                                    "tile": 0
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "block": "tiles.set",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "map": "Ground",
+                                    "tile": 0
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "changed",
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "x",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "dig",
+      "params": [
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "a",
+          "default": 0
+        },
+        {
+          "name": "b",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 11432],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "a",
+            "value": {
+              "param": "x"
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "b",
+            "value": {
+              "param": "y"
+            }
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "block": "tiles.stepsTo",
+                      "inputs": {
+                        "from": {
+                          "block": "tiles.position",
+                          "inputs": {
+                            "column": {
+                              "var": "a"
+                            },
+                            "row": {
+                              "var": "b"
+                            },
+                            "map": "Ground"
+                          }
+                        },
+                        "to": {
+                          "var": "middle"
+                        },
+                        "map": "Ground"
+                      }
+                    },
+                    "b": 0
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.greaterThan",
+                    "inputs": {
+                      "a": {
+                        "block": "math.abs",
+                        "inputs": {
+                          "value": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": 56,
+                              "b": {
+                                "var": "a"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "math.abs",
+                        "inputs": {
+                          "value": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": 56,
+                              "b": {
+                                "var": "b"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "var": "a"
+                            },
+                            "b": 56
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "a",
+                              "amount": 1
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "a",
+                              "amount": -1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "var": "b"
+                            },
+                            "b": 56
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "b",
+                              "amount": 1
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "b",
+                              "amount": -1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "tiles.fillPart",
+                "inputs": {
+                  "columns": 2,
+                  "rows": 2,
+                  "column": {
+                    "var": "a"
+                  },
+                  "row": {
+                    "var": "b"
+                  },
+                  "map": "Ground",
+                  "tile": 0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "connect",
+      "params": [
+        {
+          "name": "y",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "x",
+          "default": 3
+        }
+      ],
+      "instant": true,
+      "position": [40, 12344],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "var": "size"
+                },
+                "b": 4
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.equals",
+                        "inputs": {
+                          "a": {
+                            "block": "tiles.get",
+                            "inputs": {
+                              "column": {
+                                "var": "x"
+                              },
+                              "row": {
+                                "param": "y"
+                              },
+                              "map": "Ground"
+                            }
+                          },
+                          "b": 16
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "block": "tiles.stepsTo",
+                              "inputs": {
+                                "from": {
+                                  "block": "tiles.position",
+                                  "inputs": {
+                                    "column": {
+                                      "var": "x"
+                                    },
+                                    "row": {
+                                      "param": "y"
+                                    },
+                                    "map": "Ground"
+                                  }
+                                },
+                                "to": {
+                                  "var": "middle"
+                                },
+                                "map": "Ground"
+                              }
+                            },
+                            "b": 0
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "dig",
+                            "inputs": {
+                              "x": {
+                                "var": "x"
+                              },
+                              "y": {
+                                "param": "y"
+                              }
+                            }
+                          },
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "changed",
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "x",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "kindAt",
+      "params": [
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "type": "number"
+        }
+      ],
+      "returns": "number",
+      "locals": [
+        {
+          "name": "tile",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 12860],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "tile",
+            "value": {
+              "block": "tiles.get",
+              "inputs": {
+                "column": {
+                  "param": "x"
+                },
+                "row": {
+                  "param": "y"
+                },
+                "map": "Ground"
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.lessThan",
+              "inputs": {
+                "a": {
+                  "var": "tile"
+                },
+                "b": 0
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "functions.return",
+                "inputs": {
+                  "value": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.return",
+          "inputs": {
+            "value": {
+              "block": "math.floor",
+              "inputs": {
+                "value": {
+                  "block": "math.divide",
+                  "inputs": {
+                    "a": {
+                      "block": "math.modulo",
+                      "inputs": {
+                        "a": {
+                          "var": "tile"
+                        },
+                        "b": 48
+                      }
+                    },
+                    "b": 16
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "finish",
+      "params": [
+        {
+          "name": "y",
+          "type": "number"
+        }
+      ],
+      "returns": "none",
+      "locals": [
+        {
+          "name": "x",
+          "default": 1
+        },
+        {
+          "name": "kind",
+          "default": 0
+        },
+        {
+          "name": "tile",
+          "default": 0
+        }
+      ],
+      "instant": true,
+      "position": [40, 13200],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "var": "size"
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "kind",
+                  "value": {
+                    "block": "functions.call",
+                    "function": "kindAt",
+                    "inputs": {
+                      "x": {
+                        "var": "x"
+                      },
+                      "y": {
+                        "param": "y"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "tile",
+                  "value": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": {
+                        "block": "math.multiply",
+                        "inputs": {
+                          "a": {
+                            "var": "biome"
+                          },
+                          "b": 48
+                        }
+                      },
+                      "b": {
+                        "block": "math.multiply",
+                        "inputs": {
+                          "a": {
+                            "var": "kind"
+                          },
+                          "b": 16
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "logic.ifElse",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "var": "kind"
+                      },
+                      "b": 0
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "functions.call",
+                          "function": "chance",
+                          "inputs": {
+                            "percent": 18
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "tile",
+                              "amount": {
+                                "block": "math.random",
+                                "inputs": {
+                                  "from": 1,
+                                  "to": 3
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "functions.call",
+                          "function": "chance",
+                          "inputs": {
+                            "percent": 6
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "tiles.set",
+                            "inputs": {
+                              "column": {
+                                "var": "x"
+                              },
+                              "row": {
+                                "param": "y"
+                              },
+                              "map": "Decoration",
+                              "tile": {
+                                "block": "math.add",
+                                "inputs": {
+                                  "a": {
+                                    "block": "math.multiply",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "biome"
+                                      },
+                                      "b": 48
+                                    }
+                                  },
+                                  "b": {
+                                    "block": "math.random",
+                                    "inputs": {
+                                      "from": 4,
+                                      "to": 15
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "functions.call",
+                                  "function": "kindAt",
+                                  "inputs": {
+                                    "x": {
+                                      "var": "x"
+                                    },
+                                    "y": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "b": {
+                                  "var": "kind"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "tile",
+                              "amount": 1
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "functions.call",
+                                  "function": "kindAt",
+                                  "inputs": {
+                                    "x": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "y": {
+                                      "param": "y"
+                                    }
+                                  }
+                                },
+                                "b": {
+                                  "var": "kind"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "tile",
+                              "amount": 2
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "functions.call",
+                                  "function": "kindAt",
+                                  "inputs": {
+                                    "x": {
+                                      "var": "x"
+                                    },
+                                    "y": {
+                                      "block": "math.add",
+                                      "inputs": {
+                                        "a": {
+                                          "param": "y"
+                                        },
+                                        "b": 1
+                                      }
+                                    }
+                                  }
+                                },
+                                "b": {
+                                  "var": "kind"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "tile",
+                              "amount": 4
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.not",
+                          "inputs": {
+                            "value": {
+                              "block": "logic.equals",
+                              "inputs": {
+                                "a": {
+                                  "block": "functions.call",
+                                  "function": "kindAt",
+                                  "inputs": {
+                                    "x": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "x"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "y": {
+                                      "param": "y"
+                                    }
+                                  }
+                                },
+                                "b": {
+                                  "var": "kind"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.change",
+                            "inputs": {
+                              "variable": "tile",
+                              "amount": 8
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "tiles.set",
+                "inputs": {
+                  "column": {
+                    "var": "x"
+                  },
+                  "row": {
+                    "param": "y"
+                  },
+                  "map": "Ground",
+                  "tile": {
+                    "var": "tile"
+                  }
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "x",
+                  "amount": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "widenAll",
+      "params": [],
+      "returns": "none",
+      "position": [40, 14508],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "changed",
+            "value": true
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "changed"
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "changed",
+                  "value": false
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "row",
+                  "value": 2
+                }
+              },
+              {
+                "block": "logic.repeat",
+                "inputs": {
+                  "times": 6
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "functions.call",
+                      "function": "someRows",
+                      "inputs": {
+                        "what": "widen"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "someRows",
+      "params": [
+        {
+          "name": "what",
+          "type": "text"
+        }
+      ],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 14980],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 16
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "row",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "var": "row"
+                          },
+                          "b": 2
+                        }
+                      },
+                      "b": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "var": "row"
+                          },
+                          "b": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": {
+                                "var": "size"
+                              },
+                              "b": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "logic.ifElse",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.equals",
+                          "inputs": {
+                            "a": {
+                              "param": "what"
+                            },
+                            "b": "widen"
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "functions.call",
+                            "function": "widen",
+                            "inputs": {
+                              "y": {
+                                "var": "row"
+                              }
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "block": "logic.if",
+                            "inputs": {
+                              "condition": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "param": "what"
+                                  },
+                                  "b": "connect"
+                                }
+                              }
+                            },
+                            "branches": {
+                              "then": [
+                                {
+                                  "block": "functions.call",
+                                  "function": "connect",
+                                  "inputs": {
+                                    "y": {
+                                      "var": "row"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.equals",
+                    "inputs": {
+                      "a": {
+                        "param": "what"
+                      },
+                      "b": "finish"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "finish",
+                      "inputs": {
+                        "y": {
+                          "var": "row"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillPlaces",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 15760],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "room",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": {
+              "block": "math.multiply",
+              "inputs": {
+                "a": {
+                  "var": "rooms"
+                },
+                "b": {
+                  "var": "rooms"
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "room",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.and",
+                        "inputs": {
+                          "a": {
+                            "block": "logic.not",
+                            "inputs": {
+                              "value": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "block": "lists.item",
+                                    "inputs": {
+                                      "index": {
+                                        "var": "room"
+                                      },
+                                      "list": "kinds"
+                                    }
+                                  },
+                                  "b": ""
+                                }
+                              }
+                            }
+                          },
+                          "b": {
+                            "block": "logic.not",
+                            "inputs": {
+                              "value": {
+                                "block": "logic.equals",
+                                "inputs": {
+                                  "a": {
+                                    "block": "lists.item",
+                                    "inputs": {
+                                      "index": {
+                                        "var": "room"
+                                      },
+                                      "list": "kinds"
+                                    }
+                                  },
+                                  "b": "Start"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.not",
+                        "inputs": {
+                          "value": {
+                            "block": "logic.equals",
+                            "inputs": {
+                              "a": {
+                                "block": "lists.item",
+                                "inputs": {
+                                  "index": {
+                                    "var": "room"
+                                  },
+                                  "list": "kinds"
+                                }
+                              },
+                              "b": "Pool"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "left",
+                        "value": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.modulo",
+                                  "inputs": {
+                                    "a": {
+                                      "block": "math.subtract",
+                                      "inputs": {
+                                        "a": {
+                                          "var": "room"
+                                        },
+                                        "b": 1
+                                      }
+                                    },
+                                    "b": {
+                                      "var": "rooms"
+                                    }
+                                  }
+                                },
+                                "b": 16
+                              }
+                            },
+                            "b": 8
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "top",
+                        "value": {
+                          "block": "math.add",
+                          "inputs": {
+                            "a": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "math.floor",
+                                  "inputs": {
+                                    "value": {
+                                      "block": "math.divide",
+                                      "inputs": {
+                                        "a": {
+                                          "block": "math.subtract",
+                                          "inputs": {
+                                            "a": {
+                                              "var": "room"
+                                            },
+                                            "b": 1
+                                          }
+                                        },
+                                        "b": {
+                                          "var": "rooms"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "b": 16
+                              }
+                            },
+                            "b": 8
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "scene.spawnCopy",
+                      "inputs": {
+                        "object": {
+                          "block": "lists.item",
+                          "inputs": {
+                            "index": {
+                              "var": "room"
+                            },
+                            "list": "kinds"
+                          }
+                        },
+                        "x": {
+                          "block": "vectors.part",
+                          "inputs": {
+                            "part": "x",
+                            "vector": {
+                              "block": "tiles.position",
+                              "inputs": {
+                                "column": {
+                                  "var": "left"
+                                },
+                                "row": {
+                                  "var": "top"
+                                },
+                                "map": "Ground"
+                              }
+                            }
+                          }
+                        },
+                        "y": {
+                          "block": "vectors.part",
+                          "inputs": {
+                            "part": "y",
+                            "vector": {
+                              "block": "tiles.position",
+                              "inputs": {
+                                "column": {
+                                  "var": "left"
+                                },
+                                "row": {
+                                  "var": "top"
+                                },
+                                "map": "Ground"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "drawRooms",
+      "params": [],
+      "returns": "none",
+      "instant": true,
+      "position": [40, 16276],
+      "body": [
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "room",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "functions.call",
+                "function": "drawRoom",
+                "inputs": {
+                  "kind": {
+                    "block": "lists.item",
+                    "inputs": {
+                      "index": {
+                        "var": "room"
+                      },
+                      "list": "kinds"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "56aae9f930024da1a96823ca1aa28379",
+      "position": [40, 16572],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "make map"
+        }
+      },
+      "body": [
+        {
+          "block": "math.setSeed",
+          "inputs": {
+            "seed": {
+              "var": "seed"
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "biome",
+            "value": {
+              "block": "math.random",
+              "inputs": {
+                "from": 0,
+                "to": 3
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "chosenBiome"
+                    },
+                    "b": 0
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "biome",
+                  "value": {
+                    "var": "chosenBiome"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "tiles.fill",
+          "inputs": {
+            "map": "Ground",
+            "columns": {
+              "var": "size"
+            },
+            "rows": {
+              "var": "size"
+            },
+            "tile": 16
+          }
+        },
+        {
+          "block": "tiles.fill",
+          "inputs": {
+            "map": "Decoration",
+            "columns": {
+              "var": "size"
+            },
+            "rows": {
+              "var": "size"
+            },
+            "tile": -1
+          }
+        },
+        {
+          "block": "tiles.fillPart",
+          "inputs": {
+            "columns": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "var": "size"
+                },
+                "b": 4
+              }
+            },
+            "rows": {
+              "block": "math.subtract",
+              "inputs": {
+                "a": {
+                  "var": "size"
+                },
+                "b": 4
+              }
+            },
+            "column": 3,
+            "row": 3,
+            "map": "Ground",
+            "tile": 0
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "middle",
+            "value": {
+              "block": "tiles.position",
+              "inputs": {
+                "column": 56,
+                "row": 56,
+                "map": "Ground"
+              }
+            }
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "plan"
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "room",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "drawRooms"
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "widenAll"
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "changed",
+            "value": true
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "changed"
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "changed",
+                  "value": false
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "row",
+                  "value": 2
+                }
+              },
+              {
+                "block": "logic.repeat",
+                "inputs": {
+                  "times": 6
+                },
+                "branches": {
+                  "body": [
+                    {
+                      "block": "functions.call",
+                      "function": "someRows",
+                      "inputs": {
+                        "what": "connect"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "var": "changed"
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "widenAll"
+                    },
+                    {
+                      "block": "variables.set",
+                      "inputs": {
+                        "variable": "changed",
+                        "value": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "row",
+            "value": 0
+          }
+        },
+        {
+          "block": "logic.repeat",
+          "inputs": {
+            "times": 6
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "functions.call",
+                "function": "someRows",
+                "inputs": {
+                  "what": "finish"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "functions.call",
+          "function": "fillPlaces"
+        },
+        {
+          "block": "camera.setLimits",
+          "inputs": {
+            "from": {
+              "block": "tiles.position",
+              "inputs": {
+                "column": 1,
+                "row": {
+                  "var": "size"
+                },
+                "map": "Ground"
+              }
+            },
+            "to": {
+              "block": "tiles.position",
+              "inputs": {
+                "column": {
+                  "var": "size"
+                },
+                "row": 1,
+                "map": "Ground"
+              }
+            }
+          }
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "mapReady",
+            "value": true
+          }
+        }
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": "d3b4e19e515c4cb38d88e9b15704b89a",
+      "text": "While the map is being made: 0 is ground, 16 is wall, 32 is a pool. Rooms are turned and mirrored here.",
+      "position": [40, 18188]
+    },
+    {
+      "id": "5357aaf6130d481c9acc37b829e72e43",
+      "text": "Every biome likes some rooms more than others. The numbers are chances out of 100.",
+      "position": [40, 18288]
+    },
+    {
+      "id": "3f03ec0095e04f9691c81650867c1c14",
+      "text": "Every important place gets a room of its own, so they can never overlap.",
+      "position": [40, 18388]
+    },
+    {
+      "id": "f1e87fb0f5954581957602ad27608f7c",
+      "text": "Opens every gap that is only one tile wide, so also large enemies can pass everywhere.",
+      "position": [40, 18488]
+    },
+    {
+      "id": "e275e2190fe145dd892fe6bfba26c1ed",
+      "text": "Digs from a closed place toward the middle, two tiles wide, until there is a way.",
+      "position": [40, 18588]
+    },
+    {
+      "id": "6e115786476b45b1a18016f1d691cc6e",
+      "text": "Puts the real pictures in: which sides of a wall or pool are open decides which one. 1 up, 2 right, 4 down, 8 left.",
+      "position": [40, 18688]
+    }
+  ]
+}

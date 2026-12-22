@@ -181,6 +181,7 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1821 | Custom block used as a value but returns nothing |
 | TS1822 | Block code can't be read ([CODE_MODE.md](CODE_MODE.md)); line and column are given |
 | TS1823 | Block code uses something from another language, or something only blocks' files can hold |
+| TS1824 | A start value of an object names no variable of its script, or has the wrong kind (warning; the script's value is used) |
 
 ## 3D models and materials (TS20xx)
 

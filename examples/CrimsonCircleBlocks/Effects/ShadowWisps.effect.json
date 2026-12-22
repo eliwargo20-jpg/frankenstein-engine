@@ -1,0 +1,116 @@
+{
+  "formatVersion": 1,
+  "id": "fx-shadow-wisps",
+  "name": "Shadow Wisps",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.35,
+          0.8
+        ]
+      },
+      "speed": {
+        "random": [
+          0.5,
+          3
+        ]
+      },
+      "size": {
+        "random": [
+          0.25,
+          0.6
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World",
+      "rotation": {
+        "random": [
+          0,
+          360
+        ]
+      }
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Smoke",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#8C5BD8"
+          },
+          {
+            "time": 0.5,
+            "color": "#3B2260"
+          },
+          {
+            "time": 1.0,
+            "color": "#120A20"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 0.85
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 3,
+      "y": 0
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.4
+    },
+    "rotation": {
+      "enabled": true,
+      "spin": {
+        "random": [
+          -150,
+          150
+        ]
+      }
+    }
+  }
+}

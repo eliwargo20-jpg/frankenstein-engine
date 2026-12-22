@@ -30,7 +30,8 @@ public sealed class BlockContext
         ObjectShown = new bool[ObjectVars.Length];
         for (int i = 0; i < ObjectVars.Length; i++)
         {
-            ObjectVars[i] = program.ObjectVariables[i].Default.Fresh();
+            var variable = program.ObjectVariables[i];
+            ObjectVars[i] = (component.StartValues.Get(variable.Name) is { } own && ScriptValues.Fits(variable, own) ? own : variable.Default).Fresh();
             ObjectShown[i] = program.ObjectVariables[i].Show && !component.IsCopy; // like Scratch: copies would fill the screen with boxes
         }
     }
@@ -65,6 +66,12 @@ public sealed class BlockContext
     public GameObject? EventOther => Thread?.EventOther;
     /// <summary>The collision or touch that started the current script, if any (where and which way it was hit).</summary>
     public Collision2D? EventContact => Thread?.EventContact;
+    /// <summary>The value that came with the message that started the current script.</summary>
+    public BlockValue MessageValue => Thread?.MessageValue ?? BlockValue.EmptyText;
+    /// <summary>The object that sent the message that started the current script, if any.</summary>
+    public GameObject? MessageSender => Thread?.MessageSender;
+    /// <summary>The copy this script made last, if any.</summary>
+    public GameObject? LastCopy { get; internal set; }
 
     public EntityComponentSystem.Transform? Transform => Self.Transform;
     public Rigidbody2D? Body => Self.GetComponent<Rigidbody2D>();
@@ -133,14 +140,14 @@ public sealed class BlockContext
     /// <summary>Uniform random number; whole numbers when both ends are whole. Seeded per object so scripted runs repeat.</summary>
     public double RandomBetween(double a, double b)
     {
-        _random ??= new Random(StableSeed(Self.Id + "/" + Component.Id));
+        var random = SharedVariables.For(Game).Random ?? (_random ??= new Random(StableSeed(Self.Id + "/" + Component.Id)));
         if (a > b) (a, b) = (b, a);
         if (a == Math.Floor(a) && b == Math.Floor(b) && b - a < int.MaxValue)
-            return a + _random.Next(0, (int)(b - a) + 1);
-        return a + _random.NextDouble() * (b - a);
+            return a + random.Next(0, (int)(b - a) + 1);
+        return a + random.NextDouble() * (b - a);
     }
 
-    private static int StableSeed(string s)
+    internal static int StableSeed(string s)
     {
         unchecked
         {
@@ -150,7 +157,10 @@ public sealed class BlockContext
         }
     }
 
-    public void Broadcast(string message) => BlockMessageBus.For(Game).Broadcast(message);
+    public void Broadcast(string message) => Broadcast(message, BlockValue.Nothing);
+
+    /// <summary>Sends a message with a value to every script.</summary>
+    public void Broadcast(string message, BlockValue value) => BlockMessageBus.For(Game).Broadcast(message, value, Self);
 
     public bool IsTouching(string tag) => Component.IsTouching(tag);
 
@@ -212,6 +222,9 @@ public sealed class SharedVariables
 
     internal Dictionary<string, BlockValue> Get(VariableScope scope) => scope == VariableScope.Global ? _global : _scene;
 
+    /// <summary>Set by "start random numbers at": from then on all objects share these random numbers.</summary>
+    internal Random? Random { get; set; }
+
     private readonly Dictionary<string, BlockValue> _defaults = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Remembers start values, so texts can show a variable before any script has changed it.</summary>
@@ -230,9 +243,20 @@ public sealed class SharedVariables
     internal bool Set(string name, BlockValue value)
     {
         if (Find(name) is not { IsContainer: false }) return false;
-        var all = _scene.ContainsKey(name) ? _scene : _global.ContainsKey(name) ? _global : Get(_scopes.GetValueOrDefault(name, VariableScope.Scene));
-        all[name] = value;
+        Store(name)[name] = value;
         return true;
+    }
+
+    /// <summary>Where a variable's current value is kept: with the scene, or with the whole game.</summary>
+    internal Dictionary<string, BlockValue> Store(string name) =>
+        _scene.ContainsKey(name) ? _scene : _global.ContainsKey(name) ? _global : Get(_scopes.GetValueOrDefault(name, VariableScope.Scene));
+
+    /// <summary>Like <see cref="Find"/>, but a list or dictionary that is still at its start value becomes the game's own, so changes to it stay.</summary>
+    internal BlockValue? Live(string name)
+    {
+        if (Find(name) is not { IsContainer: true } v) return Find(name);
+        var store = Store(name);
+        return store.TryGetValue(name, out var own) ? own : store[name] = v.Fresh();
     }
 
     private readonly HashSet<(VariableScope, string)> _shownOnce = new();
@@ -286,9 +310,11 @@ public sealed class BlockMessageBus
     internal void Unsubscribe(VisualScript s) => _listeners.Remove(s);
 
     /// <summary>Starts every "when I receive" script for <paramref name="message"/> (case-insensitive).</summary>
-    public void Broadcast(string message)
+    public void Broadcast(string message) => Broadcast(message, BlockValue.Nothing, null);
+
+    internal void Broadcast(string message, BlockValue value, GameObject? sender)
     {
-        foreach (var l in _listeners.ToArray()) l.OnMessage(message);
+        foreach (var l in _listeners.ToArray()) l.OnMessage(message, value, sender);
     }
 
     internal static BlockMessageBus For(GameServices? game)
@@ -346,6 +372,10 @@ internal sealed class ScriptThread
     public GameObject? EventOther { get; }
     /// <summary>The collision or touch that started this thread, if any.</summary>
     public Collision2D? EventContact { get; init; }
+    public BlockValue MessageValue { get; init; } = BlockValue.EmptyText;
+    public GameObject? MessageSender { get; init; }
+    /// <summary>False until the first block runs.</summary>
+    public bool Begun { get; private set; }
     public readonly Stack<Frame> Frames = new();
     public bool Stopped { get; private set; }
     public bool Done => Stopped || _stack.Count == 0;
@@ -365,6 +395,7 @@ internal sealed class ScriptThread
             _waitRemaining -= dt;
             if (_waitRemaining > 0) return true;
         }
+        Begun = true;
         ctx.Thread = this;
         ctx.Steps = 0;
         try
@@ -730,7 +761,7 @@ internal readonly record struct VarRef(VariableScope Scope, int Slot, string Nam
         var shared = c.Shared(Scope);
         if (shared.TryGetValue(Name, out var value)) return value;
         value = c.Program.SharedDefaults.GetValueOrDefault(Name, BlockValue.Zero);
-        if (value.Type == BlockType.List) shared[Name] = value = value.Fresh(); // every script must change the same list
+        if (value.IsContainer) shared[Name] = value = value.Fresh(); // every script must change the same one
         return value;
     }
 

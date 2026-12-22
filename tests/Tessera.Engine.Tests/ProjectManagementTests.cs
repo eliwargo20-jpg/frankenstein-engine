@@ -94,7 +94,8 @@ public class ProjectTemplateTests
         Assert.True(report.Issues.Count == 0, string.Join("\n", report.Issues));
 
         var errors = new List<string>();
-        void OnLog(Debugging.LogEntry e) { if (e.Level == Debugging.LogLevel.Error) lock (errors) errors.Add(e.ToString()); }
+        int thread = Environment.CurrentManagedThreadId; // other tests run at the same time and log errors on purpose
+        void OnLog(Debugging.LogEntry e) { if (e.Level == Debugging.LogLevel.Error && Environment.CurrentManagedThreadId == thread) errors.Add(e.ToString()); }
         Debugging.Log.Logged += OnLog;
         try
         {

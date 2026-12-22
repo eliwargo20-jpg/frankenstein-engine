@@ -19,8 +19,9 @@ Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md
 **Block-only engine plan.** [docs/AUDIT_2026-12-20_BLOCK_ONLY.md](docs/AUDIT_2026-12-20_BLOCK_ONLY.md) has the audit and the
 phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text code in the editor; vectors, dictionaries and
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
-highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Next: rebuilding Crimson
-Circle with blocks.
+highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Crimson
+Circle is rebuilt with blocks (2026-12-21, `examples/CrimsonCircleBlocks`), so the block language can carry a whole game. Structures, enums and a
+color type from the plan were not needed for it and are not built. Next: menus with keyboard and gamepad, then audio tools.
 
 # History: the original Tessera phases
 

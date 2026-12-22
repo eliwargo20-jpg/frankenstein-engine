@@ -79,6 +79,37 @@ public sealed class BlockOnlyEditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task MainWindow_OpensAnotherScript_WhileAnObjectWithAScriptIsSelected()
+    {
+        var other = BlockCode.Parse("script \"B\"").Document!;
+        other.Id = "b";
+        File.WriteAllText(_project.FullPath("VisualScripts/B.blocks.json"), other.Serialize());
+        var old = Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS");
+        Environment.SetEnvironmentVariable("FRANKENSTEIN_SETTINGS", Path.Combine(_dir, "editor-settings.json"));
+        try
+        {
+            var w = new Tessera.Editor.MainWindow.MainWindow(Directory.GetFiles(_project.RootPath, "*.gameproj").Single()) { Width = 1400, Height = 820 };
+            _window = w;
+            w.Show();
+            T? Get<T>(string field) => (T?)typeof(Tessera.Editor.MainWindow.MainWindow).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(w);
+            for (int i = 0; i < 100 && Get<EditorSession>("_session") is null; i++) await Task.Delay(50);
+            var session = Get<EditorSession>("_session")!;
+            var hero = session.Scene.CreateObject("Hero");
+            hero.AddComponent(new VisualScript { Script = new Tessera.Core.AssetRef("a") });
+            session.Select(hero);
+            var tabs = w.FindControl<TabControl>("Workspaces")!;
+            tabs.SelectedItem = w.FindControl<TabItem>("TabBlocks");
+            Dispatcher.UIThread.RunJobs();
+            var blocks = Get<BlockWorkspace>("_blocks")!;
+            Assert.Equal("a", blocks.Current!.Id); // switching to the blocks shows the script of the object
+            Assert.True(blocks.OpenScriptById("b"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("b", blocks.Current!.Id); // and choosing another one stays
+        }
+        finally { Environment.SetEnvironmentVariable("FRANKENSTEIN_SETTINGS", old); }
+    }
+
+    [AvaloniaFact]
     public async Task MainWindow_HasNoCodeWorkspace()
     {
         var old = Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS");

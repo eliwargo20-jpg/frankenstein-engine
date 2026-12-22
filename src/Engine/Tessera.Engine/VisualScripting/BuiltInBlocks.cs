@@ -45,6 +45,21 @@ internal static class BuiltInBlocks
         yield return new("events.broadcast", Events, BlockShape.Stack, "broadcast {message}")
         { Inputs = [Txt("message", "message1")], Code = "Broadcast({message});", Description = "Sends a message to every script in the scene.",
           Execute = (c, a) => c.Broadcast(a[0].AsText()) };
+        yield return new("events.broadcastValue", Events, BlockShape.Stack, "broadcast {message} with {value}")
+        { Inputs = [Txt("message", "message1"), Any("value", "10")], Code = "Broadcast({message}, {value});",
+          Description = "Sends a message with a value to every script in the scene. They read it with \"message value\".", Execute = (c, a) => c.Broadcast(a[0].AsText(), a[1]) };
+        yield return new("events.send", Events, BlockShape.Stack, "send {message} with {value} to {object}")
+        { Inputs = [Txt("message", "hurt"), Any("value", "10"), Obj("object", "Player")], Code = "Find({object}).Send({message}, {value});",
+          Description = "Sends a message with a value to one object only. If it gets several before its next turn, its \"when I receive\" script runs for every one.",
+          Execute = (c, a) =>
+          {
+              if (c.Resolve(a[2]) is not { } o) return;
+              foreach (var s in o.Components.OfType<VisualScript>().ToList()) s.OnMessage(a[0].AsText(), a[1], c.Self);
+          } };
+        yield return new("events.messageValue", Events, BlockShape.Reporter, "message value")
+        { ReturnType = BlockType.Any, Code = "Message.Value", Description = "The value that came with the message that started this script.", Evaluate = (c, _) => c.MessageValue };
+        yield return new("events.messageSender", Events, BlockShape.Reporter, "message sender")
+        { ReturnType = BlockType.Object, Code = "Message.Sender", Description = "The object that sent the message that started this script.", Evaluate = (c, _) => BlockValue.Object(c.MessageSender) };
         yield return new("events.otherName", Events, BlockShape.Reporter, "touched object's name")
         { ReturnType = BlockType.Text, Code = "Other?.Name", Description = "Name of the object that started this script by a collision or touch.",
           Evaluate = (c, _) => BlockValue.Text(c.EventOther?.Name ?? "") };
@@ -125,6 +140,15 @@ internal static class BuiltInBlocks
         yield return new("math.join", Mathematics, BlockShape.Reporter, "join {a} {b}")
         { Inputs = [Any("a", "hello "), Any("b", "world")], ReturnType = BlockType.Text, Code = "Join({a}, {b})",
           Evaluate = (_, a) => BlockValue.Text(a[0].AsText() + a[1].AsText()) };
+        yield return new("math.letter", Mathematics, BlockShape.Reporter, "letter {index} of {text}")
+        { Inputs = [Num("index", 1), Any("text", "apple")], ReturnType = BlockType.Text, Code = "Letter({text}, {index})", Description = "One letter of a text. The first one is 1. Empty when there is none.",
+          Evaluate = (_, a) => a[1].AsText() is var t && a[0].AsNumber() is >= 1 and var i && i < t.Length + 1 ? BlockValue.Text(t[(int)i - 1].ToString()) : BlockValue.EmptyText };
+        yield return new("math.contains", Mathematics, BlockShape.Boolean, "{text} contains {part} ?")
+        { Inputs = [Any("text", "apple"), Any("part", "a")], ReturnType = BlockType.Boolean, Code = "{text}.Contains({part})", Description = "True when the second text is somewhere in the first one. Upper and lower case are the same.",
+          Evaluate = (_, a) => B(a[0].AsText().Contains(a[1].AsText(), StringComparison.OrdinalIgnoreCase)) };
+        yield return new("math.setSeed", Mathematics, BlockShape.Stack, "start random numbers at {seed}")
+        { Inputs = [Any("seed", "1")], Code = "Random.Seed({seed});", Description = "From now on all random numbers of the game come in the same order each time the same number or word is used here, e.g. to build the same level again.",
+          Execute = (c, a) => SharedVariables.For(c.Game).Random = new Random(BlockContext.StableSeed(a[0].AsText())) };
         yield return new("math.length", Mathematics, BlockShape.Reporter, "length of {text}")
         { Inputs = [Any("text", "apple")], ReturnType = BlockType.Number, Code = "Text({text}).Length", Evaluate = (_, a) => N(a[0].AsText().Length) };
 
@@ -191,6 +215,9 @@ internal static class BuiltInBlocks
         // ---- Physics ------------------------------------------------------------------------------------------------
         yield return new("physics.setVelocity", Physics, BlockShape.Stack, "set velocity to x {x} y {y}")
         { Inputs = [Num("x"), Num("y")], Code = "Body.Velocity = new Vector2({x}, {y});", Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.Velocity = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber()); } };
+        yield return new("physics.setVelocityTo", Physics, BlockShape.Stack, "set velocity to {velocity}")
+        { Inputs = [new BlockInput("velocity", BlockType.Vector, BlockValue.Text("0, 0"))], Code = "Body.Velocity = {velocity};", Description = "Like \"set velocity to x y\", with a vector: a direction times a speed.",
+          Execute = (c, a) => { if (c.RequireBody() is { } rb && a[0].AsVector() is var v) rb.Velocity = new Vector2(v.X, v.Y); } };
         yield return new("physics.applyImpulse", Physics, BlockShape.Stack, "push with impulse x {x} y {y}")
         { Inputs = [Num("x"), Num("y", 5)], Code = "Body.AddImpulse(new Vector2({x}, {y}));", Execute = (c, a) => c.RequireBody()?.AddImpulse(new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber())) };
         yield return new("physics.applyForce", Physics, BlockShape.Stack, "apply force x {x} y {y}")
@@ -326,6 +353,9 @@ internal static class BuiltInBlocks
         yield return new("graphics.setOpacity", Graphics2D, BlockShape.Stack, "set opacity to {percent} %")
         { Inputs = [Num("percent", 100)], Code = "Sprite.Color = Sprite.Color with { A = {percent} / 100f };",
           Execute = (c, a) => { if (c.Sprite is { } s) s.Color = s.Color with { A = (float)Math.Clamp(a[0].AsNumber() / 100, 0, 1) }; } };
+        yield return new("graphics.setSize", Graphics2D, BlockShape.Stack, "make the picture {width} wide and {height} high")
+        { Inputs = [Num("width", 1), Num("height", 1)], Code = "Sprite.Size = new Vector2({width}, {height});", Description = "Stretches this object's picture, in units, e.g. for a laser or a rope. \"Set scale\" keeps the shape instead.",
+          Execute = (c, a) => { if (c.Sprite is { } s) s.Size = new Vector2((float)Math.Clamp(a[0].AsNumber(), 0, 1e5), (float)Math.Clamp(a[1].AsNumber(), 0, 1e5)); } };
         yield return new("graphics.setFrame", Graphics2D, BlockShape.Stack, "switch to frame {frame}")
         { Inputs = [Num("frame")], Code = "Sprite.Frame = {frame};", Execute = (c, a) => { if (c.Sprite is { } s) s.Frame = Math.Max(-1, (int)a[0].AsNumber()); } };
         yield return new("graphics.nextFrame", Graphics2D, BlockShape.Stack, "change frame by {amount}")
@@ -374,7 +404,8 @@ internal static class BuiltInBlocks
           Description = "Adds a new copy of a prefab from your project at this place. Write the prefab's name. Its block scripts start like at the start of the game.",
           Execute = (c, a) =>
           {
-              if (Prefabs.Prefab.Spawn(c.Scene, a[0].AsText(), (float)a[1].AsNumber(), (float)a[2].AsNumber()) is null)
+              if (Prefabs.Prefab.Spawn(c.Scene, a[0].AsText(), (float)a[1].AsNumber(), (float)a[2].AsNumber()) is { } made) c.LastCopy = made;
+              else
                   c.WarnOnce("prefab:" + a[0].AsText(), $"There is no prefab named '{a[0].AsText()}', or the scene is full. Check the name under Assets > Prefabs.");
           } };
         yield return new("scene.destroySelf", Scene, BlockShape.Cap, "delete this object") { Code = "Destroy(Self);", Execute = (c, _) => c.DestroySelf() };
@@ -384,10 +415,15 @@ internal static class BuiltInBlocks
         yield return new("scene.setTimeScale", Scene, BlockShape.Stack, "set game speed to {scale}")
         { Inputs = [Num("scale", 1)], Code = "Time.TimeScale = {scale};", Description = "1 = normal, 0 = paused, 0.5 = slow motion.",
           Execute = (c, a) => { if (c.Game is { } g) g.Time.TimeScale = (float)Math.Clamp(a[0].AsNumber(), 0, 64); } };
+        yield return new("scene.timeScale", Scene, BlockShape.Reporter, "game speed")
+        { ReturnType = BlockType.Number, Code = "Time.TimeScale", Description = "1 = normal, 0 = paused.", Evaluate = (c, _) => N(c.Game?.Time.TimeScale ?? 1) };
+        yield return new("scene.frameTime", Scene, BlockShape.Reporter, "seconds since last frame")
+        { ReturnType = BlockType.Number, Code = "Time.DeltaTime", Description = "A small number, about 0.017. Multiply a speed by it, so that things move equally fast on every computer. It is 0 while the game is paused.",
+          Evaluate = (c, _) => N(c.Game?.Time.DeltaTime ?? 0) };
         yield return new("scene.timer", Scene, BlockShape.Reporter, "timer") { ReturnType = BlockType.Number, Code = "Time.Time", Description = "Seconds since the scene started.", Evaluate = (c, _) => N(c.Game?.Time.Time ?? 0) };
         yield return new("scene.myName", Scene, BlockShape.Reporter, "my name") { ReturnType = BlockType.Text, Code = "Self.Name", Evaluate = (c, _) => BlockValue.Text(c.Self.Name) };
         yield return new("scene.objectExists", Scene, BlockShape.Boolean, "{object} exists?")
-        { Inputs = [Obj("object", "Enemy")], ReturnType = BlockType.Boolean, Code = "Find({object}) != null", Evaluate = (c, a) => B(c.Resolve(a[0]) is { Active: true }) };
+        { Inputs = [Obj("object", "Enemy")], ReturnType = BlockType.Boolean, Code = "Find({object}) != null", Description = "Yes when the object is in the scene and switched on.", Evaluate = (c, a) => B(c.Resolve(a[0]) is { Active: true }) };
 
         // ---- Functions ----------------------------------------------------------------------------------------------
         yield return new("functions.call", Functions, BlockShape.Stack, "{function}")

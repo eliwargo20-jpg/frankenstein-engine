@@ -1,0 +1,185 @@
+{
+  "formatVersion": 1,
+  "id": "falling-star",
+  "name": "Falling Star",
+  "description": "The burning rock you see before a blast of the weapons that rain.",
+  "variables": [
+    {
+      "name": "particles",
+      "scope": "scene",
+      "default": 100
+    },
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "delay",
+      "default": 0.5
+    },
+    {
+      "name": "age",
+      "default": 0
+    },
+    {
+      "name": "ground",
+      "default": ""
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "8c3ab9db54304092aa5b8cc57210b842",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "ground",
+            "value": {
+              "block": "vectors.myPosition"
+            }
+          }
+        },
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "transform.setRotation",
+          "inputs": {
+            "degrees": 250
+          }
+        },
+        {
+          "block": "logic.repeatUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "age"
+                    },
+                    "b": {
+                      "var": "delay"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "body": [
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "age",
+                  "amount": {
+                    "block": "scene.frameTime"
+                  }
+                }
+              },
+              {
+                "block": "vectors.goTo",
+                "inputs": {
+                  "position": {
+                    "block": "vectors.add",
+                    "inputs": {
+                      "a": {
+                        "var": "ground"
+                      },
+                      "b": {
+                        "block": "vectors.scale",
+                        "inputs": {
+                          "vector": {
+                            "block": "vectors.make",
+                            "inputs": {
+                              "x": 4,
+                              "y": 11
+                            }
+                          },
+                          "amount": {
+                            "block": "math.subtract",
+                            "inputs": {
+                              "a": 1,
+                              "b": {
+                                "block": "math.min",
+                                "inputs": {
+                                  "a": 1,
+                                  "b": {
+                                    "block": "math.divide",
+                                    "inputs": {
+                                      "a": {
+                                        "var": "age"
+                                      },
+                                      "b": {
+                                        "var": "delay"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "vfx.position",
+                "inputs": {
+                  "object": "Fire Trail",
+                  "x": {
+                    "block": "movement.x"
+                  },
+                  "y": {
+                    "block": "movement.y"
+                  }
+                }
+              },
+              {
+                "block": "vfx.burst",
+                "inputs": {
+                  "count": {
+                    "block": "math.ceiling",
+                    "inputs": {
+                      "value": {
+                        "block": "math.divide",
+                        "inputs": {
+                          "a": {
+                            "var": "particles"
+                          },
+                          "b": 100
+                        }
+                      }
+                    }
+                  },
+                  "object": "Fire Trail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

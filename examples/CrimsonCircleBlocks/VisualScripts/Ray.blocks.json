@@ -1,0 +1,189 @@
+{
+  "formatVersion": 1,
+  "id": "ray",
+  "name": "Ray",
+  "description": "Lightning or light between two places. The picture is stretched to fit.",
+  "variables": [
+    {
+      "name": "weapon",
+      "default": ""
+    },
+    {
+      "name": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "name": "goal",
+      "default": ""
+    },
+    {
+      "name": "width",
+      "default": 0.5
+    },
+    {
+      "name": "life",
+      "default": 0.14
+    },
+    {
+      "name": "pictures",
+      "default": 1
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "ec7d6ee4d4fd45339a750cd4dab1b71c",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "graphics.setColor",
+          "inputs": {
+            "color": {
+              "var": "color"
+            }
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.greaterThan",
+              "inputs": {
+                "a": {
+                  "var": "pictures"
+                },
+                "b": 1
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "graphics.setFrame",
+                "inputs": {
+                  "frame": {
+                    "block": "math.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "math.random",
+                        "inputs": {
+                          "from": 1,
+                          "to": {
+                            "var": "pictures"
+                          }
+                        }
+                      },
+                      "b": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "transform.setRotation",
+          "inputs": {
+            "degrees": {
+              "block": "vectors.angle",
+              "inputs": {
+                "vector": {
+                  "block": "vectors.subtract",
+                  "inputs": {
+                    "a": {
+                      "var": "goal"
+                    },
+                    "b": {
+                      "block": "vectors.myPosition"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setSize",
+          "inputs": {
+            "width": {
+              "block": "vectors.distance",
+              "inputs": {
+                "a": {
+                  "var": "goal"
+                },
+                "b": {
+                  "block": "vectors.myPosition"
+                }
+              }
+            },
+            "height": {
+              "var": "width"
+            }
+          }
+        },
+        {
+          "block": "vectors.goTo",
+          "inputs": {
+            "position": {
+              "block": "vectors.scale",
+              "inputs": {
+                "vector": {
+                  "block": "vectors.add",
+                  "inputs": {
+                    "a": {
+                      "var": "goal"
+                    },
+                    "b": {
+                      "block": "vectors.myPosition"
+                    }
+                  }
+                },
+                "amount": 0.5
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": {
+              "block": "math.divide",
+              "inputs": {
+                "a": {
+                  "var": "life"
+                },
+                "b": 2
+              }
+            }
+          }
+        },
+        {
+          "block": "graphics.setOpacity",
+          "inputs": {
+            "percent": 50
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": {
+              "block": "math.divide",
+              "inputs": {
+                "a": {
+                  "var": "life"
+                },
+                "b": 2
+              }
+            }
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "formatVersion": 1,
+  "id": "fx-smoke",
+  "name": "Smoke",
+  "modules": {
+    "main": {
+      "duration": 0.5,
+      "loop": false,
+      "lifetime": {
+        "random": [
+          0.35,
+          0.8
+        ]
+      },
+      "speed": {
+        "random": [
+          0.3,
+          1.4
+        ]
+      },
+      "size": {
+        "random": [
+          0.3,
+          0.6
+        ]
+      },
+      "maxParticles": 1500,
+      "space": "World",
+      "rotation": {
+        "random": [
+          0,
+          360
+        ]
+      }
+    },
+    "emission": {
+      "enabled": true,
+      "rate": 0,
+      "bursts": [
+        {
+          "time": 0,
+          "count": 16
+        }
+      ]
+    },
+    "look": {
+      "shape": "Smoke",
+      "blend": "Alpha",
+      "stretch": 0,
+      "align": false
+    },
+    "color": {
+      "enabled": true,
+      "colors": {
+        "colors": [
+          {
+            "time": 0.0,
+            "color": "#C9CEDA"
+          },
+          {
+            "time": 1.0,
+            "color": "#7C8496"
+          }
+        ],
+        "opacity": [
+          {
+            "time": 0,
+            "value": 0.55
+          },
+          {
+            "time": 1,
+            "value": 0
+          }
+        ]
+      }
+    },
+    "size": {
+      "enabled": true,
+      "size": {
+        "curve": [
+          {
+            "time": 0,
+            "value": 0.6
+          },
+          {
+            "time": 1,
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    "force": {
+      "enabled": true,
+      "drag": 3,
+      "y": 0
+    },
+    "shape": {
+      "enabled": true,
+      "kind": "Circle",
+      "radius": 0.25
+    },
+    "rotation": {
+      "enabled": true,
+      "spin": {
+        "random": [
+          -80,
+          80
+        ]
+      }
+    }
+  }
+}

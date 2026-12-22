@@ -6,7 +6,7 @@ Updated 2026-12-21 · version 0.5.0 · phases follow the Frankenstein Engine spe
 |---|---|---|
 | 0 Architecture and planning | Done | |
 | 1 Application shell | Done | Panels resize, hide and have presets, but can't be docked or detached |
-| 2 Block editor | Mostly | Custom blocks belong to one script. Renaming, deleting and showing variables was added on 2026-12-21; vectors, dictionaries and "for each" on 2026-12-20. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
+| 2 Block editor | Mostly | Custom blocks belong to one script. Renaming, deleting and showing variables was added on 2026-12-21; vectors, dictionaries and "for each" on 2026-12-20; start values, objects as values, messages with values, tiles, camera and saving on 2026-12-21. Structures and enums are not built. Blockly is replaced by our own editor ([ADR 0001](docs/decisions/0001-extend-the-existing-engine.md)). |
 | 3 Program runtime | Mostly | Sound effects such as pitch. Think, ask and answer, touching color and graphic effects were added on 2026-12-21 |
 | 4 Scene editor | Mostly | Locking objects, hiding them only in the editor, a command to group objects (an empty parent object works) |
 | 5 Code mode | Removed from the editor | Games are made with blocks only ([audit and plan](docs/AUDIT_2026-12-20_BLOCK_ONLY.md)). The text form stays in the engine for the command line; C# stays as an extension layer with no editor |
@@ -33,6 +33,16 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG an
 [README](examples/CrimsonCircle/README.md). All 20 acceptance points of its specification have an automated test. Not made: an own
 screen for changing keys (edit `Settings/input.json` or use the editor's input map), music, and ice or poison weapons (both exist as
 upgrades that add frost or poison to every weapon).
+
+## Example game made with blocks
+`examples/CrimsonCircleBlocks`: the same game with no C# ([README](examples/CrimsonCircleBlocks/README.md)), the yardstick for the block language.
+
+| Part | Location |
+|---|---|
+| Start values of an object | `VisualScripting/ScriptValues.cs` (engine), `Inspector/InspectorPanel.StartValues.cs` (editor) |
+| Blocks for objects, camera, tiles, saving | `VisualScripting/BuiltInObjectBlocks.cs`, `BuiltInCameraBlocks.cs`, `BuiltInTileBlocks.cs`, `BuiltInSaveBlocks.cs` |
+| Copies, ways around walls, saved values | `Serialization/ObjectCopier.cs`, `Tilemaps/TilePaths.cs`, `Saving/SaveStore.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Games/`, `Phase3/ObjectBlockTests.cs`, `tests/Tessera.Editor.Tests/StartValueTests.cs` |
 
 ## Screen elements: where things are
 | Part | State | Location |

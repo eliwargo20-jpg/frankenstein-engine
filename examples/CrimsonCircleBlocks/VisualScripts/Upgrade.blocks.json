@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "id": "upgrade",
+  "name": "Upgrade",
+  "description": "One upgrade. It adds an amount to a value for every level. Upgrades with a price are bought at the blood altar and stay.",
+  "variables": [
+    {
+      "name": "about",
+      "default": ""
+    },
+    {
+      "name": "stat",
+      "default": "Damage"
+    },
+    {
+      "name": "amount",
+      "default": 0.1
+    },
+    {
+      "name": "maxLevel",
+      "default": 5
+    },
+    {
+      "name": "rarity",
+      "default": "Common"
+    },
+    {
+      "name": "icon",
+      "default": 9
+    },
+    {
+      "name": "color",
+      "default": "#FFC93C"
+    },
+    {
+      "name": "price",
+      "default": 0
+    },
+    {
+      "name": "level",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": []
+}

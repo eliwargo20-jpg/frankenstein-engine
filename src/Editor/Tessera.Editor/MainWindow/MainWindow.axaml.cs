@@ -135,8 +135,9 @@ public partial class MainWindow : Window
         Btn2D.Click += (_, _) => SetDimension(SceneDimension.TwoD);
         Btn3D.Click += (_, _) => SetDimension(SceneDimension.ThreeD);
         BtnAdvanced.Click += (_, _) => SetAdvanced(!_settings.AdvancedMode);
-        Workspaces.SelectionChanged += (_, _) =>
+        Workspaces.SelectionChanged += (_, e) =>
         {
+            if (e.Source != Workspaces) return; // a list inside a workspace, not another workspace
             if (Workspaces.SelectedItem == TabBlocks) _blocks.ShowScriptOf(_session?.Selected);
             if (Workspaces.SelectedItem == TabScene) Inspector.Rebuild(); // effects may have been added or removed
             UpdateState();

@@ -20,13 +20,25 @@ public sealed class GameObject
     /// <summary>Stable id, unique within the scene.</summary>
     public string Id { get; set; }
 
-    public string Name { get; set; }
+    public string Name
+    {
+        get => _name;
+        set { _name = value; Scene?.ForgetIndex(); }
+    }
+
+    private string _name = "";
 
     /// <summary>Inactive objects (and their children) are not updated or rendered.</summary>
     public bool Active { get; set; } = true;
 
     /// <summary>Free-form tag for grouping/lookup (e.g. "Player", "Enemy").</summary>
-    public string Tag { get; set; } = "";
+    public string Tag
+    {
+        get => _tag;
+        set { _tag = value; Scene?.ForgetIndex(); }
+    }
+
+    private string _tag = "";
 
     /// <summary>Set when this object is part of a copy of a prefab: which prefab, which of its objects, and what was changed here.</summary>
     public Prefabs.PrefabLink? Prefab { get; set; }
@@ -82,6 +94,7 @@ public sealed class GameObject
             throw new InvalidOperationException($"{desc.Name} is required and cannot be removed.");
         if (!_components.Remove(component)) return false;
         component.GameObject = null;
+        Scene?.CountRemoval();
         return true;
     }
 

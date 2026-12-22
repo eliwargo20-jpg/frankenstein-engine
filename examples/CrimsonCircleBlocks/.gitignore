@@ -1,0 +1,4 @@
+# Engine-managed data and build output
+.tessera/
+Builds/*
+!Builds/.gitkeep

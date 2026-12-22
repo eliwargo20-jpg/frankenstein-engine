@@ -47,6 +47,16 @@ internal static class BuiltInListBlocks
         yield return new("lists.contains", Lists, BlockShape.Boolean, "{list} contains {item} ?")
         { Inputs = [List, Item()], ReturnType = BlockType.Boolean, Code = "{list}.Contains({item})",
           Evaluate = (_, a) => BlockValue.Boolean(a[0].AsList()?.NumberOf(a[1]) > 0) };
+        yield return new("lists.split", Lists, BlockShape.Stack, "put the parts of {text} between {separator} in {list}")
+        { Inputs = [new BlockInput("text", BlockType.Text, BlockValue.Text("red, green, blue")), new BlockInput("separator", BlockType.Text, BlockValue.Text(",")), List],
+          Code = "{list} = Split({text}, {separator});", Description = "Cuts a text into pieces and fills the list with them. Spaces around the pieces are left out. An empty text gives an empty list.",
+          Execute = (_, a) =>
+          {
+              if (a[2].AsList() is not { } l) return;
+              l.Clear();
+              if (a[0].AsText() is not { Length: > 0 } text) return;
+              foreach (var part in text.Split(a[1].AsText() is { Length: > 0 } s ? s : ",", StringSplitOptions.TrimEntries)) l.Add(BlockValue.Text(part));
+          } };
         yield return new("lists.join", Lists, BlockShape.Reporter, "join {list} with {separator}")
         { Inputs = [List, new BlockInput("separator", BlockType.Text, BlockValue.Text(", "))], ReturnType = BlockType.Text, Code = "string.Join({separator}, {list})",
           Description = "All items as one text.", Evaluate = (_, a) => BlockValue.Text(a[0].AsList()?.Join(a[1].AsText()) ?? "") };
