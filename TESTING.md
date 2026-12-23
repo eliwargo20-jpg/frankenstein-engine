@@ -72,7 +72,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
 
 **Computer:** AMD Ryzen 7 8840HS (8 cores), Radeon 780M graphics, 16 GB, Windows 11 Home, .NET 8.0.34, Release build, compiled fully from the start (`TieredCompilation=false`).
 
-**Before → after** (0.9.2 → the changes of 2026-12-23), one frame of a mixed scene without drawing it:
+**Before → after** (0.9.2 → 0.10.0), one frame of a mixed scene without drawing it:
 
 | Scene | Frame, average | Slowest | Components (with scripts) | Physics | Collect drawing | Garbage per frame | Load | Save | Memory |
 |---|---|---|---|---|---|---|---|---|---|

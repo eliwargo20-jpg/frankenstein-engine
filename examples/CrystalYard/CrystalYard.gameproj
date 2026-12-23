@@ -3,7 +3,7 @@
   "id": "crystal-yard",
   "name": "CrystalYard",
   "description": "A small 3D game made only with blocks: walk, jump, throw balls, use a lift, open a gate and collect five crystals.",
-  "engineVersion": "0.9.2",
+  "engineVersion": "0.10.0",
   "startupScene": "yard",
   "window": {
     "title": "Crystal Yard",

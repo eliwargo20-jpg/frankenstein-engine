@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0, Frankenstein Engine (2026-12-23)
 
 ### Added
 - **3D games can be made with blocks only.** New blocks place, turn and resize any object, walk as the camera sees it, push bodies and read or set their speed,
@@ -24,7 +24,7 @@
 ### Existing projects
 The file format is the same. Three things behave differently in 3D scenes: events that never ran before ("when I bump into", "when I touch") now run;
 two moving bodies that hit each other from the side share their speed by mass, where before the pushed one only moved out of the way; and camera blocks that did nothing now act.
-Projects that use the new blocks need this version.
+Projects that use the new blocks need 0.10.0.
 
 ## 0.9.2, Frankenstein Engine (2026-12-23)
 

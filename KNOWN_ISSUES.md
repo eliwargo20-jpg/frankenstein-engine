@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.9.2)
+# Known issues and limitations (v0.10.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 213 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -25,6 +25,7 @@
 - **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
 - **Changing scenes** stops all sounds and music, and takes no objects along: use game variables for what the next scene needs to know.
   Scenes are read when the game goes to them, without a loading screen, so a very large one can make the picture stand still for a moment.
+- **Projects with the new 3D blocks need 0.10.0.** Version 0.9.2 reports errors for them. The files are not changed.
 - **Projects with the scene blocks need 0.9.0.** Version 0.8.0 reports errors for them. The files are not changed.
 - **Projects with keyboard and gamepad menus need 0.7.0.** Version 0.6.0 reports errors for them. The files are not changed.
 - **Projects with start values or the new blocks need 0.6.0.** Version 0.5.0 reports errors for them. The files are not changed.
