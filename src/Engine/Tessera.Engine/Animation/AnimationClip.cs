@@ -206,8 +206,8 @@ public sealed class AnimationClip
                 $"Set \"formatVersion\": {FormatVersion}.");
         else if (v > FormatVersion)
         {
-            issues.Error(AnimationIssueCodes.UnsupportedClipFormat, $"This animation clip uses format version {v}, but this engine ({EngineInfo.Version}) supports up to {FormatVersion}.",
-                "formatVersion", "Open it with a newer engine version, or set formatVersion to 1 if it was hand-written.");
+            issues.Error(AnimationIssueCodes.UnsupportedClipFormat, $"This animation clip was made with a newer version of {EngineInfo.ProductName}. It uses format version {v}; this version ({EngineInfo.Version}) reads up to {FormatVersion}.",
+                "formatVersion", "Update the engine, or set formatVersion to 1 if the file was written by hand.");
             return null;
         }
 

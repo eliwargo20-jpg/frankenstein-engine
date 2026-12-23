@@ -11,7 +11,7 @@ What to do about the findings: [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (the F num
 | MISSING | Not there |
 | UNVERIFIED | Could not be checked here |
 
-Since the audit: **F1 is fixed** (2026-12-22, after this text was written). The rest describes version 0.9.0 as it was found.
+Since the audit: **F1 and F12 are fixed** (2026-12-22 and 2026-12-23, after this text was written). The rest describes version 0.9.0 as it was found.
 
 ## Summary
 

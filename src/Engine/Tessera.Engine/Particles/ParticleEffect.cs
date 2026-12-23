@@ -21,7 +21,7 @@ public sealed class ParticleEffect
     public const int MaxListItems = 64;
 
     /// <summary>Parts of the file this version does not know. They are written back unchanged.</summary>
-    private readonly JsonObject _unknown = new(), _unknownModules = new();
+    private readonly JsonObject _unknown = new(), _unknownModules = new(), _unknownPlaces = new();
 
     public string Id { get; set; } = Ids.New();
     public string Name { get; set; } = "Effect";
@@ -141,6 +141,7 @@ public sealed class ParticleEffect
         {
             foreach (var (key, node) in places)
                 if (e.Places.Count < 256 && node is JsonArray { Count: 2 } p && ParticleCurve.Number(p[0], out var x) && ParticleCurve.Number(p[1], out var y)) e.Places[key] = new(x, y);
+                else e._unknownPlaces[key] = node?.DeepClone();
         }
         else if (root["places"] is not null) issues.Error(ParticleIssueCodes.InvalidEffect, "\"places\" must be an object.", "places");
         return issues.Items.Count(i => i.Severity == IssueSeverity.Error) == before ? e : null;
@@ -170,6 +171,11 @@ public sealed class ParticleEffect
         if (Calculations.Count > 0) root["calculations"] = new JsonArray(Calculations.Select(c => (JsonNode)c.ToJson()).ToArray());
         root["modules"] = modules;
         if (Places.Count > 0) root["places"] = new JsonObject(Places.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)Json.Vec(p.Value))));
+        if (_unknownPlaces.Count > 0)
+        {
+            if (root["places"] is not JsonObject places) root["places"] = places = new JsonObject();
+            foreach (var (k, v) in _unknownPlaces) places.TryAdd(k, v?.DeepClone());
+        }
         foreach (var (k, v) in _unknown) root.TryAdd(k, v?.DeepClone());
         return Json.Format(root);
     }

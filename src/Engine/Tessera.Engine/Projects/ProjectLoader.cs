@@ -1,8 +1,10 @@
+using System.Text.Json.Nodes;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
 using Tessera.SceneManagement;
+using Tessera.Serialization;
 using Tessera.Validation;
 
 namespace Tessera.Projects;
@@ -11,6 +13,10 @@ namespace Tessera.Projects;
 public sealed record ProjectLoadResult(GameProject? Project, IssueList Issues)
 {
     public bool Success => Project is not null;
+    /// <summary>Files in a format only a newer version can read. With any, the project must not be edited: parts of it would be missing.</summary>
+    public IReadOnlyList<string> NewerFiles { get; init; } = [];
+    /// <summary>The engine version that last saved the project, when it is newer than this one.</summary>
+    public string? NewerEngine { get; init; }
 }
 
 /// <summary>Opens projects from disk. Accepts a project folder or a path to the .gameproj file.</summary>
@@ -56,17 +62,32 @@ public static class ProjectLoader
         var file = ResolveProjectFile(path, issues);
         if (file is null) return new(null, issues);
         var root = Path.GetDirectoryName(file)!;
+        var newer = NewerFiles.Find(file); // before anything is read or written
         issues.CurrentFile = Path.GetFileName(file);
         ProjectSettings? settings;
         try { settings = ProjectSettings.Deserialize(SafeFile.ReadAllTextLimited(file), issues); }
         catch (IOException ex) { issues.Error(IssueCodes.FileUnreadable, ex.Message); settings = null; }
+        var madeWith = settings is not null && EngineInfo.IsNewer(settings.EngineVersion) ? settings.EngineVersion : null;
+        if (madeWith is not null)
+            issues.Warning(IssueCodes.NewerEngine, $"This project was last saved with version {madeWith}, and this is {EngineInfo.Version}. Parts this version doesn't know are kept in the files but don't work.",
+                "engineVersion", "Update the engine.");
         issues.CurrentFile = null;
-        if (settings is null) return new(null, issues);
+        if (settings is null) return new(null, issues) { NewerFiles = newer, NewerEngine = newer.Count > 0 ? NewerEngineOf(file) : null };
 
         var project = new GameProject(root, file, settings);
         project.RefreshScenes(issues);
-        project.Assets.Refresh(issues, createMissingMeta);
-        return new(project, issues);
+        project.Assets.Refresh(issues, createMissingMeta && newer.Count == 0);
+        return new(project, issues) { NewerFiles = newer, NewerEngine = madeWith };
+    }
+
+    /// <summary>The newer version named in a project file that can't be read as a whole.</summary>
+    private static string? NewerEngineOf(string file)
+    {
+        try
+        {
+            return Json.ParseObject(SafeFile.ReadAllTextLimited(file), new IssueList())?["engineVersion"] is JsonValue v && v.TryGetValue<string>(out var s) && EngineInfo.IsNewer(s) ? s : null;
+        }
+        catch (IOException) { return null; }
     }
 }
 

@@ -299,7 +299,7 @@ public sealed class DrawingStore
         {
             Id = d.Texture, Type = AssetType.Texture, SliceWidth = d.Width, SliceHeight = d.Height, Costumes = d.Costumes.Select(c => c.Name).ToList(),
             Filter = known?.Meta.Filter ?? (d.Crisp ? TextureFilter.Point : TextureFilter.Linear), PixelsPerUnit = known?.Meta.PixelsPerUnit ?? (d.Crisp ? 16 : 100),
-        };
+        }.Replacing(known?.Meta);
         SafeFile.WriteAllBytes(full, png, _project.BackupPath);
         SafeFile.WriteAllText(full + EngineInfo.MetaExtension, meta.Serialize(), _project.BackupPath);
         if (known is null) _project.Assets.Refresh(new IssueList(), createMissingMeta: false); // the next drawing must see this file

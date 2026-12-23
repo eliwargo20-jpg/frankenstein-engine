@@ -359,7 +359,13 @@ public partial class MainWindow : Window
     {
         if (!skipConfirm && !await ConfirmDiscardAsync()) return;
         await _play.StopAsync();
-        var (project, issues) = ProjectLoader.Open(path, createMissingMeta: true);
+        var opened = ProjectLoader.Open(path, createMissingMeta: true);
+        var (project, issues) = opened;
+        if (opened.NewerFiles.Count > 0)
+        {
+            await AskToUpdateAsync(project?.Name ?? Path.GetFileNameWithoutExtension(path), opened);
+            return;
+        }
         Bottom.ShowProblems(issues.Items, focus: issues.HasErrors);
         if (project is null)
         {
@@ -384,6 +390,8 @@ public partial class MainWindow : Window
             Log.Info("editor", "The project had no loadable scene; created a new 'Main' scene (unsaved).");
         }
         WarnAboutDamage(scene);
+        if (opened.NewerEngine is { } madeWith)
+            Log.Warn("editor", $"This project was last saved with version {madeWith}, and this is {EngineInfo.Version}. Things that are new there stay in the project, but don't work here. Help > Check for Updates gets the new version.");
         AttachSession(new EditorSession(project, scene));
         _settings.AddRecent(project.ProjectFilePath);
         _showHome = false;
@@ -392,6 +400,20 @@ public partial class MainWindow : Window
         Log.Info("editor", $"Opened project '{project.Name}' ({project.Scenes.Count} scene(s), {project.Assets.Assets.Count} asset(s)).");
         await OfferRecoveryAsync();
         await OfferDraftsAsync();
+    }
+
+    /// <summary>The project is not opened, and the one that was open stays open.</summary>
+    private async Task AskToUpdateAsync(string name, ProjectLoadResult opened)
+    {
+        const string check = "Check for updates";
+        var version = opened.NewerEngine is { } v ? $" ({v})" : "";
+        var files = string.Join("\n", opened.NewerFiles.Take(3)) + (opened.NewerFiles.Count > 3 ? "\n…" : "");
+        Log.Warn("editor", $"'{name}' was not opened: it was made with a newer version{version}. Files: {string.Join(", ", opened.NewerFiles)}");
+        if (await Dialogs.Ask(this, "Made with a newer version",
+                $"'{name}' was made with a newer version of {EngineInfo.ProductName}{version}. You have {EngineInfo.Version}.\n\n"
+                + $"Saving it here could lose parts of it, so it was not opened. Nothing in it was changed. Update {EngineInfo.ProductName}, then open it again.\n\nMade with the newer version:\n{files}",
+                check, "OK") == check)
+            await CheckForUpdatesAsync(manual: true);
     }
 
     private static void WarnAboutDamage(Scene scene)

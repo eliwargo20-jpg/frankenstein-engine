@@ -149,6 +149,7 @@
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).
 
 ## Bugs
-- **Damaged parts are kept in scripts, scenes and prefabs only.** Effects, animations and settings files with a damaged part haven't been checked. The last ten versions of a file are in `.tessera` inside the project.
+- **An animation, drawing or effect with a damaged part doesn't open at all.** Its file is never changed, but the good parts can't be used until it is repaired or an older one is taken from `.tessera` inside the project, which has the last ten versions of a file.
+- **Versions up to 0.9.1 don't recognize projects of newer versions.** Someone with an old version has to update once before the message can help them.
 - **"Move the camera to" ignores z in 3D scenes**, and "play sound" with a sound that doesn't exist says nothing.
 - All findings of the audit of 2026-12-22 are in [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md). Report issues with the output of `tessera validate --json` and the editor console.

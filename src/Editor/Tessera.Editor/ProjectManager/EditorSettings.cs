@@ -38,6 +38,8 @@ public sealed class EditorSettings
     public string? TutorialProject { get; set; }
     /// <summary>Tutorial steps that can't be read from the project, such as having played the game.</summary>
     public List<string> TutorialDone { get; set; } = [];
+    /// <summary>Settings of a newer version. They are written back as they were.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Unknown { get; set; }
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string? OverridePath => Environment.GetEnvironmentVariable("FRANKENSTEIN_SETTINGS") is { Length: > 0 } f ? f : null;
@@ -68,8 +70,19 @@ public sealed class EditorSettings
                 return legacy;
             }
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        catch (JsonException) { KeepDamaged(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return new();
+    }
+
+    /// <summary>The next save replaces a file that can't be read, so a copy stays next to it.</summary>
+    private static void KeepDamaged()
+    {
+        try
+        {
+            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".damaged", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     public void Save()

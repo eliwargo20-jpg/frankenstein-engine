@@ -116,7 +116,10 @@ public static class ProjectPackage
             }
             foreach (var folder in GameProject.StandardFolders) Directory.CreateDirectory(Path.Combine(root, folder));
 
-            var (project, issues) = ProjectLoader.Open(root);
+            var opened = ProjectLoader.Open(root);
+            if (opened.NewerFiles.Count > 0)
+                throw new InvalidDataException($"The project in this package was made by a newer version of {EngineInfo.ProductName} ({opened.NewerEngine ?? "unknown"}). Update the engine to open it.");
+            var (project, issues) = opened;
             return project ?? throw new InvalidDataException("The project in this package cannot be opened:\n" +
                 string.Join("\n", issues.Items.Where(i => i.Severity == IssueSeverity.Error)));
         }

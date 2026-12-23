@@ -43,8 +43,8 @@ public static class FormatMigrations
         if (version > EngineInfo.FormatVersion)
         {
             issues.Error(IssueCodes.NewerFormat,
-                $"This {kind} file uses format version {version}, but this engine ({EngineInfo.Version}) supports up to {EngineInfo.FormatVersion}.",
-                "formatVersion", "Open it with a newer engine version, or set formatVersion to a supported value if it was hand-written.");
+                $"This {kind} file was made with a newer version of {EngineInfo.ProductName}. It uses format version {version}; this version ({EngineInfo.Version}) reads up to {EngineInfo.FormatVersion}.",
+                "formatVersion", "Update the engine, or set formatVersion to a supported value if the file was written by hand.");
             return false;
         }
 

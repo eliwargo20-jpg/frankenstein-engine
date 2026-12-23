@@ -609,7 +609,7 @@ public sealed class AssetBrowserView : UserControl
                 Id = meta.Id, Type = meta.Type, PixelsPerUnit = p,
                 Filter = Enum.TryParse<TextureFilter>(filter.SelectedItem as string, out var f) ? f : meta.Filter,
                 SliceWidth = w, SliceHeight = h, SliceMargin = m, SliceSpacing = s, Costumes = meta.Costumes,
-            };
+            }.Replacing(meta);
         }
 
         void Preview()

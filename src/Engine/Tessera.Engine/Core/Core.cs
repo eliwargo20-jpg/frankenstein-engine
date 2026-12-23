@@ -20,6 +20,17 @@ public static class EngineInfo
     /// <summary>Current version of the on-disk project format. Older files are migrated on load.</summary>
     public const int FormatVersion = 1;
 
+    /// <summary>True when <paramref name="version"/> ("0.10.0") is a later release than this one. False for text that is no version.</summary>
+    public static bool IsNewer(string? version) =>
+        Parse(version) is { } other && Parse(Version) is { } own && other > own;
+
+    private static System.Version? Parse(string? text)
+    {
+        if (text is null || text.Length > 64) return null;
+        int end = text.IndexOfAny(['-', '+', ' ']);
+        return System.Version.TryParse(end < 0 ? text : text[..end], out var v) ? new System.Version(v.Major, v.Minor, Math.Max(0, v.Build)) : null;
+    }
+
     /// <summary>File extension of project files.</summary>
     public const string ProjectExtension = ".gameproj";
 

@@ -85,6 +85,10 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
   - Comments and trailing commas are accepted.
   - Output is deterministic: stable key order, vectors on one line, LF endings, trailing newline.
 - **Versioning:** every document has `formatVersion`. `FormatMigrations` upgrades older documents step by step before reading and rejects newer ones.
+  `NewerFiles` checks all files before a project is opened, so a project with a newer file is refused as a whole and nothing in it is written.
+  **When to raise it:** when an older version would misread the file or play the game differently without saying so. Add a migration from the old
+  number in the same change. A new block, component or field that an older version just doesn't know needs no new number: it is kept in the file,
+  and `engineVersion` (the newest version that saved the project) makes the older editor say so.
 - **Security:** files over 64 MB and nesting deeper than 64 levels are rejected. Ids are pattern-checked. Asset paths can't escape the project.
 
 ### Assets (`Tessera.AssetManagement`)
@@ -205,8 +209,8 @@ The core engine has no Roslyn dependency. `ScriptDeclarations` finds `[Component
 `SceneSerializer` can keep unknown script components as `MissingComponent` placeholders, holding their raw JSON with
 warning TS1907, instead of dropping them.
 
-The same holds for everything a reader can't use: `KeptJson` carries wrong values, unknown fields and skipped entries of scenes, prefabs
-and block scripts, and the writers put them back at their place (`BlockNode.IsDamaged` for whole blocks). A value somebody changes
+The same holds for everything a reader can't use: `KeptJson` carries wrong values, unknown fields and skipped entries of scenes, prefabs,
+block scripts, project settings, controls, `.meta` files and materials, and the writers put them back at their place (`BlockNode.IsDamaged` for whole blocks). A value somebody changes
 replaces the kept one. Games and copies never get them: `SceneSerializer.LeaveOutDamage`.
 
 Runtime and builds:

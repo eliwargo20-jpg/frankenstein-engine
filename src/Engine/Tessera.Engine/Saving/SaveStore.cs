@@ -21,6 +21,8 @@ public sealed class SaveStore
 
     private readonly string? _path;
     private readonly Dictionary<string, BlockValue> _values = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Saved values this version can't read. They stay in the file until the game saves or removes something with that name.</summary>
+    private readonly Dictionary<string, JsonNode?> _unread = new(StringComparer.OrdinalIgnoreCase);
     private bool _loaded, _changed, _locked;
     private double _wait;
 
@@ -65,6 +67,7 @@ public sealed class SaveStore
         }
         else if (_values.Count >= MaxValues) return false;
         _values[name] = value.Fresh();
+        _unread.Remove(name);
         _changed = true;
         return true;
     }
@@ -72,7 +75,7 @@ public sealed class SaveStore
     public void Remove(string name)
     {
         Load();
-        _changed |= _values.Remove(name);
+        _changed |= _values.Remove(name) | _unread.Remove(name);
     }
 
     /// <summary>Called every frame: writes changes, but not more often than once a second.</summary>
@@ -93,6 +96,7 @@ public sealed class SaveStore
         try
         {
             var values = new JsonObject(_values.OrderBy(v => v.Key, StringComparer.OrdinalIgnoreCase).Select(v => KeyValuePair.Create(v.Key, ValueJson.Write(v.Value))));
+            foreach (var (name, node) in _unread) values[name] = node?.DeepClone();
             SafeFile.WriteAllText(_path, new JsonObject { ["formatVersion"] = FormatVersion, ["values"] = values }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -116,7 +120,9 @@ public sealed class SaveStore
                     Log.Error("save", "The saved data was made by a newer version of the engine. It is left as it is, and nothing new is saved.");
                     return;
                 }
-                foreach (var (name, node) in values.Take(MaxValues)) if (ValueJson.Read(node) is { } v) _values[name] = v;
+                foreach (var (name, node) in values)
+                    if (_values.Count < MaxValues && ValueJson.Read(node) is { } v) _values[name] = v;
+                    else _unread[name] = node?.DeepClone();
                 return;
             }
         }

@@ -81,6 +81,8 @@ public static class IssueCodes
     public const string InvalidValue = "TS1009";
     /// <summary>The same property name appears twice in one JSON object.</summary>
     public const string DuplicateProperty = "TS1010";
+    /// <summary>warning: the project was last saved by a newer engine version, in a format this one can read.</summary>
+    public const string NewerEngine = "TS1011";
 
     // Project
     public const string ProjectNotFound = "TS1101";

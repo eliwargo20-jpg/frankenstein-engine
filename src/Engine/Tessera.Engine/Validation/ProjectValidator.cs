@@ -36,7 +36,8 @@ public static class ProjectValidator
 
     public static ValidationReport Validate(string projectPath, ComponentRegistry? registry = null)
     {
-        var (project, issues) = ProjectLoader.Open(projectPath, createMissingMeta: false);
+        var opened = ProjectLoader.Open(projectPath, createMissingMeta: false);
+        var (project, issues) = opened;
         if (project is null)
             return new ValidationReport { ProjectPath = projectPath, Issues = issues.Items };
 
@@ -99,6 +100,11 @@ public static class ProjectValidator
         // Prefabs/*.prefab.json: their objects are checked like a scene's.
         Prefabs.PrefabLibrary.ValidateProject(project, issues, registry);
         issues.CurrentFile = null;
+
+        // Some of the checks above don't look at a file they can't read.
+        foreach (var file in opened.NewerFiles)
+            if (!issues.Items.Any(i => i.File == file && i.Code is IssueCodes.NewerFormat or Animation.AnimationIssueCodes.UnsupportedClipFormat))
+                issues.Add(new ValidationIssue(IssueSeverity.Error, IssueCodes.NewerFormat, $"This file was made with a newer version of {EngineInfo.ProductName}.", file, "formatVersion", "Update the engine."));
 
         return new ValidationReport
         {

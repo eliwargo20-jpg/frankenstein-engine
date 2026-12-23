@@ -276,11 +276,22 @@ public static class Dialogs
     /// </summary>
     public static async Task<bool> InputMapEditor(Window owner, GameProject project)
     {
-        var w = MakeWindow("Input Map", 860);
         var saved = false;
         var loadIssues = new IssueList { CurrentFile = InputMap.FileRelativePath };
         var fileExists = File.Exists(Path.Combine(project.RootPath, InputMap.FileRelativePath));
-        var map = InputMap.LoadForProject(project.RootPath, loadIssues);
+        var map = InputMap.LoadForProject(project.RootPath, loadIssues, out var unreadable);
+        if (unreadable)
+        {
+            if (loadIssues.Items.Any(i => i.Code == IssueCodes.NewerFormat))
+            {
+                await Ask(owner, "Input Map", $"The controls of this game were saved by a newer version of {Core.EngineInfo.ProductName}. Update it to change them. Nothing was changed.", "OK");
+                return false;
+            }
+            const string startOver = "Start over with the default controls";
+            if (await Ask(owner, "Input Map", $"The controls of this game can't be read, so the default controls are used.\n\n{loadIssues.Items.FirstOrDefault()?.Message}\n\n"
+                    + $"You can repair {InputMap.FileRelativePath}, or start over. The old file is replaced only when you save, and a copy of it goes to .tessera/backups.", "Cancel", startOver) != startOver) return false;
+        }
+        var w = MakeWindow("Input Map", 860);
 
         var actionRows = new List<(TextBox Name, TextBox Keys, TextBox Mouse, TextBox Pad, Control Root)>();
         var axisRows = new List<(TextBox Name, TextBox Negative, TextBox Positive, TextBox PadAxis, TextBox DeadZone, CheckBox Invert, Control Root)>();
@@ -339,6 +350,7 @@ public static class Dialogs
             Grid? root = null;
             var remove = RemoveButton(() => { actionsPanel.Children.Remove(root!); actionRows.RemoveAll(r => ReferenceEquals(r.Root, root)); });
             root = RowGrid(actionColumns, n, k, m, p, remove);
+            n.Tag = name; // where parts of the file that can't be shown belong, also after a new name was typed
             actionRows.Add((n, k, m, p, root));
             actionsPanel.Children.Add(root);
         }
@@ -351,6 +363,7 @@ public static class Dialogs
             Grid? root = null;
             var remove = RemoveButton(() => { axesPanel.Children.Remove(root!); axisRows.RemoveAll(r => ReferenceEquals(r.Root, root)); });
             root = RowGrid(axisColumns, n, neg, pos, pa, dz, inv, remove);
+            n.Tag = name;
             axisRows.Add((n, neg, pos, pa, dz, inv, root));
             axesPanel.Children.Add(root);
         }
@@ -384,7 +397,10 @@ public static class Dialogs
                 axes[name] = axis;
             }
             var root = new JsonObject { ["formatVersion"] = InputMap.FormatVersion, ["actions"] = actions, ["axes"] = axes };
-            return InputMap.Deserialize(root.ToJsonString(), issues);
+            var was = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var box in actionRows.Select(r => r.Name)) was["a:" + (box.Text ?? "").Trim()] = box.Tag as string;
+            foreach (var box in axisRows.Select(r => r.Name)) was["x:" + (box.Text ?? "").Trim()] = box.Tag as string;
+            return InputMap.Deserialize(root.ToJsonString(), issues)?.Replacing(map, n => was.GetValueOrDefault("a:" + n), n => was.GetValueOrDefault("x:" + n));
         }
 
         void Validate()
@@ -462,7 +478,7 @@ public static class Dialogs
             content.Children.Add(new TextBlock
             {
                 Foreground = warnBrush, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                Text = "The file on disk has problems; entries that could not be read are not shown and saving rewrites the file without them:\n"
+                Text = "The file on disk has problems; what could not be read is not shown here. Saving keeps it in the file as it is:\n"
                        + string.Join("\n", loadIssues.Items.Take(6).Select(i => "  " + i)),
             });
         content.Children.Add(new ScrollViewer { Content = body, MaxHeight = 420, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });

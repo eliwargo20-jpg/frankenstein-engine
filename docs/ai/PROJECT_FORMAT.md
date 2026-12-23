@@ -88,7 +88,9 @@ warns about them (it never writes).
 
 ## Versioning
 `formatVersion` lets future engines migrate old files automatically (`FormatMigrations`). A file with a newer
-version than the engine supports is rejected with `TS1007` and never misread.
+version than the engine supports is rejected with `TS1007` and never misread. The editor doesn't open a project that has such a file, and
+the project can't be run or built. `engineVersion` names the newest version that saved the project; if that is newer than the engine but the
+format is the same, the project opens with the warning `TS1011`.
 
 ## Limits (untrusted-input safety)
 Files over 64 MB and JSON nested more than 64 levels deep are rejected. Asset paths can't escape the project

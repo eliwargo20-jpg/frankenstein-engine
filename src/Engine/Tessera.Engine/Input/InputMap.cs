@@ -20,6 +20,8 @@ public sealed class InputAction
     public List<MouseButton> MouseButtons { get; } = [];
     /// <summary>Gamepad buttons that trigger the action (on the gamepad selected by <see cref="ActionInput.Gamepad"/>).</summary>
     public List<GamepadButton> GamepadButtons { get; } = [];
+    /// <summary>What the file has that could not be read. Saving puts it back.</summary>
+    internal KeptJson? Kept { get; set; }
 
     /// <summary>True when the action has at least one binding.</summary>
     public bool HasBindings => Keys.Count + MouseButtons.Count + GamepadButtons.Count > 0;
@@ -40,6 +42,8 @@ public sealed class InputAxis
     public List<Key> NegativeKeys { get; } = [];
     /// <summary>Keys that push the axis to +1.</summary>
     public List<Key> PositiveKeys { get; } = [];
+    /// <summary>What the file has that could not be read. Saving puts it back.</summary>
+    internal KeptJson? Kept { get; set; }
     /// <summary>Optional gamepad axis (stick Y is positive UP).</summary>
     public GamepadAxis? GamepadAxis { get; set; }
     /// <summary>Gamepad values with a magnitude below this are 0; the rest is rescaled to 0..1. Range 0..<see cref="InputMap.MaxDeadZone"/>.</summary>
@@ -182,33 +186,64 @@ public sealed partial class InputMap
     {
         var actions = new JsonObject();
         foreach (var a in _actions.Values.OrderBy(a => a.Name, StringComparer.Ordinal))
-            actions[a.Name] = new JsonObject
-            {
-                ["keys"] = Names(a.Keys),
-                ["mouseButtons"] = Names(a.MouseButtons),
-                ["gamepadButtons"] = Names(a.GamepadButtons),
-            };
+        {
+            var json = ActionJson(a);
+            a.Kept?.WriteTo(json);
+            actions[a.Name] = json;
+        }
+        _keptActions?.WriteTo(actions);
         var axes = new JsonObject();
         foreach (var x in _axes.Values.OrderBy(x => x.Name, StringComparer.Ordinal))
-            axes[x.Name] = new JsonObject
-            {
-                ["negativeKeys"] = Names(x.NegativeKeys),
-                ["positiveKeys"] = Names(x.PositiveKeys),
-                ["gamepadAxis"] = x.GamepadAxis?.ToString(),
-                ["deadZone"] = Json.R(x.DeadZone),
-                ["invert"] = x.Invert,
-            };
+        {
+            var json = AxisJson(x);
+            x.Kept?.WriteTo(json);
+            axes[x.Name] = json;
+        }
+        _keptAxes?.WriteTo(axes);
         var root = new JsonObject { ["formatVersion"] = FormatVersion, ["actions"] = actions, ["axes"] = axes };
+        _kept?.WriteTo(root);
         // Binding lists are short name lists: keep each on one line (["Space", "Z"]) for readable diffs.
         return CompactNameArrays().Replace(Json.Format(root),
             m => "[" + string.Join(", ", m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)) + "]");
+    }
 
-        static JsonArray Names<T>(List<T> list) where T : struct, Enum
-        {
-            var arr = new JsonArray();
-            foreach (var v in list) arr.Add(v.ToString());
-            return arr;
-        }
+    private static JsonObject ActionJson(InputAction a) => new()
+    {
+        ["keys"] = NameArray(a.Keys),
+        ["mouseButtons"] = NameArray(a.MouseButtons),
+        ["gamepadButtons"] = NameArray(a.GamepadButtons),
+    };
+
+    private static JsonObject AxisJson(InputAxis x) => new()
+    {
+        ["negativeKeys"] = NameArray(x.NegativeKeys),
+        ["positiveKeys"] = NameArray(x.PositiveKeys),
+        ["gamepadAxis"] = x.GamepadAxis?.ToString(),
+        ["deadZone"] = Json.R(x.DeadZone),
+        ["invert"] = x.Invert,
+    };
+
+    private static JsonArray NameArray<T>(List<T> list) where T : struct, Enum
+    {
+        var arr = new JsonArray();
+        foreach (var v in list) arr.Add(v.ToString());
+        return arr;
+    }
+
+    /// <summary>What the file has that could not be read: in the file itself, and actions and axes that had to be skipped.</summary>
+    private KeptJson? _kept, _keptActions, _keptAxes;
+
+    /// <summary>
+    /// Takes over what could not be read from the controls these replace, so saving these doesn't lose it.
+    /// </summary>
+    /// <param name="oldAction">The name an action had before, or null when it is new.</param>
+    /// <param name="oldAxis">The same for an axis.</param>
+    public InputMap Replacing(InputMap old, Func<string, string?> oldAction, Func<string, string?> oldAxis)
+    {
+        (_kept, _keptActions, _keptAxes) = (old._kept, old._keptActions, old._keptAxes);
+        foreach (var a in _actions.Values) a.Kept = oldAction(a.Name) is { } was ? old._actions.GetValueOrDefault(was)?.Kept : null;
+        foreach (var x in _axes.Values) x.Kept = oldAxis(x.Name) is { } was ? old._axes.GetValueOrDefault(was)?.Kept : null;
+        return this;
     }
 
     [GeneratedRegex("\\[\\s*(\"[A-Za-z0-9]+\"(?:\\s*,\\s*\"[A-Za-z0-9]+\")*)\\s*\\]")]
@@ -225,6 +260,7 @@ public sealed partial class InputMap
         ArgumentNullException.ThrowIfNull(issues);
         var root = Json.ParseObject(text ?? "", issues);
         if (root is null) return null;
+        int first = issues.Items.Count;
         Json.CheckUnknownKeys(root, RootKeys, "", issues, "input settings");
 
         if (!root.TryGetPropertyValue("formatVersion", out var fv) || fv is null)
@@ -233,8 +269,8 @@ public sealed partial class InputMap
             issues.Error(IssueCodes.WrongType, $"\"formatVersion\" must be a whole number, but got {Json.Describe(fv)}.", "formatVersion", "Use \"formatVersion\": 1.");
         else if (v > FormatVersion)
         {
-            issues.Error(IssueCodes.NewerFormat, $"input.json has formatVersion {v}, but this engine supports up to {FormatVersion}.", "formatVersion",
-                "Upgrade the engine, or rewrite the file in format 1 (see docs/schemas/input.schema.json).");
+            issues.Error(IssueCodes.NewerFormat, $"The controls were saved by a newer version of {EngineInfo.ProductName}. input.json has formatVersion {v}; this version reads up to {FormatVersion}.", "formatVersion",
+                "Update the engine, or rewrite the file in format 1 (see docs/schemas/input.schema.json).");
             return null;
         }
         else if (v < 1)
@@ -247,18 +283,26 @@ public sealed partial class InputMap
             foreach (var (name, node) in actions)
             {
                 var path = Json.JoinKey("actions", name);
-                if (!CheckName(name, path, "action", map._actions.ContainsKey(name), issues)) continue;
+                if (!CheckName(name, path, "action", map._actions.ContainsKey(name), issues))
+                {
+                    (map._keptActions ??= new()).Keep(name, node, null);
+                    continue;
+                }
                 if (++count > MaxEntries)
                 {
+                    (map._keptActions ??= new()).Keep(name, node, null);
+                    if (count > MaxEntries + 1) continue;
                     issues.Error(InputIssueCodes.TooManyEntries, $"More than {MaxEntries} actions; '{name}' and the rest are ignored.", path, "Remove unused actions.");
-                    break;
+                    continue;
                 }
                 if (node is not JsonObject obj)
                 {
                     issues.Error(IssueCodes.WrongType, $"Action '{name}' must be an object, but got {Json.Describe(node)}.", path,
                         $"Use \"{name}\": {{ \"keys\": [\"Space\"], \"mouseButtons\": [], \"gamepadButtons\": [\"A\"] }}.");
+                    (map._keptActions ??= new()).Keep(name, node, null);
                     continue;
                 }
+                int before = issues.Items.Count;
                 Json.CheckUnknownKeys(obj, ActionKeys, path, issues, $"action '{name}'");
                 var action = new InputAction(name);
                 ReadList(obj, "keys", path, issues, action.Keys, InputNames.TryParseKey, KeyProblem);
@@ -267,6 +311,7 @@ public sealed partial class InputMap
                 if (!action.HasBindings)
                     issues.Warning(InputIssueCodes.NoBindings, $"Action '{name}' has no bindings, so it can never be pressed.", path,
                         "Add at least one entry to \"keys\", \"mouseButtons\" or \"gamepadButtons\".");
+                action.Kept = KeptJson.Collect(obj, path, ActionKeys, [], issues, before, () => ActionJson(action));
                 map._actions[name] = action;
             }
         }
@@ -277,18 +322,26 @@ public sealed partial class InputMap
             foreach (var (name, node) in axes)
             {
                 var path = Json.JoinKey("axes", name);
-                if (!CheckName(name, path, "axis", map._axes.ContainsKey(name), issues)) continue;
+                if (!CheckName(name, path, "axis", map._axes.ContainsKey(name), issues))
+                {
+                    (map._keptAxes ??= new()).Keep(name, node, null);
+                    continue;
+                }
                 if (++count > MaxEntries)
                 {
+                    (map._keptAxes ??= new()).Keep(name, node, null);
+                    if (count > MaxEntries + 1) continue;
                     issues.Error(InputIssueCodes.TooManyEntries, $"More than {MaxEntries} axes; '{name}' and the rest are ignored.", path, "Remove unused axes.");
-                    break;
+                    continue;
                 }
                 if (node is not JsonObject obj)
                 {
                     issues.Error(IssueCodes.WrongType, $"Axis '{name}' must be an object, but got {Json.Describe(node)}.", path,
                         $"Use \"{name}\": {{ \"negativeKeys\": [\"A\"], \"positiveKeys\": [\"D\"], \"gamepadAxis\": \"LeftX\" }}.");
+                    (map._keptAxes ??= new()).Keep(name, node, null);
                     continue;
                 }
+                int before = issues.Items.Count;
                 Json.CheckUnknownKeys(obj, AxisKeys, path, issues, $"axis '{name}'");
                 var axis = new InputAxis(name);
                 ReadList(obj, "negativeKeys", path, issues, axis.NegativeKeys, InputNames.TryParseKey, KeyProblem);
@@ -331,9 +384,12 @@ public sealed partial class InputMap
                 if (!axis.HasBindings)
                     issues.Warning(InputIssueCodes.NoBindings, $"Axis '{name}' has no bindings, so it is always 0.", path,
                         "Add keys to \"negativeKeys\"/\"positiveKeys\" or set \"gamepadAxis\".");
+                axis.Kept = KeptJson.Collect(obj, path, AxisKeys, [], issues, before, () => AxisJson(axis));
                 map._axes[name] = axis;
             }
         }
+        map._kept = KeptJson.Collect(root, "", RootKeys, ["actions", "axes"], issues, first,
+            () => new JsonObject { ["actions"] = new JsonObject(), ["axes"] = new JsonObject() }, except: ["formatVersion"]);
         return map;
     }
 
@@ -432,10 +488,14 @@ public sealed partial class InputMap
     /// file does not exist, cannot be read, is too large, is not valid JSON or uses a newer format (problems are
     /// reported to <paramref name="issues"/>); otherwise the parsed map with its valid entries.
     /// </summary>
-    public static InputMap LoadForProject(string projectRoot, IssueList issues)
+    public static InputMap LoadForProject(string projectRoot, IssueList issues) => LoadForProject(projectRoot, issues, out _);
+
+    /// <param name="unreadable">The project has the file, but nothing in it could be used, so saving would replace it.</param>
+    public static InputMap LoadForProject(string projectRoot, IssueList issues, out bool unreadable)
     {
         ArgumentNullException.ThrowIfNull(issues);
-        return TryReadProjectFile(projectRoot, issues, out var map) ? map ?? CreateDefault() : CreateDefault();
+        unreadable = TryReadProjectFile(projectRoot, issues, out var map) && map is null;
+        return map ?? CreateDefault();
     }
 
     /// <summary>

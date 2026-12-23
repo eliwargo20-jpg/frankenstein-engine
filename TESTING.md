@@ -4,10 +4,10 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1641 tests pass on 2026-12-22 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 7 blocks in `Broken` in
+1737 tests pass on 2026-12-23 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 7 blocks in `Broken` in
 `tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs` that don't work yet ([PRIORITY_FIXES.md](PRIORITY_FIXES.md)).
 
-- `tests/Tessera.Engine.Tests` (1365): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1453): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -29,7 +29,7 @@ dotnet test Tessera.sln
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (199, among them two whole games opened or made, saved, reopened and played in `WholeGameTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (208, among them two whole games opened or made, saved, reopened and played in `WholeGameTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
@@ -86,6 +86,6 @@ shortcuts, the sample list, opening from Explorer, an "all users" install and a 
 | 7 | Clone lifecycle | Automated |
 | 8 | Block and code mode stay in sync | Automated: every block, all examples and templates, 1,500 random programs, 2,400 damaged texts, and old text drafts in the editor (the editor no longer shows code) |
 | 9 | Exported game runs without the editor | Passed on this computer (Windows). Games exported by a self-contained copy run without .NET; those from a development build need it. Not tried on a clean computer |
-| 10 | Damaged project file | Automated: an unreadable file is kept, and a damaged part of a scene, script or prefab is still in the file after editing and saving (`DamagedFilesTests`, `DamagedFilesEditorTests`) |
+| 10 | Damaged project file | Automated: an unreadable file is kept, and a damaged part of a scene, script or prefab is still in the file after editing and saving (`DamagedFilesTests`, `DamagedFilesEditorTests`). The same for settings, controls, picture settings and materials (`KeptSettingsTests`), and projects of a newer version are left alone (`NewerVersionTests`, `NewerVersionEditorTests`) |
 | 11 | Many objects and a profiler | **Not done:** frame statistics exist, a profiler does not |
 | 12 | Package imported elsewhere | Passed in another folder through the CLI, and automated. Not tried on a second computer |

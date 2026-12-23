@@ -15,6 +15,7 @@ public sealed class WindowSettings
     public int Height { get; set; } = 720;
     public bool VSync { get; set; } = true;
     public bool Resizable { get; set; } = true;
+    internal KeptJson? Kept { get; set; }
 }
 
 /// <summary>2D physics settings stored in the project file.</summary>
@@ -24,6 +25,7 @@ public sealed class PhysicsSettings
     public System.Numerics.Vector2 Gravity { get; set; } = new(0, -20f);
     /// <summary>Fixed simulation step in seconds (1/60 by default).</summary>
     public float FixedTimestep { get; set; } = 1f / 60f;
+    internal KeptJson? Kept { get; set; }
 }
 
 /// <summary>Contents of the &lt;Name&gt;.gameproj file.</summary>
@@ -32,7 +34,9 @@ public sealed class ProjectSettings
     public string Id { get; set; } = Ids.New();
     public string Name { get; set; } = "Game";
     public string Description { get; set; } = "";
-    /// <summary>Engine version that last saved the project.</summary>
+    /// <summary>What the file has that could not be read. Saving puts it back.</summary>
+    internal KeptJson? Kept { get; set; }
+    /// <summary>Engine version that last saved the project, or the newest one that did when an older version saved it again.</summary>
     public string EngineVersion { get; set; } = EngineInfo.Version;
     /// <summary>Id of the scene loaded when the game starts.</summary>
     public string? StartupScene { get; set; }
@@ -45,7 +49,16 @@ public sealed class ProjectSettings
     /// <summary>Largest allowed magnitude of each gravity component (units/s²); larger values make physics unstable.</summary>
     public const double MaxGravity = 1_000_000;
 
-    public string Serialize() => Json.Format(new JsonObject
+    public string Serialize()
+    {
+        var root = ToJson();
+        Window.Kept?.WriteTo((JsonObject)root["window"]!);
+        Physics.Kept?.WriteTo((JsonObject)root["physics"]!);
+        Kept?.WriteTo(root);
+        return Json.Format(root);
+    }
+
+    private JsonObject ToJson() => new()
     {
         ["formatVersion"] = EngineInfo.FormatVersion,
         ["id"] = Id,
@@ -66,12 +79,13 @@ public sealed class ProjectSettings
             ["gravity"] = Json.Vec(Physics.Gravity),
             ["fixedTimestep"] = Json.R(Physics.FixedTimestep),
         },
-    });
+    };
 
     public static ProjectSettings? Deserialize(string text, IssueList issues)
     {
         var root = Json.ParseObject(text, issues);
         if (root is null || !FormatMigrations.Migrate(DocumentKind.Project, root, issues, out _)) return null;
+        int first = issues.Items.Count;
         Json.CheckUnknownKeys(root, Keys, "", issues, "project file");
         var s = new ProjectSettings
         {
@@ -93,6 +107,7 @@ public sealed class ProjectSettings
                 s.Window.Height = Json.ReadInt(w, "height", "window", issues, 720, 64, 16384);
                 s.Window.VSync = Json.ReadBool(w, "vsync", "window", issues, true);
                 s.Window.Resizable = Json.ReadBool(w, "resizable", "window", issues, true);
+                s.Window.Kept = KeptJson.Collect(w, "window", WindowKeys, [], issues, first, () => (JsonObject)s.ToJson()["window"]!);
             }
             else issues.Error(IssueCodes.WrongType, $"\"window\" must be an object, but got {Json.Describe(wn)}.", "window", "Write \"window\": { \"width\": 1280, \"height\": 720 }.");
         }
@@ -121,9 +136,11 @@ public sealed class ProjectSettings
                     else issues.Error(IssueCodes.ValueOutOfRange, "\"fixedTimestep\" must be a number between 0.001 and 0.1 seconds.", "physics.fixedTimestep",
                         "Use 0.016667 for 60 Hz.");
                 }
+                s.Physics.Kept = KeptJson.Collect(p, "physics", PhysicsKeys, [], issues, first, () => (JsonObject)s.ToJson()["physics"]!);
             }
             else issues.Error(IssueCodes.WrongType, $"\"physics\" must be an object, but got {Json.Describe(pn)}.", "physics", "Write \"physics\": { \"gravity\": [0, -20], \"fixedTimestep\": 0.016667 }.");
         }
+        s.Kept = KeptJson.Collect(root, "", Keys, ["window", "physics"], issues, first, s.ToJson, except: ["id"]);
         return s;
     }
 }
@@ -276,7 +293,7 @@ public sealed class GameProject
     /// <summary>Saves the .gameproj file atomically with a backup.</summary>
     public void SaveSettings()
     {
-        Settings.EngineVersion = EngineInfo.Version;
+        if (!EngineInfo.IsNewer(Settings.EngineVersion)) Settings.EngineVersion = EngineInfo.Version;
         SafeFile.WriteAllText(ProjectFilePath, Settings.Serialize(), BackupPath);
     }
 

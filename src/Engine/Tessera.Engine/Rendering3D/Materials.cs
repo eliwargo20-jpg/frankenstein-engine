@@ -36,6 +36,8 @@ public sealed class Material
     /// <summary>Ignore lights and shadows: draw the base color as is.</summary>
     public bool Unlit { get; set; }
     public string? RelativePath { get; set; }
+    /// <summary>What the file has that could not be read. Saving puts it back.</summary>
+    private KeptJson? _kept;
 
     public static Material Default { get; } = new() { Id = "default", Name = "Default" };
 
@@ -44,6 +46,7 @@ public sealed class Material
         var root = Json.ParseObject(text, issues);
         if (root is null) return null;
         if (!FormatMigrations.Migrate(DocumentKind.Material, root, issues, out _)) return null;
+        int first = issues.Items.Count;
         Json.CheckUnknownKeys(root, Keys, "", issues, "material");
         var id = Json.ReadId(root, "id", "", issues, required: true);
         if (id is null) return null;
@@ -60,6 +63,7 @@ public sealed class Material
         else if (root["tiling"] is not null)
             issues.Error(Model3DIssueCodes.InvalidMaterial, "\"tiling\" must be [x, y], e.g. [2, 2].", "tiling");
         m.Unlit = Json.ReadBool(root, "unlit", "", issues, false);
+        m._kept = KeptJson.Collect(root, "", Keys, [], issues, first, m.ToJson);
         return m;
     }
 
@@ -79,7 +83,14 @@ public sealed class Material
         return fallback;
     }
 
-    public string Serialize() => Json.Format(new JsonObject
+    public string Serialize()
+    {
+        var root = ToJson();
+        _kept?.WriteTo(root);
+        return Json.Format(root);
+    }
+
+    private JsonObject ToJson() => new()
     {
         ["formatVersion"] = EngineInfo.FormatVersion,
         ["id"] = Id,
@@ -91,7 +102,7 @@ public sealed class Material
         ["roughness"] = Json.R(Roughness),
         ["emissive"] = Emissive.ToHex(),
         ["unlit"] = Unlit,
-    });
+    };
 }
 
 /// <summary>

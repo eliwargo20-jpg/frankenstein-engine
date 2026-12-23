@@ -265,7 +265,9 @@ public partial class MainWindow
     private async Task OpenSampleAsync(string folder)
     {
         if (!await ConfirmDiscardAsync()) return;
-        var (project, issues) = ProjectLoader.Open(folder);
+        var opened = ProjectLoader.Open(folder);
+        var (project, issues) = opened;
+        if (opened.NewerFiles.Count > 0) { await AskToUpdateAsync(project?.Name ?? Path.GetFileName(folder), opened); return; }
         if (project is null) { await Dialogs.Ask(this, "Cannot open sample", string.Join("\n", issues.Items), "OK"); return; }
         var temp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ProjectPackage.Extension);
         try

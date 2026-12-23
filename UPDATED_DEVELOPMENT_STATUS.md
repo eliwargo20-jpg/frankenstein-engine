@@ -31,4 +31,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-F12, F11, F2 and F3 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md). F1 is fixed. Audio tools move back.
+F11, F2 and F3 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md). F1 and F12 are fixed. Audio tools move back.

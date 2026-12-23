@@ -7,7 +7,7 @@ A step is finished when its test is in the repository and it works in a real gam
 
 | Step | Work | Finished when |
 |---|---|---|
-| **1. Nothing gets lost** | F1 damaged parts are kept (**done**), F12 newer projects are recognized, F11 tests run on every push | A damaged block and object survive a save |
+| **1. Nothing gets lost** | F1 damaged parts are kept (**done**), F12 newer projects are recognized (**done**), F11 tests run on every push | A damaged block and object survive a save |
 | **2. Blocks work in 3D** | F2 collision and touch events, physics and camera blocks | The 3D entries in `BlockBehaviourTests` pass, except the turned ramp |
 | **3. Big scenes** | F3 undo and opening, F8 "nearest", F5 sleeping bodies | Undo under 0.2 s with 1,000 objects; 1,000 boxes at rest cost almost nothing |
 | **4. Everyday comfort** | F10 copy and paste, restoring a backup, deleting and renaming scripts, F9 smaller exports and messages for missing sounds | None of these needs a file manager |

@@ -13,7 +13,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
 | F8 | "Nearest" is slow with many objects | Medium | Games with crowds | | S |
 | F7 | Loops of pure maths take a frame per turn | Medium | People coming from Scratch | A decision | M |
-| F12 | Older editors can't tell that a project is newer | Medium | Friends with an old version | | S |
+| F12 | ~~Older editors can't tell that a project is newer~~ **Fixed 2026-12-23** | Medium | Friends with an old version | | S |
 | F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
 | F6 | 3D scenes and materials can't be made comfortably | High for 3D | 3D games | F2 | L |
 
@@ -43,7 +43,7 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F7. Loops.** Changing this changes how existing games run. Do: a project setting, on for new projects, that runs loops without waiting or drawing blocks at once.
 
-**F12. Versions.** Do: raise `formatVersion` when something new is written, and say "This project was made with a newer version".
+**F12. Versions. Fixed 2026-12-23.** `NewerFiles` looks at every file before a project is opened, and the editor says "Made with a newer version". When to raise `formatVersion` is in [ARCHITECTURE.md](ARCHITECTURE.md). Versions up to 0.9.1 don't have this check. Tests: `NewerVersionTests`, `NewerVersionEditorTests`.
 
 **F4. 3D physics.** Rotation, capsules and mesh shapes are too much to add to the present solver. Decide between a library (ask first; license, size and Windows support have to be checked) and staying with simple shapes. The same `Physics3D` components can stay.
 

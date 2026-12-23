@@ -15,6 +15,7 @@ Codes are stable: a code never changes meaning, and new checks get new codes. Ea
 | TS1008 | warning | `formatVersion` missing (assumed current) | Add `"formatVersion": 1` |
 | TS1009 | error | Invalid enum/value | Use an allowed value |
 | TS1010 | error | The same property name appears twice in one JSON object | Remove one of the duplicate entries |
+| TS1011 | warning | Project last saved by a newer engine version, in a format this one can read | Update the engine |
 | TS1101 | error | Project not found | Pass a folder containing one `.gameproj` |
 | TS1102 | error | Several `.gameproj` files in one folder | Keep exactly one |
 | TS1103 | error | `startupScene` missing or not a scene id | Use an id from the hint |

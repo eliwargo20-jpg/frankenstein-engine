@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-22 · version 0.9.1 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-23 · version 0.9.1 · phases follow the Frankenstein Engine specification.
 
 **The state of every phase is in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md)** since the audit of 2026-12-22. This file says where things are.
 
@@ -12,6 +12,7 @@ Updated 2026-12-22 · version 0.9.1 · phases follow the Frankenstein Engine spe
 | First game tutorial: steps, bar, frames, window | `src/Editor/Tessera.Editor/Tutorial/`, `MainWindow/MainWindow.Tutorial.cs` |
 | Command palette | `src/Editor/Tessera.Editor/MainWindow/CommandPalette.cs` |
 | Theme | `src/Editor/Tessera.Editor/Tokens.cs`, `App.axaml` |
+| Recognizing projects of a newer version | `src/Engine/Tessera.Engine/Projects/NewerFiles.cs`, message in `MainWindow/MainWindow.axaml.cs` |
 | Templates, packages, drafts | `src/Engine/Tessera.Engine/Projects/` (`ProjectTemplates`, `ProjectPackage`, `DraftStore`) |
 
 Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates are not made yet.

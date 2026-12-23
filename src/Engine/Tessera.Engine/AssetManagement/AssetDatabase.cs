@@ -54,10 +54,27 @@ public sealed class AssetMeta
     /// <summary>True when the texture is sliced into grid frames.</summary>
     public bool IsSpriteSheet => SliceWidth > 0 && SliceHeight > 0;
 
+    /// <summary>What the file has that could not be read. Saving puts it back.</summary>
+    private KeptJson? _kept;
+
+    /// <summary>Takes over what could not be read from the settings these replace, so saving these doesn't lose it.</summary>
+    public AssetMeta Replacing(AssetMeta? old)
+    {
+        _kept = old?._kept;
+        return this;
+    }
+
     private static readonly string[] Keys = ["formatVersion", "id", "type", "filter", "pixelsPerUnit", "slice", "costumes"];
     private static readonly string[] SliceKeys = ["width", "height", "margin", "spacing"];
 
     public string Serialize()
+    {
+        var json = ToJson();
+        _kept?.WriteTo(json);
+        return Json.Format(json);
+    }
+
+    private JsonObject ToJson()
     {
         var json = new JsonObject
         {
@@ -73,13 +90,14 @@ public sealed class AssetMeta
                 json["slice"] = new JsonObject { ["width"] = SliceWidth, ["height"] = SliceHeight, ["margin"] = SliceMargin, ["spacing"] = SliceSpacing };
             if (Costumes.Count > 0) json["costumes"] = new JsonArray(Costumes.Select(c => (JsonNode)c).ToArray());
         }
-        return Json.Format(json);
+        return json;
     }
 
     public static AssetMeta? Deserialize(string text, IssueList issues)
     {
         var root = Json.ParseObject(text, issues);
         if (root is null || !FormatMigrations.Migrate(DocumentKind.AssetMeta, root, issues, out _)) return null;
+        int first = issues.Items.Count;
         Json.CheckUnknownKeys(root, Keys, "", issues, "asset meta file");
         var id = Json.ReadId(root, "id", "", issues, required: true);
         if (id is null) return null;
@@ -129,6 +147,10 @@ public sealed class AssetMeta
             if (names is JsonArray list && list.All(n => n is JsonValue v && v.TryGetValue<string>(out _))) meta.Costumes = list.Select(n => n!.GetValue<string>()).ToList();
             else issues.Error(IssueCodes.WrongType, "\"costumes\" must be a list of names.", "costumes", "Saving the drawing in the editor writes this list; remove it if the picture has no drawing.");
         }
+        meta._kept = KeptJson.Collect(root, "", Keys, [], issues, first, meta.ToJson);
+        if (meta.Type != AssetType.Texture) // only pictures write their picture settings, and a type from a newer version may be one
+            foreach (var key in new[] { "filter", "pixelsPerUnit", "slice", "costumes" })
+                if (root[key] is { } setting) (meta._kept ??= new()).Keep(key, setting, null);
         return meta;
     }
 }

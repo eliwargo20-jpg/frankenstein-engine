@@ -5,6 +5,9 @@ public sealed class DrawLayout
 {
     public const double MinSide = 220, MaxSide = 560, MinPreview = 110, MaxPreview = 600, MinStrip = 90, MaxStrip = 400;
 
+    /// <summary>Settings of a newer version. They are written back as they were.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Unknown { get; set; }
+
     public bool ShowTools { get; set; } = true;
     public bool ShowPreview { get; set; } = true;
     public bool ShowSettings { get; set; } = true;

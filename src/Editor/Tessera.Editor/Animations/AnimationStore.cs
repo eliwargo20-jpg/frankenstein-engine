@@ -133,7 +133,7 @@ public sealed class AnimationStore
         {
             Id = meta.Id, Type = meta.Type, Filter = meta.Filter, PixelsPerUnit = meta.PixelsPerUnit,
             SliceWidth = cut.SliceWidth, SliceHeight = cut.SliceHeight, SliceMargin = cut.SliceMargin, SliceSpacing = cut.SliceSpacing, Costumes = meta.Costumes,
-        };
+        }.Replacing(meta);
         try { SafeFile.WriteAllText(picture.FullPath + EngineInfo.MetaExtension, next.Serialize(), _project.BackupPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

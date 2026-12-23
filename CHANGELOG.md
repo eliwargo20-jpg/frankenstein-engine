@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Projects made with a newer version are recognized.** If any file has a format this version can't read, the project isn't opened, nothing in it
+  is changed, and a message says to update, with a button that checks for updates. Such projects can't be played, built or imported from a package either.
+- A project last saved by a newer version in the same format opens as before, with a note in the console (new code TS1011). It keeps the newer version's mark when it is saved.
+
+### Fixed
+- **Project settings, controls, picture settings and materials keep what this version can't read** when they are saved. Before, those parts were lost.
+- **The Input Map window no longer replaces controls it can't read.** It used to show the default controls, and Save wrote them over the file. Now it says
+  what is wrong, and starting over has to be chosen; a copy goes to the backup folder.
+- Saved game data keeps a value this version can't read until the game saves something else under that name.
+- Effects keep places they can't read. The editor's own settings keep what a newer version added, and a damaged settings file is copied before it is replaced.
+
 ## 0.9.1, Frankenstein Engine (2026-12-22)
 
 ### Added
