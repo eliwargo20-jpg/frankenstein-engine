@@ -144,7 +144,8 @@ public static class AssetFiles
             {
                 var info = new FileInfo(file);
                 if (info.Length > MaxScannedBytes || info.LinkTarget is not null) continue;
-                text = File.ReadAllText(file);
+                using var reader = new StreamReader(SafeFile.OpenShared(file));
+                text = reader.ReadToEnd();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
             if (!text.Contains(quoted, StringComparison.Ordinal)) continue;

@@ -4,7 +4,7 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1807 tests pass on 2026-12-23 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 2 entries in `Broken` in
+1808 tests pass on 2026-12-23 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 2 entries in `Broken` in
 `tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs` that don't work yet: a turned box as a ramp in 3D (F4) and a message for a missing sound (F9)
 ([PRIORITY_FIXES.md](PRIORITY_FIXES.md)).
 
@@ -23,7 +23,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
   `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. `CrystalYardTests` plays the
   example with keys and mouse until it is won. `LargeSceneTests`: see "Performance".
-- `tests/Tessera.Engine.Tests` (1517): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1518): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -61,6 +61,16 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   weapon, enemy, boss, evolution and menu, saved runs, and a bot that plays a whole run.
 
 `tools/check.ps1` builds and tests a private copy.
+
+## Automatic runs on GitHub
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs for every push and every pull request, on GitHub's Windows computers: one part builds everything in
+Release, three parts build and run one test project each. The result is a green tick or a red cross next to the commit, and under **Actions** on the GitHub page.
+
+- **When a part fails,** its log names the test, and the full results can be downloaded from the run for 7 days. Repeat it here with the command for one test above.
+- **A test that only fails there** has often met a slower computer. `$env:DOTNET_PROCESSOR_COUNT=4` before `dotnet test` comes closer to it.
+- **Rights:** the workflow can only read the code. It has no secrets, because pull requests from strangers run too. The actions it uses are fixed to exact versions.
+- **Not covered:** the installer, exported games, real windows, graphics cards, sound and gamepads. Those are still checked by hand before a release.
 
 ## Performance
 

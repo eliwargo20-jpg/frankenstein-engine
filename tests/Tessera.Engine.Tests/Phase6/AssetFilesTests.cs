@@ -28,6 +28,28 @@ public class AssetFilesTests
         return (project, project.Assets.Get(hero.Id)!, project.Assets.Get(fire.Id)!);
     }
 
+    /// <summary>The asset browser looks for uses in the background. Somebody who saves at that moment must not get "file is being used".</summary>
+    [Fact]
+    public async Task SavingAndDeleting_Work_WhileUsesAreSearched()
+    {
+        using var tmp = new TempDir();
+        var (project, hero, _) = MakeProject(tmp);
+        using var stop = new CancellationTokenSource();
+        var searching = Task.Run(() => { int n = 0; while (!stop.IsCancellationRequested) { AssetFiles.FindUsages(project, hero.Id); n++; } return n; });
+        var file = project.FullPath("Scenes/Extra.scene.json");
+        try
+        {
+            for (int i = 0; i < 1500; i++)
+            {
+                SafeFile.WriteAllText(file, $$"""{ "id": "extra", "name": "{{i}}" }""");
+                Assert.Contains($"\"{i}\"", File.ReadAllText(file));
+                if (i % 5 == 0) { File.Delete(file); Assert.False(File.Exists(file)); }
+            }
+        }
+        finally { stop.Cancel(); }
+        Assert.True(await searching > 0);
+    }
+
     [Fact]
     public void SplitName_KnowsDocumentEndings()
     {

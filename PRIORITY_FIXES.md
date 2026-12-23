@@ -7,7 +7,8 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F1 | ~~Damaged blocks and objects are lost on save~~ **Fixed 2026-12-22** | Critical | Few people, but they lose work | | S |
 | F2 | ~~Blocks can't notice 3D collisions~~ **Fixed 2026-12-23** | High | Everyone making a 3D game | | S to M |
 | F3 | ~~Undo~~ and opening are slow in big scenes. **Undo fixed 2026-12-23** | Medium | Everyone above a thousand objects | | M |
-| F11 | No automatic test runs | High | Us | | S |
+| F11 | ~~No automatic test runs~~ **Done 2026-12-23** | High | Us | | S |
+| F13 | .NET 8 gets no security updates since 2026-11-10 | High | Everyone, also players of exported games | | M |
 | F9 | Exports are large; missing sounds are silent; MP3 doesn't play | Medium | Everyone who shares a game | | M |
 | F10 | No copy and paste for objects and blocks | Medium | Everyone, daily | | M |
 | F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
@@ -31,7 +32,9 @@ Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and t
 **F3. Undo and opening.** Undo is done: the list keeps its rows (`HierarchyPanel.Arrange`), 1,000 objects follow in 0.05 s in a release build, the whole window in about 0.3 s in a debug build (`LargeSceneEditorTests`, TESTING.md). Still open: create only the visible rows, so opening gets faster, and don't write the whole scene twice for every edit. First plan: do (the slow search for each object's place in the file went away with F1; measure again first): restore only the objects that changed, then create only the visible rows of the hierarchy.
 Done when: undo with 1,000 objects takes under 0.2 seconds.
 
-**F11. Automatic test runs.** Do: a GitHub workflow that builds and tests on Windows for every push.
+**F11. Automatic test runs. Done 2026-12-23.** `.github/workflows/tests.yml`, described in [TESTING.md](TESTING.md).
+
+**F13. .NET 10.** The installed editor and exported games bring their own .NET 8, whose support ended on 2026-11-10. Do: move to .NET 10 (supported until November 2028), check that every library works with it, and run all tests, the installer and an export.
 
 **F9. Export and sound.** Do: build a small player without the editor and copy that (the CLI's export is 33 MB, but needs .NET). Tell people when a sound is missing. Refuse MP3 and FLAC at import, or play them; playing them may need a new library, so ask first.
 

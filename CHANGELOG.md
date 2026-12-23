@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Every push to GitHub builds the engine and runs all tests by itself.
+
+### Fixed
+- **Saving, renaming or deleting no longer fails while the asset browser searches for uses** or makes its small pictures. It could say that a file is used by another process.
+
 ## 0.10.0, Frankenstein Engine (2026-12-23)
 
 ### Added

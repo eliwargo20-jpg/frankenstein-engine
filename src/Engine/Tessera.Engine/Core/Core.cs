@@ -186,6 +186,12 @@ public static class SafeFile
         }
     }
 
+    /// <summary>
+    /// Opens a file for reading without getting in the way: it can still be saved, replaced or deleted meanwhile. For everything that reads
+    /// in the background. (File.OpenRead and File.ReadAllText make a save at that moment fail.)
+    /// </summary>
+    public static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     /// <summary>Reads a text file, refusing files larger than <paramref name="maxBytes"/>.</summary>
     public static string ReadAllTextLimited(string path, long maxBytes = EngineInfo.MaxJsonFileBytes)
     {

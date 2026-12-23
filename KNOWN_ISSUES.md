@@ -153,6 +153,7 @@
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).
 
 ## Bugs
+- **.NET 8 is out of support** since 2026-11-10: the editor and exported games still work, but the .NET inside them gets no more security fixes ([F13](PRIORITY_FIXES.md)).
 - **An animation, drawing or effect with a damaged part doesn't open at all.** Its file is never changed, but the good parts can't be used until it is repaired or an older one is taken from `.tessera` inside the project, which has the last ten versions of a file.
 - **Versions up to 0.9.1 don't recognize projects of newer versions.** Someone with an old version has to update once before the message can help them.
 - **"Play sound" with a sound that doesn't exist says nothing** ([F9](PRIORITY_FIXES.md)).

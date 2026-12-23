@@ -268,7 +268,7 @@ public sealed class AssetBrowserView : UserControl
             Bitmap? bitmap = null;
             try
             {
-                using var stream = File.OpenRead(path);
+                using var stream = SafeFile.OpenShared(path);
                 bitmap = Bitmap.DecodeToWidth(stream, size * 2, BitmapInterpolationMode.LowQuality);
             }
             catch (Exception) { /* unreadable or not an image Avalonia can decode: keep the empty frame */ }

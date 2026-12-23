@@ -58,7 +58,7 @@ public static class NewerFiles
     {
         try
         {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = SafeFile.OpenShared(file);
             var head = new byte[(int)Math.Min(stream.Length, HeadBytes)];
             stream.ReadExactly(head);
             if (Read(head, head.Length == stream.Length) is { } format) return format;

@@ -1,0 +1,65 @@
+# Builds the engine and runs every test on Windows, for each push and each pull request.
+# What it does and how to repeat a failure: TESTING.md, "Automatic runs on GitHub".
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# It only reads the code. Pull requests from strangers run here too, so it must never get secrets or more rights.
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build everything (Release)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are fixed to one exact version, so nobody can change what runs here from outside.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build Tessera.sln -c Release
+
+  test:
+    name: ${{ matrix.project }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false # one failing part must not hide the results of the others
+      matrix:
+        project: [Tessera.Engine.Tests, Tessera.Editor.Tests, CrimsonCircle.Tests]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build tests/${{ matrix.project }}
+      - name: Test
+        run: dotnet test tests/${{ matrix.project }} --no-build --logger trx --results-directory results --blame-hang-timeout 5m
+      - name: Keep the results of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.project }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 7
