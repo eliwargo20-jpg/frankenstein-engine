@@ -1,0 +1,387 @@
+{
+  "formatVersion": 1,
+  "id": "player",
+  "name": "Player",
+  "description": "Walks, turns, jumps, throws balls and uses what is in front.",
+  "variables": [
+    {
+      "name": "way",
+      "default": 0
+    },
+    {
+      "name": "far",
+      "default": 0
+    }
+  ],
+  "functions": [
+    {
+      "name": "throwBall",
+      "params": [],
+      "returns": "none",
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "way",
+            "value": {
+              "block": "motion3d.direction",
+              "inputs": {
+                "side": "forward",
+                "object": "me"
+              }
+            }
+          },
+          "comment": "Toward what the mouse points at, or straight ahead when that is only sky."
+        },
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "far",
+            "value": 0
+          }
+        },
+        {
+          "block": "motion3d.castMouseRay",
+          "inputs": {
+            "max": 60
+          }
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "motion3d.rayHit"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "way",
+                  "value": {
+                    "block": "vectors.subtract",
+                    "inputs": {
+                      "a": {
+                        "block": "motion3d.rayPoint"
+                      },
+                      "b": {
+                        "block": "vectors.myPosition"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "far",
+                  "value": {
+                    "block": "vectors.length",
+                    "inputs": {
+                      "vector": {
+                        "var": "way"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "way",
+                  "value": {
+                    "block": "vectors.normalize",
+                    "inputs": {
+                      "vector": {
+                        "var": "way"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "block": "scene.spawnCopyAt",
+          "inputs": {
+            "object": "Small Ball",
+            "position": {
+              "block": "vectors.add",
+              "inputs": {
+                "a": {
+                  "block": "vectors.myPosition"
+                },
+                "b": {
+                  "block": "vectors.scale",
+                  "inputs": {
+                    "vector": {
+                      "var": "way"
+                    },
+                    "amount": 0.9
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "block": "motion3d.pushObject",
+          "inputs": {
+            "object": {
+              "block": "objects.lastCopy"
+            },
+            "impulse": {
+              "block": "vectors.add",
+              "inputs": {
+                "a": {
+                  "block": "vectors.scale",
+                  "inputs": {
+                    "vector": {
+                      "var": "way"
+                    },
+                    "amount": 9
+                  }
+                },
+                "b": {
+                  "block": "vectors.make",
+                  "inputs": {
+                    "x": 0,
+                    "y": {
+                      "block": "math.multiply",
+                      "inputs": {
+                        "a": {
+                          "var": "far"
+                        },
+                        "b": 0.2
+                      }
+                    },
+                    "z": 0
+                  }
+                }
+              }
+            }
+          },
+          "comment": "The farther away, the higher it is thrown, because it falls on the way."
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "503d569f62194fb48a98da4213ef3792",
+      "position": [40, 468],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "way",
+                  "value": {
+                    "block": "motion3d.walkDirection"
+                  }
+                }
+              },
+              {
+                "block": "motion3d.walk",
+                "inputs": {
+                  "direction": {
+                    "var": "way"
+                  },
+                  "speed": 5
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.greaterThan",
+                    "inputs": {
+                      "a": {
+                        "block": "vectors.length",
+                        "inputs": {
+                          "vector": {
+                            "var": "way"
+                          }
+                        }
+                      },
+                      "b": 0.1
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "motion3d.lookAt",
+                      "inputs": {
+                        "object": "me",
+                        "target": {
+                          "block": "vectors.add",
+                          "inputs": {
+                            "a": {
+                              "block": "vectors.myPosition"
+                            },
+                            "b": {
+                              "var": "way"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "input.actionPressed",
+                        "inputs": {
+                          "action": "Jump"
+                        }
+                      },
+                      "b": {
+                        "block": "motion3d.isGrounded"
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "motion3d.jump",
+                      "inputs": {
+                        "speed": 7
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "input.mouseButtonPressed",
+                    "inputs": {
+                      "button": "left"
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "functions.call",
+                      "function": "throwBall"
+                    }
+                  ]
+                }
+              },
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.lessThan",
+                    "inputs": {
+                      "a": {
+                        "block": "motion3d.y"
+                      },
+                      "b": -6
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "motion3d.put",
+                      "inputs": {
+                        "object": "me",
+                        "position": {
+                          "block": "vectors.make",
+                          "inputs": {
+                            "x": 0,
+                            "y": 2,
+                            "z": 8
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "motion3d.setVelocity",
+                      "inputs": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "45501cc1ca874b0bbb7476693e6a9b64",
+      "position": [40, 1336],
+      "event": {
+        "block": "events.whenKeyPressed",
+        "inputs": {
+          "key": "E"
+        }
+      },
+      "body": [
+        {
+          "block": "motion3d.castRay",
+          "inputs": {
+            "from": {
+              "block": "vectors.myPosition"
+            },
+            "direction": {
+              "block": "motion3d.direction",
+              "inputs": {
+                "side": "forward",
+                "object": "me"
+              }
+            },
+            "max": 2.5
+          },
+          "comment": "Look for a thing within reach, a bit above the feet, and tell it that it is used."
+        },
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "motion3d.rayHit"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "events.send",
+                "inputs": {
+                  "message": "used",
+                  "value": 0,
+                  "object": {
+                    "block": "motion3d.rayObject"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

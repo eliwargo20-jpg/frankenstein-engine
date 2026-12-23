@@ -544,7 +544,22 @@ public partial class MainWindow : Window
     {
         if (_session is null) { UpdateState(); return; }
         if (_session.Scene.Dimension != dim)
-            _session.Execute($"Switch to {(dim == SceneDimension.TwoD ? "2D" : "3D")}", () => _session.Scene.Dimension = dim);
+            _session.Execute($"Switch to {(dim == SceneDimension.TwoD ? "2D" : "3D")}", () =>
+            {
+                _session.Scene.Dimension = dim;
+                // A flat camera shows no depth. It is changed in the same step, so one undo brings both back.
+                if (CameraMath.FindMainCamera(_session.Scene) is not { GameObject.Transform: { } t } camera) return;
+                if (dim == SceneDimension.ThreeD && camera.Projection == CameraProjection.Orthographic)
+                {
+                    camera.Projection = CameraProjection.Perspective;
+                    if (t.Rotation == System.Numerics.Vector3.Zero && t.Position.Y == 0) (t.Position, t.Rotation) = (t.Position + new System.Numerics.Vector3(0, 5, 0), new(-25, 0, 0));
+                }
+                else if (dim == SceneDimension.TwoD && camera.Projection == CameraProjection.Perspective)
+                {
+                    camera.Projection = CameraProjection.Orthographic;
+                    if (t.Rotation == new System.Numerics.Vector3(-25, 0, 0)) (t.Position, t.Rotation) = (t.Position - new System.Numerics.Vector3(0, 5, 0), System.Numerics.Vector3.Zero);
+                }
+            });
         Workspaces.SelectedItem = TabScene;
         UpdateState();
     }

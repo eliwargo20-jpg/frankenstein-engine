@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "mat-goal",
+  "name": "Goal",
+  "baseColor": "#8AD65C",
+  "texture": null,
+  "tiling": [1, 1],
+  "metallic": 0,
+  "roughness": 0.6,
+  "emissive": "#2F5A1A",
+  "unlit": false
+}

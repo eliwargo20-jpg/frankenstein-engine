@@ -1,0 +1,80 @@
+{
+  "formatVersion": 1,
+  "id": "game",
+  "name": "Game",
+  "description": "Counts the crystals and ends the game.",
+  "variables": [
+    {
+      "name": "crystals",
+      "scope": "global",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "49f8248e090648b2a38fc1fa151b74c9",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "crystals",
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "0f61504544b54945971a7e69a645fbed",
+      "position": [40, 204],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "crystal"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "block": "logic.lessThan",
+                  "inputs": {
+                    "a": {
+                      "var": "crystals"
+                    },
+                    "b": 5
+                  }
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "ui.show",
+                "inputs": {
+                  "element": "Won Label"
+                }
+              },
+              {
+                "block": "camera.shake",
+                "inputs": {
+                  "strength": 0.2,
+                  "seconds": 0.4
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

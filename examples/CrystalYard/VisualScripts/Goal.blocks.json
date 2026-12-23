@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "id": "goal",
+  "name": "Goal",
+  "description": "Opens the gate when the big ball rolls onto it.",
+  "variables": [
+    {
+      "name": "done",
+      "default": false
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "7e9425c8d463495586e22ba5d31b668a",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenTriggerEnter",
+        "inputs": {
+          "tag": "Ball"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "done"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "done",
+                  "value": true
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "open"
+                }
+              },
+              {
+                "block": "motion3d.setBodyValue",
+                "inputs": {
+                  "property": "slowing down",
+                  "object": {
+                    "block": "objects.touched"
+                  },
+                  "value": 6
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

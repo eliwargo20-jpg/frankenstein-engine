@@ -7,7 +7,10 @@ using Tessera.EntityComponentSystem;
 using Tessera.Gameplay;
 using Tessera.Particles;
 using Tessera.Physics2D;
+using Tessera.Physics3D;
 using Tessera.Rendering2D;
+using Tessera.Rendering3D;
+using Tessera.SceneManagement;
 using Tessera.Tilemaps;
 
 namespace Tessera.Editor.Hierarchy;
@@ -25,8 +28,12 @@ public sealed record ObjectTemplate(string Label, string ObjectName, Action<Game
     public string? Tip { get; init; }
 
     /// <summary>Creates the object as one undo step and selects it.</summary>
-    public GameObject Create(EditorSession session, string? parentId) =>
-        session.CreateObject(ObjectName, parentId, Configure is null ? null : o => Configure(o, session));
+    public GameObject Create(EditorSession session, string? parentId)
+    {
+        if (Group == ObjectTemplates.Group3D && session.Scene.Dimension != SceneDimension.ThreeD)
+            Debugging.Log.Warn("editor", $"'{Label}' was added, but it can't be seen: this is a 2D scene. Turn on Advanced Mode and press \"3D\" above the scene.");
+        return session.CreateObject(ObjectName, parentId, Configure is null ? null : o => Configure(o, session));
+    }
 }
 
 /// <summary>
@@ -51,6 +58,20 @@ public static class ObjectTemplates
             group!.Items.Add(item);
         }
     }
+
+    public const string Group3D = "3D Object";
+
+    /// <summary>A 3D shape with a collider of the same size.</summary>
+    private static ObjectTemplate Shape(string label, string name, string tip, PrimitiveShape shape, string color, Vector3 scale, float height, string tag = "", float? mass = null) => new(label, name, (o, _) =>
+    {
+        o.Tag = tag;
+        o.Transform!.Position = new(0, height, 0);
+        o.Transform.Scale = scale;
+        o.AddComponent(new MeshRenderer { Shape = shape, Color = Color.Parse(color) });
+        if (mass is { } kg) o.AddComponent(new Rigidbody3D { Mass = kg });
+        if (shape == PrimitiveShape.Sphere) o.AddComponent(new SphereCollider3D { Bounciness = 0.4f });
+        else o.AddComponent(new BoxCollider3D { Size = shape == PrimitiveShape.Capsule ? new(1, 2, 1) : Vector3.One });
+    }) { Group = Group3D, Tip = tip };
 
     /// <summary>All templates in menu order.</summary>
     public static IReadOnlyList<ObjectTemplate> All { get; } =
@@ -121,6 +142,37 @@ public static class ObjectTemplates
             o.AddComponent(new BoxCollider2D());
             o.AddComponent(new PlatformerController2D());
         }, SeparatorBefore: true),
+        Shape("Floor", "Floor", "Ground to stand on. Its top is at height 0", PrimitiveShape.Cube, "#6C7A89", new(20, 1, 20), -0.5f, "Ground"),
+        Shape("Box", "Box", "A solid box that stays where it is. Make walls, steps and platforms with it", PrimitiveShape.Cube, "#A9B4C0", Vector3.One, 0.5f, "Ground"),
+        Shape("Falling Box", "Falling Box", "A box that falls and can be pushed", PrimitiveShape.Cube, "#E8A24A", Vector3.One, 3, mass: 1),
+        Shape("Ball", "Ball", "A ball that falls, bounces and can be pushed", PrimitiveShape.Sphere, "#F2B83C", Vector3.One, 3, "Ball", 1),
+        Shape("3D Character", "Player", "Someone to play as. It falls, but doesn't move by itself: use blocks such as \"walk toward\"", PrimitiveShape.Capsule, "#4FA3F7", Vector3.One, 1, "Player", 1),
+        new("3D Coin", "Coin", (o, _) =>
+        {
+            o.Tag = "Coin";
+            o.Transform!.Position = new(0, 0.6f, 0);
+            o.Transform.Scale = new(0.6f, 0.6f, 0.15f);
+            o.AddComponent(new MeshRenderer { Shape = PrimitiveShape.Sphere, Color = Color.Parse("#F2B83C") });
+            o.AddComponent(new SphereCollider3D { Radius = 0.7f, IsTrigger = true });
+        }) { Group = Group3D, Tip = "Something to collect. Characters pass through it, and its blocks can notice the touch" },
+        new("Sun", "Sun", (o, _) =>
+        {
+            o.Transform!.Position = new(0, 10, 0);
+            o.Transform.Rotation = new(-55, -35, 0);
+            o.AddComponent(new Light());
+        }) { Group = Group3D, Tip = "Light from far away, with shadows. Rotate it to change where the shadows fall" },
+        new("Sky Light", "Sky Light", (o, _) => o.AddComponent(new Light { LightType = LightType.Ambient, Intensity = 0.4f, CastShadows = false })) { Group = Group3D, Tip = "A little light everywhere, so that shadows are not black" },
+        new("Lamp", "Lamp", (o, _) =>
+        {
+            o.Transform!.Position = new(0, 3, 0);
+            o.AddComponent(new Light { LightType = LightType.Point, Color = Color.Parse("#FFE2A8"), CastShadows = false });
+        }) { Group = Group3D, Tip = "Light in all directions that gets weaker with distance" },
+        new("3D Camera", "Camera", (o, _) =>
+        {
+            o.Transform!.Position = new(0, 5, 10);
+            o.Transform.Rotation = new(-25, 0, 0);
+            o.AddComponent(new Camera { Projection = CameraProjection.Perspective, Primary = false });
+        }) { Group = Group3D, Tip = "Another camera. The block \"look through camera\" switches to it" },
         .. UiDesigner.UiTemplates.All,
     ];
 }

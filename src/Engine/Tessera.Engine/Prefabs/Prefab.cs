@@ -200,7 +200,10 @@ public sealed class Prefab
     /// Adds a copy of a prefab to a playing scene at a world position, like the "add prefab" block. Finds the prefab by
     /// name (or id) in the project. Returns the new top object, or null when there is no such prefab.
     /// </summary>
-    public static GameObject? Spawn(Scene scene, string prefab, float x, float y)
+    public static GameObject? Spawn(Scene scene, string prefab, float x, float y) => Spawn(scene, prefab, new Vector3(x, y, float.NaN));
+
+    /// <summary>Like <see cref="Spawn(Scene, string, float, float)"/>, at a place in 3D. A z that is not a number keeps the prefab's own depth.</summary>
+    public static GameObject? Spawn(Scene scene, string prefab, Vector3 position)
     {
         if (scene.Services is not { } game) return null;
         if (PrefabLibrary.For(game).Find(prefab) is not { } p) return null;
@@ -209,7 +212,7 @@ public sealed class Prefab
             Debugging.Log.Warn("prefab", $"The scene already has {PrefabSync.MaxObjects} objects; no more copies of '{p.Name}' are made.");
             return null;
         }
-        return PrefabSync.Instantiate(p, scene, null, new Vector2(x, y));
+        return PrefabSync.InstantiateAt(p, scene, null, position);
     }
 }
 

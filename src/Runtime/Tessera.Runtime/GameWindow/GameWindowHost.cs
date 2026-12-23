@@ -162,7 +162,7 @@ public sealed class GameWindowHost : IDisposable
         foreach (var kb in _input.Keyboards)
             kb.KeyDown += (_, key, _) =>
             {
-                if (key == Key.F3) Log.Info("stats", _stats.ToString());
+                if (key == Key.F3) Log.Info("stats", $"{_stats} | {Costs}");
                 else if (key == Key.F2)
                 {
                     _debugPhysics = !_debugPhysics;
@@ -260,10 +260,19 @@ public sealed class GameWindowHost : IDisposable
         return true;
     }
 
+    // What a frame costs without waiting for the screen: the components, physics, and giving the picture to the graphics card.
+    private readonly Debugging.FrameStats _componentTime = new(), _physicsTime = new(), _drawTime = new();
+    private string Costs => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"components {_componentTime.AverageMs:F2} ms, physics {_physicsTime.AverageMs:F2} ms, drawing {_drawTime.AverageMs:F2} ms (slowest {_drawTime.MaxMs:F2} ms)");
+
     private void OnRender(double dt)
     {
         _stats.Record(dt);
+        _componentTime.Record(_runner.ComponentsMs / 1000);
+        _physicsTime.Record(_runner.PhysicsMs / 1000);
+        long before = System.Diagnostics.Stopwatch.GetTimestamp();
         Draw();
+        _drawTime.Record(System.Diagnostics.Stopwatch.GetElapsedTime(before).TotalSeconds);
         AfterDraw();
     }
 
@@ -284,7 +293,7 @@ public sealed class GameWindowHost : IDisposable
     private void AfterDraw()
     {
         if (_options.StatsIntervalSeconds > 0 && _stats.ShouldReport(TimeSpan.FromSeconds(_options.StatsIntervalSeconds)))
-            Log.Info("stats", $"{_stats} | {_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls");
+            Log.Info("stats", $"{_stats} | {_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls | {Costs}");
         var maxFrames = _options.MaxFrames > 0 ? _options.MaxFrames : _options.ScreenshotPath is not null ? 30 : 0;
         if (maxFrames > 0 && _stats.FrameCount >= maxFrames)
         {
@@ -297,6 +306,7 @@ public sealed class GameWindowHost : IDisposable
             Log.Info("runtime", _renderer3D is not null && _session.Scene.Dimension == SceneManagement.SceneDimension.ThreeD
                 ? $"Rendered {_stats.FrameCount} frames ({_renderer3D.LastTriangles} triangles, {_renderer3D.LastDrawCalls} draw calls in last frame). Exiting (--frames)."
                 : $"Rendered {_stats.FrameCount} frames ({_renderer!.LastSpriteCount} sprites, {_renderer.LastDrawCalls} draw calls in last frame). Exiting (--frames).");
+            Log.Info("runtime", $"Average of the last frames: {Costs}.");
             _window.Close();
         }
     }

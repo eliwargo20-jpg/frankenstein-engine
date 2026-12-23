@@ -38,6 +38,8 @@ public sealed class Rigidbody3D : Component
     /// <summary>True when the body rested on an upward-facing surface during the last step.</summary>
     public bool IsGrounded { get; set; }
     public Vector3 AccumulatedForce { get; private set; }
+    /// <summary>Velocity in this step before anything was hit: how fast two bodies really met.</summary>
+    internal Vector3 VelocityBeforeHits { get; set; }
     public void AddForce(Vector3 force) => AccumulatedForce += force;
     public void AddImpulse(Vector3 impulse) => Velocity += impulse / MathF.Max(Mass, 0.0001f);
     internal void ClearForces() => AccumulatedForce = Vector3.Zero;
@@ -87,6 +89,10 @@ public sealed class Collision3D
     public required Collider3D OtherCollider { get; init; }
     /// <summary>Normal pointing from the other object towards this one.</summary>
     public Vector3 Normal { get; init; }
+    /// <summary>Where they touch, in the world.</summary>
+    public Vector3 Point { get; init; }
+    /// <summary>Velocity of this body relative to the other just before they met.</summary>
+    public Vector3 RelativeVelocity { get; init; }
     public bool IsTrigger { get; init; }
 }
 
@@ -110,6 +116,10 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 {
     private readonly Scene _scene;
     private readonly List<Shape> _shapes = new();
+    private readonly List<Shape> _spare = new();
+    private readonly ShapeGrid3D _grid = new();
+    private readonly List<int> _near = new();
+    private readonly List<(float Lowest, int First)> _moving = new();
     private HashSet<(Collider3D, Collider3D)> _contacts = new();
     private HashSet<(Collider3D, Collider3D)> _next = new();
 
@@ -128,6 +138,8 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         public required Collider3D Collider;
         public required GameObject Object;
         public Rigidbody3D? Body;
+        public int Index;        // in the list of shapes
+        public int First, Count; // the shapes of the same object
         public bool IsSphere;
         public Vector3 Center;      // world
         public Vector3 HalfExtents; // world (boxes)
@@ -139,26 +151,66 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 
     private void Collect()
     {
+        _spare.AddRange(_shapes);
         _shapes.Clear();
-        foreach (var o in _scene.Objects)
+        var objects = _scene.Objects;
+        double sizes = 0;
+        for (int i = 0; i < objects.Count; i++)
         {
-            if (!_scene.IsActiveInHierarchy(o)) continue;
+            var o = objects[i];
+            if (!o.Active) continue;
+            var components = o.Components;
             Rigidbody3D? body = null;
-            foreach (var c in o.Components) if (c is Rigidbody3D rb) { body = rb; break; }
-            foreach (var c in o.Components)
+            int first = _shapes.Count;
+            bool active = false;
+            for (int c = 0; c < components.Count; c++)
             {
-                if (c is not Collider3D col) continue;
-                var s = new Shape { Collider = col, Object = o, Body = body };
-                Refresh(s);
+                if (components[c] is Rigidbody3D rb) { body ??= rb; continue; }
+                if (components[c] is not Collider3D col) continue;
+                if (!active && !_scene.IsActiveInHierarchy(o)) break;
+                active = true;
+                var s = NewShape(col, o);
+                s.Index = _shapes.Count;
+                s.First = first;
                 _shapes.Add(s);
+                Measure(s);
+                sizes += Math.Log(Math.Max(1e-4, s.IsSphere ? s.Radius * 2 : MathF.Max(s.HalfExtents.X, MathF.Max(s.HalfExtents.Y, s.HalfExtents.Z)) * 2));
+            }
+            for (int s = first; s < _shapes.Count; s++)
+            {
+                _shapes[s].Body = body;
+                _shapes[s].Count = _shapes.Count - first;
             }
         }
+        _grid.Clear(_shapes.Count, _shapes.Count == 0 ? 1 : (float)Math.Exp(sizes / _shapes.Count));
+        foreach (var s in _shapes) _grid.Add(s.Index, s.Min, s.Max);
+        // Nothing may be kept in memory by a shape that isn't used any more.
+        foreach (var s in _spare) { s.Collider = null!; s.Object = null!; s.Body = null; }
     }
 
+    private Shape NewShape(Collider3D collider, GameObject o)
+    {
+        if (_spare.Count == 0) return new Shape { Collider = collider, Object = o };
+        var s = _spare[^1];
+        _spare.RemoveAt(_spare.Count - 1);
+        s.Collider = collider;
+        s.Object = o;
+        s.IsSphere = false;
+        return s;
+    }
+
+    /// <summary>Reads where a shape of the world is now.</summary>
     private void Refresh(Shape s)
     {
-        var world = _scene.GetWorldMatrix(s.Object);
-        Matrix4x4.Decompose(world, out var scale, out _, out var translation);
+        Measure(s);
+        _grid.Move(s.Index, s.Min, s.Max);
+    }
+
+    private void Measure(Shape s)
+    {
+        Vector3 scale, translation;
+        if (s.Object is { ParentId: null, Transform: { } t } && t.Rotation == Vector3.Zero) (scale, translation) = (t.Scale, t.Position);
+        else Matrix4x4.Decompose(_scene.GetWorldMatrix(s.Object), out scale, out _, out translation);
         scale = Vector3.Abs(scale);
         s.Center = translation + s.Collider.Center * scale;
         if (s.Collider is SphereCollider3D sp)
@@ -174,51 +226,84 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
     {
         if (dt <= 0 || !float.IsFinite(dt)) return;
         Collect();
-        // Integrate velocities.
-        foreach (var body in _shapes.Select(s => s.Body).Where(b => b is not null).Distinct())
+        // Integrate velocities. The shapes of one object are next to each other in the list.
+        _moving.Clear();
+        for (int i = 0; i < _shapes.Count; i += _shapes[i].Count)
         {
-            body!.IsGrounded = false;
+            if (_shapes[i].Body is not { } body) continue;
+            body.IsGrounded = false;
             if (body.BodyType == BodyType3D.Dynamic)
             {
                 var v = body.Velocity + (Gravity * body.GravityScale + body.AccumulatedForce / MathF.Max(body.Mass, 1e-4f)) * dt;
                 if (body.LinearDamping > 0) v *= MathF.Max(0, 1 - body.LinearDamping * dt);
                 body.Velocity = Finite(v);
+                float lowest = float.MaxValue;
+                for (int s = i; s < i + _shapes[i].Count; s++) lowest = MathF.Min(lowest, _shapes[s].Min.Y);
+                _moving.Add((lowest, i));
             }
             body.ClearForces();
+            body.VelocityBeforeHits = body.Velocity;
         }
 
         // Move kinematic bodies first, then dynamic bodies with collision resolution.
-        foreach (var group in _shapes.Where(s => s.Body is { BodyType: BodyType3D.Kinematic }).GroupBy(s => s.Object))
-            MoveObject(group.Key, group.First().Body!.Velocity * dt);
+        for (int i = 0; i < _shapes.Count; i += _shapes[i].Count)
+            if (_shapes[i].Body is { BodyType: BodyType3D.Kinematic } body) MoveObject(_shapes[i].Object, body.Velocity * dt);
 
         // Lowest bodies first, so a stack settles from the ground up.
-        foreach (var group in _shapes.Where(s => s.Moves).GroupBy(s => s.Object).OrderBy(g => g.Min(s => s.Min.Y)).ToList())
+        _moving.Sort();
+        foreach (var (_, first) in _moving)
         {
-            var body = group.First().Body!;
+            var mine = _shapes[first];
+            var body = mine.Body!;
             var delta = body.Velocity * dt;
-            float minSize = group.Min(s => s.IsSphere ? s.Radius : MathF.Min(s.HalfExtents.X, MathF.Min(s.HalfExtents.Y, s.HalfExtents.Z)));
+            float minSize = float.MaxValue;
+            for (int i = first; i < first + mine.Count; i++)
+                minSize = MathF.Min(minSize, _shapes[i] is { IsSphere: true } s ? s.Radius : MathF.Min(_shapes[i].HalfExtents.X, MathF.Min(_shapes[i].HalfExtents.Y, _shapes[i].HalfExtents.Z)));
             int steps = Math.Clamp((int)MathF.Ceiling(delta.Length() / MathF.Max(minSize, 0.01f)), 1, MaxSubSteps);
             for (int i = 0; i < steps; i++)
             {
-                MoveObject(group.Key, delta / steps);
-                foreach (var s in group) Refresh(s);
-                Resolve(group.ToList(), body);
+                MoveObject(mine.Object, delta / steps);
+                RefreshObject(mine);
+                Resolve(mine, body);
             }
         }
 
         DetectContacts();
     }
 
-    private void Resolve(List<Shape> mine, Rigidbody3D body)
+    /// <summary>Reads where all shapes of the same object are now.</summary>
+    private void RefreshObject(Shape one)
+    {
+        for (int i = one.First; i < one.First + one.Count; i++) Refresh(_shapes[i]);
+    }
+
+    private void Resolve(Shape mine, Rigidbody3D body)
     {
         for (int iteration = 0; iteration < 3; iteration++)
         {
             bool any = false;
-            foreach (var a in mine)
+            for (int m = mine.First; m < mine.First + mine.Count; m++)
             {
+                var a = _shapes[m];
                 if (a.Collider.IsTrigger) continue;
-                foreach (var b in _shapes)
+                // Search a little further than the shape reaches, so that not every small push needs a new search.
+                var reach = new Vector3(0.05f);
+                Vector3 from = a.Min - reach, to = a.Max + reach;
+                _grid.Find(from, to, -1, _near);
+                int last = -1;
+                bool searchAgain = false;
+                for (int k = 0; ; k++)
                 {
+                    if (searchAgain || !Inside(a.Min, a.Max, from, to))
+                    {
+                        (from, to) = (a.Min - reach, a.Max + reach);
+                        _grid.Find(from, to, last, _near);
+                        k = 0;
+                        searchAgain = false;
+                    }
+                    if (k >= _near.Count) break;
+                    last = _near[k];
+                    var b = _shapes[last];
                     if (b.Object == a.Object || b.Collider.IsTrigger) continue;
                     if (!Overlaps(a.Min, a.Max, b.Min, b.Max)) continue;
                     if (!Penetration(a, b, out var normal, out var depth) || depth <= 1e-6f) continue;
@@ -230,7 +315,8 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                     if (b.Moves && share < 1f)
                     {
                         MoveObject(b.Object, -normal * depth * (1 - share));
-                        foreach (var s in _shapes.Where(s => s.Object == b.Object)) Refresh(s);
+                        RefreshObject(b);
+                        searchAgain = true;
                         if (share == 0f)
                         {
                             // This body is under the other one: lift the other instead and let it inherit our upward speed.
@@ -239,7 +325,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                             continue;
                         }
                     }
-                    foreach (var s in mine) Refresh(s);
+                    RefreshObject(mine);
 
                     // Velocity response relative to the other body.
                     var otherV = b.Body?.Velocity ?? Vector3.Zero;
@@ -252,6 +338,13 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                         var tangent = rel - vn * normal;
                         float friction = MathF.Sqrt(a.Collider.Friction * b.Collider.Friction);
                         var newRel = tangent * MathF.Max(0, 1 - friction * 0.25f) - vn * bounce * normal;
+                        if (b.Moves && MathF.Abs(normal.Y) <= 0.5f)
+                        {
+                            // A hit from the side: both change speed by their mass, and no momentum gets lost. (On top of each other the lower one carries.)
+                            float given = MassShare(b.Body!, body); // the part of the speed that the other body takes
+                            b.Body!.Velocity = Finite(otherV + vn * (1 + bounce) * given * normal);
+                            newRel += vn * (1 + bounce) * given * normal;
+                        }
                         body.Velocity = Finite(otherV + newRel);
                     }
                     if (normal.Y > 0.6f) body.IsGrounded = true;
@@ -320,6 +413,9 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         return true;
     }
 
+    private static bool Inside(Vector3 min, Vector3 max, Vector3 from, Vector3 to) =>
+        min.X >= from.X && min.Y >= from.Y && min.Z >= from.Z && max.X <= to.X && max.Y <= to.Y && max.Z <= to.Z;
+
     private static bool Overlaps(Vector3 aMin, Vector3 aMax, Vector3 bMin, Vector3 bMax) =>
         aMin.X < bMax.X && aMax.X > bMin.X && aMin.Y < bMax.Y && aMax.Y > bMin.Y && aMin.Z < bMax.Z && aMax.Z > bMin.Z;
 
@@ -341,12 +437,13 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         for (int i = 0; i < _shapes.Count; i++)
         {
             var a = _shapes[i];
-            for (int j = i + 1; j < _shapes.Count; j++)
+            // Touching counts as contact: expand a little so resting objects keep their contact.
+            var pad = new Vector3(0.01f);
+            _grid.Find(a.Min - pad, a.Max + pad, i, _near);
+            foreach (int j in _near)
             {
                 var b = _shapes[j];
                 if (a.Object == b.Object || (a.Body is null && b.Body is null)) continue;
-                // Touching counts as contact: expand a little so resting objects keep their contact.
-                var pad = new Vector3(0.01f);
                 if (!Overlaps(a.Min - pad, a.Max + pad, b.Min, b.Max)) continue;
                 if ((a.IsSphere || b.IsSphere) && !Penetration(Grow(a, 0.01f), b, out _, out _)) continue;
                 _next.Add((a.Collider, b.Collider));
@@ -357,21 +454,40 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         (_contacts, _next) = (_next, _contacts);
     }
 
+    private Shape? ShapeOf(Collider3D c)
+    {
+        if (c.GameObject is not { } o || c is not (BoxCollider3D or SphereCollider3D)) return null;
+        var s = new Shape { Collider = c, Object = o, Body = o.GetComponent<Rigidbody3D>() };
+        Measure(s);
+        return s;
+    }
+
+    /// <summary>Which way and where two colliders touch. The normal points from <paramref name="b"/> to <paramref name="a"/>.</summary>
+    private (Vector3 Normal, Vector3 Point) Touch(Collider3D a, Collider3D b)
+    {
+        if (ShapeOf(a) is not { } s || ShapeOf(b) is not { } other) return (Vector3.UnitY, Vector3.Zero);
+        if (!Penetration(Grow(s, 0.01f), other, out var normal, out _))
+            normal = s.Center - other.Center is var d && d.LengthSquared() > 1e-12f ? Vector3.Normalize(d) : Vector3.UnitY; // they part
+        if (s.IsSphere) return (normal, s.Center - normal * s.Radius);
+        if (other.IsSphere) return (normal, other.Center + normal * other.Radius);
+        return (normal, (Vector3.Max(s.Min, other.Min) + Vector3.Min(s.Max, other.Max)) / 2); // the middle of the part they share
+    }
+
     private static Shape Grow(Shape s, float by) => new()
     {
         Collider = s.Collider, Object = s.Object, Body = s.Body, IsSphere = s.IsSphere, Center = s.Center,
         HalfExtents = s.HalfExtents + new Vector3(by), Radius = s.Radius + by,
     };
 
-    private static void Fire((Collider3D A, Collider3D B) pair, bool enter)
+    private void Fire((Collider3D A, Collider3D B) pair, bool enter)
     {
         var (a, b) = pair;
         if (a.GameObject is null || b.GameObject is null) return;
         bool trigger = a.IsTrigger || b.IsTrigger;
-        var ab = (a.GameObject.Transform?.Position ?? Vector3.Zero) - (b.GameObject.Transform?.Position ?? Vector3.Zero);
-        var n = ab.LengthSquared() > 1e-12f ? Vector3.Normalize(ab) : Vector3.UnitY;
-        var forA = new Collision3D { Other = b.GameObject, OtherCollider = b, Normal = n, IsTrigger = trigger };
-        var forB = new Collision3D { Other = a.GameObject, OtherCollider = a, Normal = -n, IsTrigger = trigger };
+        var (n, at) = Touch(a, b);
+        var speed = (a.GameObject.GetComponent<Rigidbody3D>()?.VelocityBeforeHits ?? Vector3.Zero) - (b.GameObject.GetComponent<Rigidbody3D>()?.VelocityBeforeHits ?? Vector3.Zero);
+        var forA = new Collision3D { Other = b.GameObject, OtherCollider = b, Normal = n, Point = at, RelativeVelocity = speed, IsTrigger = trigger };
+        var forB = new Collision3D { Other = a.GameObject, OtherCollider = a, Normal = -n, Point = at, RelativeVelocity = -speed, IsTrigger = trigger };
         Notify(a.GameObject, forA, enter, trigger);
         Notify(b.GameObject, forB, enter, trigger);
     }
@@ -502,20 +618,7 @@ public sealed class CharacterController3D : Component
         var input = game.Input;
         var move = new Vector2(input.GetAxis(HorizontalAxis), input.GetAxis(VerticalAxis));
         if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
-
-        Vector3 forward = -Vector3.UnitZ, right = Vector3.UnitX;
-        if (CameraRelative && self.Scene is { } scene && CameraMath.FindMainCamera(scene)?.GameObject is { } cam)
-        {
-            var w = scene.GetWorldMatrix(cam);
-            var f = Vector3.TransformNormal(-Vector3.UnitZ, w);
-            f.Y = 0;
-            if (f.LengthSquared() > 1e-6f)
-            {
-                forward = Vector3.Normalize(f);
-                right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-            }
-        }
-        var wish = (right * move.X + forward * move.Y) * MoveSpeed;
+        var wish = (CameraRelative && self.Scene is { } scene ? Space3D.WalkDirection(scene, move) : new Vector3(move.X, 0, -move.Y)) * MoveSpeed;
         var v = body.Velocity;
         var horizontal = new Vector3(v.X, 0, v.Z);
         var change = wish - horizontal;
@@ -568,9 +671,6 @@ public sealed class CameraFollow3D : Component
         if (!LookAtTarget) return;
         var dir = targetPos + new Vector3(0, 0.5f, 0) - t.Position;
         if (dir.LengthSquared() < 1e-6f) return;
-        dir = Vector3.Normalize(dir);
-        float yaw = MathF.Atan2(-dir.X, -dir.Z) * 180f / MathF.PI;
-        float pitch = MathF.Asin(Math.Clamp(dir.Y, -1f, 1f)) * 180f / MathF.PI;
-        t.Rotation = new Vector3(pitch, yaw, 0);
+        t.Rotation = Space3D.LookRotation(dir);
     }
 }

@@ -1,0 +1,81 @@
+{
+  "formatVersion": 1,
+  "id": "ball",
+  "name": "Ball",
+  "description": "Comes back when it leaves the yard.",
+  "variables": [
+    {
+      "name": "home",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "436240ea37ff4376b1d1f98b66c4d9e7",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "variables.set",
+          "inputs": {
+            "variable": "home",
+            "value": {
+              "block": "vectors.myPosition"
+            }
+          }
+        },
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.lessThan",
+                    "inputs": {
+                      "a": {
+                        "block": "motion3d.y"
+                      },
+                      "b": -6
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "motion3d.put",
+                      "inputs": {
+                        "object": "me",
+                        "position": {
+                          "var": "home"
+                        }
+                      }
+                    },
+                    {
+                      "block": "motion3d.setVelocityOf",
+                      "inputs": {
+                        "object": "me",
+                        "velocity": {
+                          "block": "vectors.make",
+                          "inputs": {
+                            "x": 0,
+                            "y": 0,
+                            "z": 0
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

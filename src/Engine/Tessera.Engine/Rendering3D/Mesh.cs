@@ -75,6 +75,21 @@ public readonly record struct BoundingBox(Vector3 Min, Vector3 Max)
         return b;
     }
 
+    /// <summary>
+    /// False when the box is certainly outside the picture of this view and projection. May be true for a box just outside a corner.
+    /// Like OpenGL, it lets through what is a little nearer than the near plane.
+    /// </summary>
+    public bool CanBeSeen(in Matrix4x4 viewProjection)
+    {
+        int outside = 0b111111; // the sides of the picture that all corners are beyond
+        for (int i = 0; i < 8 && outside != 0; i++)
+        {
+            var c = Vector4.Transform(new Vector3((i & 1) == 0 ? Min.X : Max.X, (i & 2) == 0 ? Min.Y : Max.Y, (i & 4) == 0 ? Min.Z : Max.Z), viewProjection);
+            outside &= (c.X < -c.W ? 1 : 0) | (c.X > c.W ? 2 : 0) | (c.Y < -c.W ? 4 : 0) | (c.Y > c.W ? 8 : 0) | (c.Z < -c.W ? 16 : 0) | (c.Z > c.W ? 32 : 0);
+        }
+        return outside == 0;
+    }
+
     public BoundingBox Include(Vector3 p) => new(Vector3.Min(Min, p), Vector3.Max(Max, p));
     public BoundingBox Include(BoundingBox o) => o.IsEmpty ? this : IsEmpty ? o : new(Vector3.Min(Min, o.Min), Vector3.Max(Max, o.Max));
 

@@ -9,6 +9,7 @@ errors and zero warnings, and it plays PlatformerDemo headless.
 |---|---|
 | [HelloTessera](HelloTessera/README.md) | The smallest playable scene: sprites, a parent object, tint/rotation/flip, box-collider platforms, trigger coins, `PlatformerController2D`, `CameraFollow2D`, one `Parallax2D` backdrop |
 | [Hello3D](Hello3D/README.md) | A 3D courtyard: primitives, an OBJ and a glTF model, materials (metallic, emissive), sun with shadows, point and ambient light, a crate stack and bouncy ball with 3D physics, `CharacterController3D` and `CameraFollow3D` |
+| [CrystalYard](CrystalYard/README.md) | A small 3D game made only with blocks: walking, jumping, throwing with the mouse, a lift, a gate, 3D collisions and touches, two cameras |
 | [CrimsonCircle](CrimsonCircle/README.md) | A complete top-down survivor roguelite: 28 weapons, 13 enemies and bosses, seeded maps, upgrades, evolutions and saved runs. Runs with `--trust-scripts` |
 | [CrimsonCircleBlocks](CrimsonCircleBlocks/README.md) | The same game made only with blocks, no C#: 28 scripts, about 6,000 blocks. Shows start values, messages with values, tile, camera and saving blocks |
 | [ScriptedTessera](ScriptedTessera/README.md) | HelloTessera with C#: a `Bob` script component on the coins and two `[Block]` C# methods used by the coin's block script. Runs with `--trust-scripts` |

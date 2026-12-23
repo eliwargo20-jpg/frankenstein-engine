@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "mat-stone",
+  "name": "Stone",
+  "baseColor": "#8E939C",
+  "texture": null,
+  "tiling": [1, 1],
+  "metallic": 0,
+  "roughness": 0.8,
+  "emissive": "#000000",
+  "unlit": false
+}

@@ -120,11 +120,14 @@ public sealed partial class RenderQueue2D
     {
         Clear();
         PrepareScreen(scene);
-        foreach (var o in scene.Objects)
+        var objects = scene.Objects;
+        for (int i = 0; i < objects.Count; i++)
         {
+            var o = objects[i];
             if (!scene.IsActiveInHierarchy(o)) continue;
-            foreach (var c in o.Components)
-                if (c is ISpriteSource2D src) src.CollectSprites(scene, o, this);
+            var components = o.Components;
+            for (int k = 0; k < components.Count; k++)
+                if (components[k] is ISpriteSource2D src) src.CollectSprites(scene, o, this);
         }
         if (scene.Services?.Get<SceneChanger>() is { Cover: > 0 } fade) AddFade(fade.Cover);
         Sort();

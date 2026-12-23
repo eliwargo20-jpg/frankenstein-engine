@@ -5,6 +5,7 @@ using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
 using Tessera.Input;
 using Tessera.Physics2D;
+using Tessera.Physics3D;
 using Tessera.SceneManagement;
 
 namespace Tessera.VisualScripting;
@@ -65,7 +66,7 @@ public sealed class BlockContext
     /// <summary>The object that started the current script by a collision or touch, if any.</summary>
     public GameObject? EventOther => Thread?.EventOther;
     /// <summary>The collision or touch that started the current script, if any (where and which way it was hit).</summary>
-    public Collision2D? EventContact => Thread?.EventContact;
+    public BlockContact? EventContact => Thread?.EventContact;
     /// <summary>The value that came with the message that started the current script.</summary>
     public BlockValue MessageValue => Thread?.MessageValue ?? BlockValue.EmptyText;
     /// <summary>The object that sent the message that started the current script, if any.</summary>
@@ -120,19 +121,37 @@ public sealed class BlockContext
     public Rigidbody2D? RequireBody()
     {
         var rb = Body;
-        if (rb is null) WarnOnce("body", $"'{Self.Name}' has no Rigidbody2D, so physics blocks do nothing. Add a Rigidbody2D and a collider.");
+        if (rb is null)
+            WarnOnce("body", Body3D is not null ? "This physics block only works with a 2D body (Rigidbody2D). This object has a 3D body."
+                : Is3D ? $"'{Self.Name}' has no Rigidbody3D, so physics blocks do nothing. Add a Rigidbody3D and a 3D collider."
+                : $"'{Self.Name}' has no Rigidbody2D, so physics blocks do nothing. Add a Rigidbody2D and a collider.");
         return rb;
+    }
+
+    public Rigidbody3D? Body3D => Self.GetComponent<Rigidbody3D>();
+    public bool Is3D => Self.Scene?.Dimension == SceneDimension.ThreeD;
+
+    /// <summary>The last ray this script cast, if it hit something, and how far it went.</summary>
+    public (RaycastHit3D? Hit, float Distance) Ray { get; private set; }
+
+    public void CastRay(Vector3 from, Vector3 direction, float most, GameObject? ignore)
+    {
+        most = float.IsFinite(most) ? MathF.Max(0, most) : 0;
+        if (Game?.Physics3D is not { } world) { WarnOnce("ray", "Rays need a 3D scene. In a 2D scene use \"distance to wall\"."); Ray = (null, most); return; }
+        var hit = world.Raycast(from, direction, most, ignore: ignore);
+        Ray = (hit, hit?.Distance ?? most);
     }
 
     public Vector2 MouseWorld => Game is { } g ? g.ScreenToWorld(Scene, Input.MousePosition) : Vector2.Zero;
 
-    /// <summary>The object a value refers to: an object value, or an object found by id, then by name.</summary>
+    /// <summary>The object a value refers to: an object value, or an object found by id, then by name. "me" is this object, unless one has that name.</summary>
     public GameObject? Resolve(BlockValue v)
     {
         if (v.AsObject() is { } o) return o.Scene == Scene ? o : null; // a game variable may still hold an object of the scene before
         var key = v.AsText();
         if (key.Length == 0) return null;
         var found = Scene.Find(key) ?? Scene.FindByName(key);
+        if (found is null && key.Equals("me", StringComparison.OrdinalIgnoreCase)) return Self;
         if (found is null) WarnOnce("find:" + key, $"No object named or with id '{key}' in the scene.");
         return found;
     }
@@ -197,6 +216,15 @@ public sealed class BlockContext
 
     public void SpawnCopy(GameObject template, Vector2 position) => Component.SpawnCopy(template, position);
 
+    /// <summary>Copies an object to a place. A z that is not a number keeps the depth of the original.</summary>
+    public void SpawnCopy(GameObject template, Vector3 position) => Component.SpawnCopy(template, position);
+
+    public void SpawnPrefab(string prefab, Vector3 position)
+    {
+        if (Prefabs.Prefab.Spawn(Scene, prefab, position) is { } made) LastCopy = made;
+        else WarnOnce("prefab:" + prefab, $"There is no prefab named '{prefab}', or the scene is full. Check the name under Assets > Prefabs.");
+    }
+
     public void DestroySelf()
     {
         Thread?.Stop();
@@ -213,6 +241,11 @@ public sealed class BlockContext
 
     internal Dictionary<string, BlockValue> Shared(VariableScope scope) => SharedVariables.For(Game).Get(scope);
 }
+
+/// <summary>The hit or touch that started a script, in 2D (z is 0) or 3D.</summary>
+/// <param name="Normal">Which way the hit pushed this object.</param>
+/// <param name="RelativeVelocity">How fast this object came at the other one.</param>
+public readonly record struct BlockContact(Vector3 Normal, Vector3 Point, Vector3 RelativeVelocity);
 
 /// <summary>Scene- and game-wide variable storage, shared by all block scripts of the playing scene. The next scene gets the game-wide part.</summary>
 public sealed class SharedVariables : ISceneService
@@ -388,7 +421,7 @@ internal sealed class ScriptThread
     public CompiledStack Script { get; }
     public GameObject? EventOther { get; }
     /// <summary>The collision or touch that started this thread, if any.</summary>
-    public Collision2D? EventContact { get; init; }
+    public BlockContact? EventContact { get; init; }
     public BlockValue MessageValue { get; init; } = BlockValue.EmptyText;
     public GameObject? MessageSender { get; init; }
     /// <summary>False until the first block runs.</summary>

@@ -65,7 +65,11 @@ public sealed class Light : Component
 }
 
 /// <summary>One mesh draw for a 3D renderer: mesh, world matrix, sub-mesh and resolved material.</summary>
-public readonly record struct MeshDraw(Mesh Mesh, SubMesh Part, Matrix4x4 World, SurfaceData Surface, bool CastShadows, GameObject Object);
+public readonly record struct MeshDraw(Mesh Mesh, SubMesh Part, Matrix4x4 World, SurfaceData Surface, bool CastShadows, GameObject Object)
+{
+    /// <summary>The box around the whole mesh, in the world.</summary>
+    public BoundingBox Bounds { get; init; }
+}
 
 /// <summary>Material values after combining the material, the model's own color and the renderer tint.</summary>
 public readonly record struct SurfaceData(Color BaseColor, string? TextureId, Vector2 Tiling, float Metallic, float Roughness, Color Emissive, bool Unlit);
@@ -95,11 +99,15 @@ public sealed class RenderQueue3D
         Bounds = BoundingBox.Empty;
         var ambient = Vector3.Zero;
         bool anyLight = false;
-        foreach (var o in scene.Objects)
+        var objects = scene.Objects;
+        for (int i = 0; i < objects.Count; i++)
         {
+            var o = objects[i];
             if (!scene.IsActiveInHierarchy(o)) continue;
-            foreach (var c in o.Components)
+            var components = o.Components;
+            for (int k = 0; k < components.Count; k++)
             {
+                var c = components[k];
                 if (c is MeshRenderer mr) AddMesh(scene, o, mr, assets, meshes, materials);
                 else if (c is Light l)
                 {
@@ -131,7 +139,8 @@ public sealed class RenderQueue3D
         if (!mr.Model.IsEmpty && assets is not null) mesh = meshes.Get(assets, mr.Model.Id);
         mesh ??= MeshPrimitives.Get(mr.Shape);
         var world = scene.GetWorldMatrix(o);
-        Bounds = Bounds.Include(mesh.Bounds.Transform(world));
+        var bounds = mesh.Bounds.Transform(world);
+        Bounds = Bounds.Include(bounds);
         var mat = materials.Get(mr.Material.Id);
         foreach (var part in mesh.SubMeshes)
         {
@@ -140,7 +149,7 @@ public sealed class RenderQueue3D
             baseColor = new Color(baseColor.R * mr.Color.R, baseColor.G * mr.Color.G, baseColor.B * mr.Color.B, baseColor.A * mr.Color.A);
             var surface = new SurfaceData(baseColor, mat is { Texture.IsEmpty: false } ? mat.Texture.Id : null, mat?.Tiling ?? Vector2.One,
                 mat?.Metallic ?? own?.Metallic ?? 0, mat?.Roughness ?? own?.Roughness ?? 0.6f, mat?.Emissive ?? Color.Black, mat?.Unlit ?? false);
-            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o));
+            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o) { Bounds = bounds });
         }
     }
 }

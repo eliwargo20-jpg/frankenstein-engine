@@ -1,6 +1,7 @@
 using System.Numerics;
 using Tessera.Audio;
 using Tessera.Physics3D;
+using Tessera.SceneManagement;
 using static Tessera.VisualScripting.BlockCategories;
 
 namespace Tessera.VisualScripting;
@@ -92,8 +93,8 @@ internal static class BuiltInBlocksExtra
           {
               if (c.Resolve(a[0]) is not { } o || c.Transform is not { } t || o.Scene is not { } s) return;
               var d = s.GetWorldMatrix(o).Translation - Position3(c);
-              if (d.X * d.X + d.Z * d.Z < 1e-8f) return;
-              t.Rotation = new Vector3(t.Rotation.X, MathF.Atan2(-d.X, -d.Z) * 180 / MathF.PI, t.Rotation.Z);
+              if (d.X * d.X + d.Z * d.Z < 1e-8f || Space3D.LookRotation(s, c.Self, d with { Y = 0 }) is not { } r) return;
+              t.Rotation = new Vector3(t.Rotation.X, r.Y, t.Rotation.Z);
           } };
         yield return new("motion3d.setVelocity", Motion3D, BlockShape.Stack, "set 3D velocity to x {x} y {y} z {z}")
         { Inputs = [Num("x"), Num("y"), Num("z")], Code = "Body3D.Velocity = new Vector3({x}, {y}, {z});",

@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "id": "button",
+  "name": "Button",
+  "description": "Starts the lift when the player uses it or a thrown ball hits it.",
+  "variables": [],
+  "functions": [
+    {
+      "name": "press",
+      "params": [],
+      "returns": "none",
+      "position": [40, 40],
+      "body": [
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "lift"
+          }
+        },
+        {
+          "block": "motion3d.setScaleOf",
+          "inputs": {
+            "object": "me",
+            "scale": {
+              "block": "vectors.make",
+              "inputs": {
+                "x": 0.6,
+                "y": 1,
+                "z": 0.6
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "block": "motion3d.setScaleOf",
+          "inputs": {
+            "object": "me",
+            "scale": {
+              "block": "vectors.make",
+              "inputs": {
+                "x": 0.6,
+                "y": 1.2,
+                "z": 0.6
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "id": "350cc6e2779148548056fb7328844485",
+      "position": [40, 336],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "used"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "press"
+        }
+      ]
+    },
+    {
+      "id": "51f056df5a6d4c598f045e4f9b6d5b35",
+      "position": [40, 500],
+      "event": {
+        "block": "events.whenCollision",
+        "inputs": {
+          "tag": "Thrown"
+        }
+      },
+      "body": [
+        {
+          "block": "functions.call",
+          "function": "press"
+        }
+      ]
+    }
+  ]
+}

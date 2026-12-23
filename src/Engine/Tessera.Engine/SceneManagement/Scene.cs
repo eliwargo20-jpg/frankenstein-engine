@@ -92,7 +92,15 @@ public sealed class Scene
     /// <summary>Goes up whenever an object or component is removed, so the runtime knows when to clean up.</summary>
     public long Removals { get; private set; }
 
-    internal void CountRemoval() => Removals++;
+    internal void CountRemoval() { Removals++; Changes++; }
+
+    /// <summary>
+    /// Goes up whenever objects or components appear, disappear, change places or are switched on or off, so that lists made from the scene
+    /// are only made again when they have to be.
+    /// </summary>
+    public long Changes { get; private set; }
+
+    internal void CountChange() => Changes++;
 
     /// <summary>"name (n)" that no object has, without looking at all of them. For copies made while the game runs.</summary>
     internal string CopyName(string name)
@@ -143,6 +151,7 @@ public sealed class Scene
         obj.ParentId = parentId;
         obj.Scene = this;
         _byId[obj.Id] = obj;
+        Changes++;
         if (index < 0 || index >= _objects.Count)
         {
             _objects.Add(obj);
@@ -163,6 +172,7 @@ public sealed class Scene
         obj.Scene = this;
         _byId[obj.Id] = obj;
         _objects.Add(obj);
+        Changes++;
         if (_indexed) Index(obj);
         return true;
     }
@@ -204,6 +214,7 @@ public sealed class Scene
             if (IsSelfOrAncestor(id, newParentId)) throw new InvalidOperationException($"Cannot parent '{obj.Name}' to itself or one of its descendants.");
         }
         obj.ParentId = newParentId;
+        Changes++;
     }
 
     /// <summary>Moves an object to a new position in storage order (controls sibling order).</summary>
@@ -214,6 +225,7 @@ public sealed class Scene
         _objects.Remove(obj);
         _objects.Insert(Math.Clamp(newIndex, 0, _objects.Count), obj);
         _indexed = false;
+        Changes++;
     }
 
     public int IndexOf(GameObject obj) => _objects.IndexOf(obj);

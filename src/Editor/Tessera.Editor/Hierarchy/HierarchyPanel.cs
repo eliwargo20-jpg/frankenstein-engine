@@ -23,6 +23,9 @@ public sealed class HierarchyPanel : UserControl
     private readonly Button _sceneButton;
     private readonly HashSet<string> _collapsed = [];
     private readonly Dictionary<string, TreeViewItem> _items = new();
+    private readonly Dictionary<string, (string Icon, bool Active, string About)> _shown = []; // what each row says now
+    private readonly MenuFlyout _rowMenu; // one for all rows
+    private GameObject? _menuFor;
     private EditorSession? _session;
     private bool _syncingSelection;
     private IReadOnlyList<GameObject> _dragged = [];
@@ -60,6 +63,8 @@ public sealed class HierarchyPanel : UserControl
         _tree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _tree.AddHandler(PointerMovedEvent, OnTreePointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _tree.KeyDown += OnTreeKeyDown;
+        _tree.AddHandler(ContextRequestedEvent, OnTreeContextRequested);
+        _rowMenu = LateMenu.Create(FillRowMenu);
         DragDrop.SetAllowDrop(_tree, true);
         _tree.AddHandler(DragDrop.DropEvent, OnDrop);
         _tree.AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -94,6 +99,9 @@ public sealed class HierarchyPanel : UserControl
         }
         _session = session;
         _collapsed.Clear();
+        _items.Clear();
+        _shown.Clear();
+        _tree.Items.Clear();
         if (session is not null)
         {
             session.SceneStructureChanged += Rebuild;
@@ -108,7 +116,7 @@ public sealed class HierarchyPanel : UserControl
         // Names/active flags shown in the tree may change from the inspector.
         if (_session is null) return;
         foreach (var o in _session.Selection)
-            if (_items.TryGetValue(o.Id, out var item)) item.Header = MakeHeader(o);
+            if (_items.TryGetValue(o.Id, out var item)) ShowHeader(item, o);
     }
 
     /// <summary>Menu of object types to create, as children of the object returned by <paramref name="parent"/>.</summary>
@@ -129,8 +137,6 @@ public sealed class HierarchyPanel : UserControl
 
     private void RebuildItems()
     {
-        _items.Clear();
-        _tree.Items.Clear();
         _sceneButton.IsVisible = _session is not null;
         if (_session is null) return;
         var scene = _session.Scene;
@@ -140,30 +146,59 @@ public sealed class HierarchyPanel : UserControl
         var filter = _search.Text?.Trim();
         if (!string.IsNullOrEmpty(filter))
         {
-            foreach (var o in scene.Objects.Where(o => o.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                                                       || o.Components.Any(c => c.TypeName.Contains(filter, StringComparison.OrdinalIgnoreCase))))
-                _tree.Items.Add(MakeItem(o, recurse: false));
+            Arrange(_tree.Items, scene.Objects.Where(o => o.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                                                       || o.Components.Any(c => c.TypeName.Contains(filter, StringComparison.OrdinalIgnoreCase))), null);
         }
-        else
+        else Arrange(_tree.Items, scene.Roots, scene.Objects.ToLookup(o => o.ParentId));
+        foreach (var id in _items.Keys.Where(id => scene.Find(id) is null).ToList())
         {
-            foreach (var root in scene.Roots) _tree.Items.Add(MakeItem(root, recurse: true));
+            _items.Remove(id);
+            _shown.Remove(id);
         }
         SyncSelection(_session.Selected);
     }
 
-    private TreeViewItem MakeItem(GameObject obj, bool recurse, int depth = 0)
+    /// <summary>
+    /// Makes a branch show these objects in this order. Rows that exist already are kept and only change where they have to: making a row is
+    /// slow, and most edits touch one of perhaps thousands.
+    /// </summary>
+    /// <param name="children">The objects under each object, or null to show no children (search results).</param>
+    private void Arrange(ItemCollection rows, IEnumerable<GameObject> objects, ILookup<string?, GameObject>? children, int depth = 0)
     {
-        var item = new TreeViewItem { Header = MakeHeader(obj), Tag = obj, IsExpanded = !_collapsed.Contains(obj.Id) };
-        item.PropertyChanged += (_, e) =>
+        var wanted = objects.Select(o => (Object: o, Row: RowFor(o))).ToList();
+        var keep = wanted.Select(w => w.Row).ToHashSet();
+        for (int i = rows.Count - 1; i >= 0; i--)
+            if (rows[i] is not TreeViewItem row || !keep.Contains(row)) rows.RemoveAt(i);
+        for (int i = 0; i < wanted.Count; i++)
         {
-            if (e.Property != TreeViewItem.IsExpandedProperty) return;
-            if (item.IsExpanded) _collapsed.Remove(obj.Id); else _collapsed.Add(obj.Id);
-        };
-        item.ContextMenu = BuildContextMenu(obj);
-        _items[obj.Id] = item;
-        if (recurse && depth < 64 && _session is not null)
-            foreach (var child in _session.Scene.GetChildren(obj.Id)) item.Items.Add(MakeItem(child, true, depth + 1));
-        return item;
+            var row = wanted[i].Row;
+            if (i < rows.Count && rows[i] == row) continue;
+            if (i + 1 < rows.Count && rows[i + 1] == row) { rows.RemoveAt(i); continue; } // the one in between comes later or goes
+            (row.Parent as ItemsControl)?.Items.Remove(row);
+            rows.Insert(i, row);
+        }
+        foreach (var (o, row) in wanted)
+            if (children is not null && depth < 64) Arrange(row.Items, children[o.Id], children, depth + 1);
+            else row.Items.Clear();
+    }
+
+    private TreeViewItem RowFor(GameObject obj)
+    {
+        if (!_items.TryGetValue(obj.Id, out var row))
+        {
+            var id = obj.Id;
+            var made = _items[id] = row = new TreeViewItem();
+            row.IsExpanded = !_collapsed.Contains(id);
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != TreeViewItem.IsExpandedProperty) return;
+                if (made.IsExpanded) _collapsed.Remove(id); else _collapsed.Add(id);
+            };
+        }
+        row.Tag = obj;
+        row.IsExpanded = !_collapsed.Contains(obj.Id);
+        ShowHeader(row, obj);
+        return row;
     }
 
     private (GameObject Obj, Point Pos)? _dragStart;
@@ -228,38 +263,50 @@ public sealed class HierarchyPanel : UserControl
         if (target is not null) _collapsed.Remove(target.Id);
     }
 
-    private Control MakeHeader(GameObject obj)
+    private void ShowHeader(TreeViewItem row, GameObject obj)
     {
         var icon = obj.GetComponent<Camera>() is not null ? "◉"
             : obj.GetComponent<Tilemaps.Tilemap>() is not null ? "▦"
             : obj.GetComponent<Particles.ParticleSystem2D>() is not null || obj.GetComponent<Particles.ParticleEmitter2D>() is not null ? "✦"
             : obj.GetComponent<SpriteRenderer>() is not null ? "▣" : "○";
         var copyOf = obj.Prefab is not null && _session?.PrefabOf(obj) is var (prefab, _) ? prefab : null;
+        var about = $"{obj.Name}\nid: {obj.Id}\n{string.Join(", ", obj.Components.Select(c => c.TypeName))}"
+            + (copyOf is not null ? $"\nCopy of prefab '{copyOf.Name}': it changes when the prefab changes." : obj.Prefab is not null ? "\nIts prefab is missing: it keeps its data." : "");
+        var shown = (icon, obj.Active, about);
+        if (_shown.TryGetValue(obj.Id, out var before) && before == shown) return;
+        _shown[obj.Id] = shown;
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         panel.Children.Add(new TextBlock { Text = copyOf is not null ? "◆" : icon, Foreground = copyOf is not null ? Tokens.Accent : Tokens.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = obj.Name, Opacity = obj.Active ? 1 : 0.45, VerticalAlignment = VerticalAlignment.Center });
-        ToolTip.SetTip(panel, $"{obj.Name}\nid: {obj.Id}\n{string.Join(", ", obj.Components.Select(c => c.TypeName))}"
-            + (copyOf is not null ? $"\nCopy of prefab '{copyOf.Name}': it changes when the prefab changes." : obj.Prefab is not null ? "\nIts prefab is missing: it keeps its data." : ""));
-        return panel;
+        ToolTip.SetTip(panel, about);
+        row.Header = panel;
     }
 
-    private ContextMenu BuildContextMenu(GameObject obj)
+    private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        var menu = new ContextMenu();
+        if ((e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { Tag: GameObject obj } row) return;
+        _menuFor = obj;
+        _rowMenu.ShowAt(row, showAtPointer: e.TryGetPosition(row, out _));
+        e.Handled = true;
+    }
+
+    private void FillRowMenu(ItemCollection items)
+    {
+        if (_menuFor is not { } obj) return;
         MenuItem Item(string header, Action action, string? gesture = null)
         {
             var mi = new MenuItem { Header = header, InputGesture = gesture is null ? null : KeyGesture.Parse(gesture) };
             mi.Click += (_, _) => action();
-            menu.Items.Add(mi);
+            items.Add(mi);
             return mi;
         }
         var create = new MenuItem { Header = "Create Child" };
         ObjectTemplates.AddTo(create.Items, template => { _collapsed.Remove(obj.Id); if (_session is not null) template.Create(_session, obj.Id); });
-        menu.Items.Add(create);
+        items.Add(create);
         Item("Rename", () => { _session?.Select(obj); RenameRequested?.Invoke(obj); }, "F2");
         Item("Duplicate", () => _session?.Duplicate(Targets(obj)), "Ctrl+D");
         Item("Unparent", () => _session?.SetParent(Targets(obj), null)).IsEnabled = obj.ParentId is not null;
-        menu.Items.Add(new Separator());
+        items.Add(new Separator());
         if (_session?.PrefabOf(obj) is var (prefab, _))
         {
             Item($"Apply Changes to Prefab '{prefab.Name}'", () => _session?.ApplyToPrefab(obj));
@@ -269,12 +316,11 @@ public sealed class HierarchyPanel : UserControl
         }
         else if (obj.Prefab is not null) Item("Unlink from Missing Prefab", () => _session?.UnlinkFromPrefab(obj));
         else Item("Make Prefab", () => _session?.MakePrefab(obj));
-        menu.Items.Add(new Separator());
+        items.Add(new Separator());
         Item("Move Up", () => Reorder(obj, -1));
         Item("Move Down", () => Reorder(obj, +1));
-        menu.Items.Add(new Separator());
+        items.Add(new Separator());
         Item("Delete", () => _session?.Delete(Targets(obj)), "Delete");
-        return menu;
     }
 
     /// <summary>Raised by "Show Prefab in Assets" with the prefab's id.</summary>
@@ -310,6 +356,7 @@ public sealed class HierarchyPanel : UserControl
             var items = (_session?.Selection ?? []).Select(o => _items.GetValueOrDefault(o.Id)).OfType<TreeViewItem>().ToList();
             foreach (var item in items)
                 for (var p = item.Parent as TreeViewItem; p is not null; p = p.Parent as TreeViewItem) p.IsExpanded = true;
+            if (items.Count < 2 && _tree.SelectedItems.Count > 1) _tree.SelectedItems.Clear();
             if (items.Count < 2) _tree.SelectedItem = items.FirstOrDefault();
             else if (!_tree.SelectedItems.OfType<TreeViewItem>().ToHashSet().SetEquals(items))
             {

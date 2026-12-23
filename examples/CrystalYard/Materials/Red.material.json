@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "mat-red",
+  "name": "Red",
+  "baseColor": "#D2453D",
+  "texture": null,
+  "tiling": [1, 1],
+  "metallic": 0,
+  "roughness": 0.5,
+  "emissive": "#000000",
+  "unlit": false
+}

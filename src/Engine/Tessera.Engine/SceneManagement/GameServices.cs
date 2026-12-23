@@ -85,4 +85,20 @@ public sealed class GameServices
         var w = Vector3.Transform(ndc, inv);
         return new Vector2(w.X, w.Y);
     }
+
+    /// <summary>The line into the world under a screen pixel (origin top-left), seen through the main camera. Null without a camera.</summary>
+    public (Vector3 From, Vector3 Direction)? ScreenRay(Scene scene, Vector2 screen)
+    {
+        var cam = CameraMath.FindMainCamera(scene);
+        if (cam?.GameObject is null || ScreenSize.X <= 0 || ScreenSize.Y <= 0) return null;
+        var vp = CameraMath.View(scene, cam.GameObject) * CameraMath.Projection(cam, ScreenSize.X / ScreenSize.Y);
+        if (!Matrix4x4.Invert(vp, out var inv)) return null;
+        Vector3 At(float depth)
+        {
+            var p = Vector4.Transform(new Vector4(screen.X / ScreenSize.X * 2 - 1, 1 - screen.Y / ScreenSize.Y * 2, depth, 1), inv);
+            return new Vector3(p.X, p.Y, p.Z) / p.W;
+        }
+        var (near, far) = (At(0), At(1));
+        return far - near is var d && d.LengthSquared() > 1e-12f ? (near, Vector3.Normalize(d)) : null;
+    }
 }

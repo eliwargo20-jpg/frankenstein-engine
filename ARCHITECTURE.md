@@ -178,12 +178,27 @@ The engine-side code has no graphics dependency:
   - `RenderQueue3D`, which resolves meshes, materials and lights from a scene
   - `SoftwareRenderer3D`, a CPU rasterizer used by the editor view and the tests
 - **`Physics3D`:** `PhysicsWorld3D` (AABB/sphere push-out solver, stepped by `SceneRunner` after 2D physics), bodies and
-  colliders, `CharacterController3D`, `CameraFollow3D`.
+  colliders, `CharacterController3D`, `CameraFollow3D`. `ShapeGrid3D` finds the shapes near each other. It gives them in the order of the full
+  list, so results are bit for bit those of comparing every pair.
+- **Blocks for 3D:** `VisualScripting/BuiltIn3DBlocks.cs`. Shared maths (directions, moving in the world, walking as seen by the camera) is in
+  `SceneManagement/Space3D.cs`, used by the blocks and the 3D components.
 
 `Tessera.Rendering/Rendering3D/SceneRenderer3D` draws the same `RenderQueue3D` with OpenGL. It runs a shadow pass
 (an orthographic light camera fitted to the queue's bounds) and then one forward pass per mesh part, with up to 8
 lights. `GameWindowHost` picks the 2D or 3D renderer from the scene's dimension. `GameLauncher.CreateServices` adds a
 `PhysicsWorld3D` for 3D scenes and registers the material and mesh libraries as services.
+
+## Speed: what is kept between frames
+
+- `Scene.Changes` goes up when objects or components appear, disappear, move in the hierarchy or are switched on or off. `SceneRunner` makes its
+  lists of components again only then, and has one list for each pass with only the components that do something in it. **Code that changes any of
+  this in a new way must call `Scene.CountChange()`**, or the game won't notice.
+- `SceneRunner.ComponentsMs` and `PhysicsMs` say what the last frame cost. F3 in a running game, and the end of `tessera run --frames`, show them with the drawing time.
+- `SceneRenderer3D` leaves out what is outside the picture (`BoundingBox.CanBeSeen`). The shadow pass still draws everything, because an object outside the picture can throw a shadow into it.
+- Code that runs for every object in every frame uses `for`, not `foreach`, over `Scene.Objects` and `GameObject.Components`: `foreach` over an interface makes garbage each time.
+- The editor's hierarchy keeps its rows and changes only what differs (`HierarchyPanel.Arrange`). All rows share one menu that is filled when it opens.
+
+Measurements and how to repeat them: [TESTING.md](TESTING.md), "Performance".
 
 ## C# scripting (Phase 4)
 

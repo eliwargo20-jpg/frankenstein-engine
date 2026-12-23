@@ -113,7 +113,7 @@ can run on many objects (each object gets its own `object` variables).
 | `events.whenGameStarts` | the scene starts playing |
 | `events.whenKeyPressed` (`key`) | the key is pressed (key names as in [INPUT.md](INPUT.md)) |
 | `events.whenActionPressed` (`action`) | an input action from `Settings/input.json` is pressed |
-| `events.whenCollision` (`tag`) | this object's solid collider starts touching an object with that tag (empty = any) |
+| `events.whenCollision` (`tag`) | this object's solid collider starts touching an object with that tag (empty = any), in 2D and 3D |
 | `events.whenTriggerEnter` (`tag`) | a trigger overlap with an object with that tag starts (pickups, hazards) |
 | `events.whenMessage` (`message`) | any script runs `events.broadcast` with that message (case-insensitive), or sends it to this object with `events.send` |
 | `ui.whenClicked`, `ui.whenChanged`, `ui.whenEntered` (`element`) | the player uses a screen element, see [UI.md](UI.md) |
@@ -131,7 +131,7 @@ can run on many objects (each object gets its own `object` variables).
 - **Tiles:** `tiles.*` read and change a `Tilemap` (columns and rows start at 0; -1 is empty). `tiles.wayTo` is the direction to walk to get around solid
   tiles, and `tiles.stepsTo` the distance; both share one search for all objects with the same target.
 - **Costumes:** `costume.switch`, `costume.next`, `costume.previous` and `costume.current` choose the picture of a drawing or sprite sheet ([DRAWINGS.md](DRAWINGS.md)).
-- **Camera:** `camera.shake`, `camera.setZoom`, `camera.follow`, `camera.goTo`, `camera.setLimits`. They change the scene's main 2D camera.
+- **Camera:** `camera.shake`, `camera.setZoom`, `camera.follow`, `camera.goTo`, `camera.setLimits`. They change the camera that is in use, in 2D and 3D. The blocks for 3D are listed in [3D.md](3D.md).
 - **Saving:** `saving.save`/`saving.load` (with a value to use when nothing is saved), and the same for lists and dictionaries. One file for each game, in
   `%LOCALAPPDATA%\Frankenstein Engine Games`, written at most once a second and at the end. `FRANKENSTEIN_SAVES` names another folder, for tests.
 - **Game speed:** with `scene.setTimeScale` 0 the game stands still. `wait` blocks then don't end, but loops keep running, so menus still work.

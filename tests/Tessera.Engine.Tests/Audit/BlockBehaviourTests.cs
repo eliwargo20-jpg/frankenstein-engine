@@ -80,12 +80,7 @@ public sealed class BlockBehaviourTests : IDisposable
 
     private static readonly HashSet<string> Broken =
     [
-        "3d whenCollision",
-        "3d whenTriggerEnter",
-        "3d physics.isTouching",
-        "3d physics block on 3D body",
         "3d touching ignored tilt: rotated box ramp",
-        "3d camera.goTo",
         "missing sound warns",
     ];
 

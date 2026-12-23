@@ -219,7 +219,7 @@ public partial class MainWindow
                 new("Close Project", "", () => _ = CloseProjectAsync()),
             ]);
             foreach (var t in Tessera.Editor.Hierarchy.ObjectTemplates.All)
-                list.Add(new($"Create {t.Label}", "create", () => { Navigate(t.Group is null ? Destination.Scene : Destination.Ui); t.Create(session, session.Selected?.ParentId); }));
+                list.Add(new($"Create {t.Label}", "create", () => { Navigate(t.Group is null or Tessera.Editor.Hierarchy.ObjectTemplates.Group3D ? Destination.Scene : Destination.Ui); t.Create(session, session.Selected?.ParentId); }));
             foreach (var c in _animations.All)
                 list.Add(new(c.Name, "animation", () => EditAnimation(c.Id)));
             foreach (var d in _drawings.All)

@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "id": "gate",
+  "name": "Gate",
+  "description": "Sinks into the ground when it is opened.",
+  "variables": [],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "bef8bab1f5944f4a8926a8ffdbb96a85",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "open"
+        }
+      },
+      "body": [
+        {
+          "block": "motion3d.setVelocity",
+          "inputs": {
+            "x": 0,
+            "y": -1,
+            "z": 0
+          }
+        },
+        {
+          "block": "logic.waitUntil",
+          "inputs": {
+            "condition": {
+              "block": "logic.lessThan",
+              "inputs": {
+                "a": {
+                  "block": "motion3d.y"
+                },
+                "b": -1.4
+              }
+            }
+          }
+        },
+        {
+          "block": "motion3d.setVelocity",
+          "inputs": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        }
+      ]
+    }
+  ]
+}

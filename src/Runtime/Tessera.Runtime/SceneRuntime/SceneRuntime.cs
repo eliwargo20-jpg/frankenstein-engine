@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Tessera.Debugging;
 using Tessera.EntityComponentSystem;
 using Tessera.SceneManagement;
@@ -16,6 +17,10 @@ public sealed class SceneRunner
 {
     private readonly HashSet<Component> _started = [];
     private readonly List<Component> _active = new(256);
+    // The active components that really do something in each pass, in the same order. Most do nothing in most passes.
+    private readonly List<Component> _fixed = new(64), _update = new(64), _late = new(64);
+    private readonly Dictionary<Type, Passes> _passes = [];
+    private long _collected = -1;
     private double _accumulator;
 
     public SceneRunner(Scene scene, GameServices? services = null)
@@ -31,6 +36,10 @@ public sealed class SceneRunner
     /// <summary>Seconds of unpaused game time since the scene started.</summary>
     public double GameTime => Services.Time.Time;
     public long UpdateCount { get; private set; }
+    /// <summary>Milliseconds that physics took in the last frame.</summary>
+    public double PhysicsMs { get; private set; }
+    /// <summary>Milliseconds that the components (block scripts, animation, particles...) took in the last frame.</summary>
+    public double ComponentsMs { get; private set; }
     /// <summary>Fixed steps executed so far.</summary>
     public long FixedStepCount { get; private set; }
 
@@ -69,25 +78,28 @@ public sealed class SceneRunner
         }
         time.DeltaTime = deltaTime;
 
+        long began = Stopwatch.GetTimestamp(), physics = 0;
         StartPending();
 
         _accumulator += deltaTime;
         while (_accumulator >= step)
         {
             StartPending();
-            foreach (var c in _active) Safe(c, static (x, dt) => x.OnFixedUpdate(dt), step, "OnFixedUpdate");
+            foreach (var c in _fixed) Safe(c, static (x, dt) => x.OnFixedUpdate(dt), step, "OnFixedUpdate");
+            long before = Stopwatch.GetTimestamp();
             try { Services.Physics2D?.Step(step); }
             catch (Exception ex) { Log.Error("physics", $"Physics step failed: {ex.Message}"); }
             try { Services.Physics3D?.Step(step); }
             catch (Exception ex) { Log.Error("physics", $"3D physics step failed: {ex.Message}"); }
+            physics += Stopwatch.GetTimestamp() - before;
             _accumulator -= step;
             FixedStepCount++;
         }
 
         StartPending();
-        foreach (var c in _active) Safe(c, static (x, dt) => x.OnUpdate(dt), deltaTime, "OnUpdate");
+        foreach (var c in _update) Safe(c, static (x, dt) => x.OnUpdate(dt), deltaTime, "OnUpdate");
         StartPending();
-        foreach (var c in _active) Safe(c, static (x, dt) => x.OnLateUpdate(dt), deltaTime, "OnLateUpdate");
+        foreach (var c in _late) Safe(c, static (x, dt) => x.OnLateUpdate(dt), deltaTime, "OnLateUpdate");
 
         if (Services.Audio is { } audio)
         {
@@ -95,6 +107,8 @@ public sealed class SceneRunner
             catch (Exception ex) { Log.Error("audio", $"Audio update failed: {ex.Message}"); }
         }
         CleanUpRemoved();
+        PhysicsMs = physics * 1000.0 / Stopwatch.Frequency;
+        ComponentsMs = Stopwatch.GetElapsedTime(began).TotalMilliseconds - PhysicsMs;
         Services.Get<Tessera.Saving.SaveStore>()?.Update(time.UnscaledDeltaTime);
         time.Time += deltaTime;
         time.FrameCount++;
@@ -130,6 +144,8 @@ public sealed class SceneRunner
     /// </summary>
     private void StartPending()
     {
+        if (_collected == Scene.Changes) return; // the same components as before, and all of them have started
+        _collected = Scene.Changes; // what OnStart changes is seen by the next pass
         CollectActive();
         foreach (var c in _active)
             if (_started.Add(c)) Safe(c, static (x, _) => x.OnStart(), 0f, "OnStart");
@@ -139,11 +155,39 @@ public sealed class SceneRunner
     private void CollectActive()
     {
         _active.Clear();
-        foreach (var o in Scene.Objects)
+        _fixed.Clear();
+        _update.Clear();
+        _late.Clear();
+        var objects = Scene.Objects;
+        for (int i = 0; i < objects.Count; i++)
         {
-            if (!Scene.IsActiveInHierarchy(o)) continue;
-            foreach (var c in o.Components) _active.Add(c);
+            if (!Scene.IsActiveInHierarchy(objects[i])) continue;
+            var components = objects[i].Components;
+            for (int k = 0; k < components.Count; k++)
+            {
+                var c = components[k];
+                _active.Add(c);
+                var passes = PassesOf(c.GetType());
+                if ((passes & Passes.Fixed) != 0) _fixed.Add(c);
+                if ((passes & Passes.Update) != 0) _update.Add(c);
+                if ((passes & Passes.Late) != 0) _late.Add(c);
+            }
         }
+    }
+
+    [Flags]
+    private enum Passes { None = 0, Fixed = 1, Update = 2, Late = 4 }
+
+    /// <summary>Which of the methods that run every frame this kind of component has.</summary>
+    private Passes PassesOf(Type type)
+    {
+        if (_passes.TryGetValue(type, out var passes)) return passes;
+        if (Has(nameof(Component.OnFixedUpdate))) passes |= Passes.Fixed;
+        if (Has(nameof(Component.OnUpdate))) passes |= Passes.Update;
+        if (Has(nameof(Component.OnLateUpdate))) passes |= Passes.Late;
+        return _passes[type] = passes;
+
+        bool Has(string method) => type.GetMethod(method, [typeof(float)])?.DeclaringType != typeof(Component);
     }
 
     private static void Safe(Component c, Action<Component, float> call, float dt, string what)

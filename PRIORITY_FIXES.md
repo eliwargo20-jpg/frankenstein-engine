@@ -5,8 +5,8 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | # | Problem | Severity | Who notices | Needs first | Size |
 |---|---|---|---|---|---|
 | F1 | ~~Damaged blocks and objects are lost on save~~ **Fixed 2026-12-22** | Critical | Few people, but they lose work | | S |
-| F2 | Blocks can't notice 3D collisions | High | Everyone making a 3D game | | S to M |
-| F3 | Undo and opening are slow in big scenes | High | Everyone above a few hundred objects | | M |
+| F2 | ~~Blocks can't notice 3D collisions~~ **Fixed 2026-12-23** | High | Everyone making a 3D game | | S to M |
+| F3 | ~~Undo~~ and opening are slow in big scenes. **Undo fixed 2026-12-23** | Medium | Everyone above a thousand objects | | M |
 | F11 | No automatic test runs | High | Us | | S |
 | F9 | Exports are large; missing sounds are silent; MP3 doesn't play | Medium | Everyone who shares a game | | M |
 | F10 | No copy and paste for objects and blocks | Medium | Everyone, daily | | M |
@@ -15,7 +15,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F7 | Loops of pure maths take a frame per turn | Medium | People coming from Scratch | A decision | M |
 | F12 | ~~Older editors can't tell that a project is newer~~ **Fixed 2026-12-23** | Medium | Friends with an old version | | S |
 | F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
-| F6 | 3D scenes and materials can't be made comfortably | High for 3D | 3D games | F2 | L |
+| F6 | 3D scenes and materials can't be made comfortably. **3D objects are in the menu since 2026-12-23** | Medium for 3D | 3D games | F2 | L |
 
 ## Details
 
@@ -24,11 +24,11 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 Do: keep the unreadable part and write it back as it was. Until then, open such a file read-only, or ask before the first save and keep a copy that doesn't rotate away.
 Done when: a test damages one block and one object, edits something else, saves, and the damaged text is still in the file.
 
-**F2. 3D events.** `VisualScript` overrides `OnCollisionEnter2D` and `OnTriggerEnter2D` only. The 3D callbacks exist and work for C#.
+**F2. 3D events. Fixed 2026-12-23.** Events, "touching?", physics and camera blocks work in 3D, with new blocks for what was missing. Tests: `Blocks3DTests`, `CrystalYardTests`. Before: `VisualScript` overrides `OnCollisionEnter2D` and `OnTriggerEnter2D` only. The 3D callbacks exist and work for C#.
 Do: handle them too, let "touching?" ask the 3D world, let the physics blocks move a Rigidbody3D or say clearly that they are for 2D, and keep z in "move the camera to".
 Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and the tests pass. The turned ramp stays there until F4, and the missing sound until F9.
 
-**F3. Undo and opening.** Do (the slow search for each object's place in the file went away with F1; measure again first): restore only the objects that changed, then create only the visible rows of the hierarchy.
+**F3. Undo and opening.** Undo is done: the list keeps its rows (`HierarchyPanel.Arrange`), 1,000 objects follow in 0.05 s in a release build, the whole window in about 0.3 s in a debug build (`LargeSceneEditorTests`, TESTING.md). Still open: create only the visible rows, so opening gets faster, and don't write the whole scene twice for every edit. First plan: do (the slow search for each object's place in the file went away with F1; measure again first): restore only the objects that changed, then create only the visible rows of the hierarchy.
 Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F11. Automatic test runs.** Do: a GitHub workflow that builds and tests on Windows for every push.
@@ -47,8 +47,8 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F4. 3D physics.** Rotation, capsules and mesh shapes are too much to add to the present solver. Decide between a library (ask first; license, size and Windows support have to be checked) and staying with simple shapes. The same `Physics3D` components can stay.
 
-**F6. Making 3D scenes.** Do: cube, sphere, light and character in the "+" menu, a 3D template, a material editor, then textures in the editor's view.
+**F6. Making 3D scenes.** Shapes, lights, a character, a coin and a camera are in the "+" menu, and switching a scene to 3D switches its camera (done 2026-12-23). Do: a 3D template, a material editor, then textures in the editor's view.
 
 ## Not worth doing now
 
-Docking panels, 3D particles, GPU particles, shader blocks, phones, plug-ins, and more Draw page tools. None of them helps while F2 and F3 are open.
+Docking panels, 3D particles, GPU particles, shader blocks, phones, plug-ins, and more Draw page tools. None of them helps as much as the list above.

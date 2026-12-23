@@ -25,6 +25,9 @@ internal static class BuiltInBlocks
     private static BlockValue B(bool b) => BlockValue.Boolean(b);
     private static BlockInput Clip(string start = "player-run") => new("clip", BlockType.Text, BlockValue.Text(start), Suggest: BlockSuggestion.AnimationClip);
 
+    /// <summary>The 3D body of an object that has no 2D body.</summary>
+    private static Physics3D.Rigidbody3D? Only3D(BlockContext c) => c.Body is null ? c.Body3D : null;
+
     public static IEnumerable<BlockDefinition> All()
     {
         // ---- Events (hats) ------------------------------------------------------------------------------------------
@@ -214,21 +217,38 @@ internal static class BuiltInBlocks
 
         // ---- Physics ------------------------------------------------------------------------------------------------
         yield return new("physics.setVelocity", Physics, BlockShape.Stack, "set velocity to x {x} y {y}")
-        { Inputs = [Num("x"), Num("y")], Code = "Body.Velocity = new Vector2({x}, {y});", Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.Velocity = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber()); } };
+        { Inputs = [Num("x"), Num("y")], Code = "Body.Velocity = new Vector2({x}, {y});", Description = "A 3D object keeps its speed in z.",
+          Execute = (c, a) =>
+          {
+              var v = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber());
+              if (Only3D(c) is { } solid) solid.Velocity = new Vector3(v, solid.Velocity.Z); else if (c.RequireBody() is { } rb) rb.Velocity = v;
+          } };
         yield return new("physics.setVelocityTo", Physics, BlockShape.Stack, "set velocity to {velocity}")
         { Inputs = [new BlockInput("velocity", BlockType.Vector, BlockValue.Text("0, 0"))], Code = "Body.Velocity = {velocity};", Description = "Like \"set velocity to x y\", with a vector: a direction times a speed.",
-          Execute = (c, a) => { if (c.RequireBody() is { } rb && a[0].AsVector() is var v) rb.Velocity = new Vector2(v.X, v.Y); } };
+          Execute = (c, a) =>
+          {
+              var v = a[0].AsVector();
+              if (Only3D(c) is { } solid) solid.Velocity = v; else if (c.RequireBody() is { } rb) rb.Velocity = new Vector2(v.X, v.Y);
+          } };
         yield return new("physics.applyImpulse", Physics, BlockShape.Stack, "push with impulse x {x} y {y}")
-        { Inputs = [Num("x"), Num("y", 5)], Code = "Body.AddImpulse(new Vector2({x}, {y}));", Execute = (c, a) => c.RequireBody()?.AddImpulse(new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber())) };
+        { Inputs = [Num("x"), Num("y", 5)], Code = "Body.AddImpulse(new Vector2({x}, {y}));", Execute = (c, a) =>
+          {
+              var push = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber());
+              if (Only3D(c) is { } solid) solid.AddImpulse(new Vector3(push, 0)); else c.RequireBody()?.AddImpulse(push);
+          } };
         yield return new("physics.applyForce", Physics, BlockShape.Stack, "apply force x {x} y {y}")
         { Inputs = [Num("x"), Num("y")], Code = "Body.AddForce(new Vector2({x}, {y}));", Description = "A force for the next physics step; use it every frame for continuous pushes.",
-          Execute = (c, a) => c.RequireBody()?.AddForce(new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber())) };
+          Execute = (c, a) =>
+          {
+              var push = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber());
+              if (Only3D(c) is { } solid) solid.AddForce(new Vector3(push, 0)); else c.RequireBody()?.AddForce(push);
+          } };
         yield return new("physics.setGravity", Physics, BlockShape.Stack, "set gravity scale to {scale}")
-        { Inputs = [Num("scale", 1)], Code = "Body.GravityScale = {scale};", Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.GravityScale = (float)a[0].AsNumber(); } };
-        yield return new("physics.velocityX", Physics, BlockShape.Reporter, "x velocity") { ReturnType = BlockType.Number, Code = "Body.Velocity.X", Evaluate = (c, _) => N(c.Body?.Velocity.X ?? 0) };
-        yield return new("physics.velocityY", Physics, BlockShape.Reporter, "y velocity") { ReturnType = BlockType.Number, Code = "Body.Velocity.Y", Evaluate = (c, _) => N(c.Body?.Velocity.Y ?? 0) };
+        { Inputs = [Num("scale", 1)], Code = "Body.GravityScale = {scale};", Execute = (c, a) => { if (Only3D(c) is { } solid) solid.GravityScale = (float)a[0].AsNumber(); else if (c.RequireBody() is { } rb) rb.GravityScale = (float)a[0].AsNumber(); } };
+        yield return new("physics.velocityX", Physics, BlockShape.Reporter, "x velocity") { ReturnType = BlockType.Number, Code = "Body.Velocity.X", Evaluate = (c, _) => N(c.Body?.Velocity.X ?? c.Body3D?.Velocity.X ?? 0) };
+        yield return new("physics.velocityY", Physics, BlockShape.Reporter, "y velocity") { ReturnType = BlockType.Number, Code = "Body.Velocity.Y", Evaluate = (c, _) => N(c.Body?.Velocity.Y ?? c.Body3D?.Velocity.Y ?? 0) };
         yield return new("physics.isGrounded", Physics, BlockShape.Boolean, "on the ground?")
-        { ReturnType = BlockType.Boolean, Code = "Body.IsGrounded", Evaluate = (c, _) => B(c.Body?.IsGrounded == true) };
+        { ReturnType = BlockType.Boolean, Code = "Body.IsGrounded", Evaluate = (c, _) => B(c.Body?.IsGrounded == true || c.Body3D?.IsGrounded == true) };
         yield return new("physics.isTouching", Physics, BlockShape.Boolean, "touching {tag}?")
         { Inputs = [Txt("tag")], ReturnType = BlockType.Boolean, Code = "IsTouching({tag})", Description = "True while this object touches an object with this tag (empty = anything).",
           Evaluate = (c, a) => B(c.IsTouching(a[0].AsText())) };
@@ -238,6 +258,8 @@ internal static class BuiltInBlocks
           {
               var max = (float)a[2].AsNumber();
               var dir = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber());
+              if (c.Is3D && c.Game?.Physics3D is { } solid && dir.LengthSquared() >= 1e-12f && max > 0)
+                  return N(solid.Raycast(BuiltInBlocksExtra.Position3(c), new Vector3(dir, 0), max, ignore: c.Self)?.Distance ?? max);
               if (c.Game?.Physics2D is not { } w || dir.LengthSquared() < 1e-12f || !(max > 0)) return N(Math.Max(0, max));
               var hit = w.Raycast(c.Position, Vector2.Normalize(dir), max, -1, c.Self);
               return N(hit?.Distance ?? max);
@@ -402,12 +424,7 @@ internal static class BuiltInBlocks
         yield return new("scene.spawnPrefab", Scene, BlockShape.Stack, "add prefab {prefab} at x {x} y {y}")
         { Inputs = [new("prefab", BlockType.Text, BlockValue.Text("Enemy")), Num("x"), Num("y")], Code = "Prefab.Spawn(Scene, {prefab}, {x}, {y});",
           Description = "Adds a new copy of a prefab from your project at this place. Write the prefab's name. Its block scripts start like at the start of the game.",
-          Execute = (c, a) =>
-          {
-              if (Prefabs.Prefab.Spawn(c.Scene, a[0].AsText(), (float)a[1].AsNumber(), (float)a[2].AsNumber()) is { } made) c.LastCopy = made;
-              else
-                  c.WarnOnce("prefab:" + a[0].AsText(), $"There is no prefab named '{a[0].AsText()}', or the scene is full. Check the name under Assets > Prefabs.");
-          } };
+          Execute = (c, a) => c.SpawnPrefab(a[0].AsText(), new Vector3((float)a[1].AsNumber(), (float)a[2].AsNumber(), float.NaN)) };
         yield return new("scene.destroySelf", Scene, BlockShape.Cap, "delete this object") { Code = "Destroy(Self);", Execute = (c, _) => c.DestroySelf() };
         yield return new("scene.setActive", Scene, BlockShape.Stack, "set {object} active {active}")
         { Inputs = [Obj("object", "Door"), Bool("active", true)], Code = "Find({object}).Active = {active};", Description = "Shows/enables or hides/disables another object (and its children).",

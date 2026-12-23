@@ -23,6 +23,12 @@ public sealed class Transform : Component
     {
         get
         {
+            if (Rotation == Vector3.Zero) // most objects: nothing to turn
+            {
+                var plain = Matrix4x4.CreateScale(Scale);
+                plain.Translation = Position;
+                return plain;
+            }
             const float d2r = MathF.PI / 180f;
             var r = Matrix4x4.CreateRotationX(Rotation.X * d2r)
                     * Matrix4x4.CreateRotationY(Rotation.Y * d2r)

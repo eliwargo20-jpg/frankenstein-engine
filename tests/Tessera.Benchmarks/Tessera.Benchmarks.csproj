@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Compile everything fully right away. Otherwise a fast scene is measured before its code is optimized. -->
+    <TieredCompilation>false</TieredCompilation>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>Measures scenes of 100 to 5,000 objects (TESTING.md, "Performance").</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Engine\Tessera.Engine\Tessera.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Runtime\Tessera.Runtime\Tessera.Runtime.csproj" />
+  </ItemGroup>
+</Project>

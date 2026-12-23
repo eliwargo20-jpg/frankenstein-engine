@@ -29,7 +29,13 @@ public sealed class GameObject
     private string _name = "";
 
     /// <summary>Inactive objects (and their children) are not updated or rendered.</summary>
-    public bool Active { get; set; } = true;
+    public bool Active
+    {
+        get => _active;
+        set { if (_active == value) return; _active = value; Scene?.CountChange(); }
+    }
+
+    private bool _active = true;
 
     /// <summary>Free-form tag for grouping/lookup (e.g. "Player", "Enemy").</summary>
     public string Tag
@@ -58,7 +64,7 @@ public sealed class GameObject
     public IReadOnlyList<Component> Components => _components;
 
     /// <summary>The object's transform (null only for malformed data that validation reports).</summary>
-    public Transform? Transform => GetComponent<Transform>();
+    public Transform? Transform => _components.Count > 0 && _components[0] is Transform first ? first : GetComponent<Transform>();
 
     public T? GetComponent<T>() where T : Component
     {
@@ -75,8 +81,7 @@ public sealed class GameObject
         var desc = ComponentRegistry.Default.GetDescriptor(component.GetType());
         if (desc is { AllowMultiple: false } && _components.Any(c => c.GetType() == component.GetType()))
             throw new InvalidOperationException($"'{Name}' already has a {desc.Name}; it allows only one.");
-        component.GameObject = this;
-        _components.Add(component);
+        AddComponentUnchecked(component);
         return component;
     }
 
@@ -87,6 +92,7 @@ public sealed class GameObject
     {
         component.GameObject = this;
         _components.Add(component);
+        Scene?.CountChange();
     }
 
     /// <summary>Removes a component. Required components (Transform) cannot be removed.</summary>
@@ -106,6 +112,7 @@ public sealed class GameObject
     {
         if (!_components.Remove(component)) return;
         _components.Insert(Math.Clamp(newIndex, 0, _components.Count), component);
+        Scene?.CountChange();
     }
 
     public override string ToString() => $"{Name} ({Id})";

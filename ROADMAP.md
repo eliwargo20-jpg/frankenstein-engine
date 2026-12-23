@@ -10,7 +10,7 @@ phased plan for a strictly block-based 2D and 3D engine. Milestone 1 (no text co
 "for each"; a game made only of blocks) is done. The block debugger (breakpoints, stepping, variable view,
 highlighting) is done. 2D physics runs on Box2D.NET (done 2026-12-20). Turning bodies, joints, capsule and polygon colliders and one-way platforms are done (2026-12-21). Crimson
 Circle is rebuilt with blocks (2026-12-21, `examples/CrimsonCircleBlocks`), so the block language can carry a whole game. Structures, enums and a
-color type from the plan were not needed for it and are not built. Menus work with keyboard and gamepad (2026-12-21). Games can have several scenes (2026-12-22).
+color type from the plan were not needed for it and are not built. Menus work with keyboard and gamepad (2026-12-21). Games can have several scenes (2026-12-22). 3D games can be made with blocks (2026-12-23, `examples/CrystalYard`).
 
 # History: the original Tessera phases
 
@@ -72,7 +72,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Code workspace shows the generated C# of the open block script (read-only) | ✅ | editor |
 | Block scripts edited as blocks or as code ([CODE_MODE.md](docs/ai/CODE_MODE.md)) | ✅ | `BlockCodeTests`, `BlockCodeUiTests` |
 | C# ↔ blocks calls (code-backed blocks, visual functions callable from C#) | ⬜ | Phase 4 (needs C# scripting) |
-| Sound, 3D and UI block categories | ✅ | `BlockBehaviourTests`, `ScreenElementTests`; 3D collision events are missing |
+| Sound, 3D and UI block categories | ✅ | `BlockBehaviourTests`, `ScreenElementTests`; 3D: `Blocks3DTests` |
 
 ### Original phase 4: C# scripting: done; Code workspace checked through snapshots, not clicked through
 
@@ -87,7 +87,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Editor Code workspace: file list, C# highlighting, live diagnostics with squiggles, jump to error, templates, Save & Apply hot reload, trust banner, generated C# of blocks | 🟡 | `FrankensteinEngine --render-code` snapshots; typing, Save & Apply and the open-project prompt not clicked through by hand |
 | Debugger for C# (breakpoints), code completion | ⬜ | Phase 7 |
 
-### Original phase 5: 3D: rendering done, editing, physics and collision blocks not ([audit](FUNCTIONALITY_AUDIT.md)); editor 3D view checked through snapshots
+### Original phase 5: 3D: rendering and blocks done, editing and physics partly ([audit](FUNCTIONALITY_AUDIT.md)); editor 3D view checked through snapshots
 
 | Item | Status | Verified by |
 |---|---|---|
@@ -104,4 +104,4 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Skeletal animation, glTF animations, embedded glTF textures | ⬜ | later (reported as TS2002 when a model has them) |
 | Rotation in physics (rotating bodies, oriented boxes) ✅ 2026-12-21; joints ✅ 2026-12-21; 2D capsule and polygon colliders ✅ 2026-12-21; 3D capsule/mesh colliders | ⬜ | later |
 | Rotate and scale gizmos | ✅ | `SelectionTests` (2D and 3D, simulated mouse) |
-| 3D blocks: moving, turning, jumping, distance ✅ `BlockBehaviourTests`; collision and touch events | ⬜ | F2 in [PRIORITY_FIXES.md](PRIORITY_FIXES.md) |
+| 3D blocks: moving, turning, jumping, distance ✅ `BlockBehaviourTests`; collision, touch, physics, rays, cameras ✅ 2026-12-23 | ✅ | `Blocks3DTests`, `CrystalYardTests` |

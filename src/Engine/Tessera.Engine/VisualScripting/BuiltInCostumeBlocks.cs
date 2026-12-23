@@ -15,7 +15,7 @@ internal static class BuiltInCostumeBlocks
 
     private static void Show(BlockContext c, SpriteRenderer sprite, int index)
     {
-        c.Animator?.Stop(); // otherwise the animation would change the costume again at once
+        c.Self.GetComponent<Animation.SpriteAnimator>()?.Stop(); // otherwise the animation would change the costume again at once
         sprite.Frame = index;
     }
 

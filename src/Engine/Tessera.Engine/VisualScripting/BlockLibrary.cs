@@ -19,6 +19,7 @@ public sealed class BlockLibrary
         var lib = new BlockLibrary();
         foreach (var d in BuiltInBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInBlocksExtra.All()) lib.Register(d);
+        foreach (var d in BuiltIn3DBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInListBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInDictionaryBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInVectorBlocks.All()) lib.Register(d);

@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.9.2)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 196 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 213 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -28,7 +28,7 @@
 - **Projects with the scene blocks need 0.9.0.** Version 0.8.0 reports errors for them. The files are not changed.
 - **Projects with keyboard and gamepad menus need 0.7.0.** Version 0.6.0 reports errors for them. The files are not changed.
 - **Projects with start values or the new blocks need 0.6.0.** Version 0.5.0 reports errors for them. The files are not changed.
-- **Hundreds of objects with scripts** cost time: about 340 enemies took 10 ms per frame on a laptop. Thousands will not run smoothly.
+- **Hundreds of objects with long scripts** cost time: about 340 enemies of Crimson Circle took 10 ms per frame on a laptop (measured in 0.6.0). Short scripts are cheap: a scene of 5,000 objects with 1,000 scripts takes 4 ms.
 
 ## Assets and prefabs
 - **No prefabs inside prefabs.** A copy inside a prefab is saved as ordinary objects.
@@ -91,10 +91,11 @@
 - **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
-- **3D physics is simple:** axis-aligned boxes and spheres, no rotation, and every pair of shapes is checked every step (fine for hundreds of colliders, not thousands). Fast, thin objects can still tunnel.
+- **3D physics is simple:** axis-aligned boxes and spheres. Bodies don't rotate, and a turned box collides as if it stood upright, so nothing slides down a turned ramp ([F4](PRIORITY_FIXES.md)). Fast, thin objects can still tunnel.
+- **Rays and "what is near" in 3D look at every collider.** Hundreds of rays per frame in a scene of thousands of colliders will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Blocks for 3D only move and turn things.** Collision and touch events, "touching?" and the 2D physics blocks don't work with 3D bodies ([F2](PRIORITY_FIXES.md)).
-- **The "+" menu has no 3D objects.** Add an empty object and give it a Mesh Renderer or Light in the Inspector. Materials are edited as files.
+- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, turning bodies by physics, and friction and bounciness (set them in the Inspector).
+- **Materials are edited as files.** There is no 3D project template and no material editor.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
@@ -140,7 +141,9 @@
 - **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
   boxes. Use a Kinematic body for anything that moves.
 - **Games exported from a development build or the CLI need the .NET 8 runtime.** Those from the installed editor don't, but they contain the whole editor: about 120 MB even for a tiny game.
-- **Undo is slow in big scenes:** about 2.5 seconds with 1,000 objects and 6 with 2,000. It reads the whole scene again and rebuilds the whole hierarchy ([F3](PRIORITY_FIXES.md)).
+- **Opening is slow in big scenes:** about 3 seconds with 1,000 objects. The list on the left makes a row for every object, also for those that can't be seen ([F3](PRIORITY_FIXES.md)). Undo is quick, but every edit still writes the whole scene twice in memory, which will be felt from several thousand objects on.
+- **Every 3D object is its own draw call.** 5,000 objects with a shadow take about 6 ms to draw with integrated graphics. There is no batching or instancing, and shadows are drawn for everything, also for what is outside the picture.
+- **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
 - **Only one scene is open at a time** in the editor. Switch with the scene menu above the objects. Renaming, copying or deleting a scene asks to save first and can't be undone with Ctrl+Z;
   changed files are kept in the backup folder and deleted scenes in the trash.
@@ -151,5 +154,5 @@
 ## Bugs
 - **An animation, drawing or effect with a damaged part doesn't open at all.** Its file is never changed, but the good parts can't be used until it is repaired or an older one is taken from `.tessera` inside the project, which has the last ten versions of a file.
 - **Versions up to 0.9.1 don't recognize projects of newer versions.** Someone with an old version has to update once before the message can help them.
-- **"Move the camera to" ignores z in 3D scenes**, and "play sound" with a sound that doesn't exist says nothing.
+- **"Play sound" with a sound that doesn't exist says nothing** ([F9](PRIORITY_FIXES.md)).
 - All findings of the audit of 2026-12-22 are in [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md). Report issues with the output of `tessera validate --json` and the editor console.

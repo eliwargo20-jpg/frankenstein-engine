@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "id": "crystal",
+  "name": "Crystal",
+  "description": "Turns around and is collected when the player touches it.",
+  "variables": [
+    {
+      "name": "crystals",
+      "scope": "global",
+      "default": 0
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "68590e327aaa4b0dbb81be95a86931cd",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "motion3d.turn",
+                "inputs": {
+                  "x": 0,
+                  "y": 2,
+                  "z": 0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "aec3859847924300bf7f9a7c36fa73b9",
+      "position": [40, 292],
+      "event": {
+        "block": "events.whenTriggerEnter",
+        "inputs": {
+          "tag": "Player"
+        }
+      },
+      "body": [
+        {
+          "block": "variables.change",
+          "inputs": {
+            "variable": "crystals",
+            "amount": 1
+          }
+        },
+        {
+          "block": "events.broadcast",
+          "inputs": {
+            "message": "crystal"
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

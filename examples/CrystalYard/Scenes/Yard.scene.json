@@ -1,0 +1,944 @@
+{
+  "formatVersion": 1,
+  "id": "yard",
+  "name": "Yard",
+  "dimension": "3D",
+  "objects": [
+    {
+      "id": "main-camera",
+      "name": "Main Camera",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "main-camera.transform",
+          "position": [0, 6, 16],
+          "rotation": [-25, 0, 0]
+        },
+        {
+          "type": "Camera",
+          "id": "main-camera.camera",
+          "projection": "Perspective",
+          "fieldOfView": 55,
+          "nearClip": 0.1,
+          "farClip": 200,
+          "backgroundColor": "#9CC3E6"
+        }
+      ]
+    },
+    {
+      "id": "map-camera",
+      "name": "Map Camera",
+      "active": false,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "map-camera.transform",
+          "position": [0, 26, 6],
+          "rotation": [-78, 0, 0]
+        },
+        {
+          "type": "Camera",
+          "id": "map-camera.camera",
+          "projection": "Perspective",
+          "primary": false,
+          "fieldOfView": 55,
+          "nearClip": 0.1,
+          "farClip": 200,
+          "backgroundColor": "#9CC3E6"
+        }
+      ]
+    },
+    {
+      "id": "sun",
+      "name": "Sun",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "sun.transform",
+          "position": [0, 10, 0],
+          "rotation": [-55, -35, 0]
+        },
+        {
+          "type": "Light",
+          "id": "sun.light",
+          "lightType": "Directional",
+          "color": "#FFF3E0",
+          "intensity": 1.1,
+          "castShadows": true
+        }
+      ]
+    },
+    {
+      "id": "sky-light",
+      "name": "Sky Light",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "sky-light.transform",
+          "position": [0, 0, 0]
+        },
+        {
+          "type": "Light",
+          "id": "sky-light.light",
+          "lightType": "Ambient",
+          "color": "#8FA3C4",
+          "intensity": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ground.transform",
+          "position": [0, -0.5, 0],
+          "scale": [24, 1, 24]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "ground.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-grass"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "ground.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "wall-left",
+      "name": "Wall Left",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "wall-left.transform",
+          "position": [-11.75, 0.75, 0],
+          "scale": [0.5, 1.5, 24]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "wall-left.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "wall-left.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "wall-right",
+      "name": "Wall Right",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "wall-right.transform",
+          "position": [11.75, 0.75, 0],
+          "scale": [0.5, 1.5, 24]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "wall-right.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "wall-right.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "wall-front",
+      "name": "Wall Front",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "wall-front.transform",
+          "position": [0, 0.4, 11.75],
+          "scale": [23, 0.8, 0.5]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "wall-front.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "wall-front.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "wall-back",
+      "name": "Wall Back",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "wall-back.transform",
+          "position": [0, 1.5, -11.75],
+          "scale": [23, 3, 0.5]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "wall-back.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "wall-back.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "name": "Player",
+      "tag": "Player",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "player.transform",
+          "position": [0, 1, 8],
+          "scale": [0.8, 0.8, 0.8]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "player.meshrenderer",
+          "shape": "Capsule",
+          "material": "mat-player"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "player.rigidbody3d",
+          "mass": 1
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "player.boxcollider3d",
+          "size": [1, 2, 1],
+          "friction": 0
+        },
+        {
+          "type": "VisualScript",
+          "id": "player.visualscript",
+          "script": "player"
+        }
+      ]
+    },
+    {
+      "id": "nose",
+      "name": "Nose",
+      "parent": "player",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "nose.transform",
+          "position": [0, 0.5, -0.5],
+          "scale": [0.4, 0.25, 0.4]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "nose.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-gold"
+        }
+      ]
+    },
+    {
+      "id": "game",
+      "name": "Game",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "game.transform",
+          "position": [0, 0, 0]
+        },
+        {
+          "type": "VisualScript",
+          "id": "game.visualscript",
+          "script": "game"
+        }
+      ]
+    },
+    {
+      "id": "view",
+      "name": "View",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "view.transform",
+          "position": [0, 0, 0]
+        },
+        {
+          "type": "VisualScript",
+          "id": "view.visualscript",
+          "script": "view"
+        }
+      ]
+    },
+    {
+      "id": "crystal-1",
+      "name": "Crystal 1",
+      "tag": "Crystal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-1.transform",
+          "position": [-6, 0.8, 6],
+          "rotation": [0, 30, 0],
+          "scale": [0.6, 0.9, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal-1.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-crystal"
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "crystal-1.spherecollider3d",
+          "radius": 0.8,
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "crystal-1.visualscript",
+          "script": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "crystal-2",
+      "name": "Crystal 2",
+      "tag": "Crystal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-2.transform",
+          "position": [5, 2.3, 5],
+          "rotation": [0, 60, 0],
+          "scale": [0.6, 0.9, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal-2.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-crystal"
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "crystal-2.spherecollider3d",
+          "radius": 0.8,
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "crystal-2.visualscript",
+          "script": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "crystal-3",
+      "name": "Crystal 3",
+      "tag": "Crystal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-3.transform",
+          "position": [-8, 4.3, -8],
+          "rotation": [0, 90, 0],
+          "scale": [0.6, 0.9, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal-3.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-crystal"
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "crystal-3.spherecollider3d",
+          "radius": 0.8,
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "crystal-3.visualscript",
+          "script": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "crystal-4",
+      "name": "Crystal 4",
+      "tag": "Crystal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-4.transform",
+          "position": [8, 0.8, -9],
+          "rotation": [0, 120, 0],
+          "scale": [0.6, 0.9, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal-4.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-crystal"
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "crystal-4.spherecollider3d",
+          "radius": 0.8,
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "crystal-4.visualscript",
+          "script": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "crystal-5",
+      "name": "Crystal 5",
+      "tag": "Crystal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crystal-5.transform",
+          "position": [0, 0.8, -6],
+          "rotation": [0, 150, 0],
+          "scale": [0.6, 0.9, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crystal-5.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-crystal"
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "crystal-5.spherecollider3d",
+          "radius": 0.8,
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "crystal-5.visualscript",
+          "script": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "step",
+      "name": "Step",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "step.transform",
+          "position": [5, 0.6, 5],
+          "scale": [3, 1.2, 3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "step.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "step.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "ledge",
+      "name": "Ledge",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ledge.transform",
+          "position": [-8, 1.6, -9],
+          "scale": [5, 3.2, 4.5]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "ledge.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "ledge.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "lift",
+      "name": "Lift",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "lift.transform",
+          "position": [-8, 0.15, -4.4],
+          "scale": [3, 0.3, 3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "lift.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-gold"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "lift.rigidbody3d",
+          "bodyType": "Kinematic"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "lift.boxcollider3d",
+          "size": [1, 1, 1]
+        },
+        {
+          "type": "VisualScript",
+          "id": "lift.visualscript",
+          "script": "lift"
+        }
+      ]
+    },
+    {
+      "id": "button",
+      "name": "Button",
+      "tag": "Button",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "button.transform",
+          "position": [-4.6, 0.6, -4.4],
+          "scale": [0.6, 1.2, 0.6]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "button.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-red"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "button.boxcollider3d",
+          "size": [1, 1, 1]
+        },
+        {
+          "type": "VisualScript",
+          "id": "button.visualscript",
+          "script": "button"
+        }
+      ]
+    },
+    {
+      "id": "gate-side",
+      "name": "Gate Side",
+      "tag": "Ground",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "gate-side.transform",
+          "position": [4.5, 1.25, -8],
+          "scale": [0.5, 2.5, 7]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "gate-side.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-stone"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "gate-side.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Gate",
+      "tag": "Gate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "gate.transform",
+          "position": [8.1, 1.25, -6],
+          "scale": [6.7, 2.5, 0.5]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "gate.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "gate.rigidbody3d",
+          "bodyType": "Kinematic"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "gate.boxcollider3d",
+          "size": [1, 1, 1]
+        },
+        {
+          "type": "VisualScript",
+          "id": "gate.visualscript",
+          "script": "gate"
+        }
+      ]
+    },
+    {
+      "id": "ball",
+      "name": "Big Ball",
+      "tag": "Ball",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "ball.transform",
+          "position": [8, 1, 2],
+          "scale": [1.4, 1.4, 1.4]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "ball.meshrenderer",
+          "shape": "Sphere",
+          "material": "mat-gold"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "ball.rigidbody3d",
+          "mass": 0.5,
+          "linearDamping": 0.6
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "ball.spherecollider3d",
+          "radius": 0.5,
+          "bounciness": 0.3
+        },
+        {
+          "type": "VisualScript",
+          "id": "ball.visualscript",
+          "script": "ball"
+        }
+      ]
+    },
+    {
+      "id": "goal",
+      "name": "Goal",
+      "tag": "Goal",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "goal.transform",
+          "position": [8, 0.02, -3.4],
+          "scale": [3, 0.04, 2.4]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "goal.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-goal"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "goal.boxcollider3d",
+          "size": [1, 30, 1],
+          "center": [0, 15, 0],
+          "isTrigger": true
+        },
+        {
+          "type": "VisualScript",
+          "id": "goal.visualscript",
+          "script": "goal"
+        }
+      ]
+    },
+    {
+      "id": "crate-1",
+      "name": "Crate 1",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-1.transform",
+          "position": [-1, 0.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-1.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-1.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-1.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "crate-2",
+      "name": "Crate 2",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-2.transform",
+          "position": [0, 0.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-2.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-2.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-2.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "crate-3",
+      "name": "Crate 3",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-3.transform",
+          "position": [1, 0.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-3.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-3.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-3.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "crate-4",
+      "name": "Crate 4",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-4.transform",
+          "position": [-0.5, 1.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-4.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-4.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-4.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "crate-5",
+      "name": "Crate 5",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-5.transform",
+          "position": [0.5, 1.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-5.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-5.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-5.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "crate-6",
+      "name": "Crate 6",
+      "tag": "Crate",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "crate-6.transform",
+          "position": [0, 2.5, -3]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "crate-6.meshrenderer",
+          "shape": "Cube",
+          "material": "mat-wood"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "crate-6.rigidbody3d"
+        },
+        {
+          "type": "BoxCollider3D",
+          "id": "crate-6.boxcollider3d",
+          "size": [1, 1, 1]
+        }
+      ]
+    },
+    {
+      "id": "thrown",
+      "name": "Small Ball",
+      "tag": "Thrown",
+      "active": false,
+      "components": [
+        {
+          "type": "Transform",
+          "id": "thrown.transform",
+          "position": [0, -20, 0],
+          "scale": [0.4, 0.4, 0.4]
+        },
+        {
+          "type": "MeshRenderer",
+          "id": "thrown.meshrenderer",
+          "shape": "Sphere",
+          "material": "mat-red"
+        },
+        {
+          "type": "Rigidbody3D",
+          "id": "thrown.rigidbody3d",
+          "mass": 0.6
+        },
+        {
+          "type": "SphereCollider3D",
+          "id": "thrown.spherecollider3d",
+          "radius": 0.5,
+          "bounciness": 0.5
+        },
+        {
+          "type": "VisualScript",
+          "id": "thrown.visualscript",
+          "script": "small-ball"
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "name": "Crystals Label",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "score.transform",
+          "position": [0.3, -0.3, 0]
+        },
+        {
+          "type": "UiLabel",
+          "id": "score.uilabel",
+          "text": "Crystals: {crystals} of 5",
+          "anchor": "TopLeft",
+          "size": [8, 0.6],
+          "textSize": 0.4,
+          "align": "Left"
+        }
+      ]
+    },
+    {
+      "id": "hint",
+      "name": "Hint Label",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "hint.transform",
+          "position": [0, 0.3, 0]
+        },
+        {
+          "type": "UiLabel",
+          "id": "hint.uilabel",
+          "text": "WASD walk   Space jump   E use button   Click throws a ball   M map",
+          "anchor": "Bottom",
+          "size": [16, 0.6],
+          "textSize": 0.32
+        }
+      ]
+    },
+    {
+      "id": "won-label",
+      "name": "Won Label",
+      "components": [
+        {
+          "type": "Transform",
+          "id": "won-label.transform",
+          "position": [0, 1, 0]
+        },
+        {
+          "type": "UiLabel",
+          "id": "won-label.uilabel",
+          "text": "You found all the crystals!",
+          "anchor": "Center",
+          "size": [14, 1.2],
+          "textSize": 0.9,
+          "visible": false
+        }
+      ]
+    }
+  ]
+}

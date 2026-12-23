@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "id": "small-ball",
+  "name": "Small Ball",
+  "description": "A thrown ball. It is gone after a few seconds.",
+  "variables": [],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "3c88e43aa45642828aa35dcd997cac76",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenCreatedAsCopy"
+      },
+      "body": [
+        {
+          "block": "logic.wait",
+          "inputs": {
+            "seconds": 4
+          }
+        },
+        {
+          "block": "scene.destroySelf"
+        }
+      ]
+    }
+  ]
+}

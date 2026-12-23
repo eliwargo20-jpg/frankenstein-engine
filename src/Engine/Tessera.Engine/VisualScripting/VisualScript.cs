@@ -247,7 +247,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (_bubble.Length > 0 && (_bubbleSeconds -= deltaTime) <= 0) _bubble = "";
         Game.Get<AskPrompt>()?.Update(Game);
         var input = _context.Input;
-        foreach (var s in _program.Stacks)
+        foreach (var s in _program.StackList)
         {
             switch (s.Event)
             {
@@ -301,9 +301,15 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     /// <summary>"when … is clicked" also works for objects in the game world: the mouse was pressed, so look whether it is on their picture.</summary>
     private void ClickSprites()
     {
-        if (Game is not { } game || _context is not { } context || GameObject?.Scene is not { Dimension: SceneDimension.TwoD } scene) return;
+        if (Game is not { } game || _context is not { } context || GameObject?.Scene is not { } scene) return;
         _ui!.Update(game, scene);
         if (_ui.PointedAt is not null) return; // the click is for the screen element in front
+        if (scene.Dimension == SceneDimension.ThreeD)
+        {
+            // In 3D only the nearest solid object under the mouse is clicked: the ones behind it can't be seen.
+            if (game.ScreenRay(scene, context.Input.MousePosition) is { } ray && game.Physics3D?.Raycast(ray.From, ray.Direction, 10_000) is { } hit) StartFor(HatEvent.Clicked, hit.Object);
+            return;
+        }
         var at = context.MouseWorld;
         foreach (var s in _program!.Stacks)
         {
@@ -332,10 +338,17 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         foreach (var s in _program.Stacks) if (s.Event == hat && wanted(s)) Start(s, null, restart: true);
     }
 
-    public override void OnCollisionEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag, c); }
+    private static BlockContact Contact(Collision2D c) => new(new(c.Normal, 0), new(c.Point, 0), new(c.RelativeVelocity, 0));
+    private static BlockContact Contact(Physics3D.Collision3D c) => new(c.Normal, c.Point, c.RelativeVelocity);
+
+    public override void OnCollisionEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag, Contact(c)); }
     public override void OnCollisionExit2D(Collision2D c) => Touch(c.Other, -1);
-    public override void OnTriggerEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag, c); }
+    public override void OnTriggerEnter2D(Collision2D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag, Contact(c)); }
     public override void OnTriggerExit2D(Collision2D c) => Touch(c.Other, -1);
+    public override void OnCollisionEnter3D(Physics3D.Collision3D c) { Touch(c.Other, +1); StartAll(HatEvent.Collision, c.Other, c.Other.Tag, Contact(c)); }
+    public override void OnCollisionExit3D(Physics3D.Collision3D c) => Touch(c.Other, -1);
+    public override void OnTriggerEnter3D(Physics3D.Collision3D c) { Touch(c.Other, +1); StartAll(HatEvent.TriggerEnter, c.Other, c.Other.Tag, Contact(c)); }
+    public override void OnTriggerExit3D(Physics3D.Collision3D c) => Touch(c.Other, -1);
 
     internal void OnMessage(string message) => OnMessage(message, BlockValue.Nothing, null);
 
@@ -365,7 +378,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (n <= 0) _touching.Remove(other); else _touching[other] = n;
     }
 
-    private void StartAll(HatEvent hat, GameObject? other, string? tag, Collision2D? contact = null)
+    private void StartAll(HatEvent hat, GameObject? other, string? tag, BlockContact? contact = null)
     {
         if (_program is null) return;
         foreach (var s in _program.Stacks)
@@ -377,7 +390,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     }
 
     /// <param name="each">Don't replace or skip starts that are still waiting for their turn in this frame.</param>
-    private void Start(CompiledStack stack, GameObject? other, bool restart, Collision2D? contact = null, bool each = false, BlockValue value = default, GameObject? sender = null)
+    private void Start(CompiledStack stack, GameObject? other, bool restart, BlockContact? contact = null, bool each = false, BlockValue value = default, GameObject? sender = null)
     {
         if (_context is null) return;
         foreach (var t in _threads)
@@ -393,8 +406,11 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         });
     }
 
+    internal void SpawnCopy(GameObject template, Vector2 position) => SpawnCopy(template, new Vector3(position, float.NaN));
+
     /// <summary>Copies an object (and its children) into the scene at a world position; copies run "when I start as a copy".</summary>
-    internal void SpawnCopy(GameObject template, Vector2 position)
+    /// <param name="position">A z that is not a number keeps the depth of the original.</param>
+    internal void SpawnCopy(GameObject template, Vector3 position)
     {
         if (GameObject?.Scene is not { } scene || template.Scene != scene) return;
         if (scene.Objects.Count >= 20_000) { _context?.WarnOnce("spawn-limit", "The scene already has 20000 objects; no more copies are made."); return; }
@@ -408,14 +424,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             foreach (var vs in c.GetComponents<VisualScript>()) vs.IsCopy = true;
         }
         // Place the copy's root at the world position.
-        if (root.Transform is { } t)
-        {
-            var world = scene.GetWorldMatrix(root);
-            var delta = new Vector3(position.X - world.M41, position.Y - world.M42, 0);
-            if (scene.Find(root.ParentId) is { } parent && Matrix4x4.Invert(scene.GetWorldMatrix(parent), out var inv))
-                delta = Vector3.TransformNormal(delta, inv);
-            t.Position += delta;
-        }
+        if (float.IsNaN(position.Z)) position.Z = scene.GetWorldMatrix(root).M43;
+        Space3D.MoveTo(scene, root, position);
         root.Active = true; // a switched-off object is a handy template
         if (_context is not null) _context.LastCopy = root;
     }

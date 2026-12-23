@@ -489,6 +489,12 @@ public static class BlockCompiler
                     "Take one number out of it with \"vectors.part\" (x, y or z) or \"vectors.length\".");
                 return;
             }
+            if (expected == BlockType.Object && produced is BlockType.Number or BlockType.Boolean)
+            {
+                issues.Warning(VisualScriptIssueCodes.TypeMismatch, $"Expected an object here, but '{Describe(node)}' reports a {produced.ToString().ToLowerInvariant()}.", node.Path,
+                    "Write the object's name, or use a block that reports an object, such as \"objects.named\" or \"objects.touched\".");
+                return;
+            }
             if (expected == BlockType.Boolean && produced != BlockType.Boolean)
                 issues.Error(VisualScriptIssueCodes.TypeMismatch, $"Expected a true/false block here, but '{Describe(node)}' reports a {produced.ToString().ToLowerInvariant()}.", node.Path,
                     "Use a pointed (true/false) block such as \"logic.equals\" or \"logic.lessThan\".");

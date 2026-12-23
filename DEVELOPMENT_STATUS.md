@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-23 · version 0.9.2 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-23 · version 0.9.2 and unreleased changes · phases follow the Frankenstein Engine specification.
 
 **The state of every phase is in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md)** since the audit of 2026-12-22. This file says where things are.
 
@@ -179,5 +179,18 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Points in the Inspector and scene files | `src/Editor/Tessera.Editor/Inspector/InspectorPanel.cs`, `src/Engine/Tessera.Engine/Serialization/Json.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase2/ShapesOneWayTests.cs`, `tests/Tessera.Editor.Tests/SelectionTests.cs` |
 
+## 3D blocks and large scenes (2026-12-23)
+| Feature | Location |
+|---|---|
+| Blocks for 3D | `src/Engine/Tessera.Engine/VisualScripting/BuiltIn3DBlocks.cs`, `BuiltInCameraBlocks.cs`; events in `VisualScript.cs` |
+| Shared 3D maths | `src/Engine/Tessera.Engine/SceneManagement/Space3D.cs` |
+| Finding colliders that are near each other | `src/Engine/Tessera.Engine/Physics3D/ShapeGrid3D.cs` |
+| Component lists, times of a frame | `src/Runtime/Tessera.Runtime/SceneRuntime/SceneRuntime.cs`; F3 text in `GameWindow/GameWindowHost.cs` |
+| Leaving out what the camera can't see | `BoundingBox.CanBeSeen` in `Rendering3D/Mesh.cs`, used by `Tessera.Rendering/Rendering3D/SceneRenderer3D.cs` |
+| 3D objects in the "+" menu, quick list | `src/Editor/Tessera.Editor/Hierarchy/` (`ObjectTemplates.cs`, `HierarchyPanel.cs`) |
+| Measuring | `tests/Tessera.Benchmarks/` |
+| Example game | `examples/CrystalYard/` |
+| Tests | `tests/Tessera.Engine.Tests/Workflows/`, `tests/Tessera.Editor.Tests/LargeSceneEditorTests.cs`, `WholeGameTests.cs` |
+
 ## Next milestone
-See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): nothing gets lost, blocks work in 3D, big scenes.
+See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): tests that run on every push (F11), then faster opening of big scenes and smaller exports.

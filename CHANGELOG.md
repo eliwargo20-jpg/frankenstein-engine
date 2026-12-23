@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **3D games can be made with blocks only.** New blocks place, turn and resize any object, walk as the camera sees it, push bodies and read or set their speed,
+  mass and gravity, cast rays from a place or from the mouse, copy objects to a place, aim and switch cameras, and read the mouse wheel, mouse buttons and gamepad.
+  "When I bump into", "when I touch" and "touching?" work in 3D, and tell the side and the place of a hit. The list is in `docs/ai/3D.md`.
+- **The "+" menu has 3D objects:** shapes, a floor, a falling box, a character, a coin, lights and a camera.
+- **Crystal Yard**, an example 3D game made only with blocks.
+- F3 in a game, and the end of `tessera run --frames`, show what components, physics and drawing cost.
+- `tests/Tessera.Benchmarks` measures scenes of 100 to 5,000 objects.
+
+### Changed
+- **Large scenes run faster.** A mixed 3D scene of 5,000 objects takes 3 ms a frame without drawing (it was 63), and one of 1,000 objects in 2D 0.7 ms (it was 2.4). The numbers are in TESTING.md.
+- **Undo, redo and deleting are quick in big scenes:** the list of 1,000 objects follows more than ten times faster (2.5 → 0.2 s in a debug build, 0.05 s in a release build).
+- What the 3D camera can't see is no longer drawn.
+
+### Fixed
+- The camera blocks keep z in 3D scenes. "Zoom" and "follow" work there too; "camera limits" and "camera size" say that they are for 2D.
+- The speed, push, force and gravity blocks work with 3D bodies.
+- Switching a scene between 2D and 3D also switches its main camera to the matching kind. Undo brings both back.
+
+### Existing projects
+The file format is the same. Three things behave differently in 3D scenes: events that never ran before ("when I bump into", "when I touch") now run;
+two moving bodies that hit each other from the side share their speed by mass, where before the pushed one only moved out of the way; and camera blocks that did nothing now act.
+Projects that use the new blocks need this version.
+
 ## 0.9.2, Frankenstein Engine (2026-12-23)
 
 ### Added

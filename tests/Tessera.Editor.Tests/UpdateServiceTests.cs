@@ -244,13 +244,14 @@ public class UpdateServiceTests : IDisposable
             var stream = client.GetStream();
             _ = await stream.ReadAsync(new byte[4096]);
             await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"));
-            for (int i = 0; i < (goesQuiet ? 3 : 10); i++) { await stream.WriteAsync(new[] { (byte)i }); await Task.Delay(200); }
+            for (int i = 0; i < (goesQuiet ? 3 : 10); i++) { await stream.WriteAsync(new[] { (byte)i }); await Task.Delay(500); }
             if (goesQuiet) try { await Task.Delay(20000, done.Token); } catch (OperationCanceledException) { }
         });
         Directory.CreateDirectory(_dir);
         var path = Path.Combine(_dir, "file.bin");
-        // Ten parts take two seconds together, longer than the one second of silence that is allowed.
-        var download = new PublicReleases(TimeSpan.FromSeconds(1)).DownloadAsync(new Uri($"http://127.0.0.1:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/f"), path, default);
+        // Ten parts take five seconds together, longer than the four seconds of silence that are allowed. The gaps are far below
+        // that, so a computer that is busy with other tests doesn't look like a silent server.
+        var download = new PublicReleases(TimeSpan.FromSeconds(4)).DownloadAsync(new Uri($"http://127.0.0.1:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/f"), path, default);
         if (goesQuiet) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
         else { await download; Assert.Equal(10, new FileInfo(path).Length); }
         done.Cancel();

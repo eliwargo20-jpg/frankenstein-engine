@@ -96,6 +96,8 @@ public class ExampleProjectTests
 
     [Theory]
     [InlineData("HelloTessera")]
+    [InlineData("Hello3D")]
+    [InlineData("CrystalYard")]
     [InlineData("PlatformerDemo")]
     public void Example_Validates_WithZeroErrorsAndZeroWarnings(string name)
     {

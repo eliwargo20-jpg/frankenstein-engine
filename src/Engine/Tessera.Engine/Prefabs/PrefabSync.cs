@@ -76,7 +76,11 @@ public static class PrefabSync
     /// Adds a copy of <paramref name="prefab"/> to <paramref name="scene"/> under <paramref name="parentId"/>. With a
     /// position, the copy's top object is placed there (world coordinates). Returns the copy's top object.
     /// </summary>
-    public static GameObject? Instantiate(Prefab prefab, Scene scene, string? parentId, Vector2? position = null, int index = -1)
+    public static GameObject? Instantiate(Prefab prefab, Scene scene, string? parentId, Vector2? position = null, int index = -1) =>
+        InstantiateAt(prefab, scene, parentId, position is { } at ? new Vector3(at, float.NaN) : null, index);
+
+    /// <summary>Like <see cref="Instantiate"/>, at a place in 3D. A z that is not a number keeps the depth the object has in the prefab.</summary>
+    public static GameObject? InstantiateAt(Prefab prefab, Scene scene, string? parentId, Vector3? position = null, int index = -1)
     {
         if (prefab.Root is not { } root) return null;
         var source = Subtree(prefab.Content, root);
@@ -90,13 +94,10 @@ public static class PrefabSync
             scene.Add(c, c == top ? parentId : c.ParentId, index);
             if (index >= 0) index++;
         }
-        if (position is { } at && top.Transform is { } t)
+        if (position is { } at)
         {
-            var world = scene.GetWorldMatrix(top);
-            var delta = new Vector3(at.X - world.M41, at.Y - world.M42, 0);
-            if (scene.Find(parentId) is { } parent && Matrix4x4.Invert(scene.GetWorldMatrix(parent), out var inv))
-                delta = Vector3.TransformNormal(delta, inv);
-            t.Position += delta;
+            if (float.IsNaN(at.Z)) at.Z = scene.GetWorldMatrix(top).M43;
+            Space3D.MoveTo(scene, top, at);
         }
         return top;
     }

@@ -4,10 +4,26 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1737 tests pass on 2026-12-23 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 7 blocks in `Broken` in
-`tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs` that don't work yet ([PRIORITY_FIXES.md](PRIORITY_FIXES.md)).
+1807 tests pass on 2026-12-23 (Windows 11, .NET SDK 8.0.428). One is skipped on purpose: it stands for the 2 entries in `Broken` in
+`tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs` that don't work yet: a turned box as a ramp in 3D (F4) and a message for a missing sound (F9)
+([PRIORITY_FIXES.md](PRIORITY_FIXES.md)).
 
-- `tests/Tessera.Engine.Tests` (1453): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+| To run | Command |
+|---|---|
+| One class or test | `dotnet test tests/Tessera.Engine.Tests --filter "FullyQualifiedName~Blocks3DTests"` |
+| The tests of whole workflows | `dotnet test tests/Tessera.Engine.Tests --filter "FullyQualifiedName~Workflows"` |
+| The same, with the times that tests print | add `--logger "console;verbosity=detailed"` |
+
+**When a test fails:** run it alone with the command for one test. Tests that play a project leave nothing behind, so to look at the game itself, write the project
+to a folder you keep: `dotnet run -c Release --project tests/Tessera.Benchmarks -- 3D 1000 keep=C:\temp\scene` for a large scene, or open one of the `examples`.
+Then `tessera validate <folder>` and `tessera run <folder> --frames 150 --input "W@10-60" --screenshot shot.png` show the same steps every time.
+If a test only fails in the full run, the computer was probably busy: `Perf_2000BulletTriggers` and `ChangingAControlEveryFrame_IsFast` measure time.
+
+- `tests/Tessera.Engine.Tests/Workflows` (part of the next line): whole workflows on disk, through the same loader, validator and runner that a game uses. `WorkflowTests`: blocks
+  made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
+  `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. `CrystalYardTests` plays the
+  example with keys and mouse until it is won. `LargeSceneTests`: see "Performance".
+- `tests/Tessera.Engine.Tests` (1517): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -29,7 +45,7 @@ dotnet test Tessera.sln
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (208, among them two whole games opened or made, saved, reopened and played in `WholeGameTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (213, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and a scene of 1,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
@@ -45,6 +61,61 @@ dotnet test Tessera.sln
   weapon, enemy, boss, evolution and menu, saved runs, and a bot that plays a whole run.
 
 `tools/check.ps1` builds and tests a private copy.
+
+## Performance
+
+**Repeat it:** `dotnet run -c Release --project tests/Tessera.Benchmarks`, or only a part: `-- 3D 1000,5000 mixed`. Kinds: `mixed`, `still`, `scripts`, `bodies`, `animated`.
+`keep=<folder>` keeps the projects; `tessera run <folder>/large-3D-1000/Large --frames 150` then prints what drawing costs in a real window.
+
+**The scenes** (`tests/Tessera.Benchmarks/LargeScenes.cs`) are the same every time. Of 10 objects 4 stand still, 2 are moved by a component, 2 run a block script,
+1 is animated and 1 is a physics body. Every tenth object is a child. They are saved to disk and loaded again before they are played.
+
+**Computer:** AMD Ryzen 7 8840HS (8 cores), Radeon 780M graphics, 16 GB, Windows 11 Home, .NET 8.0.34, Release build, compiled fully from the start (`TieredCompilation=false`).
+
+**Before → after** (0.9.2 → the changes of 2026-12-23), one frame of a mixed scene without drawing it:
+
+| Scene | Frame, average | Slowest | Components (with scripts) | Physics | Collect drawing | Garbage per frame | Load | Save | Memory |
+|---|---|---|---|---|---|---|---|---|---|
+| 2D, 100 | 0.19 → 0.04 ms | 0.8 → 0.1 ms | 0.11 → 0.01 ms | 0.05 → 0.02 ms | 0.04 → 0.01 ms | 27 → 6 KB | 13 → 8 ms | 4 → 3 ms | 3 MB |
+| 2D, 500 | 1.23 → 0.34 ms | 3.2 → 1.2 ms | 0.62 → 0.06 ms | 0.41 → 0.21 ms | 0.20 → 0.07 ms | 125 → 23 KB | 50 → 33 ms | 26 → 20 ms | 7 MB |
+| 2D, 1,000 | 2.39 → 0.70 ms | 8.5 → 2.3 ms | 1.22 → 0.11 ms | 0.79 → 0.45 ms | 0.38 → 0.14 ms | 248 → 44 KB | 111 → 83 ms | 46 → 45 ms | 11 MB |
+| 2D, 5,000 | 9.04 → 3.69 ms | 20.9 → 6.9 ms | 4.96 → 0.65 ms | 2.81 → 2.38 ms | 1.27 → 0.65 ms | 1,230 → 214 KB | 417 → 468 ms | 191 → 199 ms | 45 MB |
+| 3D, 100 | 0.16 → 0.05 ms | 0.7 → 0.2 ms | 0.07 → 0.01 ms | 0.07 → 0.02 ms | 0.03 → 0.02 ms | 89 → 9 KB | 6 → 5 ms | 1 ms | 24 MB |
+| 3D, 500 | 1.13 → 0.24 ms | 2.5 → 0.7 ms | 0.34 → 0.04 ms | 0.66 → 0.10 ms | 0.13 → 0.09 ms | 1,184 → 44 KB | 26 → 24 ms | 9 → 8 ms | 25 MB |
+| 3D, 1,000 | 3.21 → 0.52 ms | 5.0 → 1.8 ms | 0.76 → 0.10 ms | 2.18 → 0.23 ms | 0.27 → 0.19 ms | 4,241 → 88 KB | 53 → 55 ms | 22 → 23 ms | 26 MB |
+| 3D, 5,000 | 63.37 → 3.16 ms | 94.7 → 7.8 ms | 9.11 → 0.61 ms | 52.37 → 1.51 ms | 1.88 → 1.03 ms | 96,185 → 439 KB | 327 → 330 ms | 163 → 128 ms | 32 → 33 MB |
+
+Loading, saving and memory were not worked on; their differences are noise. Physics gives the same results as before, bit for bit (12 random scenes, 240 frames each).
+
+**With drawing,** in a real window (1,280 × 720, normal compilation; times vary by about a fifth between runs):
+
+| Scene | Components | Physics | Drawing | Draw calls |
+|---|---|---|---|---|
+| 3D, 1,000 | 1.66 → 0.57 ms | 4.31 → 1.37 ms | 1.99 → 2.14 ms | |
+| 3D, 5,000, all in the picture | 9.32 → 1.58 ms | 56.76 → 3.74 ms | 5.63 → 6.07 ms | 10,002 |
+| 3D, 5,000, most behind the camera | | | 5.47 → 4.19 ms | 10,002 → 6,362 |
+
+In 2D the short window runs were too uneven to compare: components were faster every time, physics and drawing were not.
+
+**The editor** with 1,000 objects (the list alone, without a screen):
+
+| | Debug, before → after | Release, after |
+|---|---|---|
+| Show the objects | 3,900 → 2,667 ms | 1,137 ms |
+| Move one | 212 → 191 ms | 108 ms |
+| Undo, redo | 2,501, 2,867 → 185, 114 ms | 50, 141 ms |
+| Delete, undo it | 2,770, 2,092 → 155, 179 ms | 81, 77 ms |
+
+The complete window takes about 0.3 s for an undo in a debug build. The release build opened the 1,000-object 3D project in 3.3 s, counted from the start of the program, and kept answering.
+
+**What guards it:** `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
+generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
+every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.
+
+**The next bottlenecks,** in this order: one draw call for each 3D object; rows for objects that can't be seen in the editor's list; every edit writing the whole scene twice;
+rays that look at every collider; unique names when copying; loading, about 0.1 ms for each object.
+
+**Not measured:** other computers and graphics cards, sound, particle effects together with large scenes, and hours of play.
 
 ## Testing the editor without touching your own settings
 Set `FRANKENSTEIN_SETTINGS` to another file, then start the editor:
@@ -80,12 +151,12 @@ shortcuts, the sample list, opening from Explorer, an "all users" install and a 
 | 1 | Create, save, close, reopen | Passed by hand in the editor, and automated |
 | 2 | Sprite: create, position, save, reload | Saved by hand in the editor; reload automated |
 | 3 | Start event, forever, move | Automated (block execution tests) |
-| 4 | Collision between two objects | Automated in 2D. In 3D blocks don't notice collisions |
+| 4 | Collision between two objects | Automated in 2D and in 3D (`Blocks3DTests`, `CrystalYardTests`) |
 | 5 | Variable: create, change, display | Automated (the text follows the variable), and seen in a running and an exported game |
 | 6 | Broadcast received by another script | Automated |
 | 7 | Clone lifecycle | Automated |
 | 8 | Block and code mode stay in sync | Automated: every block, all examples and templates, 1,500 random programs, 2,400 damaged texts, and old text drafts in the editor (the editor no longer shows code) |
 | 9 | Exported game runs without the editor | Passed on this computer (Windows). Games exported by a self-contained copy run without .NET; those from a development build need it. Not tried on a clean computer |
 | 10 | Damaged project file | Automated: an unreadable file is kept, and a damaged part of a scene, script or prefab is still in the file after editing and saving (`DamagedFilesTests`, `DamagedFilesEditorTests`). The same for settings, controls, picture settings and materials (`KeptSettingsTests`), and projects of a newer version are left alone (`NewerVersionTests`, `NewerVersionEditorTests`) |
-| 11 | Many objects and a profiler | **Not done:** frame statistics exist, a profiler does not |
+| 11 | Many objects and a profiler | **Partly:** 1,000 objects are quick to edit and 5,000 to play, and F3 shows what components, physics and drawing cost. A profiler for single scripts and objects doesn't exist |
 | 12 | Package imported elsewhere | Passed in another folder through the CLI, and automated. Not tried on a second computer |

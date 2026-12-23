@@ -11,7 +11,25 @@ What to do about the findings: [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (the F num
 | MISSING | Not there |
 | UNVERIFIED | Could not be checked here |
 
-Since the audit: **F1 and F12 are fixed** (2026-12-22 and 2026-12-23, after this text was written). The rest describes version 0.9.0 as it was found.
+Since the audit: **F1, F12, F2 and the undo half of F3 are fixed** (2026-12-22 and 2026-12-23, after this text was written). The rest describes version 0.9.0 as it was found.
+
+## State on 2026-12-23 of what changed
+
+| Feature | Was | Now | Evidence, and how to see it |
+|---|---|---|---|
+| 3D: "when I bump into", "when I touch", "touching?" | BROKEN | VERIFIED | `Blocks3DTests.AHit_TellsWhatWhereWhichWayAndHowFast`, `CrystalYardTests`; run `examples/CrystalYard` and pick up a crystal |
+| Physics blocks on a 3D body | BROKEN | VERIFIED | `Blocks3DTests.TheOlderPhysicsBlocks_WorkWithA3DBody_AndKeepDepth`, `Velocity_Impulse_AndForce_MoveBodies_ByTheirMass` |
+| Camera blocks in 3D | BROKEN | VERIFIED | `Blocks3DTests.Camera_…`; press M in Crystal Yard |
+| Placing, turning, resizing, rays, copies at a place, mouse and gamepad blocks | MISSING | VERIFIED, the gamepad only simulated | `Blocks3DTests`; its last test fails when a 3D block has no test |
+| A 3D game made only with blocks | MISSING | VERIFIED | `WholeGameTests.A3DGame_IsMadeFromTheMenus_WithBlocksOnly_SavedReopenedAndPlayed`, `CrystalYardTests.TheGame_CanBeWon_AndAgainAfterSavingAndReopening` |
+| 3D objects in the "+" menu | MISSING | VERIFIED | The same `WholeGameTests` test |
+| Many 3D bodies | PARTIAL | VERIFIED up to 5,000 mixed objects | `LargeSceneTests`; `dotnet run -c Release --project tests/Tessera.Benchmarks -- 3D` |
+| Undo with 1,000 objects | PARTIAL, seconds | VERIFIED | `LargeSceneEditorTests`: 0.05 s in a release build for the list alone |
+| Opening 1,000 objects | PARTIAL | PARTIAL (F3) | About 3 s |
+| Turned boxes, turning bodies, capsules and mesh shapes in 3D | PARTIAL, MISSING | the same (F4) | `BlockBehaviourTests`, entry "rotated box ramp" in `Broken` |
+| A message for a missing sound | BROKEN | the same (F9) | `BlockBehaviourTests`, entry "missing sound warns" in `Broken` |
+| Animated models, animation states, mouse lock | MISSING | the same | No blocks were added, because the engine has nothing behind them |
+| Clicking through the new menus by hand in the real window | | UNVERIFIED | Tested with a simulated mouse. The real window was opened with 1,000 objects and closed again |
 
 ## Summary
 

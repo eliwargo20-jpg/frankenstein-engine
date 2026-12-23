@@ -145,6 +145,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
 
         foreach (var d in _queue.Draws)
         {
+            if (!d.Bounds.CanBeSeen(viewProj)) continue; // it can still throw a shadow into the picture, see above
             var world = d.World;
             Matrix4x4.Invert(world, out var inv);
             var normalMatrix = Matrix4x4.Transpose(inv);

@@ -289,4 +289,146 @@ public sealed class WholeGameTests : IDisposable
         Assert.Equal(1, played.GetComponent<SpriteRenderer>()!.Frame);
         Assert.Equal("Landed 2", run.Scene.Objects.Single(o => o.Name == "Info").GetComponent<UiLabel>()!.Text);
     }
+
+    [AvaloniaFact]
+    public void A3DGame_IsMadeFromTheMenus_WithBlocksOnly_SavedReopenedAndPlayed()
+    {
+        var made = ProjectCreator.Create(_dir, "ThirdGame", "blank");
+        Open(made.ProjectFilePath);
+        Click(_w!.FindControl<Button>("Btn3D")!);
+        var camera = Session.Scene.Objects.Single(o => o.GetComponent<Camera>() is not null);
+        Assert.Equal((SceneDimension.ThreeD, CameraProjection.Perspective), (Session.Scene.Dimension, camera.GetComponent<Camera>()!.Projection));
+        Press(PhysicalKey.Z, RawInputModifiers.Control); // one step back brings the flat scene and camera
+        Assert.Equal((SceneDimension.TwoD, CameraProjection.Orthographic), (Session.Scene.Dimension, Session.Scene.Objects.Single(o => o.GetComponent<Camera>() is not null).GetComponent<Camera>()!.Projection));
+        Click(_w.FindControl<Button>("Btn3D")!);
+
+        // The entries of the + menu of the Hierarchy.
+        foreach (var o in Session.Scene.Objects.Where(o => o.GetComponent<Camera>() is null).ToList()) Session.Delete(o);
+        var templates = Tessera.Editor.Hierarchy.ObjectTemplates.All.Where(t => t.Group == Tessera.Editor.Hierarchy.ObjectTemplates.Group3D).ToList();
+        foreach (var t in templates) Assert.NotNull(t.Create(Session, null).Transform);
+        Settle();
+        Session.Execute("Places", () =>
+        {
+            void Put(string name, float x, float y, float z) => Session.Scene.FindByName(name)!.Transform!.Position = new(x, y, z);
+            Put("Box", 0, 0.5f, -7);
+            Put("Falling Box", 0, 3, -4);
+            Put("Ball", 6, 3, 0);
+            Put("Coin", 0, 0.6f, -2);
+        });
+
+        // Scripts are written as text here, because dragging every block is what TutorialTests do.
+        void Script(string id, string code)
+        {
+            var read = BlockCode.Parse($"script \"{id}\"\n{code}");
+            Assert.True(read.Document is not null && !read.Issues.Any(i => i.Severity == IssueSeverity.Error), string.Join("\n", read.Issues));
+            read.Document!.Id = id;
+            SafeFile.WriteAllText(made.FullPath($"VisualScripts/{id}{BlockScriptDocument.FileExtension}"), read.Document.Serialize());
+        }
+        Script("walker", """
+            global var coins = 0
+            when gameStarts {
+                camera.followFrom("me", vectors.make(0, 5, 8))
+                forever { motion3d.walk(motion3d.walkDirection(), 4) }
+            }
+            when keyPressed("Space") { if motion3d.isGrounded() { motion3d.jump(6) } }
+            """);
+        Script("coin", """
+            global var coins = 0
+            when gameStarts { forever { motion3d.turn(0, 3, 0) } }
+            when triggerEnter("Player") {
+                coins += 1
+                scene.destroySelf()
+            }
+            """);
+        SaveAll();
+        CloseWindow();
+
+        Open(made.ProjectFilePath);
+        Assert.Equal(templates.Count + 1, Session.Scene.Objects.Count);
+        foreach (var (id, on) in new[] { ("walker", "Player"), ("coin", "Coin") })
+        {
+            Session.Select(Session.Scene.FindByName(on));
+            Tab("TabBlocks");
+            Assert.True(Blocks.OpenScriptById(id));
+            Settle();
+            Click(Assert.IsType<Button>(Blocks.AttachButton));
+        }
+        SaveAll();
+        CloseWindow();
+        Open(made.ProjectFilePath); // once more: what was saved is what was made
+        Assert.Equal(("walker", "coin"), (Session.Scene.FindByName("Player")!.GetComponent<VisualScript>()!.Script.Id, Session.Scene.FindByName("Coin")!.GetComponent<VisualScript>()!.Script.Id));
+        CloseWindow();
+
+        var report = ProjectValidator.Validate(made.RootPath);
+        Assert.True(report.IsValid && report.Issues.Count == 0, string.Join("\n", report.Issues));
+        Keep(made.RootPath);
+        var issues = new IssueList();
+        var game = GameLauncher.Prepare(new LaunchOptions { ProjectPath = made.RootPath }, issues);
+        Assert.True(game is not null, string.Join("\n", issues.Items));
+        var keys = new InputState();
+        using var run = new GameSession(game!, GameLauncher.CreateServices(game!.Project, game.Scene, keys));
+        void Frames(int n) { for (int i = 0; i < n; i++) { run.Update(1f / 60); keys.NextFrame(); } }
+        GameObject? Find(string name) => run.Scene.FindByName(name);
+        Frames(60);
+        Assert.Equal(1, Find("Player")!.Transform!.Position.Y, 0.05f);
+        Assert.InRange(Find("Ball")!.Transform!.Position.Y, 0.4f, 1.5f);
+        keys.SetKey(Tessera.Input.Key.W, true);
+        Frames(180);
+        Assert.Null(Find("Coin"));
+        Assert.Equal(1, Find("Player")!.GetComponent<VisualScript>()!.GetVariable("coins").AsNumber());
+        Assert.Equal(-6, Find("Falling Box")!.Transform!.Position.Z, 0.1f); // pushed against the solid box
+        Assert.Equal(-5, Find("Player")!.Transform!.Position.Z, 0.1f);
+        Assert.True(System.Numerics.Vector3.Distance(Find("Main Camera")!.Transform!.Position, Find("Player")!.Transform!.Position + new System.Numerics.Vector3(0, 5, 8)) < 0.2f);
+        keys.SetKey(Tessera.Input.Key.Space, true);
+        Frames(15);
+        Assert.True(Find("Player")!.Transform!.Position.Y > 1.8f);
+    }
+
+    [AvaloniaFact]
+    public void ADrawing_ThatIsInAScene_CanBeChanged_AndTheObjectShowsTheNewPicture()
+    {
+        var made = ProjectCreator.Create(_dir, "Pictures", "blank");
+        foreach (var kind in new[] { CostumeKind.Vector, CostumeKind.Bitmap })
+        {
+            Open(made.ProjectFilePath);
+            Click(Named<Button>("Draw"));
+            var page = Get<DrawingWorkspace>("_drawingWorkspace");
+            if (kind == CostumeKind.Vector) Click(Named<Button>("Draw with Shapes")); // the first drawing; later ones come from the + menu
+            else typeof(DrawingWorkspace).GetMethod("Create", Private, [typeof(bool), typeof(int)])!.Invoke(page, [true, 32]);
+            Settle();
+            void Box(Rgba color, float from, float to)
+            {
+                page.Editor.Set(o => { o.Fill = DrawPaint.Solid(color); o.Stroke = o.Stroke with { Width = 0 }; });
+                Click(Named<ToggleButton>("Rectangle"));
+                Point On(float at) => page.Canvas.TranslatePoint(page.Canvas.ToScreen(new(at / 100 * page.Editor.Drawing!.Width, at / 100 * page.Editor.Drawing.Height)), _w!)!.Value;
+                Drag(On(from), On(to));
+            }
+            Box(new(255, 0, 0), 20, 60);
+            SaveAll();
+            Click(Named<Button>("Add to Scene"));
+            var name = Session.Selected!.Name;
+            var picture = Session.Selected!.GetComponent<SpriteRenderer>()!.Sprite.Id;
+            var drawing = page.Editor.Drawing!.Id;
+            string File() => made.FullPath(ProjectLoader.Open(made.RootPath).Project!.Assets.Get(picture)!.RelativePath);
+            var before = Convert.ToHexString(SHA256.HashData(System.IO.File.ReadAllBytes(File())));
+            SaveAll();
+            CloseWindow();
+
+            Open(made.ProjectFilePath);
+            typeof(MainWindow.MainWindow).GetMethod("EditDrawing", Private)!.Invoke(_w, [drawing]);
+            Settle();
+            page = Get<DrawingWorkspace>("_drawingWorkspace");
+            Box(new(0, 0, 255), 62, 90);
+            SaveAll();
+            Assert.NotEqual(before, Convert.ToHexString(SHA256.HashData(System.IO.File.ReadAllBytes(File()))));
+            CloseWindow();
+
+            var issues = new IssueList();
+            var game = GameLauncher.Prepare(new LaunchOptions { ProjectPath = made.RootPath }, issues);
+            Assert.True(game is not null && issues.Items.Count == 0, string.Join("\n", issues.Items));
+            var used = game!.Scene.FindByName(name)!.GetComponent<SpriteRenderer>()!.Sprite.Id;
+            Assert.Equal(picture, used); // the same reference, the new picture
+            Assert.True(System.IO.File.Exists(made.FullPath(game.Project.Assets.Get(used)!.RelativePath)));
+        }
+    }
 }

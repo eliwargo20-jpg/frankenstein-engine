@@ -1,0 +1,216 @@
+{
+  "formatVersion": 1,
+  "id": "view",
+  "name": "View",
+  "description": "The camera follows the player. The mouse wheel zooms, and M shows the map.",
+  "variables": [
+    {
+      "name": "zoom",
+      "default": 55
+    },
+    {
+      "name": "map",
+      "default": false
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "e7d8484be99d45529456b6850fff85b3",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenGameStarts"
+      },
+      "body": [
+        {
+          "block": "camera.followFrom",
+          "inputs": {
+            "object": "Player",
+            "offset": {
+              "block": "vectors.make",
+              "inputs": {
+                "x": 0,
+                "y": 6,
+                "z": 9
+              }
+            }
+          }
+        },
+        {
+          "block": "logic.forever",
+          "branches": {
+            "body": [
+              {
+                "block": "logic.if",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.and",
+                    "inputs": {
+                      "a": {
+                        "block": "logic.not",
+                        "inputs": {
+                          "value": {
+                            "block": "logic.equals",
+                            "inputs": {
+                              "a": {
+                                "block": "input.mouseWheel"
+                              },
+                              "b": 0
+                            }
+                          }
+                        }
+                      },
+                      "b": {
+                        "block": "logic.not",
+                        "inputs": {
+                          "value": {
+                            "var": "map"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "branches": {
+                  "then": [
+                    {
+                      "block": "variables.change",
+                      "inputs": {
+                        "variable": "zoom",
+                        "amount": {
+                          "block": "math.subtract",
+                          "inputs": {
+                            "a": 0,
+                            "b": {
+                              "block": "math.multiply",
+                              "inputs": {
+                                "a": {
+                                  "block": "input.mouseWheel"
+                                },
+                                "b": 4
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.lessThan",
+                          "inputs": {
+                            "a": {
+                              "var": "zoom"
+                            },
+                            "b": 25
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "zoom",
+                              "value": 25
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "logic.if",
+                      "inputs": {
+                        "condition": {
+                          "block": "logic.greaterThan",
+                          "inputs": {
+                            "a": {
+                              "var": "zoom"
+                            },
+                            "b": 80
+                          }
+                        }
+                      },
+                      "branches": {
+                        "then": [
+                          {
+                            "block": "variables.set",
+                            "inputs": {
+                              "variable": "zoom",
+                              "value": 80
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "block": "camera.setFieldOfView",
+                      "inputs": {
+                        "degrees": {
+                          "var": "zoom"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6704326491344dd1acd08488a0741870",
+      "position": [40, 732],
+      "event": {
+        "block": "events.whenKeyPressed",
+        "inputs": {
+          "key": "M"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.ifElse",
+          "inputs": {
+            "condition": {
+              "var": "map"
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "map",
+                  "value": false
+                }
+              },
+              {
+                "block": "camera.use",
+                "inputs": {
+                  "object": "Main Camera"
+                }
+              }
+            ],
+            "else": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "map",
+                  "value": true
+                }
+              },
+              {
+                "block": "camera.use",
+                "inputs": {
+                  "object": "Map Camera"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

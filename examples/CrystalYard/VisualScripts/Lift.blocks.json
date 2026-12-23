@@ -1,0 +1,134 @@
+{
+  "formatVersion": 1,
+  "id": "lift",
+  "name": "Lift",
+  "description": "Goes up when the button is used, waits and comes down again.",
+  "variables": [
+    {
+      "name": "moving",
+      "default": false
+    }
+  ],
+  "functions": [],
+  "scripts": [
+    {
+      "id": "33a08f42d4c24013af8e249cd23291ce",
+      "position": [40, 40],
+      "event": {
+        "block": "events.whenMessage",
+        "inputs": {
+          "message": "lift"
+        }
+      },
+      "body": [
+        {
+          "block": "logic.if",
+          "inputs": {
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "moving"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "moving",
+                  "value": true
+                }
+              },
+              {
+                "block": "motion3d.setVelocity",
+                "inputs": {
+                  "x": 0,
+                  "y": 1.5,
+                  "z": 0
+                }
+              },
+              {
+                "block": "logic.waitUntil",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.lessThan",
+                        "inputs": {
+                          "a": {
+                            "block": "motion3d.y"
+                          },
+                          "b": 3.1
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "motion3d.setVelocity",
+                "inputs": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                }
+              },
+              {
+                "block": "logic.wait",
+                "inputs": {
+                  "seconds": 3
+                }
+              },
+              {
+                "block": "motion3d.setVelocity",
+                "inputs": {
+                  "x": 0,
+                  "y": -1.5,
+                  "z": 0
+                }
+              },
+              {
+                "block": "logic.waitUntil",
+                "inputs": {
+                  "condition": {
+                    "block": "logic.not",
+                    "inputs": {
+                      "value": {
+                        "block": "logic.greaterThan",
+                        "inputs": {
+                          "a": {
+                            "block": "motion3d.y"
+                          },
+                          "b": 0.15
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "motion3d.setVelocity",
+                "inputs": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                }
+              },
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "moving",
+                  "value": false
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
