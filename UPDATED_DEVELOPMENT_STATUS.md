@@ -9,7 +9,7 @@
 
 | Phase | Before | Now | Why |
 |---|---|---|---|
-| 0 Architecture | Done | **Done, one gap** | Tests run on every push. .NET 8 is out of support (F13) |
+| 0 Architecture | Done | **Done** | Tests run on every push, on .NET 10 |
 | 1 Application shell | Done | **Usable** | Damaged blocks and objects survive a save since F1 was fixed |
 | 2 Block editor | Mostly | **Usable** | No copy and paste. Custom blocks belong to one script |
 | 3 Program runtime | Mostly | **Usable in 2D and 3D** | A 3D game was made with blocks only (F2 fixed) |
@@ -33,4 +33,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md): .NET 10. Then F9 (missing sounds, smaller exports) and the rest of F3 (opening). F1, F2, F11 and F12 are done.
+F9 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (missing sounds, smaller exports) and the rest of F3 (opening). F1, F2, F11, F12 and F13 are done.

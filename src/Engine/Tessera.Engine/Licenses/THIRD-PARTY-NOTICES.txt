@@ -95,7 +95,7 @@ License:   StbImageSharp: public domain or MIT. StbImageWriteSharp: public domai
 Made from stb_image and stb_image_write by Sean Barrett and others.
 
 ------------------------------------------------------------------------------------------
-.NET 8 and its libraries (System.*, Microsoft.CSharp, Microsoft.Extensions.DependencyModel,
+.NET 10 and its libraries (System.*, Microsoft.CSharp, Microsoft.Extensions.DependencyModel,
 Microsoft.DotNet.PlatformAbstractions)
 
 Used for:  Runs the program. Included when no separate .NET is needed
@@ -105,7 +105,7 @@ License:   MIT License: see dotnet-LICENSE.txt and dotnet-THIRD-PARTY-NOTICES.tx
 Copyright (c) .NET Foundation and Contributors
 
 ------------------------------------------------------------------------------------------
-Roslyn: Microsoft.CodeAnalysis 4.11.0 (Common, CSharp)
+Roslyn: Microsoft.CodeAnalysis 5.13.0 (Common, CSharp)
 
 Used for:  C# scripts
 From:      https://github.com/dotnet/roslyn
@@ -202,7 +202,7 @@ License:   MIT License (text 1)
 Copyright (c) 2021 Nikita Tsukanov
 
 ------------------------------------------------------------------------------------------
-Tmds.DBus.Protocol 0.20.0
+Tmds.DBus.Protocol 0.21.3
 
 Used for:  Used by Avalonia on Linux
 From:      https://github.com/tmds/Tmds.DBus

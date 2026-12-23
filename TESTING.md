@@ -68,6 +68,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
 Release, three parts build and run one test project each. The result is a green tick or a red cross next to the commit, and under **Actions** on the GitHub page.
 
 - **When a part fails,** its log names the test, and the full results can be downloaded from the run for 7 days. Repeat it here with the command for one test above.
+- **A new test that measures time** belongs in the group `MeasuresTime`, which runs alone after the others. Otherwise it fails when the computer is busy.
 - **A test that only fails there** has often met a slower computer. `$env:DOTNET_PROCESSOR_COUNT=4` before `dotnet test` comes closer to it.
 - **Rights:** the workflow can only read the code. It has no secrets, because pull requests from strangers run too. The actions it uses are fixed to exact versions.
 - **Not covered:** the installer, exported games, real windows, graphics cards, sound and gamepads. Those are still checked by hand before a release.
@@ -94,6 +95,9 @@ Release, three parts build and run one test project each. The result is a green 
 | 3D, 500 | 1.13 → 0.24 ms | 2.5 → 0.7 ms | 0.34 → 0.04 ms | 0.66 → 0.10 ms | 0.13 → 0.09 ms | 1,184 → 44 KB | 26 → 24 ms | 9 → 8 ms | 25 MB |
 | 3D, 1,000 | 3.21 → 0.52 ms | 5.0 → 1.8 ms | 0.76 → 0.10 ms | 2.18 → 0.23 ms | 0.27 → 0.19 ms | 4,241 → 88 KB | 53 → 55 ms | 22 → 23 ms | 26 MB |
 | 3D, 5,000 | 63.37 → 3.16 ms | 94.7 → 7.8 ms | 9.11 → 0.61 ms | 52.37 → 1.51 ms | 1.88 → 1.03 ms | 96,185 → 439 KB | 327 → 330 ms | 163 → 128 ms | 32 → 33 MB |
+
+**.NET 10** (2026-12-23): measured right after .NET 8 on the same computer, no scene was clearly faster or slower. After 600 frames every object of four scenes of 500 was in
+the same place, bit for bit.
 
 Loading, saving and memory were not worked on; their differences are noise. Physics gives the same results as before, bit for bit (12 random scenes, 240 frames each).
 

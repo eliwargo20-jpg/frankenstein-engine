@@ -97,6 +97,7 @@ internal sealed class Physics2DBrokenProvider : Component, IStaticColliderProvid
     public void GetStaticColliders(Scene scene, List<StaticCollider2D> output) => throw new InvalidOperationException("provider failed");
 }
 
+[Collection(MeasuresTime.Name)]
 public class Physics2DWorldTests
 {
     // ------------------------------------------------------------------------------------------------ resting / stacking

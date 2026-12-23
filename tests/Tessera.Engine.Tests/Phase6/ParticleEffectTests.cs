@@ -15,6 +15,7 @@ using Tessera.VisualScripting;
 
 namespace Tessera.Engine.Tests;
 
+[Collection(MeasuresTime.Name)]
 public class ParticleEffectTests
 {
     private static readonly EmitterPose Home = new(Matrix3x2.Identity);

@@ -18,6 +18,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <!-- Avalonia 11.2.3 asks for 0.20.0, which has a security hole (GHSA-xrw6-gwf8-vvr9). Only used on Linux. Remove this line when a newer Avalonia brings a repaired one. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />

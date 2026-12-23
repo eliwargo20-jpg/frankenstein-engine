@@ -193,4 +193,4 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Tests | `tests/Tessera.Engine.Tests/Workflows/`, `tests/Tessera.Editor.Tests/LargeSceneEditorTests.cs`, `WholeGameTests.cs` |
 
 ## Next milestone
-See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): .NET 10 (F13), then faster opening of big scenes and smaller exports.
+See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): faster opening of big scenes and smaller exports.

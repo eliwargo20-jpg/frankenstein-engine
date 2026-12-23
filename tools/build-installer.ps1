@@ -2,7 +2,7 @@
 .SYNOPSIS
   Builds the Windows installer: dist\FrankensteinEngine-Setup-<version>.exe. The version comes from Directory.Build.props.
 .DESCRIPTION
-  Needs the .NET 8 SDK and Inno Setup 6.6 or newer (https://jrsoftware.org/isinfo.php, or: winget install JRSoftware.InnoSetup).
+  Needs the .NET 10 SDK and Inno Setup 6.6 or newer (https://jrsoftware.org/isinfo.php, or: winget install JRSoftware.InnoSetup).
   The installed editor brings its own .NET, so players of the installer need nothing else.
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1

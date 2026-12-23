@@ -16,7 +16,7 @@ A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/
 
 ## Build and run
 
-Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows 10/11 with an OpenGL 3.3 GPU.
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows 10/11 with an OpenGL 3.3 GPU.
 
 ```bash
 dotnet build Tessera.sln
@@ -38,7 +38,7 @@ Open the example project directly in the editor:
 dotnet run --project src/Editor/Tessera.Editor -- examples/HelloTessera
 ```
 
-Use the CLI (built to `src/CLI/Tessera.Cli/bin/Debug/net8.0/tessera.exe`):
+Use the CLI (built to `src/CLI/Tessera.Cli/bin/Debug/net10.0/tessera.exe`):
 
 ```bash
 dotnet run --project src/CLI/Tessera.Cli -- validate examples/HelloTessera

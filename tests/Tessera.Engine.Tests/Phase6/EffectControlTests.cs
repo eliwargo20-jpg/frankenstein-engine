@@ -15,6 +15,7 @@ using Tessera.VisualScripting;
 namespace Tessera.Engine.Tests.Phase6;
 
 /// <summary>Controls of effects: named values that drive settings, layers and calculations, and that objects and blocks change.</summary>
+[Collection(MeasuresTime.Name)]
 public class EffectControlTests
 {
     private static readonly EmitterPose Home = new(Matrix3x2.Identity);
@@ -507,9 +508,16 @@ public class EffectControlTests
         foreach (var e in effects) lib.Put(e);
         var s = Play(lib.ProgramOf(effects[0].Id)!);
         for (int i = 0; i < 50; i++) s.Change(lib.ProgramOf(effects[0].Id, Values("size", EffectValue.Of(1 + i * 0.001f)))!);
-        var watch = Stopwatch.StartNew();
-        for (int i = 0; i < 200; i++) s.Change(lib.ProgramOf(effects[0].Id, Values("size", EffectValue.Of(2 + i * 0.001f)))!);
-        double ms = watch.Elapsed.TotalMilliseconds / 200;
+        // The middle one of 200 and not the average: other tests run at the same time, and a few pauses would decide the result.
+        var times = new double[200];
+        for (int i = 0; i < times.Length; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            s.Change(lib.ProgramOf(effects[0].Id, Values("size", EffectValue.Of(2 + i * 0.001f)))!);
+            times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        Array.Sort(times);
+        double ms = times[100];
         Console.WriteLine($"Changing a control of a slash with its {effects.Count - 1} layers: {ms:F3} ms");
         Assert.True(ms < 5, $"{ms:F2} ms per change"); // generous: a debug build on a busy computer
     }

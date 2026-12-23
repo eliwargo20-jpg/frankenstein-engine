@@ -12,7 +12,7 @@ public sealed record BuildResult(bool Success, string? OutputDirectory, string? 
 /// <summary>
 /// Packages a project into a runnable folder: the engine binaries (with the host executable renamed to the game's
 /// name), the project data under "game/", and a manifest that makes the executable start the game.
-/// A game needs the .NET 8 runtime unless the engine folder it is made from carries .NET itself, as the installed editor does.
+/// A game needs the .NET 10 runtime unless the engine folder it is made from carries .NET itself, as the installed editor does.
 /// </summary>
 public static class GameBuilder
 {

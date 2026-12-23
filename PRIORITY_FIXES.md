@@ -8,7 +8,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F2 | ~~Blocks can't notice 3D collisions~~ **Fixed 2026-12-23** | High | Everyone making a 3D game | | S to M |
 | F3 | ~~Undo~~ and opening are slow in big scenes. **Undo fixed 2026-12-23** | Medium | Everyone above a thousand objects | | M |
 | F11 | ~~No automatic test runs~~ **Done 2026-12-23** | High | Us | | S |
-| F13 | .NET 8 gets no security updates since 2026-11-10 | High | Everyone, also players of exported games | | M |
+| F13 | ~~.NET 8 gets no security updates since 2026-11-10~~ **Done 2026-12-23** | High | Everyone, also players of exported games | | M |
 | F9 | Exports are large; missing sounds are silent; MP3 doesn't play | Medium | Everyone who shares a game | | M |
 | F10 | No copy and paste for objects and blocks | Medium | Everyone, daily | | M |
 | F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
@@ -34,7 +34,7 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F11. Automatic test runs. Done 2026-12-23.** `.github/workflows/tests.yml`, described in [TESTING.md](TESTING.md).
 
-**F13. .NET 10.** The installed editor and exported games bring their own .NET 8, whose support ended on 2026-11-10. Do: move to .NET 10 (supported until November 2028), check that every library works with it, and run all tests, the installer and an export.
+**F13. .NET 10. Done 2026-12-23.** The engine, the installed editor and exported games use .NET 10, supported until November 2028. Projects did not change. Games exported before keep the .NET they were exported with.
 
 **F9. Export and sound.** Do: build a small player without the editor and copy that (the CLI's export is 33 MB, but needs .NET). Tell people when a sound is missing. Refuse MP3 and FLAC at import, or play them; playing them may need a new library, so ask first.
 

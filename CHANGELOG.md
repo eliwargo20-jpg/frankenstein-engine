@@ -5,6 +5,15 @@
 ### Added
 - Every push to GitHub builds the engine and runs all tests by itself.
 
+### Changed
+- **The engine uses .NET 10,** because .NET 8 gets no security fixes any more. The installed editor and the games it exports bring it along, so nobody has to install anything.
+  Projects stay the same. To give a finished game the new .NET, export it again.
+- To build the engine yourself you now need the .NET 10 SDK.
+- C# scripts are compiled as C# 13 (was 12), by Microsoft.CodeAnalysis 5.13.0 (was 4.11.0).
+
+### Security
+- Tmds.DBus.Protocol 0.21.3 instead of 0.20.0, which has a known security hole (GHSA-xrw6-gwf8-vvr9). The editor only uses it on Linux.
+
 ### Fixed
 - **Saving, renaming or deleting no longer fails while the asset browser searches for uses** or makes its small pictures. It could say that a file is used by another process.
 

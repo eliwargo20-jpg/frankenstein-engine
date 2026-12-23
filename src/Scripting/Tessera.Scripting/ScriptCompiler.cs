@@ -92,7 +92,8 @@ public static class ScriptCompiler
         if (sources.Count == 0)
             return new ScriptCompilation(hash, rels, null, null, issues);
 
-        var parse = new CSharpParseOptions(LanguageVersion.CSharp12);
+        // The oldest version that can use the libraries of .NET 10. Newer ones can give code of existing games another meaning.
+        var parse = new CSharpParseOptions(LanguageVersion.CSharp13);
         var trees = new List<SyntaxTree>
         {
             CSharpSyntaxTree.ParseText(SourceText.From(string.Concat(GlobalUsings.Select(u => $"global using {u};\n")), Encoding.UTF8), parse, path: "<global usings>"),

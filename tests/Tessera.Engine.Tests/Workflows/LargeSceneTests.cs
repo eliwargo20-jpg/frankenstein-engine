@@ -19,6 +19,7 @@ namespace Tessera.Engine.Tests.Workflows;
 /// Large scenes stay fast. The limits are far above what a normal computer needs (TESTING.md, "Performance") and far below what these
 /// scenes cost before, so they only fail when something becomes many times slower again.
 /// </summary>
+[Collection(MeasuresTime.Name)]
 public sealed class LargeSceneTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("fe-large-").FullName;
