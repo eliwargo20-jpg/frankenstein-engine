@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.2, Frankenstein Engine (2026-12-23)
 
 ### Added
 - **Projects made with a newer version are recognized.** If any file has a format this version can't read, the project isn't opened, nothing in it

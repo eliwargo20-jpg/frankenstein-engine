@@ -15,7 +15,7 @@ public static class EngineInfo
     public const string Notice = "Private custom game engine";
 
     /// <summary>Semantic version of the engine.</summary>
-    public const string Version = "0.9.1";
+    public const string Version = "0.9.2";
 
     /// <summary>Current version of the on-disk project format. Older files are migrated on load.</summary>
     public const int FormatVersion = 1;
