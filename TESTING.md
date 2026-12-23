@@ -45,7 +45,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (213, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and a scene of 1,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (217, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
@@ -122,7 +122,21 @@ In 2D the short window runs were too uneven to compare: components were faster e
 
 The complete window takes about 0.3 s for an undo in a debug build. The release build opened the 1,000-object 3D project in 3.3 s, counted from the start of the program, and kept answering.
 
-**What guards it:** `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
+**Opening** (2026-12-23, after 0.10.1; .NET 10, Release). The list of objects made a row for every object, now only for those that can be seen:
+
+| | 1,000 objects | 5,000 objects |
+|---|---|---|
+| Open the project, complete window, warmed up | 1,617 → 157 ms | 6,332 → 630 ms |
+| Of that, the list of objects | 936 → 14 ms | 6,782 → 24 ms |
+| Select all | 109 → 71 ms | 914 → 275 ms |
+| Move one | 112 → 83 ms | 344 → 404 ms |
+| Undo | 149 → 195 ms | 395 → 345 ms |
+| The real program started with the project (2D, mixed) until it is ready | 6.5 → 4.5 s | 11.4 → 5.4 s |
+| Its memory | 264 → 188 MB | 682 → 278 MB |
+
+The numbers are the middle of three runs; moving and undoing were not worked on, and their differences are noise. The program alone needs about 3 s to start.
+
+**What guards it:** `LargeSceneEditorTests` counts the rows that have controls with 5,000 objects. `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
 generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
 every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.
 

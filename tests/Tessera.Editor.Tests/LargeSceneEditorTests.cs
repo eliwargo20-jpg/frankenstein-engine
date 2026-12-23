@@ -2,10 +2,13 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Reflection;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Tessera.Editor.Hierarchy;
@@ -30,7 +33,9 @@ public sealed class LargeSceneEditorTests(ITestOutputHelper output) : IDisposabl
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
-    private static TreeView Tree(HierarchyPanel p) => (TreeView)typeof(HierarchyPanel).GetField("_tree", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(p)!;
+    private static T Field<T>(HierarchyPanel p, string name) => (T)typeof(HierarchyPanel).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(p)!;
+    private ListBox List => Field<ListBox>(_panel!, "_list");
+    private AvaloniaList<HierarchyRow> Rows => Field<AvaloniaList<HierarchyRow>>(_panel!, "_shown");
 
     private EditorSession Open(int objects)
     {
@@ -79,29 +84,40 @@ public sealed class LargeSceneEditorTests(ITestOutputHelper output) : IDisposabl
         Time("undo delete", session.Undo);
         Time("undo again", session.Undo);
         Assert.Equal(1000, session.Scene.Objects.Count);
-        Assert.Equal(session.Scene.Roots.Select(r => r.Id), Tree(_panel!).Items.OfType<TreeViewItem>().Select(i => ((GameObject)i.Tag!).Id));
         AssertShown(session);
         // It took 2,500 ms when every row was made again. The limit leaves room for a slow computer.
         Assert.InRange(undo, 0, 1500);
     }
 
-    /// <summary>The rows are exactly the objects of the scene, in the same tree and order, each with its own name.</summary>
+    /// <summary>The rows are exactly the objects of the scene, in the same tree and order, and those that can be seen say the right thing.</summary>
     private void AssertShown(EditorSession session)
     {
         Dispatcher.UIThread.RunJobs();
-        Check(Tree(_panel!).Items, session.Scene.Roots);
-
-        void Check(ItemCollection rows, IEnumerable<GameObject> objects)
+        var expected = new List<(GameObject Object, int Depth)>();
+        void Add(GameObject o, int depth)
         {
-            var expected = objects.ToList();
-            var shown = rows.OfType<TreeViewItem>().ToList();
-            Assert.Equal(expected, shown.Select(r => (GameObject)r.Tag!));
-            for (int i = 0; i < shown.Count; i++)
-            {
-                Assert.Equal(expected[i].Name, ((StackPanel)shown[i].Header!).Children.OfType<TextBlock>().Last().Text);
-                Assert.Equal(session.IsSelected(expected[i]), shown[i].IsSelected);
-                Check(shown[i].Items, session.Scene.GetChildren(expected[i].Id));
-            }
+            expected.Add((o, depth));
+            foreach (var child in session.Scene.GetChildren(o.Id)) Add(child, depth + 1);
+        }
+        foreach (var root in session.Scene.Roots) Add(root, 0);
+        Assert.Equal(expected, Rows.Select(r => (r.Object, r.Depth)));
+        Assert.Equal(expected.Select((e, i) => (e.Object, i)).Where(e => session.IsSelected(e.Object)).Select(e => e.i), List.Selection.SelectedIndexes);
+        AssertVisibleRows(session);
+    }
+
+    private void AssertVisibleRows(EditorSession session)
+    {
+        _window!.UpdateLayout();
+        var visible = List.GetRealizedContainers().OfType<ListBoxItem>().Where(c => c.IsVisible).ToList();
+        Assert.NotEmpty(visible);
+        foreach (var item in visible)
+        {
+            var row = Rows[List.IndexFromContainer(item)];
+            Assert.Same(row, item.Content);
+            var view = item.GetVisualDescendants().OfType<HierarchyRowView>().Single();
+            Assert.Equal(row.Object.Name, view.GetVisualDescendants().OfType<TextBlock>().Last().Text);
+            Assert.Equal(session.Scene.GetChildren(row.Object.Id).Any(), view.GetVisualDescendants().OfType<ToggleButton>().Single().IsVisible);
+            Assert.Equal(session.IsSelected(row.Object), item.IsSelected);
         }
     }
 
@@ -129,13 +145,152 @@ public sealed class LargeSceneEditorTests(ITestOutputHelper output) : IDisposabl
                 case 8:
                     search.Text = "1";
                     Dispatcher.UIThread.RunJobs();
-                    Assert.Equal(all.Where(o => o.Name.Contains('1')), Tree(_panel!).Items.OfType<TreeViewItem>().Select(r => (GameObject)r.Tag!));
+                    Assert.Equal(all.Where(o => o.Name.Contains('1')), Rows.Select(r => r.Object));
                     search.Text = "";
                     break;
             }
             if (session.Scene.Objects.Count < 10) session.Undo();
             AssertShown(session);
         }
+    }
+
+    [AvaloniaFact]
+    public void FiveThousandObjects_OnlyHaveControlsForTheRowsThatCanBeSeen()
+    {
+        var session = Open(5000);
+        Time("show 5,000 objects", () => _panel!.Attach(session));
+        AssertShown(session);
+        Assert.InRange(_panel!.GetVisualDescendants().OfType<HierarchyRowView>().Count(), 10, 100);
+        foreach (int at in new[] { 4999, 2500, 0 }) // selecting an object scrolls to it
+        {
+            var o = session.Scene.Objects[at];
+            Assert.Null(at == 0 ? null : _panel.RowOf(o.Id));
+            session.Select(o);
+            Dispatcher.UIThread.RunJobs();
+            var row = _panel.RowOf(o.Id)!;
+            Assert.InRange(row.TranslatePoint(default, List)!.Value.Y, 0, List.Bounds.Height - row.Bounds.Height);
+            AssertVisibleRows(session);
+        }
+        Assert.InRange(_panel.GetVisualDescendants().OfType<HierarchyRowView>().Count(), 10, 100);
+        Time("select all", session.SelectAll);
+        Assert.Equal(5000, List.Selection.Count);
+        Time("delete all", () => session.Delete(session.Selection));
+        Assert.Empty(Rows);
+        Time("undo", session.Undo);
+        AssertShown(session);
+    }
+
+    private string[] Names => Rows.Select(r => r.Object.Name).ToArray();
+
+    private void Click(Control c, RawInputModifiers keys = RawInputModifiers.None, int times = 1)
+    {
+        var at = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), _window!)!.Value;
+        for (int i = 0; i < times; i++) { _window!.MouseDown(at, MouseButton.Left, keys); _window.MouseUp(at, MouseButton.Left, keys); }
+        Dispatcher.UIThread.RunJobs();
+        _window!.UpdateLayout();
+    }
+
+    /// <summary>Four objects: A with B in it, B with C in it, and D.</summary>
+    private EditorSession OpenFamily()
+    {
+        var session = Open(0);
+        GameObject Add(string name, GameObject? parent = null) { var o = new GameObject(name); o.AddComponent(new Transform()); session.Scene.Add(o, parent?.Id); return o; }
+        Add("C", Add("B", Add("A")));
+        Add("D");
+        _panel!.Attach(session);
+        Dispatcher.UIThread.RunJobs();
+        _window!.UpdateLayout();
+        return session;
+    }
+
+    private Control Name(EditorSession s, string name) => _panel!.RowOf(s.Scene.FindByName(name)!.Id)!.GetVisualDescendants().OfType<TextBlock>().Last();
+
+    [AvaloniaFact]
+    public void ClosedObjects_HideWhatIsInThem_AndOpenForTheSelection()
+    {
+        var s = OpenFamily();
+        GameObject O(string name) => s.Scene.FindByName(name)!;
+        ToggleButton Arrow(string name) => _panel!.RowOf(O(name).Id)!.GetVisualDescendants().OfType<ToggleButton>().Single();
+        Assert.Equal(["A", "B", "C", "D"], Names);
+        Assert.InRange(Arrow("A").Bounds.Width, 6, 30); // the small arrow of the theme's tree, not a button
+        Assert.False(Arrow("D").IsVisible);
+
+        Click(Arrow("B"));
+        Assert.Equal(["A", "B", "D"], Names);
+        Assert.Empty(s.Selection); // the arrow doesn't select
+        Click(Arrow("A"));
+        Assert.Equal(["A", "D"], Names);
+        s.Execute("Rename", () => O("D").Name = "E", structural: true);
+        Assert.Equal(["A", "E"], Names); // an edit elsewhere keeps them closed
+
+        s.Select(O("C"));
+        Assert.Equal(["A", "B", "C", "E"], Names);
+        Click(Arrow("A"));
+        Assert.Equal(["A", "E"], Names);
+        Assert.Equal([O("C")], s.Selection); // still selected, although its row is hidden
+        Click(Name(s, "E"), RawInputModifiers.Control);
+        Assert.Equal([O("C"), O("E")], s.Selection);
+        Assert.Equal(["A", "B", "C", "E"], Names);
+        Click(Arrow("A"));
+        Click(Name(s, "E"));
+        Assert.Equal([O("E")], s.Selection);
+        Click(Name(s, "A"), times: 2);
+        Assert.Equal(["A", "B", "C", "E"], Names);
+    }
+
+    [AvaloniaFact]
+    public void DroppingRows_PutsThemInTheObjectUnderTheMouse()
+    {
+        var s = OpenFamily();
+        GameObject O(string name) => s.Scene.FindByName(name)!;
+        void Drop(string what, Point at)
+        {
+            typeof(HierarchyPanel).GetField("_dragged", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(_panel, new[] { O(what) });
+            foreach (var step in new[] { RawDragEventType.DragEnter, RawDragEventType.DragOver, RawDragEventType.Drop })
+                _window!.DragDrop(at, step, new DataObject(), DragDropEffects.Move);
+            Dispatcher.UIThread.RunJobs();
+            _window!.UpdateLayout();
+        }
+        Point On(string name) => Name(s, name).TranslatePoint(new Point(3, 3), _window!)!.Value;
+        Click(_panel!.RowOf(O("A").Id)!.GetVisualDescendants().OfType<ToggleButton>().Single());
+        Drop("D", On("A"));
+        Assert.Equal(["A", "B", "C", "D"], Names); // A opens, so what was dropped can be seen
+        Assert.Equal(O("A").Id, O("D").ParentId);
+        Drop("A", On("B")); // not into its own child
+        Assert.Null(O("A").ParentId);
+        Drop("B", new Point(100, 600)); // the empty part of the list
+        Assert.Null(O("B").ParentId);
+        AssertShown(s);
+    }
+
+    [AvaloniaFact]
+    public void TheKeyboard_MovesOpensAndCloses()
+    {
+        var s = OpenFamily();
+        void Press(PhysicalKey key, RawInputModifiers keys = RawInputModifiers.None) { _window!.KeyPressQwerty(key, keys); Dispatcher.UIThread.RunJobs(); _window.UpdateLayout(); }
+        Click(Name(s, "A"));
+        Press(PhysicalKey.ArrowDown);
+        Assert.Equal("B", s.Selected!.Name);
+        Press(PhysicalKey.ArrowLeft); // closes B
+        Assert.Equal(["A", "B", "D"], Names);
+        Press(PhysicalKey.ArrowLeft); // goes to its parent
+        Assert.Equal("A", s.Selected!.Name);
+        Press(PhysicalKey.ArrowRight); // goes into A
+        Assert.Equal("B", s.Selected!.Name);
+        Press(PhysicalKey.ArrowRight);
+        Assert.Equal(["A", "B", "C", "D"], Names);
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
+        Assert.Equal("D", s.Selected!.Name);
+        Press(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        Assert.Equal(["C", "D"], s.Selection.Select(o => o.Name).Order());
+        Click(Name(s, "A"));
+        Press(PhysicalKey.ArrowLeft);
+        Assert.Equal(["A", "D"], Names);
+        Press(PhysicalKey.A, RawInputModifiers.Control);
+        Assert.Equal(4, s.Selection.Count); // also those that were hidden
+        Press(PhysicalKey.Delete);
+        Assert.Empty(Names);
     }
 
     [AvaloniaFact]
@@ -147,7 +302,7 @@ public sealed class LargeSceneEditorTests(ITestOutputHelper output) : IDisposabl
         foreach (int at in new[] { 3, 1 }) // the second is inside another object
         {
             var o = session.Scene.Objects[at];
-            var row = _panel.GetVisualDescendants().OfType<TreeViewItem>().First(r => r.Tag == o);
+            var row = _panel.GetVisualDescendants().OfType<HierarchyRowView>().First(r => Rows.Any(x => x.View == r && x.Object == o));
             var text = row.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == o.Name);
             var point = text.TranslatePoint(new Avalonia.Point(4, 4), _window)!.Value;
             _window.MouseDown(point, MouseButton.Right);

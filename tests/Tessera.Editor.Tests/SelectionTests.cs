@@ -443,15 +443,15 @@ public sealed class SelectionTests : IDisposable
         Click(Row(panel, "Child"), RawInputModifiers.Shift);
         Assert.Equal(["A", "B", "Child"], Selected.Order());
 
-        var tree = panel.GetVisualDescendants().OfType<TreeView>().Single();
+        var tree = panel.GetVisualDescendants().OfType<ListBox>().Single();
         _session.Select([A, B]);
-        Assert.Equal(["A", "B"], tree.SelectedItems.Cast<TreeViewItem>().Select(i => ((GameObject)i.Tag!).Name));
+        Assert.Equal(["A", "B"], tree.Selection.SelectedItems.Cast<HierarchyRow>().Select(r => r.Object.Name));
         tree.Focus();
         _window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
         Assert.Empty(Scene.Objects);
         _session.Undo();
         Assert.Equal(["A", "B"], Selected);
-        Assert.Equal(2, tree.SelectedItems.Count);
+        Assert.Equal(2, tree.Selection.Count);
     }
 
     [AvaloniaFact]

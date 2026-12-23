@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.10.1)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 213 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 217 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -142,7 +142,7 @@
 - **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
   boxes. Use a Kinematic body for anything that moves.
 - **Games exported from a development build or the CLI need the .NET 10 runtime.** Those from the installed editor don't, but they contain the whole editor: about 120 MB even for a tiny game.
-- **Opening is slow in big scenes:** about 3 seconds with 1,000 objects. The list on the left makes a row for every object, also for those that can't be seen ([F3](PRIORITY_FIXES.md)). Undo is quick, but every edit still writes the whole scene twice in memory, which will be felt from several thousand objects on.
+- **Every edit writes the whole scene twice in memory.** That can be felt from several thousand objects on: with 5,000, moving one object or undoing it takes about 0.4 seconds ([F3](PRIORITY_FIXES.md)).
 - **Every 3D object is its own draw call.** 5,000 objects with a shadow take about 6 ms to draw with integrated graphics. There is no batching or instancing, and shadows are drawn for everything, also for what is outside the picture.
 - **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.

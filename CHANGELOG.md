@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Projects with big scenes open much faster.** With 5,000 objects, starting the editor with the project takes 5.4 seconds instead of 11.4, of which 3 are the editor itself.
+  In an editor that has been running for a while, opening takes 0.6 seconds instead of 6.3. The list of objects now only makes the rows that can be seen,
+  so the editor also needs less memory: 280 MB instead of 680.
+
 ## 0.10.1, Frankenstein Engine (2026-12-23)
 
 ### Added
