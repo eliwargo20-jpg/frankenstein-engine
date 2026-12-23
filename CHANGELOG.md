@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1, Frankenstein Engine (2026-12-23)
 
 ### Added
 - Every push to GitHub builds the engine and runs all tests by itself.
