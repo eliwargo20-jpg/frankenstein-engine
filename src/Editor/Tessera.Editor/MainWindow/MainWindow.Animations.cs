@@ -49,6 +49,8 @@ public partial class MainWindow
             session.Execute($"Use animation {clip.Name}", () => PutOn(o, clip), structural: true);
             SetStatus($"{o.Name} now plays {clip.Name}");
         };
+        Bottom.Assets.BeforeBlocksChange = SettleAsync;
+        Bottom.Assets.BlocksChanged += () => { if (_session is { } s) ShowScene(s.Scene.Id); };
         _blocks.Suggestions = kind => kind switch
         {
             // The id, because it stays the same when the animation gets another name.
@@ -58,6 +60,7 @@ public partial class MainWindow
             BlockSuggestion.Picture => PictureNames(),
             BlockSuggestion.Costume => CostumeNames(),
             BlockSuggestion.Scene => _session?.Project.Scenes.Select(s => (s.Name, s.Name)).Distinct().ToList() ?? [],
+            BlockSuggestion.Sound => _session is { } s ? Tessera.Audio.Sounds.Choices(s.Project.Assets) : [],
             BlockSuggestion.Effect => _effects.All.Select(e => (e.Name, e.Name)).Distinct().ToList(),
             BlockSuggestion.EffectControl => _effects.All.SelectMany(e => e.Controls).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(n => (n, n)).ToList(),
             _ => [],

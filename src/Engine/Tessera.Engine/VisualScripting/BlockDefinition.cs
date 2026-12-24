@@ -61,6 +61,8 @@ public enum BlockSuggestion
     Effect,
     /// <summary>Names of the controls of the project's particle effects.</summary>
     EffectControl,
+    /// <summary>Names of the project's sounds.</summary>
+    Sound,
 }
 
 /// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>

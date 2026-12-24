@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>FrankensteinPlayer</AssemblyName>
+    <RootNamespace>Tessera.Player</RootNamespace>
+    <ApplicationIcon>..\..\Editor\Tessera.Editor\Assets\frankenstein.ico</ApplicationIcon>
+    <Description>Plays an exported game. It lies next to the editor, and every exported game gets a copy of it instead of the editor.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Tessera.Runtime\Tessera.Runtime.csproj" />
+  </ItemGroup>
+</Project>

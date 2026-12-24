@@ -10,8 +10,9 @@ namespace Tessera.Runtime.BuildSystem;
 public sealed record BuildResult(bool Success, string? OutputDirectory, string? Executable, IReadOnlyList<ValidationIssue> Issues);
 
 /// <summary>
-/// Packages a project into a runnable folder: the engine binaries (with the host executable renamed to the game's
-/// name), the project data under "game/", and a manifest that makes the executable start the game.
+/// Packages a project into a runnable folder: the game player with what it needs (<see cref="PlayerFiles"/>; its executable gets the
+/// game's name), the project data under "game/", and a manifest that makes the executable start the game. An engine folder without a
+/// player, such as that of the command line tool, is copied whole, and its own executable plays the game.
 /// A game needs the .NET 10 runtime unless the engine folder it is made from carries .NET itself, as the installed editor does.
 /// </summary>
 public static class GameBuilder
@@ -20,7 +21,7 @@ public static class GameBuilder
     /// <summary>File name of a build's precompiled C# scripts, inside the build's game folder.</summary>
     public const string ScriptsAssemblyName = "GameScripts.dll";
 
-    private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Effects", "Settings"];
+    private static readonly string[] DataFolders = ["Scenes", "Objects", "Scripts", "VisualScripts", "Assets", "Animations", "UI", "Materials", "Effects", Prefabs.Prefab.Folder, "Settings"];
 
     /// <param name="projectPath">Project folder or .gameproj.</param>
     /// <param name="engineDirectory">Folder containing the host executable and engine DLLs (usually AppContext.BaseDirectory).</param>
@@ -37,6 +38,13 @@ public static class GameBuilder
             return new BuildResult(false, null, null, report.Issues);
         }
         var (project, _) = ProjectLoader.Open(projectPath);
+        PlayerFiles? player;
+        try { player = PlayerFiles.Find(engineDirectory, allOfDotNet: Scripting.ScriptDeclarations.Files(project!.RootPath).Count > 0); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            log.WriteLine($"Build stopped: {ex.Message}");
+            return new BuildResult(false, null, null, report.Issues);
+        }
         var name = GameProject.SafeFileName(project!.Name).Replace(' ', '_');
         var output = Path.GetFullPath(outputDirectory ?? Path.Combine(project.RootPath, "Builds", name));
 
@@ -54,7 +62,20 @@ public static class GameBuilder
 
         log.WriteLine($"Copying engine from {engineDirectory}");
         var hostBase = Path.GetFileNameWithoutExtension(hostExecutableName);
-        foreach (var file in Directory.EnumerateFiles(engineDirectory, "*", SearchOption.AllDirectories))
+        if (player is not null)
+        {
+            hostBase = PlayerFiles.PlayerName;
+            hostExecutableName = Path.GetFileName(player.Executable);
+            foreach (var (source, target) in player.Files)
+            {
+                var dest = Path.Combine(output, target);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(source, dest, overwrite: true);
+            }
+            File.Copy(player.Executable, Path.Combine(output, name + Path.GetExtension(hostExecutableName)), overwrite: true);
+            File.WriteAllText(Path.Combine(output, PlayerFiles.PlayerName + ".deps.json"), player.Dependencies);
+        }
+        else foreach (var file in Directory.EnumerateFiles(engineDirectory, "*", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(engineDirectory, file);
             if (rel.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) continue;
@@ -107,6 +128,8 @@ public static class GameBuilder
         }));
         var exe = Path.Combine(output, name + Path.GetExtension(hostExecutableName));
         log.WriteLine($"Build complete: {exe}");
+        var size = new DirectoryInfo(output).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Size: {size / 1048576.0:0} MB"));
         return new BuildResult(true, output, exe, report.Issues);
     }
 

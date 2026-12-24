@@ -33,7 +33,7 @@ public sealed class LaunchOptions
     public bool DebugPhysics { get; init; }
     /// <summary>Run the project's C# scripts even if the project is not in the user's trusted list (<c>--trust-scripts</c>).</summary>
     public bool TrustScripts { get; init; }
-    /// <summary>A built game's precompiled scripts (GameScripts.dll); when set, scripts are loaded from it instead of compiled.</summary>
+    /// <summary>A built game's precompiled scripts (GameScripts.dll); when set, scripts are loaded from it, if it exists, instead of compiled.</summary>
     public string? PrecompiledScripts { get; init; }
     /// <summary>
     /// Seconds of game time simulated per rendered frame, instead of the measured wall-clock time. 0 = automatic:
@@ -287,7 +287,7 @@ public static class GameLauncher
         {
             ProjectPath = gameDir,
             StatsIntervalSeconds = 0,
-            PrecompiledScripts = File.Exists(scripts) ? scripts : null,
+            PrecompiledScripts = scripts, // also when there are none: a game never compiles, and doesn't have the compiler
         }, Console.Out);
     }
 }

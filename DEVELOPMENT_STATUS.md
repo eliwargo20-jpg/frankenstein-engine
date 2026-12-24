@@ -128,6 +128,8 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 |---|---|
 | Scene list, the wish to change, the fade | `src/Engine/Tessera.Engine/SceneManagement/SceneChanger.cs` |
 | What the next scene gets | `GameServices.ForNextScene`, `ISceneService` in `SceneManagement/GameServices.cs` |
+| The program of an exported game, and which files go along | `src/Runtime/Tessera.Player/Program.cs`, `src/Runtime/Tessera.Runtime/BuildSystem/PlayerFiles.cs` |
+| Finding sounds by name, and why one can't play | `src/Engine/Tessera.Engine/Audio/Sounds.cs` |
 | Going from one scene to the next | `src/Runtime/Tessera.Runtime/SceneRuntime/GameSession.cs` |
 | Blocks, scene names in blocks and their check | `BuiltInSceneBlocks.cs`, `SceneNames.cs` in `src/Engine/Tessera.Engine/VisualScripting/` |
 | Rename, duplicate, delete, first scene | `src/Engine/Tessera.Engine/Projects/SceneFiles.cs` |
@@ -193,4 +195,4 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Tests | `tests/Tessera.Engine.Tests/Workflows/`, `tests/Tessera.Editor.Tests/LargeSceneEditorTests.cs`, `WholeGameTests.cs` |
 
 ## Next milestone
-See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): clearer messages for missing sounds and smaller exports.
+See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): edits in very big scenes without a wait, then copy and paste and restoring a backup.

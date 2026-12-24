@@ -160,6 +160,29 @@ public sealed class SceneMenuTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void RenamingASound_ChangesTheBlocksInTheOpenEditor()
+    {
+        SafeFile.WriteAllText(_project.FullPath("Assets/jump.wav"), "x");
+        var doc = Door();
+        doc.Scripts[0].Body.Add(new BlockNode("sound.play") { Inputs = { ["sound"] = new BlockArg(BlockValue.Text("jump")) } });
+        SafeFile.WriteAllText(_project.FullPath(doc.RelativePath!), doc.Serialize());
+        Open();
+        var blocks = Get<BlockWorkspace>("_blocks");
+        Assert.True(blocks.OpenScriptById("door"));
+        Assert.Equal([("jump", "jump")], blocks.Suggestions!(BlockSuggestion.Sound));
+        var bottom = _w.GetVisualDescendants().OfType<Debugger.BottomPanel>().Single();
+        bottom.ShowAssets();
+        _w.UpdateLayout();
+        var assets = bottom.Assets;
+        var rename = (Task)typeof(AssetBrowser.AssetBrowserView).GetMethod("RenameAsync", Private)!.Invoke(assets, [Session.Project.Assets.GetByPath("Assets/jump.wav"), Session])!;
+        Answer("OK", "hop");
+        Wait(rename);
+        Assert.Equal([("hop", "hop")], blocks.Suggestions!(BlockSuggestion.Sound));
+        Assert.True(blocks.OpenScriptById("door"));
+        Assert.Equal("hop", blocks.Current!.Scripts[0].Body[1].Inputs["sound"].Literal!.Value.AsText());
+    }
+
+    [AvaloniaFact]
     public void Rename_AsksAboutUnsavedChangesFirst()
     {
         Open();

@@ -60,6 +60,7 @@ src/
   Engine/Tessera.Rendering/   OpenGL renderers (2D sprite batcher, 3D forward renderer with shadows)
   Scripting/Tessera.Scripting/  C# scripts: Roslyn compiler, script loading, trust list
   Runtime/Tessera.Runtime/    Game window, game loop, scene runner, build system
+  Runtime/Tessera.Player/     The small program that exported games get instead of the editor
   Editor/Tessera.Editor/      Avalonia desktop editor
   CLI/Tessera.Cli/            `tessera` command line tool
 tests/Tessera.Engine.Tests/   Unit + integration tests (xUnit)

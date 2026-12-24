@@ -185,6 +185,7 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1824 | A start value of an object names no variable of its script, or has the wrong kind (warning; the script's value is used) |
 | TS1825 | A block names a scene the project doesn't have (warning; the block does nothing) |
 | TS1826 | A place in a script holds no readable block. It is kept in the file; repair or delete it. `tessera validate` reports the cause instead (TS1003 to TS1005) |
+| TS1827 | A block names no sound, one the project doesn't have, or one the game can't play (warning; nothing is played) |
 
 ## 3D models and materials (TS20xx)
 

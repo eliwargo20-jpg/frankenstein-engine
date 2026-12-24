@@ -22,6 +22,18 @@ internal static class BuiltInBlocksExtra
         return a;
     }
 
+    private static BlockInput SoundName => new("sound", BlockType.Text, BlockValue.EmptyText, Suggest: BlockSuggestion.Sound);
+
+    /// <summary>The id of the sound a block names, or null after saying why it can't be played. That is said once for each object and sound.</summary>
+    private static string? SoundId(BlockContext c, BlockValue sound)
+    {
+        var text = sound.AsText();
+        if (c.Game?.Assets is not { } assets) return text.Length > 0 ? text : null;
+        if (Sounds.Problem(assets, text) is not { } problem) return Sounds.Find(assets, text)!.Id;
+        c.WarnOnce("sound:" + text, problem);
+        return null;
+    }
+
     internal static Vector3 Position3(BlockContext c) => c.Self.Scene is { } s ? s.GetWorldMatrix(c.Self).Translation : Vector3.Zero;
 
     internal static void MoveBy3(BlockContext c, Vector3 delta)
@@ -46,17 +58,17 @@ internal static class BuiltInBlocksExtra
     {
         // ---- Sound ------------------------------------------------------------------------------------------------------
         yield return new("sound.play", Sound, BlockShape.Stack, "play sound {sound}")
-        { Inputs = [Txt("sound")], Code = "PlaySound({sound});", Description = "Plays a sound asset (its id from the .meta file) once.",
-          Execute = (c, a) => { if (Audio(c) is { } au && a[0].AsText() is { Length: > 0 } id) au.Play(id, new AudioPlayOptions()); } };
+        { Inputs = [SoundName], Code = "PlaySound({sound});", Description = "Plays a sound of the project once. Choose it from the menu, or write its file name.",
+          Execute = (c, a) => { if (Audio(c) is { } au && SoundId(c, a[0]) is { } id) au.Play(id, new AudioPlayOptions()); } };
         yield return new("sound.playVolume", Sound, BlockShape.Stack, "play sound {sound} at volume {volume} %")
-        { Inputs = [Txt("sound"), Num("volume", 100)], Code = "PlaySound({sound}, {volume} / 100f);",
-          Execute = (c, a) => { if (Audio(c) is { } au && a[0].AsText() is { Length: > 0 } id) au.Play(id, new AudioPlayOptions(Math.Clamp(F(a[1]) / 100f, 0, 1))); } };
+        { Inputs = [SoundName, Num("volume", 100)], Code = "PlaySound({sound}, {volume} / 100f);",
+          Execute = (c, a) => { if (Audio(c) is { } au && SoundId(c, a[0]) is { } id) au.Play(id, new AudioPlayOptions(Math.Clamp(F(a[1]) / 100f, 0, 1))); } };
         yield return new("sound.playHere", Sound, BlockShape.Stack, "play sound {sound} at this object")
-        { Inputs = [Txt("sound")], Code = "PlaySoundAt({sound}, Position);", Description = "Plays a 3D sound that fades with distance from the listener.",
-          Execute = (c, a) => { if (Audio(c) is { } au && a[0].AsText() is { Length: > 0 } id) au.Play(id, new AudioPlayOptions(Position: Position3(c))); } };
+        { Inputs = [SoundName], Code = "PlaySoundAt({sound}, Position);", Description = "Plays a 3D sound that fades with distance from the listener.",
+          Execute = (c, a) => { if (Audio(c) is { } au && SoundId(c, a[0]) is { } id) au.Play(id, new AudioPlayOptions(Position: Position3(c))); } };
         yield return new("sound.startSource", Sound, BlockShape.Stack, "start this object's sound")
         { Code = "GetComponent<AudioSource>().Play();", Description = "Plays the AudioSource on this object.",
-          Execute = (c, _) => { if (c.Self.GetComponent<AudioSource>() is { } s) s.Play(); else c.WarnOnce("source", $"'{c.Self.Name}' has no AudioSource."); } };
+          Execute = (c, _) => { if (c.Self.GetComponent<AudioSource>() is not { } s) c.WarnOnce("source", $"'{c.Self.Name}' has no AudioSource."); else if (s.Clip.IsEmpty) c.WarnOnce("source", $"The AudioSource of '{c.Self.Name}' has no sound yet. Choose one in the Inspector."); else s.Play(); } };
         yield return new("sound.stopSource", Sound, BlockShape.Stack, "stop this object's sound")
         { Code = "GetComponent<AudioSource>().Stop();", Execute = (c, _) => c.Self.GetComponent<AudioSource>()?.Stop() };
         yield return new("sound.stopAll", Sound, BlockShape.Stack, "stop all sounds")
@@ -68,8 +80,8 @@ internal static class BuiltInBlocksExtra
         { ReturnType = BlockType.Boolean, Code = "GetComponent<AudioSource>().IsPlaying",
           Evaluate = (c, _) => BlockValue.Boolean(c.Self.GetComponent<AudioSource>()?.IsPlaying == true) };
         yield return new("sound.length", Sound, BlockShape.Reporter, "length of sound {sound}")
-        { Inputs = [Txt("sound")], ReturnType = BlockType.Number, Code = "SoundLength({sound})", Description = "In seconds; use with 'wait' to wait until a sound ends.",
-          Evaluate = (c, a) => N(Audio(c)?.GetLength(a[0].AsText()) ?? 0) };
+        { Inputs = [SoundName], ReturnType = BlockType.Number, Code = "SoundLength({sound})", Description = "In seconds; use with 'wait' to wait until a sound ends.",
+          Evaluate = (c, a) => N(Audio(c) is { } au && SoundId(c, a[0]) is { } id ? au.GetLength(id) : 0) };
 
         // ---- 3D motion --------------------------------------------------------------------------------------------------
         yield return new("motion3d.moveBy", Motion3D, BlockShape.Stack, "move by x {dx} y {dy} z {dz}")

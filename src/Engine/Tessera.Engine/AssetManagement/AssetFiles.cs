@@ -51,7 +51,7 @@ public static class AssetFiles
 
     /// <summary>
     /// Renames an asset's file in its folder, with its .meta file. The id does not change, so nothing that uses the
-    /// asset breaks. A document with a "name" (prefab, effect, clip, block script) gets the new name inside too.
+    /// asset breaks; blocks that play a sound by its name get the new name. A document with a "name" (prefab, effect, clip, block script) gets the new name inside too.
     /// Returns the new project-relative path. Throws <see cref="ArgumentException"/> for a bad or taken name.
     /// </summary>
     public static string Rename(GameProject project, AssetEntry asset, string newName)
@@ -69,14 +69,19 @@ public static class AssetFiles
         if (hasMeta && !sameFile && File.Exists(target + EngineInfo.MetaExtension))
             throw new ArgumentException($"There is already a file named '{newName + ext + EngineInfo.MetaExtension}' in this folder.");
 
-        if (target != asset.FullPath) File.Move(asset.FullPath, target);
-        if (hasMeta && target != asset.FullPath)
+        if (asset.Type == AssetType.Audio) Audio.Sounds.KeepNames(project, Move);
+        else Move();
+        SetDocumentName(target, newName, keepId: true, project.BackupPath);
+        return ProjectPaths.ToRelative(project.RootPath, target);
+
+        void Move()
         {
+            if (target == asset.FullPath) return;
+            File.Move(asset.FullPath, target);
+            if (!hasMeta) return;
             try { File.Move(meta, target + EngineInfo.MetaExtension); }
             catch (Exception) { File.Move(target, asset.FullPath); throw; } // keep the asset and its .meta together
         }
-        SetDocumentName(target, newName, keepId: true, project.BackupPath);
-        return ProjectPaths.ToRelative(project.RootPath, target);
     }
 
     /// <summary>
@@ -129,10 +134,12 @@ public static class AssetFiles
     /// <summary>
     /// The project files that refer to an asset id (scenes, prefabs, effects, clips, block scripts, materials and
     /// settings), with the names of the objects that use it in scenes and prefabs. C# scripts that find assets by name
-    /// are not found.
+    /// are not found. Blocks can also use a sound by name: <paramref name="soundNames"/> are those names
+    /// (<see cref="Audio.Sounds.NamesOf"/>), looked up beforehand when this runs in the background.
     /// </summary>
-    public static List<AssetUsage> FindUsages(GameProject project, string id, CancellationToken cancel = default)
+    public static List<AssetUsage> FindUsages(GameProject project, string id, CancellationToken cancel = default, IReadOnlyCollection<string>? soundNames = null)
     {
+        soundNames ??= Audio.Sounds.NamesOf(project.Assets, id);
         var result = new List<AssetUsage>();
         if (!Ids.IsValid(id)) return result;
         var quoted = "\"" + id + "\"";
@@ -148,7 +155,13 @@ public static class AssetFiles
                 text = reader.ReadToEnd();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-            if (!text.Contains(quoted, StringComparison.Ordinal)) continue;
+            if (!text.Contains(quoted, StringComparison.Ordinal))
+            {
+                if (soundNames.Count > 0 && file.EndsWith(VisualScripting.BlockScriptDocument.FileExtension, StringComparison.OrdinalIgnoreCase)
+                    && VisualScripting.BlockScriptDocument.Deserialize(text, new IssueList()) is { } doc && Audio.Sounds.Names(doc, soundNames))
+                    result.Add(new AssetUsage(ProjectPaths.ToRelative(project.RootPath, file), []));
+                continue;
+            }
             // Its own document mentions its id: that is not a use.
             var root = Json.ParseObject(text, new IssueList());
             if (root?["id"] is JsonValue own && own.TryGetValue<string>(out var ownId) && ownId == id

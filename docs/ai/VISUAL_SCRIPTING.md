@@ -147,6 +147,7 @@ can run on many objects (each object gets its own `object` variables).
 | `scene.closeGame` | | Ends the game |
 
 - `scene` is a scene's **name** (upper and lower case are the same) or id. An unknown name is the warning TS1825 and the block does nothing.
+- `sound` is a sound's **file name**, with or without its ending, or its asset id. An unknown one is the warning TS1827 and nothing is played.
 - They end their script, like `logic.stop`: no blocks go below them. Other scripts still finish the frame.
 - `global` variables, saved values and the player's input stay. Object and scene variables, messages, physics, game speed and timer start again; sounds stop.
 - `events.whenGameStarts` runs every time a scene starts. For something that happens once per game, check a `global` variable.
@@ -205,7 +206,7 @@ TS1812 unknown branch · TS1813 invalid dropdown value · TS1814 file too large 
 TS1816 unreachable blocks after stop/return/delete · TS1817 event input is not a plain value · TS1818 invalid name ·
 TS1819 duplicate script id · TS1820 file unreadable · TS1821 custom block used as a value but returns nothing ·
 TS1822 block code can't be read · TS1823 code of another language ·
-TS1824 start value that fits no variable · TS1825 unknown scene name · TS1826 damaged block, kept as it is.
+TS1824 start value that fits no variable · TS1825 unknown scene name · TS1826 damaged block, kept as it is · TS1827 unknown or unplayable sound.
 
 Example scripts: `examples/HelloTessera/VisualScripts/` (coin pickup with a scene variable, enemy patrol with a custom
 block).

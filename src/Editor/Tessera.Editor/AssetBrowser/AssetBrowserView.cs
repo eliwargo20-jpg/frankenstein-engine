@@ -425,12 +425,20 @@ public sealed class AssetBrowserView : UserControl
         });
     }
 
+    /// <summary>Asks to save open changes before files with blocks change. False = the user doesn't want to go on.</summary>
+    public Func<Task<bool>>? BeforeBlocksChange;
+    /// <summary>Files with blocks were changed, so open ones have to be read again.</summary>
+    public event Action? BlocksChanged;
+
     private async Task RenameAsync(AssetEntry asset, EditorSession session)
     {
         if (Owner is not { } owner) return;
         var (name, ext) = AssetFiles.SplitName(asset.FileName);
         var answer = await Dialogs.Prompt(owner, "Rename asset", $"New name (it stays a {ext} file, and everything that uses it keeps working):", name);
         if (answer is null || answer.Trim() == name) return;
+        // Renaming a sound changes the blocks that name it, so those can't have unsaved changes.
+        bool inBlocks = asset.Type == AssetType.Audio && Tessera.Audio.Sounds.UsedByName(session.Project, asset.Id);
+        if (inBlocks && BeforeBlocksChange is { } before && !await before()) return;
         try
         {
             var rel = AssetFiles.Rename(session.Project, asset, answer);
@@ -441,6 +449,7 @@ public sealed class AssetBrowserView : UserControl
             await Dialogs.Ask(owner, "Cannot rename", ex.Message, "OK");
             return;
         }
+        finally { if (inBlocks) BlocksChanged?.Invoke(); }
         AfterFileChange(asset, session, asset.Id);
     }
 
@@ -515,10 +524,11 @@ public sealed class AssetBrowserView : UserControl
         var cancel = new CancellationTokenSource();
         _usages = cancel;
         var project = session.Project;
+        var soundNames = Tessera.Audio.Sounds.NamesOf(project.Assets, asset.Id);
         Task.Run(() =>
         {
             List<AssetUsage>? found = null;
-            try { found = AssetFiles.FindUsages(project, asset.Id, cancel.Token); }
+            try { found = AssetFiles.FindUsages(project, asset.Id, cancel.Token, soundNames); }
             catch (OperationCanceledException) { return; }
             Dispatcher.UIThread.Post(() =>
             {
@@ -692,7 +702,7 @@ public sealed class AssetBrowserView : UserControl
         {
             Title = "Import assets",
             AllowMultiple = true,
-            FileTypeFilter = [new FilePickerFileType("Supported assets") { Patterns = AssetDatabase.Importers.SelectMany(i => i.Extensions).Select(e => "*" + e).ToList() }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType("Supported assets") { Patterns = AssetDatabase.Importers.SelectMany(i => i.Type == AssetType.Audio ? Tessera.Audio.Sounds.PlayableExtensions : i.Extensions).Select(e => "*" + e).ToList() }, FilePickerFileTypes.All],
         });
         string? last = null;
         foreach (var f in files)

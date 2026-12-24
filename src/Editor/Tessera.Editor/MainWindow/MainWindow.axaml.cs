@@ -638,6 +638,10 @@ public partial class MainWindow : Window
         finally { _building = false; RefreshTutorial(); }
     }
 
+    /// <summary>What to tell about an exported game. Without its C# scripts loaded the editor can't judge their blocks and components; the game can.</summary>
+    internal static List<ValidationIssue> BuildWarnings(IEnumerable<ValidationIssue> issues) => issues.Where(i => i.Severity == IssueSeverity.Warning &&
+        !(Scripting.ScriptHost.Current is null && i.Code is Scripting.ScriptIssueCodes.ComponentNotLoaded or VisualScripting.VisualScriptIssueCodes.UnknownBlock && (i.Code != VisualScripting.VisualScriptIssueCodes.UnknownBlock || i.Message.StartsWith("C# block", StringComparison.Ordinal)))).ToList();
+
     private async Task BuildCoreAsync(EditorSession session)
     {
         InspectorPanel.CommitPendingEdit();
@@ -653,6 +657,12 @@ public partial class MainWindow : Window
         var host = Path.GetFileName(Environment.ProcessPath ?? "FrankensteinEngine.exe");
         var result = await Task.Run(() => GameBuilder.Build(root, AppContext.BaseDirectory, host, null, writer));
         foreach (var i in result.Issues.Where(i => i.Severity == IssueSeverity.Error)) writer.WriteLine(i);
+        if (result.Success && BuildWarnings(result.Issues) is { Count: > 0 } warnings)
+        {
+            writer.WriteLine($"\nThe game was exported, but look at {(warnings.Count == 1 ? "this" : $"these {warnings.Count} things")} before you share it:");
+            foreach (var i in warnings.Take(10)) writer.WriteLine(i);
+            if (warnings.Count > 10) writer.WriteLine($"… and {warnings.Count - 10} more. Choose Project > Validate to see them all.");
+        }
         Bottom.SetBuildOutput(writer.ToString(), focus: true);
         if (result.Success)
         {

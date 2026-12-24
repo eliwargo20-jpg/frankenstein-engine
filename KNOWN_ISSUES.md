@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.10.2)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 217 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 220 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -84,7 +84,8 @@
 - **Fast bodies without `continuous`** can still pass through other dynamic bodies when they move more than their own size per step. Set `continuous: true` on bullets.
 - **Undo stores whole-scene snapshots.** Tile strokes now cost two snapshots instead of three per mouse move, but very large maps (over about 256 × 256) still make each undo step big.
 - **2D physics: tilemaps stay upright and have no slopes** (use a PolygonCollider2D for a slope). Only upright static boxes are merged into the smooth ground outline; turned boxes, capsules, polygons and one-way platforms are separate shapes, so a body can catch slightly where one meets the ground (a capsule player rides over these seams). A polygon has at most 256 corners and must not cross itself (TS1566). Like any surface, a one-way platform lets a fast faller sink about 0.15 units into it for a frame or two before pushing it out. Turned static boxes are not merged into the smooth ground outline, so a body can catch slightly where a turned box meets an upright one. A joint pinned to a static object stays where it was made if a script later moves that object.
-- **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` can be imported but do not play. There are no audio editing tools.
+- **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` do not play: importing them is refused, and a project that already has them gets a warning.
+  When the name of a sound is worked out while the game runs, renaming the sound file doesn't change it. There are no audio editing tools.
 
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
@@ -141,7 +142,8 @@
   account is needed while the GitHub page is public. An update is offered, never installed by itself, and is a Windows installer only.
 - **Moving static colliders is slow in 2D.** Each change to a static collider (no Rigidbody2D) rebuilds the merged outline of all static
   boxes. Use a Kinematic body for anything that moves.
-- **Games exported from a development build or the CLI need the .NET 10 runtime.** Those from the installed editor don't, but they contain the whole editor: about 120 MB even for a tiny game.
+- **Games exported from a development build or the CLI need the .NET 10 runtime.** Those from the installed editor don't.
+- **An exported game is about 60 MB even when it is tiny** (77 MB with C# scripts, which may use any part of .NET). Most of that is .NET itself. Exports made with the CLI still contain the whole CLI.
 - **Every edit writes the whole scene twice in memory.** That can be felt from several thousand objects on: with 5,000, moving one object or undoing it takes about 0.4 seconds ([F3](PRIORITY_FIXES.md)).
 - **Every 3D object is its own draw call.** 5,000 objects with a shadow take about 6 ms to draw with integrated graphics. There is no batching or instancing, and shadows are drawn for everything, also for what is outside the picture.
 - **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.
@@ -156,5 +158,4 @@
 - **Version 0.10.0 and older carry .NET 8,** which gets no security fixes since 2026-11-10, and so do games exported with them. Update the editor and export the game again.
 - **An animation, drawing or effect with a damaged part doesn't open at all.** Its file is never changed, but the good parts can't be used until it is repaired or an older one is taken from `.tessera` inside the project, which has the last ten versions of a file.
 - **Versions up to 0.9.1 don't recognize projects of newer versions.** Someone with an old version has to update once before the message can help them.
-- **"Play sound" with a sound that doesn't exist says nothing** ([F9](PRIORITY_FIXES.md)).
 - All findings of the audit of 2026-12-22 are in [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md). Report issues with the output of `tessera validate --json` and the editor console.

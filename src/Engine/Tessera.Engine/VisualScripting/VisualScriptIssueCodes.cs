@@ -55,4 +55,6 @@ public static class VisualScriptIssueCodes
     public const string UnknownScene = "TS1825";
     /// <summary>error: a place in the file holds no readable block. It is kept as it is, but the script can't run.</summary>
     public const string DamagedBlock = "TS1826";
+    /// <summary>warning: a block names no sound, one the project doesn't have, or one the game can't play.</summary>
+    public const string UnknownSound = "TS1827";
 }

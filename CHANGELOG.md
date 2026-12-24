@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Sounds have names in blocks.** "Play sound" and the other sound blocks have a menu with the project's sounds. The id of a sound still works, and renaming a sound also changes the blocks that name it.
+- **A sound that can't be played says why,** once for each object: which sound, and which ones there are. Validating and exporting warn about it before anyone plays the game.
+
+### Changed
+- **Exported games are half the size:** a tiny game is 61 MB instead of 128, and one with C# scripts 77. They get a small player instead of the whole editor, and only the parts of .NET they use.
+- Importing .mp3 and .flac is refused, because the game can't play them. Projects that already have such files still open, with a warning.
+- Build Output shows the warnings of an exported game, and its size.
+
+### Fixed
+- **Exported games contain the project's prefabs.** They were left out, so a block that places a prefab did nothing in the finished game.
+
 ## 0.10.2, Frankenstein Engine (2026-12-24)
 
 ### Changed

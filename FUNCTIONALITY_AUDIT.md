@@ -27,7 +27,7 @@ Since the audit: **F1, F12, F2 and the undo half of F3 are fixed** (2026-12-22 a
 | Undo with 1,000 objects | PARTIAL, seconds | VERIFIED | `LargeSceneEditorTests`: 0.05 s in a release build for the list alone |
 | Opening 1,000 objects | PARTIAL | PARTIAL (F3) | About 3 s |
 | Turned boxes, turning bodies, capsules and mesh shapes in 3D | PARTIAL, MISSING | the same (F4) | `BlockBehaviourTests`, entry "rotated box ramp" in `Broken` |
-| A message for a missing sound | BROKEN | the same (F9) | `BlockBehaviourTests`, entry "missing sound warns" in `Broken` |
+| A message for a missing sound | WORKING (was F9) | says which sound and which ones there are | `BlockBehaviourTests` "missing sound warns", `SoundNamesTests` |
 | Animated models, animation states, mouse lock | MISSING | the same | No blocks were added, because the engine has nothing behind them |
 | Clicking through the new menus by hand in the real window | | UNVERIFIED | Tested with a simulated mouse. The real window was opened with 1,000 objects and closed again |
 
@@ -86,7 +86,7 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | 3D movement, turning, jumping, distance blocks | VERIFIED | `BlockBehaviourTests` |
 | "Move the camera to" in 3D | BROKEN (F2) | Ignores z |
 | Costumes, sprite animation, UI blocks | VERIFIED | `DrawingTests`, `ScreenElementTests`, `MenuTests` |
-| Sound blocks | PARTIAL (F9) | A missing sound gives no message. Costumes and effects do |
+| Sound blocks | WORKING | Sounds are chosen by name from a menu; a missing one gives a message (was F9) |
 | Runtime errors | PARTIAL | Recursion, endless instant loops, missing bodies and missing costumes are reported. Division by zero quietly gives 0 |
 | Saving and reopening scripts | VERIFIED | 0.77 typed into a wait block of Crimson Circle: exactly one file changed |
 | Debugger | VERIFIED | Breakpoint, step, live variables, continue and stop against a real game process |
@@ -183,7 +183,7 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 
 - The first save of a hand-written scene writes out default values, so the file changes although nothing was edited. The content is the same.
 - The original example was not changed.
-- **Size (F9):** the tiny game is 121 MB, because an export copies the whole editor.
+- **Size (was F9):** a tiny game is 61 MB. It was 121 to 128 MB, because an export copied the whole editor.
 - **Not checked:** a computer other than this one.
 
 ## 8. Speed and reliability

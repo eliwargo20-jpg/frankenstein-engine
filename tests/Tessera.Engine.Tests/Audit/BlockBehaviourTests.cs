@@ -81,7 +81,6 @@ public sealed class BlockBehaviourTests : IDisposable
     private static readonly HashSet<string> Broken =
     [
         "3d touching ignored tilt: rotated box ramp",
-        "missing sound warns",
     ];
 
     static BlockBehaviourTests()
@@ -139,6 +138,6 @@ public sealed class BlockBehaviourTests : IDisposable
         Add("3d physics.isTouching", true, V + "when gameStarts { wait 1.5\n if physics.isTouching(\"Ground\") { r = 1 } }", (s,m) => { Floor3(s); Body3(m); }, v => v("r").AsNumber()==1, 120);
         Add("3d physics block on 3D body", true, V + "when gameStarts { physics.setVelocity(3,0)\n wait 0.5\n r = motion3d.x() }", (_,m) => Body3(m), v => Near(v("r"),1.5,0.2));
         Add("3d touching ignored tilt: rotated box ramp", true, V + "when gameStarts { wait 2\n r = motion3d.x() }", (s,m) => { var f = At(s,"R",0,-3); f.Transform!.Rotation = new(0,0,-35); f.AddComponent(new BoxCollider3D{Size=new(20,1,20)}); Body3(m); }, v => Math.Abs(v("r").AsNumber())>0.5, 150);
-        Add("missing sound warns", false, V+"when gameStarts { sound.play(\"nosuch\")\n r = 1 }", null, v => _warnings.Count > 0);
+        Add("missing sound warns", false, V+"when gameStarts { sound.play(\"nosuch\")\n r = 1 }", null, v => _warnings.Count(w => w.Contains("There is no sound named 'nosuch'")) == 1);
     }
 }

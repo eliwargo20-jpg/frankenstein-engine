@@ -352,6 +352,8 @@ public sealed class AssetDatabase
     public AssetEntry Import(string sourceFile, string? subfolder = null, AssetType? type = null)
     {
         if (!File.Exists(sourceFile)) throw new FileNotFoundException($"File '{sourceFile}' does not exist.", sourceFile);
+        if ((type ?? TypeForExtension(sourceFile)) == AssetType.Audio && !Audio.Sounds.CanPlay(sourceFile))
+            throw new ArgumentException($"The game only plays .wav and .ogg sounds. {Audio.Sounds.ConvertHint}");
         var targetDir = Path.Combine(ProjectRoot, AssetsFolder);
         if (!string.IsNullOrWhiteSpace(subfolder))
         {

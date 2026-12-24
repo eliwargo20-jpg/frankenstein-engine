@@ -18,7 +18,7 @@
 | 6 2D engine | Mostly | **Usable** | No lights, shaders or tweens. Many bodies are slow (F5) |
 | 7 Content tools | Started | **Mostly** | Draw page, animations, effects, UI and prefabs work. No audio tools, no state machines |
 | 8 Debugging | Started | **Partly** | The block debugger works in a real game. F3 shows what components, physics and drawing cost. No profiler for single scripts |
-| 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 121 MB. Other systems: nothing |
+| 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 61 MB. Other systems: nothing |
 | 10 Polish | Started | **Started** | One tutorial |
 | 3D (not a phase of its own) | "Done except skeletal animation" | **Small games can be made** | No material editor, no template, simple physics without turning, no animated models |
 
@@ -33,4 +33,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-F9 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (missing sounds, smaller exports) and the rest of F3 (opening). F1, F2, F11, F12 and F13 are done.
+F10 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (everyday comfort) and the rest of F3 (edits in big scenes). F1, F2, F9, F11, F12 and F13 are done.

@@ -94,6 +94,7 @@ public sealed class VisualScriptLibrary
             issues.AddRange(c.Issues.Where(i => i.Code != VisualScriptIssueCodes.DamagedBlock)); // reading the file reported what is wrong
             issues.CurrentFile = doc.RelativePath;
             SceneNames.Validate(project, doc, lib.Blocks, issues);
+            Audio.Sounds.Validate(project, doc, lib.Blocks, issues);
         }
         issues.CurrentFile = saved;
     }

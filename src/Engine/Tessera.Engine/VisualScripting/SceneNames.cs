@@ -7,11 +7,14 @@ namespace Tessera.VisualScripting;
 public static class SceneNames
 {
     /// <summary>Every place where a block of the script names a scene, with the name. Names that are worked out while the game runs are not in it.</summary>
-    public static IEnumerable<(BlockNode Node, string Input, string Name)> Uses(BlockScriptDocument doc, BlockLibrary? library = null)
+    public static IEnumerable<(BlockNode Node, string Input, string Name)> Uses(BlockScriptDocument doc, BlockLibrary? library = null) => Uses(doc, library, BlockSuggestion.Scene);
+
+    /// <summary>The same for the names of something else, such as sounds.</summary>
+    internal static IEnumerable<(BlockNode Node, string Input, string Name)> Uses(BlockScriptDocument doc, BlockLibrary? library, BlockSuggestion what)
     {
         foreach (var n in doc.AllNodes())
             foreach (var input in (library ?? BlockLibrary.Default).Get(n.Block)?.Inputs ?? [])
-                if (input.Suggest == BlockSuggestion.Scene && (!n.Inputs.TryGetValue(input.Name, out var a) || a.Literal is not null))
+                if (input.Suggest == what && (!n.Inputs.TryGetValue(input.Name, out var a) || a.Literal is not null))
                     yield return (n, input.Name, (a?.Literal ?? input.Default).AsText());
     }
 
