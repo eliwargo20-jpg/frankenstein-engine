@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.2, Frankenstein Engine (2026-12-24)
 
 ### Changed
 - **Projects with big scenes open much faster.** With 5,000 objects, starting the editor with the project takes 5.4 seconds instead of 11.4, of which 3 are the editor itself.

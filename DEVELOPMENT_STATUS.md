@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-23 · version 0.10.1 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-24 · version 0.10.2 · phases follow the Frankenstein Engine specification.
 
 **The state of every phase is in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md)** since the audit of 2026-12-22. This file says where things are.
 

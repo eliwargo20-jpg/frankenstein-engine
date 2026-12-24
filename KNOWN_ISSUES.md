@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.10.1)
+# Known issues and limitations (v0.10.2)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 217 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
