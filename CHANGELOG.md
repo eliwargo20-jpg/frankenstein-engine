@@ -11,6 +11,7 @@
 
 ### Fixed
 - Logic follows scripts that are renamed or deleted in the asset list. It kept the old file, so saving could bring a deleted script back, or make a second file with the same id.
+- Deleting two effects, animations or drawings with the same file name within one second keeps a copy of both.
 - Backups of a picture no longer push each other out when its settings change often. Pictures and their settings each keep 10 versions.
 
 ## 0.12.0, Frankenstein Engine (2026-12-24)

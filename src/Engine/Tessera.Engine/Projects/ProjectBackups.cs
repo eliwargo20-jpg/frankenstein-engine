@@ -38,6 +38,7 @@ public static partial class ProjectBackups
 {
     /// <summary>Folder in the backups with what was deleted in the Effects, Animation and Draw workspaces.</summary>
     public const string DeletedFolder = "Deleted";
+    private const string DeletedTime = "yyyyMMdd-HHmmss.fff";
     private const int HeadBytes = 16 * 1024;
 
     private static readonly (string Folder, string Suffix, string Kind)[] Documents =
@@ -54,7 +55,7 @@ public static partial class ProjectBackups
     [GeneratedRegex(@"^(?<name>.+)\.(?<time>\d{8}-\d{6}-\d{3})\.bak$", RegexOptions.CultureInvariant)]
     private static partial Regex BackupName();
 
-    [GeneratedRegex(@"^(?<time>\d{8}-\d{6})-(?<name>.+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<time>\d{8}-\d{6}(?<ms>\.\d{3})?)-(?<name>.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex DeletedName();
 
     // ------------------------------------------------------------------------------------------------ finding
@@ -110,7 +111,7 @@ public static partial class ProjectBackups
         }
 
         foreach (var file in FilesIn(Path.Combine(project.BackupPath, DeletedFolder), deep: false))
-            if (DeletedName().Match(Path.GetFileName(file)) is { Success: true } m && TimeOf(m.Groups["time"].Value, "yyyyMMdd-HHmmss", utc: false) is { } time
+            if (DeletedName().Match(Path.GetFileName(file)) is { Success: true } m && TimeOf(m.Groups["time"].Value, m.Groups["ms"].Success ? DeletedTime : "yyyyMMdd-HHmmss", utc: false) is { } time
                 && DocumentType(m.Groups["name"].Value) is { } type)
                 AddDocument(type, m.Groups["name"].Value, null, new BackupCopy(file, time, true));
 
@@ -131,9 +132,23 @@ public static partial class ProjectBackups
         }
 
         unmatched = lost;
-        return items.Values.Select(i => new BackupItem(i.Kind, i.Name, i.Target, i.Id, i.Deleted, i.Copies.OrderByDescending(c => c.SavedUtc).ToList()))
+        return items.Values.Select(i => new BackupItem(i.Kind, i.Name, i.Target, i.Id, i.Deleted, i.Copies.OrderByDescending(Order).ToList()))
             .OrderBy(i => i.Deleted).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(i => i.Kind, StringComparer.Ordinal).ToList();
     }
+
+    /// <summary>Where a workspace keeps a file that it deletes. Nothing is there yet.</summary>
+    public static string PathForDeleted(GameProject project, string file)
+    {
+        for (var time = DateTime.Now; ; time = time.AddMilliseconds(1))
+        {
+            var path = Path.Combine(project.BackupPath, DeletedFolder, $"{time.ToString(DeletedTime, CultureInfo.InvariantCulture)}-{Path.GetFileName(file)}");
+            if (!File.Exists(path)) return path;
+        }
+    }
+
+    /// <summary>Up to version 0.12 deleted files were dated to the second. Deleting came after the saves of that second.</summary>
+    private static DateTime Order(BackupCopy copy) =>
+        copy.FromTrash && copy.SavedUtc.Ticks % TimeSpan.TicksPerSecond == 0 ? copy.SavedUtc.AddMilliseconds(999) : copy.SavedUtc;
 
     /// <summary>What is in a copy, in plain words, compared with the project as it is saved now.</summary>
     public static string Describe(GameProject project, BackupItem item, BackupCopy copy)

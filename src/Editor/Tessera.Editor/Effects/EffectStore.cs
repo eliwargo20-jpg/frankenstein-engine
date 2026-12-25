@@ -230,7 +230,7 @@ public sealed class EffectStore
             var path = _project.FullPath(open.Path);
             if (File.Exists(path))
             {
-                SafeFile.WriteAllText(Path.Combine(_project.BackupPath, "Deleted", DateTime.Now.ToString("yyyyMMdd-HHmmss-") + Path.GetFileName(path)), open.Now);
+                SafeFile.WriteAllText(ProjectBackups.PathForDeleted(_project, path), open.Now);
                 File.Delete(path);
             }
         }

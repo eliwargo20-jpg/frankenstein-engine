@@ -215,7 +215,7 @@ public sealed class DrawingStore
             var path = _project.FullPath(entry.Path);
             if (File.Exists(path))
             {
-                var to = Path.Combine(_project.BackupPath, "Deleted", DateTime.Now.ToString("yyyyMMdd-HHmmss-") + Path.GetFileName(path));
+                var to = ProjectBackups.PathForDeleted(_project, path);
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 File.Copy(path, to, true);
                 File.Delete(path);

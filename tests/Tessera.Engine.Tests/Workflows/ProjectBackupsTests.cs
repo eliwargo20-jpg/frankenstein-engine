@@ -155,6 +155,27 @@ public sealed class ProjectBackupsTests : IDisposable
     }
 
     [Fact]
+    public void ADeletedFile_IsNewerThanTheSavesBeforeIt_AlsoWithinOneSecond()
+    {
+        var full = _project.FullPath(Script("hero", "Hero", 5));
+        var local = new DateTime(2026, 12, 24, 10, 11, 12);
+        Directory.CreateDirectory(Path.Combine(_project.BackupPath, ProjectBackups.DeletedFolder));
+        File.Copy(full, Path.Combine(_project.BackupPath, $"{Path.GetFileName(full)}.{local.AddMilliseconds(500).ToUniversalTime():yyyyMMdd-HHmmss-fff}.bak"));
+        // Dated to the second, as versions up to 0.12 did.
+        File.Move(full, Path.Combine(_project.BackupPath, ProjectBackups.DeletedFolder, "20261224-101112-" + Path.GetFileName(full)));
+        Assert.Equal([true, false], Find().Single(i => i.Id == "hero").Copies.Select(c => c.FromTrash));
+
+        var paths = new HashSet<string>();
+        for (int i = 0; i < 20; i++)
+        {
+            var path = ProjectBackups.PathForDeleted(_project, full);
+            Assert.True(paths.Add(path)); // never over another one
+            File.WriteAllText(path, "{ \"id\": \"hero\", \"name\": \"Hero\" }");
+        }
+        Assert.Equal(22, Find().Single(i => i.Id == "hero").Copies.Count);
+    }
+
+    [Fact]
     public void ADamagedFile_CanBeReplacedByAGoodVersion_AndADamagedCopyIsRefused()
     {
         var path = _project.FullPath(Script("hero", "Hero", 1));
