@@ -21,7 +21,7 @@ namespace Tessera.Editor.Debugger;
 
 /// <summary>
 /// Bottom panel: Console (engine + game output), Problems (validation), Debugger (block scripts of the running game),
-/// Assets (the asset browser) and Build Output.
+/// Profiler (what takes the running game's time), Assets (the asset browser) and Build Output.
 /// </summary>
 public sealed class BottomPanel : UserControl
 {
@@ -32,7 +32,7 @@ public sealed class BottomPanel : UserControl
     private readonly ListBox _problems = new() { FontSize = 12 };
     private readonly TextBox _build = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = Tokens.Mono, FontSize = 12, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     private readonly TabItem _problemsTab;
-    private readonly TabItem _debuggerTab;
+    private readonly TabItem _debuggerTab, _profilerTab, _assetsTab, _buildTab;
     private readonly CheckBox _errorsOnly = new() { Content = "Errors only", FontSize = 12 };
     private readonly List<(string Text, LogLevel Level)> _lines = [];
 
@@ -64,10 +64,12 @@ public sealed class BottomPanel : UserControl
         _tabs.Items.Add(new TabItem { Header = "Console", Content = consoleDock });
         _tabs.Items.Add(_problemsTab);
         _tabs.Items.Add(_debuggerTab = new TabItem { Header = "Debugger", Content = Debugger });
-        _tabs.Items.Add(new TabItem { Header = "Assets", Content = Assets });
-        _tabs.Items.Add(new TabItem { Header = "Build Output", Content = new ScrollViewer { Content = _build } });
+        _tabs.Items.Add(_profilerTab = new TabItem { Header = "Profiler", Content = Profiler });
+        _tabs.Items.Add(_assetsTab = new TabItem { Header = "Assets", Content = Assets });
+        _tabs.Items.Add(_buildTab = new TabItem { Header = "Build Output", Content = new ScrollViewer { Content = _build } });
         foreach (var t in _tabs.Items.OfType<TabItem>()) { t.FontSize = 12; t.MinHeight = 28; t.Padding = new Thickness(10, 0); }
         Content = _tabs;
+        _tabs.SelectionChanged += (_, e) => { if (e.Source == _tabs) TabChanged?.Invoke(); };
 
         Log.Logged += e => Dispatcher.UIThread.Post(() => Append(e.ToString(), e.Level));
     }
@@ -78,6 +80,13 @@ public sealed class BottomPanel : UserControl
     public BlockDebuggerView Debugger { get; } = new();
 
     public void ShowDebugger() => _tabs.SelectedItem = _debuggerTab;
+
+    /// <summary>The Profiler tab: what takes the running game's time.</summary>
+    public ProfilerView Profiler { get; } = new();
+    public bool IsProfilerOpen => _tabs.SelectedItem == _profilerTab;
+    public void ShowProfiler() => _tabs.SelectedItem = _profilerTab;
+    /// <summary>Another tab was opened.</summary>
+    public event Action? TabChanged;
 
     /// <summary>The Assets tab: search, previews, prefabs and file actions.</summary>
     public AssetBrowser.AssetBrowserView Assets { get; } = new();
@@ -117,7 +126,10 @@ public sealed class BottomPanel : UserControl
     };
 
     public void ShowConsole() => _tabs.SelectedIndex = 0;
-    public void ShowAssets() => _tabs.SelectedIndex = 3;
+
+    /// <summary>A game starts: shows what it writes, unless the profiler is open to measure it.</summary>
+    public void ShowForPlay() { if (!IsProfilerOpen) ShowConsole(); }
+    public void ShowAssets() => _tabs.SelectedItem = _assetsTab;
 
     /// <summary>Shows validation results in the Problems tab.</summary>
     public void ShowProblems(IReadOnlyList<ValidationIssue> issues, bool focus)
@@ -142,6 +154,6 @@ public sealed class BottomPanel : UserControl
     public void SetBuildOutput(string text, bool focus)
     {
         _build.Text = text;
-        if (focus) _tabs.SelectedIndex = 4;
+        if (focus) _tabs.SelectedItem = _buildTab;
     }
 }

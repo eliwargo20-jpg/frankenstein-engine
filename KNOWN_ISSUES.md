@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.13.0)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 240 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -119,6 +119,12 @@
 - **Unloading old script versions:** each Save & Apply loads a new assembly. Old ones are released when nothing references them, so memory can grow a little in a long session.
 - **Built games include the Roslyn compiler DLLs** (about 15 MB), although they run precompiled scripts.
 - **C# blocks cannot wait** (no coroutines) and accept only number, text, boolean and object inputs.
+
+## Profiler
+- **Single bodies are only timed in 3D.** Box2D works on all 2D bodies together and can't tell what one costs. The tab lists the 2D objects that touch the most others instead.
+- **"Waiting" can't be split up.** It is the time outside the game's own work: the screen, the graphics card, the window and other programs. The graphics card itself is not measured.
+- **C# code that runs on a collision** counts as physics. Block scripts don't: a collision only starts them, and they run with the scripts.
+- **Only games started from the editor** can be measured, not exported ones. Frames that load a scene or stop at a breakpoint are left out.
 
 ## Phase 3 status
 - **Block editor only partly clicked through.** Dragging a block from the palette, making a list, saving and recovery were tested by hand; editing and choosing values, undo and deleting by drag are automated. Snapping has not been checked on its own.

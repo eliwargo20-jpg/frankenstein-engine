@@ -29,6 +29,8 @@ public sealed class PlayController
     public event Action<int>? Exited;
     /// <summary>One block-debugger message from the game: the JSON after <c>[debug] </c> (from any thread).</summary>
     public event Action<string>? DebugMessage;
+    /// <summary>One report of the game's profiler: the JSON after <c>[profile] </c> (from any thread).</summary>
+    public event Action<string>? ProfileMessage;
 
     /// <summary>Block breakpoints to set before the first frame of the next game.</summary>
     public IReadOnlyList<Tessera.VisualScripting.BlockLocation> StartBreakpoints { get; set; } = [];
@@ -65,7 +67,7 @@ public sealed class PlayController
         psi.ArgumentList.Add(breakpointsFile);
         if (trustScripts) psi.ArgumentList.Add("--trust-scripts");
 
-        _stopRequested = false;
+        _stopRequested = _profiling = false;
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         p.OutputDataReceived += (_, e) =>
         {
@@ -74,6 +76,11 @@ public sealed class PlayController
             if (e.Data.StartsWith(Tessera.VisualScripting.BlockDebugChannel.Prefix, StringComparison.Ordinal))
             {
                 DebugMessage?.Invoke(e.Data[Tessera.VisualScripting.BlockDebugChannel.Prefix.Length..]);
+                return;
+            }
+            if (e.Data.StartsWith(ProfileChannel.Prefix, StringComparison.Ordinal))
+            {
+                ProfileMessage?.Invoke(e.Data[ProfileChannel.Prefix.Length..]);
                 return;
             }
             Output?.Invoke(e.Data, e.Data.StartsWith("[error]") || e.Data.StartsWith("error "));
@@ -123,6 +130,16 @@ public sealed class PlayController
 
     /// <summary>Which object's variables the game reports (empty: none).</summary>
     public void Watch(string objectId) => Send("debug-watch " + objectId);
+
+    private bool _profiling;
+
+    /// <summary>Makes the running game measure where its time goes, or stop that. Does nothing while no game runs.</summary>
+    public void SetProfiling(bool on)
+    {
+        if (State is not (PlayState.Playing or PlayState.Paused) || on == _profiling) return;
+        _profiling = on;
+        Send(ProfileChannel.Command(on));
+    }
 
     /// <summary>Asks the game to stop, killing it if it does not exit within 3 seconds.</summary>
     public async Task StopAsync()

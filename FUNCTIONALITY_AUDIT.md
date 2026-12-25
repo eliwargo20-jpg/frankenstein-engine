@@ -167,7 +167,7 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 | Panels | PARTIAL | Resize, hide, three layouts. No docking |
 | Locking objects, hiding them in the editor only | MISSING | |
 | Slice, input map and physics windows | UNVERIFIED | They open, but were never used from start to end in a test |
-| Profiler | MISSING | Frame statistics only |
+| Profiler | VERIFIED | Time per script and effect, and per moving 3D body, measured in five real games, one of them with 5,000 objects. No time per 2D body or for the graphics card |
 
 **Editing files by hand is still needed for:** 3D materials.
 

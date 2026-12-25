@@ -115,6 +115,14 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - `ProjectValidator.Validate(path)` uses the same loaders as the runtime and never writes to disk.
 - Issues carry a stable code (`TS1xxx`), file, JSON path, message and fix hint. The full list is in [docs/ai/VALIDATION_CODES.md](docs/ai/VALIDATION_CODES.md).
 
+### Profiler (`Tessera.Debugging`)
+- `FrameProfiler` is a service of the running game. `SceneRunner` tells it how long every component call took, `RenderQueue2D` the drawing of effects,
+  `PhysicsWorld3D` each moving body, and `GameWindowHost` the drawing. It groups them by script, effect, object or component type.
+- While it is off, the places that report only check that. It is on while the editor's Profiler tab is open.
+- `ProfileChannel` is the line protocol: the editor sends `profile on` or `profile off`, and the game answers with `[profile] {json}` twice a second.
+  `PlayController` passes that on to `ProfilerView`.
+- **Tests:** `FrameProfilerTests`, `ProfilerEditorTests`.
+
 ### Rendering (`Tessera.Rendering`)
 - `SpriteBatch` transforms quads on the CPU into a dynamic VBO (4096 quads per batch) and issues one draw call per texture change.
 - `SceneRenderer2D` sorts sprites by layer, order, then hierarchy order, and draws through the primary camera.

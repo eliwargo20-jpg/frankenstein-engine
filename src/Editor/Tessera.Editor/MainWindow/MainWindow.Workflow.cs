@@ -210,6 +210,7 @@ public partial class MainWindow
                 new("Go to Effects", "", () => Navigate(Destination.Effects)),
                 new("Go to Assets", "", () => Navigate(Destination.Assets)),
                 new("Check Project for Problems", "Ctrl+Shift+V", () => Navigate(Destination.Testing)),
+                new("Show What Takes the Game's Time (Profiler)", "", ShowProfiler),
                 new("Build Game", "Ctrl+B", () => _ = BuildAsync()),
                 new("Restore a Backup…", "", () => _ = RestoreBackupAsync()),
                 new("Delete This Script…", "", () => { Navigate(Destination.Logic); _ = _blocks.DeleteAsync(); }),

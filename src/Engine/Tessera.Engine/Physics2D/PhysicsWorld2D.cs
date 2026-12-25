@@ -195,6 +195,16 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     /// <summary>Collision and trigger contacts that were active at the end of the last step.</summary>
     public int ContactCount => _current.Count;
 
+    /// <summary>How many other colliders each object touched in the last step.</summary>
+    public IReadOnlyDictionary<GameObject, int> Touches()
+    {
+        var touches = new Dictionary<GameObject, int>();
+        foreach (var pair in _current.Keys)
+            foreach (var c in new[] { pair.A, pair.B })
+                if (c.GameObject is { } o) touches[o] = touches.GetValueOrDefault(o) + 1;
+        return touches;
+    }
+
     // =====================================================================================================================
     // Step
     // =====================================================================================================================

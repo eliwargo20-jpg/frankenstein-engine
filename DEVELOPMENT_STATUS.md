@@ -72,7 +72,7 @@ How to use them: [docs/ai/DRAWINGS.md](docs/ai/DRAWINGS.md).
 | Selected effects play in the scene view | Done | `SceneViewport`, `ParticlePainter` |
 | Controls, links and calculations; own values for every object and layer | Done | `EffectControls`, `EffectConnections` (engine), `EffectModulesView.Controls`, `InspectorPanel` |
 | Connect view: pieces and wires | Done | `EffectPieces` (what is shown), `EffectConnectCanvas`, `EffectConnectView`, `EffectSocket` |
-| Pieces that program single particles, materials and shaders, GPU simulation, profiler | **Not built** | |
+| Pieces that program single particles, materials and shaders, GPU simulation | **Not built** | |
 
 Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSettingsTests.cs` (every setting must change the result), `EffectControlTests.cs`, and `EffectEditorTests.cs` and `EffectConnectTests.cs` in `tests/Tessera.Editor.Tests`.
 

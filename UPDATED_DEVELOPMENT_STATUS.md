@@ -17,7 +17,7 @@
 | 5 Code mode | Removed | **Removed on purpose** | The text form stays for the command line |
 | 6 2D engine | Mostly | **Usable** | No lights, shaders or tweens. Many bodies are slow (F5) |
 | 7 Content tools | Started | **Mostly** | Draw page, animations, effects, UI and prefabs work. No audio tools, no state machines |
-| 8 Debugging | Started | **Partly** | The block debugger works in a real game. F3 shows what components, physics and drawing cost. No profiler for single scripts |
+| 8 Debugging | Started | **Partly** | The block debugger works in a real game. The profiler names what each script, effect and moving 3D body costs |
 | 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 61 MB. Other systems: nothing |
 | 10 Polish | Started | **Started** | One tutorial |
 | 3D (not a phase of its own) | "Done except skeletal animation" | **Small games can be made** | No material editor, no template, simple physics without turning, no animated models |
@@ -29,8 +29,8 @@
 | 1 to 8 | Projects, sprites, movement, collision, variables, messages, copies, block and text form | Pass, collision (4) in 2D and 3D |
 | 9 | Exported game runs on its own | Passes on this computer, also without .NET. Not tried on a clean one |
 | 10 | Damaged project file | Passes. A file that can't be read is kept, and so is a damaged part of a scene, script or prefab |
-| 11 | Many objects, and a profiler | **Partly.** Games and the editor stay quick with 1,000 objects. There is no real profiler |
+| 11 | Many objects, and a profiler | Passes. The editor stays quick while a game with 5,000 objects runs and is measured |
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-The step after everyday comfort in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md). Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.
+Step 6 in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): sounds and tweens. The profiler (step 5) is done. Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.

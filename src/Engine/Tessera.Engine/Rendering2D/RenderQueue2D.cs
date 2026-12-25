@@ -120,6 +120,7 @@ public sealed partial class RenderQueue2D
     {
         Clear();
         PrepareScreen(scene);
+        var profiler = scene.Services?.Get<Debugging.FrameProfiler>() is { Enabled: true } p ? p : null;
         var objects = scene.Objects;
         for (int i = 0; i < objects.Count; i++)
         {
@@ -127,7 +128,13 @@ public sealed partial class RenderQueue2D
             if (!scene.IsActiveInHierarchy(o)) continue;
             var components = o.Components;
             for (int k = 0; k < components.Count; k++)
-                if (components[k] is ISpriteSource2D src) src.CollectSprites(scene, o, this);
+            {
+                if (components[k] is not ISpriteSource2D src) continue;
+                if (profiler is null || components[k] is not (Particles.ParticleSystem2D or Particles.ParticleEmitter2D)) { src.CollectSprites(scene, o, this); continue; }
+                long began = System.Diagnostics.Stopwatch.GetTimestamp();
+                src.CollectSprites(scene, o, this);
+                profiler.Add(components[k], System.Diagnostics.Stopwatch.GetTimestamp() - began, drawing: true);
+            }
         }
         if (scene.Services?.Get<SceneChanger>() is { Cover: > 0 } fade) AddFade(fade.Cover);
         Sort();

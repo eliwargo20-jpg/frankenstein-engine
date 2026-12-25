@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         SetupWorkspaces();
         SetupPlayMode();
         SetupDebugger();
+        SetupProfiler();
         SetupUpdates();
         SetupNavigation();
         SetupTutorial();
@@ -289,6 +290,7 @@ public partial class MainWindow : Window
         MenuToggleLeft.IsChecked = _settings.ShowLeftPanel;
         MenuToggleRight.IsChecked = _settings.ShowRightPanel;
         MenuToggleBottom.IsChecked = _settings.ShowBottomPanel;
+        UpdateProfiling();
         _settings.Save();
     }
 
@@ -576,7 +578,7 @@ public partial class MainWindow : Window
         InspectorPanel.CommitPendingEdit();
         try
         {
-            Bottom.ShowConsole();
+            Bottom.ShowForPlay();
             if (_blocks.IsDirty)
             {
                 Log.Info("play", "Saving changed block scripts first (the game runs the saved files).");

@@ -51,6 +51,8 @@ public sealed class GameWindowHost : IDisposable
     private bool _stepFrame;
     private readonly VisualScripting.BlockDebugger? _debugger;
     private readonly VisualScripting.BlockDebugChannel? _debugChannel;
+    private readonly FrameProfiler? _profiler;
+    private readonly ProfileChannel? _profileChannel;
 
     public GameWindowHost(PreparedGame game, LaunchOptions options)
     {
@@ -80,12 +82,17 @@ public sealed class GameWindowHost : IDisposable
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("debug", $"Could not read the breakpoints file: {ex.Message}"); }
             }
             services.Register(_debugger);
-            _debugChannel = new VisualScripting.BlockDebugChannel(_debugger, () => _runner.Scene, line =>
+            static void Send(string line)
             {
                 lock (Console.Out) { Console.Out.WriteLine(line); Console.Out.Flush(); }
-            });
+            }
+            _debugChannel = new VisualScripting.BlockDebugChannel(_debugger, () => _runner.Scene, Send);
+            services.Register(_profiler = new FrameProfiler());
+            _profileChannel = new ProfileChannel(_profiler, () => _runner.Scene, () => _renderer3D is not null && _session.Scene.Dimension == SceneManagement.SceneDimension.ThreeD
+                ? (_renderer!.LastSpriteCount, _renderer3D.LastDrawCalls + _renderer.LastDrawCalls) : (_renderer?.LastSpriteCount ?? 0, _renderer?.LastDrawCalls ?? 0), Send);
             _debugger.Paused += p =>
             {
+                _profiler.SkipFrame(); // waiting for the user is not what the script costs
                 _window!.Title = _baseTitle + " (Paused at a block)";
                 Log.Info("debug", $"Paused at a block of '{p.ScriptName}' on '{p.ObjectName}' ({p.Reason}).");
             };
@@ -202,6 +209,8 @@ public sealed class GameWindowHost : IDisposable
     {
         while (_commands.TryDequeue(out var cmd))
             if (!HandleCommand(cmd)) return;
+        _profileChannel?.NextFrame();
+        var before = _runner;
         _inputAdapter.BeginFrame();   // gamepads polled and the simulated script applied for this frame
         var step = (float)(_frameStep > 0 ? _frameStep : dt);
         if (_stepFrame && _runner.Paused)
@@ -213,6 +222,7 @@ public sealed class GameWindowHost : IDisposable
         }
         else _session.Update(step); // components read Game.Input
         _stepFrame = false;
+        if (_runner != before) _profiler?.SkipFrame(); // loaded another scene
         _inputAdapter.EndFrame();     // clears pressed/released edges and scroll, advances the script frame
         _debugChannel?.AfterFrame(dt);
         if (_session.Scenes.CloseRequested && !_stopping)
@@ -226,7 +236,7 @@ public sealed class GameWindowHost : IDisposable
     /// <summary>Runs one command from the editor. Returns false when the game is stopping.</summary>
     private bool HandleCommand(string cmd)
     {
-        if (_debugChannel?.Handle(cmd) == true) return true;
+        if (_debugChannel?.Handle(cmd) == true || _profileChannel?.Handle(cmd) == true) return true;
         switch (cmd.ToLowerInvariant())
         {
             case "pause": _runner.Paused = true; _window.Title = _baseTitle + " (Paused)"; Log.Info("runtime", "Paused."); break;
@@ -272,7 +282,9 @@ public sealed class GameWindowHost : IDisposable
         _physicsTime.Record(_runner.PhysicsMs / 1000);
         long before = System.Diagnostics.Stopwatch.GetTimestamp();
         Draw();
-        _drawTime.Record(System.Diagnostics.Stopwatch.GetElapsedTime(before).TotalSeconds);
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - before;
+        _drawTime.Record((double)took / System.Diagnostics.Stopwatch.Frequency);
+        _profiler?.AddDrawing(took);
         AfterDraw();
     }
 

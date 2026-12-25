@@ -22,6 +22,7 @@ public sealed class SceneRunner
     private readonly Dictionary<Type, Passes> _passes = [];
     private long _collected = -1;
     private double _accumulator;
+    private FrameProfiler? _profiler; // only while it measures
 
     public SceneRunner(Scene scene, GameServices? services = null)
     {
@@ -78,7 +79,8 @@ public sealed class SceneRunner
         }
         time.DeltaTime = deltaTime;
 
-        long began = Stopwatch.GetTimestamp(), physics = 0;
+        _profiler = Services.Get<FrameProfiler>() is { Enabled: true } p ? p : null;
+        long began = Stopwatch.GetTimestamp(), physics = 0, steps = FixedStepCount;
         StartPending();
 
         _accumulator += deltaTime;
@@ -107,8 +109,10 @@ public sealed class SceneRunner
             catch (Exception ex) { Log.Error("audio", $"Audio update failed: {ex.Message}"); }
         }
         CleanUpRemoved();
+        long took = Stopwatch.GetTimestamp() - began;
+        _profiler?.AddUpdate(took, physics, FixedStepCount - steps);
         PhysicsMs = physics * 1000.0 / Stopwatch.Frequency;
-        ComponentsMs = Stopwatch.GetElapsedTime(began).TotalMilliseconds - PhysicsMs;
+        ComponentsMs = took * 1000.0 / Stopwatch.Frequency - PhysicsMs;
         Services.Get<Tessera.Saving.SaveStore>()?.Update(time.UnscaledDeltaTime);
         time.Time += deltaTime;
         time.FrameCount++;
@@ -190,11 +194,13 @@ public sealed class SceneRunner
         bool Has(string method) => type.GetMethod(method, [typeof(float)])?.DeclaringType != typeof(Component);
     }
 
-    private static void Safe(Component c, Action<Component, float> call, float dt, string what)
+    private void Safe(Component c, Action<Component, float> call, float dt, string what)
     {
         if (c.GameObject?.Scene is null) return; // destroyed during this frame
+        long began = _profiler is null ? 0 : Stopwatch.GetTimestamp();
         try { call(c, dt); }
         catch (Exception ex) { Log.Error("runtime", $"{c.TypeName}.{what} on '{c.GameObject?.Name}' threw: {ex.Message}"); }
+        _profiler?.Add(c, Stopwatch.GetTimestamp() - began);
     }
 
     /// <summary>Calls OnDestroy on every started component and detaches services.</summary>

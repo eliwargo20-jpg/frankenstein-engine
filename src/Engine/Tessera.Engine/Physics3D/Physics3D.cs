@@ -132,6 +132,8 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
     public Vector3 Gravity { get; set; }
     public int MaxSubSteps { get; set; } = 8;
     public int ShapeCount => _shapes.Count;
+    /// <summary>Pairs of colliders that touched in the last step.</summary>
+    public int ContactCount => _contacts.Count;
 
     private sealed class Shape
     {
@@ -251,8 +253,10 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 
         // Lowest bodies first, so a stack settles from the ground up.
         _moving.Sort();
+        var profiler = _scene.Services?.Get<Debugging.FrameProfiler>() is { Enabled: true } p ? p : null;
         foreach (var (_, first) in _moving)
         {
+            long began = profiler is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
             var mine = _shapes[first];
             var body = mine.Body!;
             var delta = body.Velocity * dt;
@@ -266,6 +270,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                 RefreshObject(mine);
                 Resolve(mine, body);
             }
+            profiler?.Add(body, System.Diagnostics.Stopwatch.GetTimestamp() - began);
         }
 
         DetectContacts();
