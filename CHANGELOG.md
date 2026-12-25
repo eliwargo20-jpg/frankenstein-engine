@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.15.0, Frankenstein Engine (2026-12-25)
 
 ### Added
 - **Blocks that change things bit by bit:** glide to a place or an object, turn, grow or shrink, fade, and change color. Each has a time, seven kinds of movement (smoothly, evenly, speeding up, slowing down, past it and back, with a bounce, like a spring), and either waits or goes on. "Stop gliding and changing" and "gliding or changing?" go with them.
