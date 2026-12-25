@@ -21,17 +21,23 @@ namespace Tessera.Projects;
 /// <param name="BlockScripts">Block scripts by file name without extension.</param>
 public sealed record ProjectTemplate(
     string Id, string Name, string Description, string HowToPlay,
-    Func<Scene> BuildScene, IReadOnlyDictionary<string, string> BlockScripts);
+    Func<Scene> BuildScene, IReadOnlyDictionary<string, string> BlockScripts)
+{
+    /// <summary>Materials for 3D shapes, saved under their names.</summary>
+    public IReadOnlyList<Rendering3D.Material> Materials { get; init; } = [];
+}
 
 /// <summary>The built-in project templates.</summary>
-public static class ProjectTemplates
+public static partial class ProjectTemplates
 {
     public const string DefaultId = "starter";
 
     private static readonly IReadOnlyDictionary<string, string> NoScripts = new Dictionary<string, string>();
 
     /// <summary>All templates in the order they are offered.</summary>
-    public static IReadOnlyList<ProjectTemplate> All { get; } =
+    public static IReadOnlyList<ProjectTemplate> All => AllOnce.Value;
+
+    private static readonly Lazy<IReadOnlyList<ProjectTemplate>> AllOnce = new(() =>
     [
         new("blank", "Blank 2D", "An empty scene with a camera. Build everything yourself.",
             "Nothing to play yet. Add objects in the Scene workspace.", Blank, NoScripts),
@@ -67,7 +73,8 @@ public static class ProjectTemplates
             {
                 ["Ship"] = ShipScript, ["Bullet"] = BulletScript, ["Invader"] = InvaderScript,
             }),
-    ];
+        Islands3D,
+    ]);
 
     /// <summary>Finds a template by id (case-insensitive), or null.</summary>
     public static ProjectTemplate? Find(string? id) => All.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));

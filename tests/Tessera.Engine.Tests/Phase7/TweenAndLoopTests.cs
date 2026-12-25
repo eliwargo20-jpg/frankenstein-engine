@@ -61,6 +61,16 @@ public sealed class TweenAndLoopTests : IDisposable
     }
 
     [Fact]
+    public void HideShowAndColor_WorkOn3DShapes()
+    {
+        Rendering3D.MeshRenderer Shape(Scene s) => s.FindByName("Me")!.GetComponent<Rendering3D.MeshRenderer>()!;
+        var scene = Play("when gameStarts { graphics.hide()\n graphics.setColor(\"#FF0000\")\n wait 0.2\n graphics.show()\n graphics.colorTo(\"#0000FF\", 0.2) }", 60,
+            o => o.AddComponent(new Rendering3D.MeshRenderer()),
+            each: (i, s) => { if (i == 5) Assert.Equal((false, "#FF0000"), (Shape(s).Visible, Shape(s).Color.ToHex())); });
+        Assert.Equal((true, "#0000FF"), (Shape(scene).Visible, Shape(scene).Color.ToHex()));
+    }
+
+    [Fact]
     public void AFadingObject_CanLoseItsPicture()
     {
         var scene = Play("var r = 0\nwhen gameStarts { graphics.fadeTo(0, 0.5)\n r = 1 }", 40, o => o.AddComponent(new SpriteRenderer()),

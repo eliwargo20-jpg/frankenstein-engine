@@ -251,6 +251,7 @@ public partial class MainWindow : Window
         TabBlocks.Content = _blocks;
         SetupEffects();
         SetupAnimations();
+        SetupMaterials();
         SetupDrawings();
         SetupUiDesigner();
         _blocks.StateChanged += UpdateState;

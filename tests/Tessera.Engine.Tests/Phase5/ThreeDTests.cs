@@ -186,7 +186,7 @@ public class Rendering3DTests
         uint corner = r.Pixels[0];
         Assert.Equal(0xFF000000u, corner);                  // background
         Assert.NotEqual(0xFF000000u, center);               // cube
-        Assert.True(((center >> 16) & 0xFF) > 100 && (center & 0xFF) < 30, $"expected red, got {center:X8}");
+        Assert.True(((center >> 16) & 0xFF) > 100 && (center & 0xFF) * 5 < ((center >> 16) & 0xFF), $"expected red, got {center:X8}");
         Assert.InRange(r.TrianglesDrawn, 1, 6);              // only the visible (front-facing) half of the cube's 12 triangles
 
         // Camera inside nothing but behind the cube: still visible from the other side.

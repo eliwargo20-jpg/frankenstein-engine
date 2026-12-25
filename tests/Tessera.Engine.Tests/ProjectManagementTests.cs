@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Numerics;
 using Tessera.Cli;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
@@ -172,6 +173,52 @@ public class ProjectTemplateTests
         Assert.True(scored);
         game.Run(80);
         Assert.Single(game.Scene.Objects, o => o.Tag == "Bullet"); // only the original is left
+    }
+
+    [Fact]
+    public void Islands3D_CanBeWon_ByPlaying()
+    {
+        using var tmp = new TempDir();
+        var project = ProjectCreator.Create(tmp.Path, "Game", "3d");
+        Assert.All(new[] { "Grass", "Hero", "Gem" }, m => Assert.True(File.Exists(project.FullPath($"Materials/{m}.material.json"))));
+        using var game = new Playing(project.RootPath);
+        Vector3 At(string name) => game.Find(name)!.Transform!.Position;
+        void Put(Vector3 p) { var o = game.Find("Player")!; o.Transform!.Position = p; o.GetComponent<Physics3D.Rigidbody3D>()!.Velocity = Vector3.Zero; }
+        string Message() => game.Find("Message")!.GetComponent<Rendering2D.TextRenderer>()!.DisplayText;
+        game.Run(5);
+        Assert.Equal("Gems: 0 / 5", game.Find("Gem Counter")!.GetComponent<Rendering2D.TextRenderer>()!.DisplayText);
+
+        Put(At("Goal"));
+        game.Run(5);
+        Assert.Equal("Collect all 5 gems first.", Message());
+        for (int i = 1; i <= 5; i++) { Put(At($"Gem {i}")); game.Run(40); Assert.Null(game.Find($"Gem {i}")); }
+
+        Put(new Vector3(20, 0, 0)); // beside the islands
+        game.Run(120);
+        Assert.InRange(At("Player").Z, 3.9f, 4.1f);
+        Put(At("Roller"));
+        game.Run(3);
+        Assert.InRange(At("Player").Z, 3.9f, 4.1f);
+
+        for (int i = 0; i < 700 && At("Lift").Y > -0.15f; i++) game.Run(1);
+        Put(new Vector3(0, 1.2f, -20.2f)); // the lift carries the player up
+        float highest = 0;
+        game.Run(500, () => highest = Math.Max(highest, At("Player").Y));
+        Assert.InRange(highest, 4.5f, 5.2f);
+        Put(At("Goal"));
+        game.Run(60);
+        Assert.Equal("You win!", Message());
+        Assert.Equal("#A5D66B", game.Find("Goal")!.GetComponent<Rendering3D.MeshRenderer>()!.Color.ToHex());
+    }
+
+    [Fact]
+    public void Islands3D_TheGapCanBeJumped()
+    {
+        using var tmp = new TempDir();
+        using var game = new Playing(ProjectCreator.Create(tmp.Path, "Game", "3d").RootPath, "Up@5-160; Space@112-120");
+        game.Run(160);
+        var p = game.Find("Player")!.Transform!.Position;
+        Assert.True(p is { Y: > 0.5f, Z: < -8.2f }, $"the player is at {p}");
     }
 
     [Fact]

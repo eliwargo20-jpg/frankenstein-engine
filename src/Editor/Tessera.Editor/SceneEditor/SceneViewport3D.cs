@@ -37,6 +37,7 @@ public sealed class SceneViewport3D : Control
     private readonly RenderQueue2D _texts = new();
     private readonly SpritePainter _painter = new();
     private readonly MeshLibrary _meshes = new();
+    private readonly Materials.SurfacePictures _pictures = new();
     private MaterialLibrary _materials = new();
     private EditorSession? _session;
     private WriteableBitmap? _bitmap;
@@ -72,6 +73,7 @@ public sealed class SceneViewport3D : Control
         _renderer.Highlight = d => IsInSelection(d.Object)
             ? new Color(d.Surface.BaseColor.R * 0.75f + 0.25f, d.Surface.BaseColor.G * 0.75f + 0.25f, d.Surface.BaseColor.B * 0.75f + 0.25f)
             : null;
+        _renderer.Pictures = id => _session is null ? null : _pictures.Get(_session.Project.Assets, id);
     }
 
     public void Attach(EditorSession? session)
@@ -93,7 +95,7 @@ public sealed class SceneViewport3D : Control
         ResetView();
     }
 
-    /// <summary>Re-reads materials and models (after files change on disk).</summary>
+    /// <summary>Re-reads materials, their pictures and models (after files change on disk).</summary>
     public void ReloadAssets()
     {
         _materials = _session is null ? new MaterialLibrary() : MaterialLibrary.Load(_session.Project.RootPath, new IssueList());

@@ -14,8 +14,10 @@ Updated 2026-12-25 · version 0.15.0 · phases follow the Frankenstein Engine sp
 | Theme | `src/Editor/Tessera.Editor/Tokens.cs`, `App.axaml` |
 | Recognizing projects of a newer version | `src/Engine/Tessera.Engine/Projects/NewerFiles.cs`, message in `MainWindow/MainWindow.axaml.cs` |
 | Templates, packages, drafts | `src/Engine/Tessera.Engine/Projects/` (`ProjectTemplates`, `ProjectPackage`, `DraftStore`) |
+| Material window, preview, buttons in Assets and Inspector | `src/Editor/Tessera.Editor/Materials/`, `MainWindow/MainWindow.Materials.cs` |
+| Light and pictures in the editor's 3D view | `src/Engine/Tessera.Engine/Rendering3D/` (`SurfaceShading`, `SoftwareRenderer3D`) |
 
-Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter. RPG and visual novel templates are not made yet.
+Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands. RPG and visual novel templates are not made yet.
 
 ## Example game: Crimson Circle
 `examples/CrimsonCircle`, a survivor roguelite made only with engine systems. Parts and folders are in its

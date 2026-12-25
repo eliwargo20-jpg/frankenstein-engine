@@ -23,6 +23,9 @@ public sealed class MeshRenderer : Component
     [Property("Tint multiplied with the material color.")]
     public Color Color { get; set; } = Color.White;
 
+    [Property("Off = it can't be seen and has no shadow. Physics still works.")]
+    public bool Visible { get; set; } = true;
+
     [Property("Casts shadows from shadow-casting lights.")]
     public bool CastShadows { get; set; } = true;
 }
@@ -108,7 +111,7 @@ public sealed class RenderQueue3D
             for (int k = 0; k < components.Count; k++)
             {
                 var c = components[k];
-                if (c is MeshRenderer mr) AddMesh(scene, o, mr, assets, meshes, materials);
+                if (c is MeshRenderer mr) { if (mr.Visible) AddMesh(scene, o, mr, assets, meshes, materials); }
                 else if (c is Light l)
                 {
                     anyLight = true;

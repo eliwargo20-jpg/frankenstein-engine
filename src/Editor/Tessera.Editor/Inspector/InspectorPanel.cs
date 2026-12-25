@@ -65,6 +65,22 @@ public sealed partial class InspectorPanel : UserControl
     /// <summary>The user wants to open the Animation workspace, with this clip if there is one.</summary>
     public event Action<string?>? EditAnimationRequested;
 
+    /// <summary>The user wants to change this material.</summary>
+    public event Action<string>? EditMaterialRequested;
+
+    /// <summary>The user wants a new material: a name to suggest, and what puts it on the selected objects.</summary>
+    public event Action<string, Action<string>>? NewMaterialRequested;
+
+    /// <summary>The choice of a material with a button that opens it, or makes one when there is none yet.</summary>
+    private Control WithMaterialButton(ComboBox choice, string? id, string objectName, Action<string> use)
+    {
+        var button = new Button { Content = id is null ? "New…" : "Edit…", FontSize = 12, Padding = new Thickness(8, 2), Margin = new Thickness(6, 0, 0, 0) };
+        ToolTip.SetTip(button, id is null ? "Makes a material for this: its color, its picture and how much it shines" : "Changes this material, everywhere it is used");
+        button.Click += (_, _) => { if (id is null) NewMaterialRequested?.Invoke(objectName, use); else EditMaterialRequested?.Invoke(id); };
+        DockPanel.SetDock(button, Dock.Right);
+        return new DockPanel { Children = { button, choice } };
+    }
+
     private void AddAnimationTools(StackPanel stack, Tessera.Animation.SpriteAnimator animator)
     {
         bool has = _session!.Project.Assets.Get(animator.Clip.Id) is not null;
@@ -603,7 +619,10 @@ public sealed partial class InspectorPanel : UserControl
                     var i = combo.SelectedIndex;
                     if (i == 0) Set(AssetRef.None);
                     else if (i > 0 && i <= assets.Count) Set(new AssetRef(assets[i - 1].Id));
+                    if (p.AssetType == AssetType.Material) Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild); // the button beside it does something else now
                 };
+                if (p.AssetType == AssetType.Material)
+                    return WithMaterialButton(combo, mixed || current.IsEmpty || missing ? null : current.Id, comp.GameObject?.Name ?? "Material", id => Set(new AssetRef(id)));
                 return combo;
             }
             case PropertyKind.Entity:
@@ -707,12 +726,12 @@ public sealed partial class InspectorPanel : UserControl
         return grid;
     }
 
-    internal static Control ColorEditor(TsColor color, bool mixed, Action<TsColor> commit)
+    internal static Control ColorEditor(TsColor color, bool mixed, Action<TsColor> commit, bool alpha = true)
     {
         static AvColor ToAv(TsColor c) => AvColor.FromArgb(c.A8, c.R8, c.G8, c.B8);
         var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = mixed ? Brushes.Transparent : new SolidColorBrush(ToAv(color)), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
         var hex = new TextBox { Text = mixed ? "" : color.ToHex(), Classes = { "field" }, Watermark = mixed ? Mixed : null, Margin = new Thickness(6, 0, 0, 0) };
-        var picker = new ColorView { Color = ToAv(color), IsAlphaVisible = true, IsColorPaletteVisible = false, Width = 300 };
+        var picker = new ColorView { Color = ToAv(color), IsAlphaVisible = alpha, IsAlphaEnabled = alpha, IsColorPaletteVisible = false, Width = 300 };
         var button = new Button { Content = swatch, Padding = new Thickness(0), Background = Brushes.Transparent, Flyout = new Flyout { Content = picker } };
         ToolTip.SetTip(button, "Pick a color");
         void Apply(TsColor c)

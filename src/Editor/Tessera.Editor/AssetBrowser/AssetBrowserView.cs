@@ -13,10 +13,12 @@ using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.MainWindow;
+using Tessera.Editor.Materials;
 using Tessera.Editor.ProjectManager;
 using Tessera.Editor.Sounds;
 using Tessera.Prefabs;
 using Tessera.Rendering2D;
+using Tessera.Rendering3D;
 using Tessera.Validation;
 
 namespace Tessera.Editor.AssetBrowser;
@@ -65,6 +67,9 @@ public sealed class AssetBrowserView : UserControl
         var import = new Button { Content = "Import Asset…", FontSize = 12, Padding = new Thickness(8, 2) };
         ToolTip.SetTip(import, "Copy pictures, sounds, fonts or models into the project's Assets folder.");
         import.Click += async (_, _) => await ImportAsync();
+        var material = new Button { Content = "New Material…", FontSize = 12, Padding = new Thickness(8, 2) };
+        ToolTip.SetTip(material, "Makes a surface for 3D shapes: its color, its picture and how much it shines.");
+        material.Click += (_, _) => NewMaterialRequested?.Invoke();
         var refresh = new Button { Content = "Refresh", FontSize = 12, Padding = new Thickness(8, 2) };
         ToolTip.SetTip(refresh, "Look at the project folders again (after adding or changing files outside the editor).");
         refresh.Click += (_, _) => { Refresh(rescan: true); _session?.ReloadPrefabs(); };
@@ -74,13 +79,14 @@ public sealed class AssetBrowserView : UserControl
         _filter.SelectionChanged += (_, _) => Refresh(rescan: false);
         ToolTip.SetTip(_search, "Find assets by name, folder or id.");
         _search.TextChanged += (_, _) => Refresh(rescan: false);
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 4), Children = { import, refresh, _search, _filter, _count } };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 4), Children = { import, material, refresh, _search, _filter, _count } };
 
         _list.SelectionChanged += (_, _) => { if (!_filling) ShowDetails(); };
         _list.DoubleTapped += (_, _) =>
         {
             if (Selected is { Type: AssetType.Prefab } p) PlacePrefab(p.Id);
             else if (Selected is { Type: AssetType.Drawing } d) EditDrawingRequested?.Invoke(d.Id);
+            else if (Selected is { Type: AssetType.Material } m) EditMaterialRequested?.Invoke(m.Id);
             else if (Selected is { Type: AssetType.Audio } s && _session is { } session) _ = EditSoundAsync(s, session);
         };
         _list.AddHandler(PointerPressedEvent, OnListPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -108,6 +114,10 @@ public sealed class AssetBrowserView : UserControl
     public event Action<Prefab>? PlacePrefabRequested;
     /// <summary>The user wants to open a clip in the Animation workspace.</summary>
     public event Action<string>? EditAnimationRequested;
+    /// <summary>The user wants to change a material.</summary>
+    public event Action<string>? EditMaterialRequested;
+    /// <summary>The user wants a new material.</summary>
+    public event Action? NewMaterialRequested;
     /// <summary>The user wants to open a drawing on the Draw page.</summary>
     public event Action<string>? EditDrawingRequested;
     /// <summary>The user wants to draw on a picture.</summary>
@@ -245,7 +255,7 @@ public sealed class AssetBrowserView : UserControl
         var image = new Image { Width = size, Height = size, Stretch = Stretch.Uniform };
         if (asset.Meta.Filter == TextureFilter.Point) RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
         var frame = new Border { Width = size, Height = size, Background = ThumbBack, Child = image };
-        if (asset.Type != AssetType.Texture)
+        if (asset.Type is not (AssetType.Texture or AssetType.Material))
         {
             frame.Child = new TextBlock { Text = Glyph(asset.Type), FontSize = size * 0.5, Foreground = asset.Type == AssetType.Prefab ? Tokens.Accent : Tokens.Muted,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -265,6 +275,7 @@ public sealed class AssetBrowserView : UserControl
         if (_thumbnailWaiters.TryGetValue(key, out var waiting)) { waiting.Add(image); return frame; }
         _thumbnailWaiters[key] = [image];
         var path = asset.FullPath;
+        var assets = _session!.Project.Assets;
         // Decode off the UI thread, scaled down while decoding so a big image costs little memory.
         Task.Run(() =>
         {
@@ -272,7 +283,12 @@ public sealed class AssetBrowserView : UserControl
             try
             {
                 using var stream = SafeFile.OpenShared(path);
-                bitmap = Bitmap.DecodeToWidth(stream, size * 2, BitmapInterpolationMode.LowQuality);
+                if (asset.Type == AssetType.Material)
+                {
+                    using var reader = new StreamReader(stream);
+                    if (Material.Deserialize(reader.ReadToEnd(), new IssueList()) is { } m) bitmap = MaterialPreview.Thumbnail(m, size * 2, assets);
+                }
+                else bitmap = Bitmap.DecodeToWidth(stream, size * 2, BitmapInterpolationMode.LowQuality);
             }
             catch (Exception) { /* unreadable or not an image Avalonia can decode: keep the empty frame */ }
             Dispatcher.UIThread.Post(() =>
@@ -312,8 +328,8 @@ public sealed class AssetBrowserView : UserControl
         _details.Children.Add(new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, FontSize = 14, TextWrapping = TextWrapping.Wrap });
         _details.Children.Add(new TextBlock { Text = $"{Kind(asset.Type)}  ·  {asset.RelativePath}{SizeText(asset.FullPath)}", Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap });
         _details.Children.Add(new SelectableTextBlock { Text = "id: " + asset.Id, FontSize = 11, Foreground = DebugBrush });
-        if (asset.Type is AssetType.Texture or AssetType.Prefab)
-            _details.Children.Add(new Border { Margin = new Thickness(0, 4), HorizontalAlignment = HorizontalAlignment.Left, Child = MakeThumbnail(asset, asset.Type == AssetType.Texture ? PreviewSize : 48) });
+        if (asset.Type is AssetType.Texture or AssetType.Prefab or AssetType.Material)
+            _details.Children.Add(new Border { Margin = new Thickness(0, 4), HorizontalAlignment = HorizontalAlignment.Left, Child = MakeThumbnail(asset, asset.Type == AssetType.Prefab ? 48 : PreviewSize) });
 
         switch (asset.Type)
         {
@@ -327,6 +343,10 @@ public sealed class AssetBrowserView : UserControl
                 AddOpen("Open in Draw", "Shows it on the Draw page, where you can change it", () => EditDrawingRequested?.Invoke(asset.Id));
                 break;
             case AssetType.Audio: BuildSoundDetails(asset, session); break;
+            case AssetType.Material:
+                AddLine("A surface for 3D shapes. Choose it under Material in a MeshRenderer.", muted: true);
+                AddOpen("Edit Material…", "Changes its color, its picture and how much it shines", () => EditMaterialRequested?.Invoke(asset.Id));
+                break;
             case AssetType.Font: BuildFontDetails(asset, session); break;
             default: AddLine("This kind of asset has no settings.", muted: true); break;
         }

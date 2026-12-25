@@ -23,7 +23,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
   `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. `CrystalYardTests` plays the
   example with keys and mouse until it is won. `LargeSceneTests`: see "Performance".
-- `tests/Tessera.Engine.Tests` (1578): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1637): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -47,7 +47,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   Tweens and loops, sound blocks, edited sounds and fonts (among them 3,000 damaged font files) are in `Phase7/TweenAndLoopTests.cs`, `SoundBlockTests.cs`, `SoundEditTests.cs` and `FontTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (246, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (262, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game

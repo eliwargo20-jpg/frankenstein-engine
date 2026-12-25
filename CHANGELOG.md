@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **A 3D project template,** 3D Islands: jump across floating islands, ride the lift, avoid the red ball and collect the gems. Everything is made with blocks.
+- **A material window.** Make a surface for 3D shapes with its color, picture, shine and glow, and see it on a ball or a box while you change it. Open it with "New Material" in Assets or beside Material in the Inspector. It has undo, and saving keeps the old version as a backup. Assets shows each material as a small ball.
+- **The editor's 3D view shows materials as the game does,** with their pictures and the same light. Shadows are still only in the game.
+
+### Fixed
+- "Hide", "show", "set color" and "change color" did nothing on 3D shapes. The fade block now says that 3D shapes can't be see-through.
+
 ## 0.15.0, Frankenstein Engine (2026-12-25)
 
 ### Added

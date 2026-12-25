@@ -141,6 +141,7 @@ public sealed class BlockBehaviourTests : IDisposable
         Add("turnTo takes the shorter way", false, V+"when gameStarts { transform.setRotation(350)\n transform.turnTo(10,0.4,\"evenly\",\"and go on\")\n wait 0.2\n q = transform.rotation()\n wait 0.3\n r = transform.rotation() }", null, v => Near(v("q"),360,2)&&Near(v("r"),370,0.01));
         Add("scaleTo in no time", false, V+"when gameStarts { transform.scaleTo(3,0)\n r = transform.scale() }", null, v => Near(v("r"),3));
         Add("fadeTo", false, V+"when gameStarts { graphics.fadeTo(0,0.5)\n r = 1 }", (_,m)=>m.AddComponent(new SpriteRenderer()), v => v("r").AsNumber()==1, 60, null);
+        Add("fade on a 3D shape says that it can't", true, V+"when gameStarts { graphics.fadeTo(0,0.5)\n r = 1 }", (_,m)=>m.AddComponent(new Rendering3D.MeshRenderer()), v => v("r").AsNumber()==1&&_warnings.Count(w => w.Contains("can't be see-through")) == 1, 5);
         Add("fade without a picture warns and goes on", false, V+"when gameStarts { graphics.fadeTo(0,0.5)\n r = 1 }", null, v => v("r").AsNumber()==1&&_warnings.Count(w => w.Contains("can't fade")) == 1, 5);
         Add("3d glideTo", true, V+"when gameStarts { motion3d.glideTo(1,2,3,0.4)\n r = motion3d.x()\n q = motion3d.y()\n w = motion3d.z() }", (_,m)=>Body3(m), v => Near(v("r"),1,0.02)&&Near(v("q"),2,0.02)&&Near(v("w"),3,0.02), 26);
         Add("3d turnBy", true, V+"when gameStarts { motion3d.turnBy(0,90,0,0.3)\n motion3d.moveForward(2)\n r = motion3d.x() }", null, v => Near(v("r"),-2));

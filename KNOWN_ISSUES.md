@@ -90,7 +90,7 @@
 
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
-- **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
+- **The editor's 3D view has no shadows,** and calculates light at the corners of a shape, so highlights on large flat surfaces can differ from the game. The material window has no shadows either. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
 - **The Animation workspace makes frame animations only.** There are no state machines, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
 - **Backups keep 10 versions of each file name.** Two files with the same name in different folders share those ten. Older copies of pictures with the same name can't be told apart, so the restore window leaves them out and says how many.
 - **Restoring keeps today's name** of a scene, script or effect, because blocks find them by name. Deleting and restoring are not part of undo; restore the other version to go back.
@@ -100,7 +100,9 @@
 - **Rays and "what is near" in 3D look at every collider.** Hundreds of rays per frame in a scene of thousands of colliders will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
 - **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, turning bodies by physics, and friction and bounciness (set them in the Inspector).
-- **Materials are edited as files.** There is no 3D project template and no material editor.
+- **3D shapes can't be see-through.** The fade block says so and does nothing there.
+- **A material has one picture.** There are no pictures for bumps, metal or roughness.
+- **Projects with a hidden 3D shape need the next version (0.16.0).** Older ones don't know the setting.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
@@ -139,7 +141,7 @@
 - **Block undo is per script and separate from scene undo.** Ctrl+Z acts on whichever workspace is showing.
 
 ## By design
-- **The navigation rail lists only tools that work.** There is no Audio workspace yet; materials are edited as files (see docs/ai/3D.md).
+- **The navigation rail lists only tools that work.** There is no Audio workspace yet; sounds and materials open from Assets.
 
 ## Limitations
 - **Screen elements (new):** the keys of a menu are fixed (arrows, Enter, Space, Escape; stick or cross, A, B), and a gamepad can't type in a text box. Menu keys also reach the game behind the menu. Panels don't scroll or cut off what is inside them, there are

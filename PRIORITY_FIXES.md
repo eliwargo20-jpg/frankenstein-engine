@@ -16,7 +16,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F7 | ~~Loops of pure maths take a frame per turn~~ **Fixed 2026-12-25** for new projects, a setting for others | Medium | People coming from Scratch | | M |
 | F12 | ~~Older editors can't tell that a project is newer~~ **Fixed 2026-12-23** | Medium | Friends with an old version | | S |
 | F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
-| F6 | 3D scenes and materials can't be made comfortably. **3D objects are in the menu since 2026-12-23** | Medium for 3D | 3D games | F2 | L |
+| F6 | ~~3D scenes and materials can't be made comfortably~~ **Fixed 2026-12-25** | Medium for 3D | 3D games | F2 | L |
 
 ## Details
 
@@ -50,7 +50,7 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F4. 3D physics.** Rotation, capsules and mesh shapes are too much to add to the present solver. Decide between a library (ask first; license, size and Windows support have to be checked) and staying with simple shapes. The same `Physics3D` components can stay.
 
-**F6. Making 3D scenes.** Shapes, lights, a character, a coin and a camera are in the "+" menu, and switching a scene to 3D switches its camera (done 2026-12-23). Do: a 3D template, a material editor, then textures in the editor's view.
+**F6. Making 3D scenes. Fixed 2026-12-25.** A 3D template, a material window, and materials with their pictures in the editor's view. Tests: `SurfaceTests`, `MaterialWindowTests`, `MaterialEditorTests`, `ProjectTemplateTests.Islands3D_…`. Before: Shapes, lights, a character, a coin and a camera are in the "+" menu, and switching a scene to 3D switches its camera (done 2026-12-23). Do: a 3D template, a material editor, then textures in the editor's view.
 
 ## Not worth doing now
 

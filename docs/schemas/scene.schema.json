@@ -126,7 +126,8 @@
         "model": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Model asset id; overrides shape." },
         "material": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Material id." },
         "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
-        "castShadows": { "type": "boolean", "default": true }
+        "castShadows": { "type": "boolean", "default": true },
+        "visible": { "type": "boolean", "default": true, "description": "False hides the shape and its shadow (since 0.16.0)." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

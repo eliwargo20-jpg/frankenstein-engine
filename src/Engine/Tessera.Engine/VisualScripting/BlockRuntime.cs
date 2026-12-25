@@ -77,6 +77,7 @@ public sealed class BlockContext
     public EntityComponentSystem.Transform? Transform => Self.Transform;
     public Rigidbody2D? Body => Self.GetComponent<Rigidbody2D>();
     public SpriteRenderer? Sprite => Self.GetComponent<SpriteRenderer>();
+    public Rendering3D.MeshRenderer? Mesh => Self.GetComponent<Rendering3D.MeshRenderer>();
     public Rendering2D.TextRenderer? Text => Self.GetComponent<Rendering2D.TextRenderer>();
     public IAnimationPlayer? Animator
     {

@@ -5,8 +5,8 @@ namespace Tessera.Rendering3D;
 
 /// <summary>
 /// A small CPU rasterizer for <see cref="RenderQueue3D"/>: depth buffer, back-face culling, near-plane clipping and
-/// per-vertex lighting (ambient, directional, point and spot lights with a soft specular highlight). Used by the editor's
-/// 3D viewport and by tests; the game uses the OpenGL renderer (textures and shadows are GPU-only).
+/// the game's light formulas at every corner (<see cref="SurfaceShading"/>), and pictures on surfaces. Used by the editor's 3D
+/// view, the material preview and tests; the game uses the OpenGL renderer, which lights every pixel and has shadows.
 /// Output pixels are 0xAARRGGBB.
 /// </summary>
 public sealed class SoftwareRenderer3D
@@ -19,6 +19,9 @@ public sealed class SoftwareRenderer3D
 
     /// <summary>Optional per-draw color override (editor selection highlight).</summary>
     public Func<MeshDraw, Color?>? Highlight { get; set; }
+
+    /// <summary>Gives the picture of a texture asset, or null when there is none (then the surface is plain, like in the game).</summary>
+    public Func<string, SurfacePicture?>? Pictures { get; set; }
 
     public void Resize(int width, int height)
     {
@@ -37,88 +40,66 @@ public sealed class SoftwareRenderer3D
         Array.Fill(_depth, float.MaxValue);
         TrianglesDrawn = 0;
         var viewProj = view * projection;
-        Span<Vertex> poly = stackalloc Vertex[8];
+        var shading = new SurfaceShading(queue, cameraPosition);
+        Span<Vertex> poly = stackalloc Vertex[3];
         Span<Vertex> tmp = stackalloc Vertex[8];
         foreach (var draw in queue.Draws)
         {
             var mesh = draw.Mesh;
+            if (draw.Part.Count <= 0) continue;
             var mvp = draw.World * viewProj;
+            if (!draw.Bounds.IsEmpty && draw.Bounds != default && !draw.Bounds.CanBeSeen(viewProj)) continue;
             Matrix4x4.Invert(draw.World, out var inv);
             var normalMatrix = Matrix4x4.Transpose(inv);
             var surface = draw.Surface;
-            var tint = Highlight?.Invoke(draw);
-            var baseColor = tint ?? surface.BaseColor;
+            var albedo = SurfaceShading.ToLinear(Highlight?.Invoke(draw) ?? surface.BaseColor);
+            var picture = surface.TextureId is { } id ? Pictures?.Invoke(id) : null;
+            var table = surface.Unlit ? SurfaceShading.Unlit : SurfaceShading.Lit;
             bool flip = draw.World.GetDeterminant() < 0;
-            var lit = new Vector3[3];
+            // Triangles share corners, so each one is lit once.
+            if (_corners.Length < mesh.Positions.Length) (_corners, _lit) = (new Vertex[mesh.Positions.Length], new int[mesh.Positions.Length]);
+            if (_draw == int.MaxValue) { _draw = 0; Array.Clear(_lit); }
+            _draw++;
             for (int i = draw.Part.Start; i + 2 < draw.Part.Start + draw.Part.Count; i += 3)
             {
                 int i0 = mesh.Indices[i], i1 = mesh.Indices[i + 1], i2 = mesh.Indices[i + 2];
                 if (flip) (i1, i2) = (i2, i1);
-                int count = 3;
-                poly[0] = MakeVertex(mesh, i0, draw.World, mvp, normalMatrix, queue, surface, baseColor, cameraPosition);
-                poly[1] = MakeVertex(mesh, i1, draw.World, mvp, normalMatrix, queue, surface, baseColor, cameraPosition);
-                poly[2] = MakeVertex(mesh, i2, draw.World, mvp, normalMatrix, queue, surface, baseColor, cameraPosition);
-                count = ClipNear(poly, count, tmp);
-                if (count < 3) continue;
-                for (int k = 1; k + 1 < count; k++) Rasterize(tmp[0], tmp[k], tmp[k + 1]);
+                poly[0] = Corner(i0); poly[1] = Corner(i1); poly[2] = Corner(i2);
+                int count = ClipNear(poly, 3, tmp);
+                for (int k = 1; k + 1 < count; k++) Rasterize(tmp[0], tmp[k], tmp[k + 1], picture, table);
+            }
+
+            Vertex Corner(int index)
+            {
+                if (_lit[index] == _draw) return _corners[index];
+                _lit[index] = _draw;
+                return _corners[index] = MakeVertex(mesh, index, draw.World, mvp, normalMatrix, shading, surface, albedo);
             }
         }
     }
+
+    private Vertex[] _corners = [];
+    /// <summary>The draw in which each corner was lit last.</summary>
+    private int[] _lit = [];
+    private int _draw;
 
     private struct Vertex
     {
         public Vector4 Clip;
-        public Vector3 Color;
+        /// <summary>Linear light: what the picture is multiplied with, and what comes on top.</summary>
+        public Vector3 Pictured, Own;
+        public Vector2 Uv;
     }
 
-    private static Vertex MakeVertex(Mesh mesh, int index, Matrix4x4 world, Matrix4x4 mvp, Matrix4x4 normalMatrix, RenderQueue3D queue,
-        SurfaceData surface, Color baseColor, Vector3 cameraPosition)
+    private static Vertex MakeVertex(Mesh mesh, int index, Matrix4x4 world, Matrix4x4 mvp, Matrix4x4 normalMatrix, SurfaceShading shading, in SurfaceData surface, Vector3 albedo)
     {
         var p = mesh.Positions[index];
-        var clip = Vector4.Transform(new Vector4(p, 1), mvp);
-        var albedo = new Vector3(baseColor.R, baseColor.G, baseColor.B);
-        Vector3 color;
-        if (surface.Unlit) color = albedo;
-        else
-        {
-            var wp = Vector3.Transform(p, world);
-            var n = Vector3.TransformNormal(mesh.Normals[index], normalMatrix);
-            n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitY;
-            var toEye = cameraPosition - wp;
-            toEye = toEye.LengthSquared() > 1e-12f ? Vector3.Normalize(toEye) : Vector3.UnitZ;
-            float shininess = 2 + (1 - surface.Roughness) * (1 - surface.Roughness) * 120;
-            float specStrength = (1 - surface.Roughness) * 0.6f;
-            var specTint = Vector3.Lerp(Vector3.One, albedo, surface.Metallic);
-            var diffuseWeight = 1 - surface.Metallic * 0.8f;
-            color = queue.Ambient * albedo;
-            foreach (var l in queue.Lights)
-            {
-                Vector3 toLight; float atten = 1;
-                if (l.Type == LightType.Directional) toLight = -l.Direction;
-                else
-                {
-                    var d = l.Position - wp;
-                    float dist = d.Length();
-                    if (dist > l.Range) continue;
-                    toLight = dist > 1e-6f ? d / dist : Vector3.UnitY;
-                    float x = dist / l.Range;
-                    atten = MathF.Max(0, 1 - x * x);
-                    atten *= atten;
-                    if (l.Type == LightType.Spot)
-                    {
-                        float cos = Vector3.Dot(-toLight, l.Direction);
-                        atten *= Math.Clamp((cos - l.CosOuter) / MathF.Max(1e-4f, l.CosInner - l.CosOuter), 0, 1);
-                    }
-                }
-                float ndl = MathF.Max(0, Vector3.Dot(n, toLight));
-                if (ndl <= 0) continue;
-                var h = Vector3.Normalize(toLight + toEye);
-                float spec = MathF.Pow(MathF.Max(0, Vector3.Dot(n, h)), shininess) * specStrength;
-                color += l.Color * atten * (albedo * ndl * diffuseWeight + specTint * spec * ndl);
-            }
-            color += new Vector3(surface.Emissive.R, surface.Emissive.G, surface.Emissive.B);
-        }
-        return new Vertex { Clip = clip, Color = color };
+        var vertex = new Vertex { Clip = Vector4.Transform(new Vector4(p, 1), mvp), Uv = mesh.UVs[index] * surface.Tiling, Pictured = albedo };
+        if (surface.Unlit) return vertex;
+        var n = Vector3.TransformNormal(mesh.Normals[index], normalMatrix);
+        n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitY;
+        (vertex.Pictured, vertex.Own) = shading.At(surface, albedo, Vector3.Transform(p, world), n);
+        return vertex;
     }
 
     /// <summary>Clips a polygon against the near plane (w &gt; small epsilon, z &gt; -w is handled by w for perspective).</summary>
@@ -137,13 +118,13 @@ public sealed class SoftwareRenderer3D
             if (ina != inb && n < output.Length)
             {
                 float t = da / (da - db);
-                output[n++] = new Vertex { Clip = Vector4.Lerp(a.Clip, b.Clip, t), Color = Vector3.Lerp(a.Color, b.Color, t) };
+                output[n++] = new Vertex { Clip = Vector4.Lerp(a.Clip, b.Clip, t), Pictured = Vector3.Lerp(a.Pictured, b.Pictured, t), Own = Vector3.Lerp(a.Own, b.Own, t), Uv = Vector2.Lerp(a.Uv, b.Uv, t) };
             }
         }
         return n;
     }
 
-    private void Rasterize(Vertex a, Vertex b, Vertex c)
+    private void Rasterize(in Vertex a, in Vertex b, in Vertex c, SurfacePicture? picture, byte[] table)
     {
         if (a.Clip.W <= 0 || b.Clip.W <= 0 || c.Clip.W <= 0) return;
         Vector3 Screen(Vector4 clip) => new((clip.X / clip.W * 0.5f + 0.5f) * Width, (1 - (clip.Y / clip.W * 0.5f + 0.5f)) * Height, clip.Z / clip.W);
@@ -159,7 +140,10 @@ public sealed class SoftwareRenderer3D
         float invArea = 1f / area;
         // Perspective-correct color: interpolate color/w and 1/w.
         float w0 = 1 / a.Clip.W, w1 = 1 / b.Clip.W, w2 = 1 / c.Clip.W;
-        var c0 = a.Color * w0; var c1 = b.Color * w1; var c2 = c.Color * w2;
+        // Without a picture both parts of the light are one.
+        var c0 = (picture is null ? a.Pictured + a.Own : a.Pictured) * w0; var c1 = (picture is null ? b.Pictured + b.Own : b.Pictured) * w1; var c2 = (picture is null ? c.Pictured + c.Own : c.Pictured) * w2;
+        var o0 = a.Own * w0; var o1 = b.Own * w1; var o2 = c.Own * w2;
+        var t0 = a.Uv * w0; var t1 = b.Uv * w1; var t2 = c.Uv * w2;
         for (int y = minY; y <= maxY; y++)
         {
             float py = y + 0.5f;
@@ -176,7 +160,12 @@ public sealed class SoftwareRenderer3D
                 _depth[row + x] = z;
                 float iw = e0 * w0 + e1 * w1 + e2 * w2;
                 var col = (c0 * e0 + c1 * e1 + c2 * e2) / iw;
-                Pixels[row + x] = Pack(Tone(col.X), Tone(col.Y), Tone(col.Z));
+                if (picture is not null)
+                {
+                    var uv = (t0 * e0 + t1 * e1 + t2 * e2) / iw;
+                    col = col * picture.Sample(uv.X, uv.Y) + (o0 * e0 + o1 * e1 + o2 * e2) / iw;
+                }
+                Pixels[row + x] = SurfaceShading.Screen(table, col);
             }
         }
     }
@@ -225,8 +214,6 @@ public sealed class SoftwareRenderer3D
             Pixels[k] = Pack(r + (color.R - r) * alpha, g + (color.G - g) * alpha, bl + (color.B - bl) * alpha);
         }
     }
-
-    private static float Tone(float v) => v <= 0 ? 0 : v >= 1 ? 1 : v;
 
     private static uint Pack(float r, float g, float b) =>
         0xFF000000u | ((uint)(Math.Clamp(r, 0, 1) * 255 + 0.5f) << 16) | ((uint)(Math.Clamp(g, 0, 1) * 255 + 0.5f) << 8) | (uint)(Math.Clamp(b, 0, 1) * 255 + 0.5f);

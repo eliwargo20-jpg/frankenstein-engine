@@ -6,7 +6,7 @@ Exit codes: `0` success · `1` validation/IO error · `2` usage error · `3` run
 | Command | Description |
 |---|---|
 | `tessera new <Name> [--path <dir>] [--template <id>] [--json]` | Create `<dir>/<Name>/` from a template (default `starter`). Refuses non-empty folders. |
-| `tessera templates [--json]` | Template ids: `blank`, `starter`, `platformer`, `top-down`, `arcade`, `puzzle`, `shooter`. |
+| `tessera templates [--json]` | Template ids: `blank`, `starter`, `platformer`, `top-down`, `arcade`, `puzzle`, `shooter`, `3d`. |
 | `tessera pack <project> [--output <file>]` | Save the editable project as one `.frankpack` file (without `.tessera` and builds). |
 | `tessera unpack <file> [--path <dir>]` | Import a package into a new folder. Never overwrites; adds a number to the name instead. C# scripts stay untrusted. |
 | `tessera validate <project> [--json]` | Check every file without modifying anything. JSON: `{ valid, errors, warnings, scenes, objects, assets, issues[] }`. |

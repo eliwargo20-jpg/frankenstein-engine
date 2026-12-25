@@ -83,6 +83,12 @@ public sealed class Material
         return fallback;
     }
 
+    /// <summary>A copy that can be changed on its own, with the same id and file.</summary>
+    public Material Copy() => (Material)MemberwiseClone();
+
+    /// <summary>True when both would be saved the same.</summary>
+    public bool Same(Material other) => Serialize() == other.Serialize();
+
     public string Serialize()
     {
         var root = ToJson();
@@ -149,6 +155,17 @@ public sealed class MaterialLibrary
             game.Register(lib);
         }
         return lib;
+    }
+
+    /// <summary>Makes a material file in the project's Materials folder. Throws <see cref="ArgumentException"/> for a bad or taken name.</summary>
+    public static Material Create(GameProject project, string name)
+    {
+        name = name.Trim();
+        if (AssetFiles.CheckName(name) is { } problem) throw new ArgumentException(problem);
+        var material = new Material { Name = name, RelativePath = Material.Folder + "/" + name + Material.FileExtension };
+        if (File.Exists(project.FullPath(material.RelativePath))) throw new ArgumentException($"There is already a material named '{name}'.");
+        SafeFile.WriteAllText(project.FullPath(material.RelativePath), material.Serialize());
+        return material;
     }
 
     /// <summary>Checks that material textures exist and are textures.</summary>
