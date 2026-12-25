@@ -311,9 +311,9 @@ public sealed class LargeSceneEditorTests(ITestOutputHelper output) : IDisposabl
             var menu = (MenuFlyout)typeof(HierarchyPanel).GetField("_rowMenu", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_panel)!;
             Assert.True(menu.IsOpen);
             var items = menu.Items.OfType<MenuItem>().ToList();
-            Assert.Equal(["Create Child", "Rename", "Duplicate", "Unparent", "Make Prefab", "Move Up", "Move Down", "Delete"], items.Select(i => (string)i.Header!));
+            Assert.Equal(["Create Child", "Rename", "Cut", "Copy", "Paste Inside", "Duplicate", "Unparent", "Make Prefab", "Move Up", "Move Down", "Delete"], items.Select(i => (string)i.Header!));
             Assert.True(((MenuItem)items[0]).Items.Count > 5);
-            Assert.Equal(at == 1, items[3].IsEnabled);
+            Assert.Equal(at == 1, items.Single(i => (string)i.Header! == "Unparent").IsEnabled);
             items[^1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             menu.Hide();
             Assert.Null(session.Scene.Find(o.Id));

@@ -356,7 +356,12 @@ public sealed class HierarchyPanel : UserControl
         ObjectTemplates.AddTo(create.Items, template => { _collapsed.Remove(obj.Id); if (_session is not null) template.Create(_session, obj.Id); });
         items.Add(create);
         Item("Rename", () => { _session?.Select(obj); RenameRequested?.Invoke(obj); }, "F2");
+        items.Add(new Separator());
+        Item("Cut", () => CopyRequested?.Invoke(Targets(obj), true), "Ctrl+X");
+        Item("Copy", () => CopyRequested?.Invoke(Targets(obj), false), "Ctrl+C");
+        Item("Paste Inside", () => { _collapsed.Remove(obj.Id); PasteInsideRequested?.Invoke(obj); });
         Item("Duplicate", () => _session?.Duplicate(Targets(obj)), "Ctrl+D");
+        items.Add(new Separator());
         Item("Unparent", () => _session?.SetParent(Targets(obj), null)).IsEnabled = obj.ParentId is not null;
         items.Add(new Separator());
         if (_session?.PrefabOf(obj) is var (prefab, _))
@@ -377,6 +382,12 @@ public sealed class HierarchyPanel : UserControl
 
     /// <summary>Raised by "Show Prefab in Assets" with the prefab's id.</summary>
     public event Action<string>? ShowPrefabRequested;
+
+    /// <summary>Raised by "Cut" (true) and "Copy" (false).</summary>
+    public event Action<IReadOnlyList<GameObject>, bool>? CopyRequested;
+
+    /// <summary>Raised by "Paste Inside" with the object that gets the copies.</summary>
+    public event Action<GameObject>? PasteInsideRequested;
 
     /// <summary>Raised when the user asks to rename (the inspector focuses its name field).</summary>
     public event Action<GameObject>? RenameRequested;

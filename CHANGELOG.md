@@ -1,5 +1,15 @@
 # Changelog
 
+## Not released yet
+
+### Added
+- **Cut, copy and paste for objects** (Ctrl+X, Ctrl+C, Ctrl+V, the Edit menu and the right-click menu of the list), also into another scene, another project or another window of the editor. Copies bring everything inside them and keep their links to each other. "Paste Inside" puts them into the object you right-clicked.
+- **Cut, copy and paste for blocks,** also into another script. The variables and custom blocks they use come along when the other script doesn't have them.
+
+### Fixed
+- Duplicate and Delete in the Edit menu act on what you see. In Logic, Draw, Effects and Animation they changed the scene behind it.
+- Duplicating thousands of objects at once is quicker.
+
 ## 0.11.1, Frankenstein Engine (2026-12-24)
 
 ### Changed

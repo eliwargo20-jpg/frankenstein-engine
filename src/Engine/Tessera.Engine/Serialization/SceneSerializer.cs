@@ -31,11 +31,20 @@ public sealed class SceneSerializer
     /// <summary>Write only what was read: for the game that is played from the editor, and for copies.</summary>
     public bool LeaveOutDamage { get; init; }
 
+    /// <summary>The same serializer, for copies: it leaves out what could not be read.</summary>
+    internal SceneSerializer WithoutDamage() => new(_registry, _scriptComponents) { LeaveOutDamage = true };
+
+    /// <summary>The properties of a component that are written to files.</summary>
+    internal IReadOnlyList<PropertyDescriptor> PropertiesOf(Component c) => _registry.GetDescriptor(c.GetType())?.Properties ?? [];
+
     // ---------------------------------------------------------------------------------------------------- damage
 
     /// <summary>True when the scene has parts that could not be read. They do nothing, and are written back as they were.</summary>
     public static bool HasDamage(Scene scene) =>
-        scene.Kept?.HasDamage == true || scene.Objects.Any(o => o.Kept?.HasDamage == true || o.Components.Any(c => c.Kept?.HasDamage == true));
+        scene.Kept?.HasDamage == true || HasDamage(scene.Objects);
+
+    /// <summary>True when one of these objects has parts that could not be read. Copies are made without them.</summary>
+    public static bool HasDamage(IEnumerable<GameObject> objects) => objects.Any(o => o.Kept?.HasDamage == true || o.Components.Any(c => c.Kept?.HasDamage == true));
 
     /// <summary>Takes every part away that could not be read, so that the scene can be used again without them.</summary>
     public static void RemoveDamage(Scene scene)
@@ -360,19 +369,16 @@ public sealed class SceneSerializer
     /// Deep-copies objects (with their descendants) giving every object and component a new id and remapping internal
     /// parent and entity references. Used for duplicate and paste. Parts that could not be read are not copied.
     /// </summary>
-    public List<GameObject> CloneWithNewIds(IEnumerable<GameObject> sources, Scene sourceScene)
+    public List<GameObject> CloneWithNewIds(IEnumerable<GameObject> sources, Scene sourceScene) => Clone(sources, sourceScene, newIds: true);
+
+    /// <summary>Like <see cref="CloneWithNewIds"/>, or with the same ids, for a scene that doesn't have these objects.</summary>
+    internal List<GameObject> Clone(IEnumerable<GameObject> sources, Scene sourceScene, bool newIds)
     {
-        var all = new List<GameObject>();
-        foreach (var s in sources)
-        {
-            if (all.Contains(s)) continue;
-            all.Add(s);
-            all.AddRange(sourceScene.GetDescendants(s.Id).Where(d => !all.Contains(d)));
-        }
-        var map = all.ToDictionary(o => o.Id, _ => Ids.New());
+        var all = sourceScene.WithDescendants(sources);
+        var map = all.ToDictionary(o => o.Id, o => newIds ? Ids.New() : o.Id);
         var result = new List<GameObject>();
         var issues = new IssueList();
-        var clean = new SceneSerializer(_registry, _scriptComponents) { LeaveOutDamage = true };
+        var clean = WithoutDamage();
         foreach (var src in all)
         {
             var json = clean.ObjectToJson(src);
@@ -380,8 +386,9 @@ public sealed class SceneSerializer
             var newComponentIds = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var cj in json["components"]!.AsArray().OfType<JsonObject>())
             {
-                var newId = Ids.New();
-                if (cj["id"] is JsonValue oldId && oldId.TryGetValue<string>(out var old)) newComponentIds[old] = newId;
+                var old = cj["id"] is JsonValue oldId && oldId.TryGetValue<string>(out var text) ? text : null;
+                var newId = newIds || old is null ? Ids.New() : old;
+                if (old is not null) newComponentIds[old] = newId;
                 cj["id"] = newId;
                 foreach (var (k, v) in cj.ToList())
                     if (v is JsonValue sv && sv.TryGetValue<string>(out var s) && map.TryGetValue(s, out var remapped) && k is not "type")

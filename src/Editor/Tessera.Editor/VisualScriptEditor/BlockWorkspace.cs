@@ -8,9 +8,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Tessera.Core;
 using Tessera.Debugging;
+using Tessera.Editor.Copying;
 using Tessera.Editor.ProjectManager;
 using Tessera.EntityComponentSystem;
 using Tessera.Projects;
+using Tessera.Serialization;
 using Tessera.Validation;
 using Tessera.VisualScripting;
 using AvCanvas = Avalonia.Controls.Canvas;
@@ -622,6 +624,35 @@ public sealed partial class BlockWorkspace : UserControl
     public void DeleteSelected() => Canvas.DeleteSelected();
     public void DuplicateSelected() => Canvas.DuplicateSelected();
 
+    public bool HasSelection => Canvas.Selected is not null;
+
+    /// <summary>What copying or pasting did, in words for the status bar.</summary>
+    public event Action<string>? Notice;
+
+    /// <summary>Runs a copy or paste of the context menu. The window sets it, to run them one after another and report errors.</summary>
+    public Action<Func<Task>> RunCopying { get; set; } = work => _ = work();
+
+    public async Task CopyAsync(bool cut)
+    {
+        if (cut && Canvas.SelectionHasDamage) { Notice?.Invoke(SystemClipboard.CutWouldLose); return; }
+        if (_current is not { } script || Canvas.Selected is not { } selected || Canvas.CopyText() is not { } text) return;
+        if (!await SystemClipboard.WriteAsync(this, text)) { Notice?.Invoke(SystemClipboard.Busy); return; } // and nothing is cut
+        if (cut && _current == script && Canvas.Selected == selected) Canvas.CutSelected();
+        Notice?.Invoke($"{(cut ? "Cut" : "Copied")} the blocks. Ctrl+V pastes them, also in another script.");
+    }
+
+    /// <summary>Pastes copied blocks into the open script, at a place of the canvas or where the mouse is.</summary>
+    public async Task PasteAsync(Point? place = null)
+    {
+        if (_current is not { } script) return;
+        var text = await SystemClipboard.ReadAsync(this);
+        if (_current != script || Canvas.IsDragging) return;
+        if (BlockClip.Read(text) is not { } clip) { Notice?.Invoke(SystemClipboard.WhyNot(text, ClipKind.Blocks)); return; }
+        if (clip.WhyNot(script.Doc) is { } full) { Notice?.Invoke(full); return; }
+        var added = Canvas.Paste(clip, place);
+        Notice?.Invoke($"Pasted the blocks.{(added.Count > 0 ? $" Also added what they use: {string.Join(", ", added)}." : "")}");
+    }
+
     private void Revalidate()
     {
         _problems = new();
@@ -782,6 +813,8 @@ public sealed partial class BlockWorkspace : UserControl
         if (node is not null)
         {
             bool isHeader = stack?.Header == node;
+            Add("Cut  (Ctrl+X)", () => RunCopying(() => CopyAsync(cut: true)));
+            Add("Copy  (Ctrl+C)", () => RunCopying(() => CopyAsync(cut: false)));
             Add("Duplicate  (Ctrl+D)", Canvas.DuplicateSelected);
             Add(isHeader ? "Delete script  (Del)" : "Delete block  (Del)", Canvas.DeleteSelected);
             if (node.Node is { } n)
@@ -810,6 +843,7 @@ public sealed partial class BlockWorkspace : UserControl
         }
         else
         {
+            Add("Paste here", () => RunCopying(() => PasteAsync(world)));
             Add("Add comment here…", () => _ = AddCommentAsync(null, world));
             Add("Clean up blocks", CleanUp);
             Add("Reset zoom", Canvas.ResetView);

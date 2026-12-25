@@ -161,8 +161,7 @@ public partial class MainWindow : Window
 
         MenuUndo.Click += (_, _) => UndoActive();
         MenuRedo.Click += (_, _) => RedoActive();
-        MenuDuplicate.Click += (_, _) => _session?.Duplicate(_session.Selection);
-        MenuDelete.Click += (_, _) => _session?.Delete(_session.Selection);
+        SetUpCopying();
         MenuRemoveDamage.Click += (_, _) => { if (Workspaces.SelectedItem == TabBlocks) _blocks.RemoveDamage(); else _session?.RemoveDamage(); };
         MenuSelectAll.Click += (_, _) => _session?.SelectAll();
         MenuMove.Click += (_, _) => SetTool(SceneTool.Move);
@@ -676,7 +675,8 @@ public partial class MainWindow : Window
     {
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var inText = FocusManager?.GetFocusedElement() is TextBox;
+        // Ctrl+C on marked words, such as an id in the Inspector, copies the words.
+        var inText = FocusManager?.GetFocusedElement() is TextBox || (ctrl && e.Key == Key.C && FocusManager?.GetFocusedElement() is SelectableTextBlock { SelectedText.Length: > 0 });
         bool Handle(Action a) { a(); e.Handled = true; return true; }
         if (Commands.IsVisible) return; // the command palette has the keyboard
 
@@ -728,6 +728,9 @@ public partial class MainWindow : Window
             {
                 (Key.Z, true, false) => Handle(_blocks.Undo),
                 (Key.Y, true, false) or (Key.Z, true, true) => Handle(_blocks.Redo),
+                (Key.X, true, false) => Handle(CutActive),
+                (Key.C, true, false) => Handle(CopyActive),
+                (Key.V, true, false) => Handle(PasteActive),
                 (Key.D, true, false) => Handle(_blocks.DuplicateSelected),
                 (Key.F9, false, false) => Handle(_blocks.ToggleBreakpointOnSelected),
                 (Key.Delete, false, false) or (Key.Back, false, false) => Handle(_blocks.DeleteSelected),
@@ -739,6 +742,9 @@ public partial class MainWindow : Window
         {
             (Key.Z, true, false) => Handle(_session.Undo),
             (Key.Y, true, false) or (Key.Z, true, true) => Handle(_session.Redo),
+            (Key.X, true, false) => Handle(CutActive),
+            (Key.C, true, false) => Handle(CopyActive),
+            (Key.V, true, false) => Handle(PasteActive),
             (Key.D, true, false) => Handle(() => _session.Duplicate(_session.Selection)),
             (Key.Delete, false, false) => Handle(() => _session.Delete(_session.Selection)),
             (Key.A, true, false) => Handle(_session.SelectAll),
@@ -820,12 +826,6 @@ public partial class MainWindow : Window
         PlayStatus.Foreground = _debug.Paused is not null && state != PlayState.Stopped ? Tokens.Warning : state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
         StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} objects";
         if (StatusText.Text is null or "No project open") SetStatus("Ready");
-    }
-
-    private void UpdateSelectionMenus()
-    {
-        MenuDuplicate.IsEnabled = MenuDelete.IsEnabled = _session?.Selection.Count > 0;
-        MenuRename.IsEnabled = _session?.Selection.Count == 1; // there is one name field
     }
 
     /// <summary>Chooses which handles the scene view shows.</summary>

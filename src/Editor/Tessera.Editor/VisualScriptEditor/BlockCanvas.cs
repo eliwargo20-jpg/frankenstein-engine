@@ -747,7 +747,9 @@ public sealed class BlockCanvas : Control
     // ================================================================================================ commands
 
     /// <summary>Deletes the selected block (a hat/define deletes its whole stack).</summary>
-    public void DeleteSelected()
+    public void DeleteSelected() => DeleteSelected("Delete block");
+
+    private void DeleteSelected(string description)
     {
         if (_doc is null || Selected is not { } l) return;
         BeforeChange?.Invoke();
@@ -760,7 +762,48 @@ public sealed class BlockCanvas : Control
         }
         Selected = null;
         RemoveEmptyLooseStacks();
-        AfterChange?.Invoke("Delete block");
+        AfterChange?.Invoke(description);
+    }
+
+    /// <summary>
+    /// The selected blocks as a text for the clipboard, or null when there are none: a block with those below it, a value block, or
+    /// for the top of a script or custom block all of it.
+    /// </summary>
+    public string? CopyText() => _doc is null || Selected is not { } l ? null
+        : _stacks.FirstOrDefault(s => ReferenceEquals(s.Header, l)) is { } whole
+            ? whole.Function is { } f ? BlockClip.Write(_doc, f) : BlockClip.Write(_doc, whole.Script?.Event, whole.Body)
+        : l.Node is not { } node ? null
+        : BlockClip.Write(_doc, null, l.ContainingList is { } list ? list.Skip(list.IndexOf(node)) : [node]);
+
+    /// <summary>True when what <see cref="CopyText"/> copies has parts that could not be read.</summary>
+    public bool SelectionHasDamage => Selected is { } l && BlockClip.HasDamage(
+        _stacks.FirstOrDefault(s => ReferenceEquals(s.Header, l)) is { } whole ? whole.Script?.Event is { } hat ? whole.Body.Prepend(hat) : whole.Body
+        : l.Node is not { } node ? [] : l.ContainingList is { } list ? list.Skip(list.IndexOf(node)) : [node]);
+
+    /// <summary>Takes away exactly what <see cref="CopyText"/> copies.</summary>
+    public void CutSelected()
+    {
+        if (_doc is null || Selected is not { } l) return;
+        if (l.Node is not { } node || l.ContainingList is not { } list) { DeleteSelected("Cut blocks"); return; }
+        BeforeChange?.Invoke();
+        list.RemoveRange(list.IndexOf(node), list.Count - list.IndexOf(node));
+        Select(null);
+        RemoveEmptyLooseStacks();
+        AfterChange?.Invoke("Cut blocks");
+    }
+
+    /// <summary>Adds copied blocks at a place, or where the mouse is, and selects them. Returns the names of what came along.</summary>
+    public IReadOnlyList<string> Paste(BlockClip clip, Point? place = null)
+    {
+        if (_doc is null) return [];
+        var at = place ?? (IsPointerOver ? _pointerWorld : FreeSpot());
+        // Not exactly on top of others, such as after pasting twice.
+        while (_stacks.Any(s => Math.Abs(s.Origin.X - at.X) < 8 && Math.Abs(s.Origin.Y - at.Y) < 8)) at += new Vector(24, 24);
+        BeforeChange?.Invoke();
+        var pasted = clip.AddTo(_doc, new((float)at.X, (float)at.Y));
+        AfterChange?.Invoke("Paste blocks");
+        if (pasted.First is { } first) Reveal(first);
+        return pasted.Added;
     }
 
     /// <summary>Copies the selected block (statements: with the blocks below it; hats: the whole script) next to it.</summary>

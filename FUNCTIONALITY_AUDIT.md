@@ -93,7 +93,7 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | Many scripts | VERIFIED | 2,000 objects with a running script: 2.1 ms per frame |
 | "Nearest" with many objects | PARTIAL (F8) | 100 objects asking each frame: 1.6 ms. 400: 20 ms |
 | Script size | PARTIAL | About 17,000 blocks load in 2.2 s. Over 20,000 blocks the rest is ignored with an error |
-| Copy and paste of blocks | MISSING (F10) | Only Duplicate, inside one script |
+| Copy and paste of blocks | VERIFIED since 2026-12-24 | `ClipTests`, `CopyPasteTests`, also between scripts |
 
 **Blocks of the specification that don't exist:** glide and tweens, blend animations, sound effects such as pitch, controller connected, vibration, remap
 controls, apply shader, lighting, materials, log a warning or error, set a breakpoint from a block, measure performance, and pathfinding outside of tilemaps.
@@ -161,7 +161,7 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 |---|---|---|
 | Selecting, dragging, turning, resizing | VERIFIED | `SelectionTests` |
 | Undo and redo | PARTIAL (F3) | Correct, but slow: see part 8 |
-| Shortcuts | PARTIAL (F10) | Many work. Ctrl+C and Ctrl+V do nothing for objects and blocks |
+| Shortcuts | VERIFIED since 2026-12-24 | Ctrl+X, Ctrl+C and Ctrl+V work for objects and blocks: `CopyPasteTests` |
 | Hierarchy, Inspector, asset browser, prefabs | VERIFIED | `SelectionTests`, `PrefabEditorTests` |
 | Scene menu, UI Designer, animations, effects | VERIFIED | Their own test classes |
 | Panels | PARTIAL | Resize, hide, three layouts. No docking |

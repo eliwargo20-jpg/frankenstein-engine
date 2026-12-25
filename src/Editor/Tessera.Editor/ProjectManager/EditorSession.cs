@@ -365,11 +365,12 @@ public sealed class EditorSession
     public void Delete(GameObject obj) => Delete([obj]);
 
     /// <summary>Deletes objects and their children as one undo step.</summary>
-    public void Delete(IEnumerable<GameObject> objects)
+    /// <param name="what">What the undo step is called.</param>
+    public void Delete(IEnumerable<GameObject> objects, string what = "Delete")
     {
         var roots = Roots(objects);
         if (roots.Count == 0) return;
-        Execute($"Delete {Title(roots)}", () =>
+        Execute($"{what} {Title(roots)}", () =>
         {
             foreach (var o in roots) Scene.Remove(o.Id);
             SetSelection(_selection.Where(o => o.Scene is not null));
@@ -409,6 +410,43 @@ public sealed class EditorSession
             SetSelection(copies);
         }, structural: true);
         SelectionChanged?.Invoke(Selected);
+    }
+
+    /// <summary>Objects with everything in them as a text for the clipboard, or null when there are none.</summary>
+    public (string Text, IReadOnlyList<GameObject> Roots)? CopyText(IEnumerable<GameObject> objects) =>
+        Roots(objects) is { Count: > 0 } roots ? (ObjectClip.Write(Scene, roots, _serializer), roots) : null;
+
+    /// <summary>True when the objects, or what is in them, have parts that could not be read. A copy doesn't have those, so cutting would lose them.</summary>
+    public bool HasDamageIn(IEnumerable<GameObject> objects) => SceneSerializer.HasDamage(Scene.WithDescendants(Roots(objects)));
+
+    /// <summary>The objects in a clipboard text, or null when it has none that can be used.</summary>
+    public ObjectClip? ReadObjects(string? text) => ObjectClip.Read(text, _serializer);
+
+    /// <param name="Objects">The pasted objects that are at the top.</param>
+    /// <param name="Problems">What doesn't work in this project or scene, in words.</param>
+    public sealed record Pasted(IReadOnlyList<GameObject> Objects, IReadOnlyList<string> Problems);
+
+    /// <summary>Adds copied objects as one undo step and selects them. See <see cref="ObjectClip.AddTo"/> for where they go.</summary>
+    public Pasted Paste(ObjectClip clip, GameObject? inside = null)
+    {
+        if (inside?.Scene != Scene) inside = null;
+        var problems = clip.Unreadable.Select(u => $"A part of the pasted objects doesn't work here. {u}").ToList();
+        List<GameObject> added = [];
+        Execute($"Paste {(clip.Count == 1 ? "object" : "objects")}", () =>
+        {
+            added = clip.AddTo(Scene, _serializer, inside, out int lost);
+            if (lost > 0) problems.Add($"{lost} link(s) to objects that are not in this scene were emptied. Choose other objects in the Inspector.");
+            var all = Scene.WithDescendants(added);
+            bool sameProject = clip.SceneId == Scene.Id || Project.FindScene(clip.SceneId) is not null;
+            // Part of a prefab copy without its top object, or a copy of a prefab of another project: ordinary objects here.
+            foreach (var o in all.Where(o => o.Prefab is not null).ToList())
+                if (sameProject || Prefabs.Get(o.Prefab!.PrefabId) is not null ? PrefabSync.InstanceRootOf(o, Prefabs) is null : true) o.Prefab = null;
+            int missing = sameProject ? 0 : ObjectClip.FilesOf(all, _serializer).Count(id => Project.Assets.Get(id) is null);
+            if (missing > 0) problems.Add($"{missing} picture(s), sound(s), script(s) or other file(s) of the pasted objects are not in this project. Import them, or choose others in the Inspector.");
+            SetSelection(added);
+        }, structural: true);
+        SelectionChanged?.Invoke(Selected);
+        return new(added, problems);
     }
 
     public void SetParent(GameObject obj, string? parentId) => SetParent([obj], parentId);

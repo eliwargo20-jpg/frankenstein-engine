@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.11.1)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 224 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 234 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -150,6 +150,9 @@
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
 - **Only one scene is open at a time** in the editor. Switch with the scene menu above the objects. Renaming, copying or deleting a scene asks to save first and can't be undone with Ctrl+Z;
   changed files are kept in the backup folder and deleted scenes in the trash.
+- **Copies in another project** bring no files: pictures, sounds, scripts and prefabs must be imported there. The editor says how many are missing.
+- **An object copied out of a turned or resized parent** into another scene keeps its place, but not the parent's turn and size.
+- **Copied frames, effects and drawings** don't use the clipboard of the computer; drawings have their own copy and paste.
 - **Objects can't be locked** in the scene view or hidden only in the editor.
 - **Native DLL loading in long paths:** Windows can't load native DLLs from paths over 260 characters. `NativeLibraries` copies them to `%TEMP%\tessera-native` when needed. If that folder isn't writable, the window can't open.
 - **User-local .NET installs:** apphost `.exe` files need `DOTNET_ROOT` set to the install folder (e.g. `%USERPROFILE%\.dotnet`).

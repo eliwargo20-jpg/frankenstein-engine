@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Headless;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -13,6 +15,8 @@ using Tessera.Runtime.GameLoop;
 using Tessera.SceneManagement;
 using Tessera.Validation;
 using Tessera.VisualScripting;
+
+using Tessera.Serialization;
 
 namespace Tessera.Editor.Tests;
 
@@ -155,6 +159,31 @@ public sealed class DamagedFilesEditorTests : IDisposable
         Save();
         Assert.DoesNotContain("333", Script);
         Assert.Contains("111", Script);
+    }
+
+    [AvaloniaFact]
+    public void Cutting_NeverLosesDamagedParts()
+    {
+        void Cut()
+        {
+            _w.KeyPressQwerty(PhysicalKey.X, RawInputModifiers.Control);
+            Run();
+            for (int i = 0; i < 500 && !Get<Task>("_copying").IsCompleted; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+            Run();
+            Assert.StartsWith("Not cut", _w.FindControl<TextBlock>("StatusText")!.Text);
+        }
+        var root = JsonNode.Parse(new SceneSerializer().Serialize(Session.Scene))!;
+        root["objects"]!.AsArray().Single(o => (string?)o!["name"] == "Knight")!["active"] = "maybe";
+        Session.ReplaceScene(new SceneSerializer().Deserialize(root.ToJsonString(), new IssueList())!, "Damage");
+        Session.Select(Session.Scene.FindByName("Knight"));
+        Cut();
+        Assert.Contains("maybe", new SceneSerializer().Serialize(Session.Scene));
+
+        ShowBlocks();
+        Blocks.Canvas.Reveal(Blocks.Current!.Scripts[0].Body[0]); // the damaged ones are below it
+        Cut();
+        Assert.Contains("333", Blocks.Current!.Serialize());
+        Assert.Contains("444", Blocks.Current!.Serialize());
     }
 
     [AvaloniaFact]

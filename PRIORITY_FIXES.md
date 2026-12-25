@@ -10,7 +10,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F11 | ~~No automatic test runs~~ **Done 2026-12-23** | High | Us | | S |
 | F13 | ~~.NET 8 gets no security updates since 2026-11-10~~ **Done 2026-12-23** | High | Everyone, also players of exported games | | M |
 | F9 | **Done:** exports were large; missing sounds were silent; MP3 is refused at import | Medium | Everyone who shares a game | | M |
-| F10 | No copy and paste for objects and blocks | Medium | Everyone, daily | | M |
+| F10 | ~~No copy and paste for objects and blocks~~ **Done 2026-12-24** | Medium | Everyone, daily | | M |
 | F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
 | F8 | "Nearest" is slow with many objects | Medium | Games with crowds | | S |
 | F7 | Loops of pure maths take a frame per turn | Medium | People coming from Scratch | A decision | M |
@@ -38,7 +38,7 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F9. Export and sound. Done:** a tiny game is 61 MB instead of 128, a missing sound is named once per object and before exporting, and MP3 and FLAC are refused at import. It was: build a small player without the editor and copy that (the CLI's export is 33 MB, but needs .NET). Tell people when a sound is missing. Refuse MP3 and FLAC at import, or play them; playing them may need a new library, so ask first.
 
-**F10. Copy and paste.** Do: Ctrl+C, Ctrl+X and Ctrl+V for objects (also between scenes) and blocks (also between scripts).
+**F10. Copy and paste. Done 2026-12-24.** Ctrl+C, Ctrl+X and Ctrl+V for objects (also between scenes and projects) and blocks (also between scripts). `ObjectClip` and `BlockClip` in the engine hold the copies; tests: `ClipTests` and `CopyPasteTests`.
 
 **F5. Sleeping bodies.** `enableSleep = false` was chosen because scripts change things at any time. Do: allow sleep and wake a body whenever a script, a component or a neighbour changes it. Risky: needs tests for each way to change a body.
 

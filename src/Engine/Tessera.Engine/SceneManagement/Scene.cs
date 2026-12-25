@@ -134,6 +134,30 @@ public sealed class Scene
         }
     }
 
+    /// <summary>
+    /// Several objects, each followed by its descendants like <see cref="GetDescendants"/> gives them, without repeating any.
+    /// Quick for many objects: the children are looked up once.
+    /// </summary>
+    public List<GameObject> WithDescendants(IEnumerable<GameObject> objects)
+    {
+        var children = _objects.Where(o => o.ParentId is not null).ToLookup(o => o.ParentId!);
+        var result = new List<GameObject>();
+        var seen = new HashSet<GameObject>();
+        var stack = new Stack<GameObject>();
+        foreach (var top in objects)
+        {
+            stack.Push(top);
+            while (stack.Count > 0)
+            {
+                var o = stack.Pop();
+                if (!seen.Add(o)) continue;
+                result.Add(o);
+                foreach (var c in children[o.Id].Reverse()) stack.Push(c);
+            }
+        }
+        return result;
+    }
+
     /// <summary>Creates a new object with a Transform and adds it to the scene.</summary>
     public GameObject CreateObject(string name, string? parentId = null)
     {

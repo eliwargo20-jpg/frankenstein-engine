@@ -31,10 +31,13 @@
         <MenuItem x:Name="MenuClose" Header="_Close Project" />
         <MenuItem x:Name="MenuExit" Header="E_xit" InputGesture="Alt+F4" />
       </MenuItem>
-      <MenuItem Header="_Edit">
+      <MenuItem x:Name="MenuEdit" Header="_Edit">
         <MenuItem x:Name="MenuUndo" Header="_Undo" InputGesture="Ctrl+Z" />
         <MenuItem x:Name="MenuRedo" Header="_Redo" InputGesture="Ctrl+Y" />
         <Separator />
+        <MenuItem x:Name="MenuCut" Header="Cu_t" InputGesture="Ctrl+X" />
+        <MenuItem x:Name="MenuCopy" Header="_Copy" InputGesture="Ctrl+C" />
+        <MenuItem x:Name="MenuPaste" Header="_Paste" InputGesture="Ctrl+V" />
         <MenuItem x:Name="MenuDuplicate" Header="_Duplicate" InputGesture="Ctrl+D" />
         <MenuItem x:Name="MenuDelete" Header="De_lete" InputGesture="Delete" />
         <MenuItem x:Name="MenuRename" Header="Re_name" InputGesture="F2" />
@@ -47,7 +50,7 @@
         <Separator />
         <MenuItem x:Name="MenuCreateEmpty" Header="Create Empty Object" InputGesture="Ctrl+Shift+E" />
         <MenuItem x:Name="MenuCreateSprite" Header="Create Sprite" InputGesture="Ctrl+Shift+S" />
-        <MenuItem x:Name="MenuCreate" Header="_Create" />
+        <MenuItem x:Name="MenuCreate" Header="Cre_ate" />
       </MenuItem>
       <MenuItem Header="_View">
         <MenuItem x:Name="MenuPalette" Header="_Command Palette…" InputGesture="Ctrl+K" />
