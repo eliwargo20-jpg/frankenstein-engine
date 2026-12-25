@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.14.0, Frankenstein Engine (2026-12-25)
 
 ### Added
 - **A profiler** (the Profiler tab at the bottom). Play a game with the tab open to see where the time of a frame goes: scripts, physics, effects, drawing and the rest. A list names what costs most, with each script and effect, and in 3D each moving body. Click a name to open it. "Hold Numbers" stops the numbers so you can read them. The game only measures while the tab is open.
