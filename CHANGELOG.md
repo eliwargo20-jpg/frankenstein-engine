@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.13.0, Frankenstein Engine (2026-12-24)
 
 ### Added
 - **Restore a backup** (File menu). A window lists older versions of scenes, block scripts, pictures and other files, and what was deleted, with the date and what is in them. Restoring keeps the version you have now in the list, so you can go back.
