@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.15.0)
+# Known issues and limitations (v0.16.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -102,7 +102,7 @@
 - **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, turning bodies by physics, and friction and bounciness (set them in the Inspector).
 - **3D shapes can't be see-through.** The fade block says so and does nothing there.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
-- **Projects with a hidden 3D shape need the next version (0.16.0).** Older ones don't know the setting.
+- **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status

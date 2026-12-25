@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0, Frankenstein Engine (2026-12-25)
 
 ### Added
 - **A 3D project template,** 3D Islands: jump across floating islands, ride the lift, avoid the red ball and collect the gems. Everything is made with blocks.
