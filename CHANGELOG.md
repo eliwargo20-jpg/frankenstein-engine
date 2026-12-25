@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.12.0, Frankenstein Engine (2026-12-24)
 
 ### Added
 - **Cut, copy and paste for objects** (Ctrl+X, Ctrl+C, Ctrl+V, the Edit menu and the right-click menu of the list), also into another scene, another project or another window of the editor. Copies bring everything inside them and keep their links to each other. "Paste Inside" puts them into the object you right-clicked.
