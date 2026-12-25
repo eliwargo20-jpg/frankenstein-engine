@@ -91,6 +91,9 @@ public sealed class SceneSerializer
         return With(o.Kept, json);
     }
 
+    internal ComponentDescriptor DescriptorOf(Component c) => _registry.GetDescriptor(c.GetType())
+        ?? throw new InvalidOperationException($"Component type {c.GetType().FullName} is not registered.");
+
     public JsonObject ComponentToJson(Component c)
     {
         if (c is Scripting.MissingComponent missing)
@@ -100,8 +103,7 @@ public sealed class SceneSerializer
             raw["id"] = c.Id;
             return raw;
         }
-        var desc = _registry.GetDescriptor(c.GetType())
-                   ?? throw new InvalidOperationException($"Component type {c.GetType().FullName} is not registered.");
+        var desc = DescriptorOf(c);
         var json = new JsonObject { ["type"] = desc.Name, ["id"] = c.Id };
         foreach (var p in desc.Properties) json[p.Name] = Json.WriteValue(p, p.GetValue(c));
         return With(c.Kept, json);
@@ -315,7 +317,7 @@ public sealed class SceneSerializer
         return comp;
     }
 
-    private static void CheckHierarchy(Scene scene, IssueList issues)
+    internal static void CheckHierarchy(Scene scene, IssueList issues)
     {
         foreach (var o in scene.Objects)
         {

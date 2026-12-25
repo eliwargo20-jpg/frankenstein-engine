@@ -87,7 +87,7 @@ public sealed partial class BlockWorkspace
             var before = script.Doc.Serialize();
             VariableTools.Rename(script.Doc, variable, newName);
             var after = script.Doc.Serialize();
-            script.Undo.Push(new UndoStep(step, before, after, null), null);
+            script.Undo.Push(new UndoStep<string>(step, before, after, null), null);
             script.Changed = after != script.Saved;
         }
         Edit(step, () => VariableTools.Rename(_current.Doc, v, newName));

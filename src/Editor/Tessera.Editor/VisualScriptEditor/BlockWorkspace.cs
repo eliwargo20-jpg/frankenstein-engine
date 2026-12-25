@@ -28,7 +28,7 @@ public sealed partial class BlockWorkspace : UserControl
     private sealed class OpenScript
     {
         public required BlockScriptDocument Doc;
-        public readonly UndoStack Undo = new() { Capacity = 300 };
+        public readonly UndoStack<string> Undo = new() { Capacity = 300 };
         /// <summary>The program differs from the saved file.</summary>
         public bool Changed;
         public string Saved = "";
@@ -102,7 +102,7 @@ public sealed partial class BlockWorkspace : UserControl
             var of = _scripts.FirstOrDefault(s => string.Equals(s.Doc.RelativePath + CodeDraft, draft.RelativePath, StringComparison.OrdinalIgnoreCase));
             if (of is null || BlockCode.Parse(draft.Text, of.Doc) is not { HasErrors: false, Document: { } parsed }) return false;
             parsed.RelativePath = of.Doc.RelativePath;
-            of.Undo.Push(new UndoStep("Recover autosave", of.Doc.Serialize(), parsed.Serialize(), null), null);
+            of.Undo.Push(new UndoStep<string>("Recover autosave", of.Doc.Serialize(), parsed.Serialize(), null), null);
             of.Doc = parsed;
             of.Changed = true;
             _drafted.Add(of.Doc.RelativePath!);
@@ -116,7 +116,7 @@ public sealed partial class BlockWorkspace : UserControl
         if (script is null) _scripts.Add(script = new OpenScript { Doc = doc });
         else
         {
-            script.Undo.Push(new UndoStep("Recover autosave", script.Doc.Serialize(), doc.Serialize(), null), null);
+            script.Undo.Push(new UndoStep<string>("Recover autosave", script.Doc.Serialize(), doc.Serialize(), null), null);
             script.Doc = doc;
         }
         script.Changed = true;
@@ -572,7 +572,7 @@ public sealed partial class BlockWorkspace : UserControl
                 _current.Doc.AssignPaths();
                 _current.BreakpointsAt[after] = _current.Breakpoints.Select(n => n.Path).ToArray();
             }
-            _current.Undo.Push(new UndoStep(description, _before, after, null), null);
+            _current.Undo.Push(new UndoStep<string>(description, _before, after, null), null);
             _current.Changed = after != _current.Saved;
             RefreshCombo();
         }
@@ -593,7 +593,7 @@ public sealed partial class BlockWorkspace : UserControl
         Restore(_current?.Undo.Redo(), before: false);
     }
 
-    private void Restore(UndoStep? step, bool before)
+    private void Restore(UndoStep<string>? step, bool before)
     {
         if (step is null || _current is null) return;
         var doc = BlockScriptDocument.Deserialize(before ? step.Before : step.After, new IssueList());

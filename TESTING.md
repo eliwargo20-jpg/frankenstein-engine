@@ -4,7 +4,7 @@
 ```bash
 dotnet test Tessera.sln
 ```
-1822 tests pass on 2026-12-24 (Windows 11, .NET SDK 10.0.405). One is skipped on purpose: it stands for the entry in `Broken` in
+1832 tests pass on 2026-12-24 (Windows 11, .NET SDK 10.0.405). One is skipped on purpose: it stands for the entry in `Broken` in
 `tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs` that doesn't work yet: a turned box as a ramp in 3D (F4)
 ([PRIORITY_FIXES.md](PRIORITY_FIXES.md)).
 
@@ -23,7 +23,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
   `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. `CrystalYardTests` plays the
   example with keys and mouse until it is won. `LargeSceneTests`: see "Performance".
-- `tests/Tessera.Engine.Tests` (1525): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1531): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -45,7 +45,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (220, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (224, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
@@ -136,7 +136,21 @@ The complete window takes about 0.3 s for an undo in a debug build. The release 
 
 The numbers are the middle of three runs; moving and undoing were not worked on, and their differences are noise. The program alone needs about 3 s to start.
 
-**What guards it:** `LargeSceneEditorTests` counts the rows that have controls with 5,000 objects. `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
+**Edits** (2026-12-24, after 0.11.0; Release, complete window, drawing included). Undo steps used to hold two texts of the whole scene, and each edit wrote it three times. `SceneRecorder` only writes and puts back objects that changed:
+
+| | 1,000 objects | 5,000 objects |
+|---|---|---|
+| Move one | 376 → 188 ms | 538 → 115 ms |
+| Undo | 269 → 161 ms | 513 → 168 ms |
+| Redo | 254 → 132 ms | 567 → 188 ms |
+| Duplicate | 214 → 114 ms | 693 → 146 ms |
+| Memory of 20 steps | 23 → 0.1 MB | 117 → 0.4 MB |
+| Move one, without a window | 92 → 14 ms | 500 → 19 ms |
+| Undo, without a window | 67 → 7 ms | 420 → 17 ms |
+
+Each is the middle of nine or ten runs. The window ran with 1,000 objects first, before its code was warm, so that column is too high in both versions.
+
+**What guards it:** `SceneRecorderTests` changes every property of every component and makes random changes, and compares each snapshot with writing and reading the whole scene. `SessionHistoryTests` does the same through undo and redo, and fails when an edit with 5,000 objects makes more than 20 MB of garbage or a hundred steps keep more than 30 MB. `LargeSceneEditorTests` counts the rows that have controls with 5,000 objects. `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
 generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
 every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.
 

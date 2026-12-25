@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Editing very big scenes is quick.** With 5,000 objects, moving one takes 0.12 seconds in the whole window instead of 0.54, and undoing it 0.17 instead of 0.51. Only objects that changed are written and put back.
+- **Undo needs far less memory:** 20 steps in such a scene keep 0.4 MB instead of 117.
+
 ## 0.11.0, Frankenstein Engine (2026-12-24)
 
 ### Added

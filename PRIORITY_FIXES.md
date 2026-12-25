@@ -6,7 +6,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 |---|---|---|---|---|---|
 | F1 | ~~Damaged blocks and objects are lost on save~~ **Fixed 2026-12-22** | Critical | Few people, but they lose work | | S |
 | F2 | ~~Blocks can't notice 3D collisions~~ **Fixed 2026-12-23** | High | Everyone making a 3D game | | S to M |
-| F3 | ~~Undo and opening are slow in big scenes.~~ **Fixed 2026-12-23;** edits with thousands of objects are left | Medium | Everyone above a thousand objects | | M |
+| F3 | ~~Undo and opening are slow in big scenes.~~ **Fixed 2026-12-23,** edits with thousands of objects 2026-12-24 | Medium | Everyone above a thousand objects | | M |
 | F11 | ~~No automatic test runs~~ **Done 2026-12-23** | High | Us | | S |
 | F13 | ~~.NET 8 gets no security updates since 2026-11-10~~ **Done 2026-12-23** | High | Everyone, also players of exported games | | M |
 | F9 | **Done:** exports were large; missing sounds were silent; MP3 is refused at import | Medium | Everyone who shares a game | | M |
@@ -29,7 +29,7 @@ Done when: a test damages one block and one object, edits something else, saves,
 Do: handle them too, let "touching?" ask the 3D world, let the physics blocks move a Rigidbody3D or say clearly that they are for 2D, and keep z in "move the camera to".
 Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and the tests pass. The turned ramp stays there until F4.
 
-**F3. Undo and opening.** Undo is done: the list keeps its rows (`HierarchyPanel.Arrange`), 1,000 objects follow in 0.05 s in a release build, the whole window in about 0.3 s in a debug build (`LargeSceneEditorTests`, TESTING.md). Opening is done too: the list is flat and only makes the rows that can be seen (`HierarchyRow.cs`), so opening is about ten times faster (TESTING.md). Still open: don't write the whole scene twice for every edit; restore only the objects that changed.
+**F3. Undo and opening.** Undo is done: the list keeps its rows (`HierarchyPanel.Arrange`), 1,000 objects follow in 0.05 s in a release build, the whole window in about 0.3 s in a debug build (`LargeSceneEditorTests`, TESTING.md). Opening is done too: the list is flat and only makes the rows that can be seen (`HierarchyRow.cs`), so opening is about ten times faster (TESTING.md). Edits are done since 2026-12-24: `SceneRecorder` only writes and puts back the objects that changed, so with 5,000 objects a move takes 0.12 s and an undo 0.17 s in the whole window.
 Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F11. Automatic test runs. Done 2026-12-23.** `.github/workflows/tests.yml`, described in [TESTING.md](TESTING.md).

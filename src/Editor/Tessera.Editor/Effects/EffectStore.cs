@@ -19,7 +19,7 @@ public sealed class EffectStore
         public required string Path;
         public required string Now;
         public required string Saved;
-        public readonly UndoStack Undo = new() { Capacity = 300 };
+        public readonly UndoStack<string> Undo = new() { Capacity = 300 };
         public bool Changed => Now != Saved;
     }
 
@@ -68,7 +68,7 @@ public sealed class EffectStore
         edit(e);
         var now = e.Serialize();
         if (now == open.Now) return;
-        open.Undo.Push(new UndoStep(description, open.Now, now), coalesceKey);
+        open.Undo.Push(new UndoStep<string>(description, open.Now, now), coalesceKey);
         bool was = open.Changed;
         open.Now = now;
         Library.Put(e);
@@ -102,7 +102,7 @@ public sealed class EffectStore
         {
             var (open, text) = (_open[e.Id], e.Serialize());
             if (text == open.Now) continue;
-            open.Undo.Push(new UndoStep("Add simple controls", open.Now, text), null);
+            open.Undo.Push(new UndoStep<string>("Add simple controls", open.Now, text), null);
             Replace(e.Id, open, text);
         }
         return true;
@@ -309,7 +309,7 @@ public sealed class EffectStore
     {
         if (ParticleEffect.Deserialize(draft.Text, new IssueList()) is not { } e) return false;
         if (!_open.TryGetValue(e.Id, out var open)) _open[e.Id] = open = new OpenEffect { Path = draft.RelativePath, Now = "", Saved = "" };
-        else open.Undo.Push(new UndoStep("Recover autosave", open.Now, e.Serialize()), null);
+        else open.Undo.Push(new UndoStep<string>("Recover autosave", open.Now, e.Serialize()), null);
         _drafted.Add(draft.RelativePath);
         return Replace(e.Id, open, draft.Text);
     }

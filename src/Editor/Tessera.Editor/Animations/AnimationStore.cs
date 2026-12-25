@@ -21,7 +21,7 @@ public sealed class AnimationStore
         public required string Path;
         public required string Now;
         public required string Saved;
-        public readonly UndoStack Undo = new() { Capacity = 300 };
+        public readonly UndoStack<string> Undo = new() { Capacity = 300 };
         public bool Changed => Now != Saved;
     }
 
@@ -90,7 +90,7 @@ public sealed class AnimationStore
         edit(open.Clip);
         var now = open.Clip.Serialize();
         if (now == open.Now) return;
-        open.Undo.Push(new UndoStep(description, open.Now, now), coalesceKey);
+        open.Undo.Push(new UndoStep<string>(description, open.Now, now), coalesceKey);
         bool was = open.Changed;
         open.Now = now;
         Changed?.Invoke(id);
@@ -270,7 +270,7 @@ public sealed class AnimationStore
     {
         if (AnimationClip.Deserialize(draft.Text, new IssueList()) is not { } clip) return false;
         if (!_open.TryGetValue(clip.Id, out var open)) _open[clip.Id] = open = new OpenClip { Clip = clip, Path = draft.RelativePath, Now = "", Saved = "" };
-        else open.Undo.Push(new UndoStep("Recover autosave", open.Now, clip.Serialize()), null);
+        else open.Undo.Push(new UndoStep<string>("Recover autosave", open.Now, clip.Serialize()), null);
         _drafted.Add(draft.RelativePath);
         return Replace(clip.Id, open, draft.Text);
     }

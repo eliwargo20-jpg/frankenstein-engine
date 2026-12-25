@@ -33,4 +33,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-F10 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (everyday comfort) and the rest of F3 (edits in big scenes). F1, F2, F9, F11, F12 and F13 are done.
+F10 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) (everyday comfort). F1, F2, F3, F9, F11, F12 and F13 are done.

@@ -25,18 +25,23 @@ public enum ChangeSource
 public sealed class EditorSession
 {
     private readonly SceneSerializer _serializer;
-    private readonly UndoStack _undo = new();
-    private string _savedSnapshot = "";
+    private readonly SceneRecorder _recorder;
+    private readonly UndoStack<SceneSnapshot> _undo = new();
+    private SceneSnapshot _savedSnapshot;
 
     public EditorSession(GameProject project, Scene scene)
     {
         Project = project;
         _serializer = new SceneSerializer(null, project.ScriptComponentNames);
+        _recorder = new SceneRecorder(_serializer);
         Scene = scene;
         Recovery = new RecoveryStore(project);
-        _savedSnapshot = _serializer.Serialize(scene);
+        _savedSnapshot = Snapshot();
         Prefabs = PrefabLibrary.Load(project.RootPath, new IssueList(), project.ScriptComponentNames);
     }
+
+    /// <summary>The scene as it is now. Quick, also for big scenes: only objects that changed since the last one are written.</summary>
+    private SceneSnapshot Snapshot() => _recorder.Take(Scene);
 
     public GameProject Project { get; }
     /// <summary>The project's prefabs as they are on disk. Edits that change a prefab file keep it in step.</summary>
@@ -85,8 +90,8 @@ public sealed class EditorSession
     private long _editVersion;
     private long _dirtyCheckedVersion = -1;
     private bool _dirtyCached;
-    private string? _batchBefore;
-    private Dictionary<GameObject, (string Json, GameObject? Root)>? _batchLinked;
+    private SceneSnapshot? _batchBefore;
+    private Dictionary<GameObject, (ObjectSnapshot Was, GameObject? Root)>? _batchLinked;
     private List<FileChange>? _fileChanges;
     private string[] _batchSelection = [];
     private string _batchDescription = "";
@@ -99,7 +104,7 @@ public sealed class EditorSession
         {
             if (_dirtyCheckedVersion != _editVersion)
             {
-                _dirtyCached = _serializer.Serialize(Scene) != _savedSnapshot;
+                _dirtyCached = !Snapshot().SameAs(_savedSnapshot);
                 _dirtyCheckedVersion = _editVersion;
             }
             return _dirtyCached;
@@ -116,8 +121,8 @@ public sealed class EditorSession
     public void BeginBatch(string description, ChangeSource source)
     {
         if (InBatch) EndBatch();
-        _batchBefore = _serializer.Serialize(Scene);
-        _batchLinked = LinkedSnapshot();
+        _batchBefore = Snapshot();
+        _batchLinked = LinkedObjects(_batchBefore);
         _batchSelection = SelectedIds();
         _batchDescription = description;
         _batchSource = source;
@@ -128,7 +133,7 @@ public sealed class EditorSession
     {
         if (_batchBefore is not { } before) return;
         _batchBefore = null;
-        if (before != _serializer.Serialize(Scene)) RestoreSnapshot(before, _batchSelection);
+        if (!before.SameAs(Snapshot())) RestoreSnapshot(before, _batchSelection);
     }
 
     /// <summary>Applies an edit inside the current batch (no snapshot); views are told the selection changed.</summary>
@@ -148,9 +153,9 @@ public sealed class EditorSession
         _batchBefore = null;
         RecordPrefabChanges(_batchLinked);
         _batchLinked = null;
-        var after = _serializer.Serialize(Scene);
-        if (before == after) return;
-        _undo.Push(new UndoStep(_batchDescription, before, after, _batchSelection, SelectedIds()), null);
+        var after = Snapshot();
+        if (before.SameAs(after)) return;
+        _undo.Push(new UndoStep<SceneSnapshot>(_batchDescription, before, after, _batchSelection, SelectedIds()), null);
         _editVersion++;
         ObjectChanged?.Invoke(Selected, _batchSource);
         _editVersion++; // invalidates the IsDirty cache
@@ -198,8 +203,8 @@ public sealed class EditorSession
     {
         EndBatch(); // an edit during a drag is a step of its own
         var selectedBefore = SelectedIds();
-        var before = _serializer.Serialize(Scene);
-        var linked = LinkedSnapshot();
+        var before = Snapshot();
+        var linked = LinkedObjects(before);
         _fileChanges = [];
         try
         {
@@ -216,9 +221,9 @@ public sealed class EditorSession
         }
         var files = _fileChanges;
         _fileChanges = null;
-        var after = _serializer.Serialize(Scene);
-        if (before == after && files.Count == 0) return;
-        _undo.Push(new UndoStep(description, before, after, selectedBefore, SelectedIds(), files.Count > 0 ? files : null), files.Count > 0 ? null : coalesceKey, coalesceAlways);
+        var after = Snapshot();
+        if (before.SameAs(after) && files.Count == 0) return;
+        _undo.Push(new UndoStep<SceneSnapshot>(description, before, after, selectedBefore, SelectedIds(), files.Count > 0 ? files : null), files.Count > 0 ? null : coalesceKey, coalesceAlways);
         if (structural) SceneStructureChanged?.Invoke();
         ObjectChanged?.Invoke(Selected, source);
         _editVersion++; // invalidates the IsDirty cache
@@ -257,10 +262,9 @@ public sealed class EditorSession
         Log.Info("editor", $"Redo: {step.Description}");
     }
 
-    private void RestoreSnapshot(string json, IReadOnlyList<string>? otherwise)
+    private void RestoreSnapshot(SceneSnapshot snapshot, IReadOnlyList<string>? otherwise)
     {
-        var issues = new IssueList();
-        var scene = _serializer.Deserialize(json, issues);
+        var scene = _recorder.Restore(snapshot, Scene, new IssueList());
         if (scene is null) { Log.Error("editor", "Could not restore undo snapshot."); return; }
         // What is selected stays selected; if none of it exists there, select what was selected at that time.
         var keep = SelectedIds().Select(scene.Find).OfType<GameObject>().ToList();
@@ -295,9 +299,9 @@ public sealed class EditorSession
     public void ReplaceScene(Scene scene, string description)
     {
         EndBatch();
-        var before = _serializer.Serialize(Scene);
+        var before = Snapshot();
         Scene = scene;
-        _undo.Push(new UndoStep(description, before, _serializer.Serialize(scene), SelectedIds(), []), null);
+        _undo.Push(new UndoStep<SceneSnapshot>(description, before, Snapshot(), SelectedIds(), []), null);
         SetSelection([]);
         SceneStructureChanged?.Invoke();
         SelectionChanged?.Invoke(null);
@@ -314,7 +318,7 @@ public sealed class EditorSession
             Project.Settings.StartupScene = Scene.Id;
             Project.SaveSettings();
         }
-        _savedSnapshot = _serializer.Serialize(Scene);
+        _savedSnapshot = Snapshot();
         Recovery.Clear(Scene.Id);
         Log.Info("editor", $"Saved {rel}");
         _editVersion++; // invalidates the IsDirty cache
@@ -430,22 +434,25 @@ public sealed class EditorSession
 
     // ------------------------------------------------------------------------------------------------- prefabs
 
-    private Dictionary<GameObject, (string Json, GameObject? Root)>? LinkedSnapshot()
+    /// <summary>The parts of prefab copies, as they are in a snapshot that was just taken, each with the top object of its copy.</summary>
+    private Dictionary<GameObject, (ObjectSnapshot Was, GameObject? Root)>? LinkedObjects(SceneSnapshot now)
     {
-        Dictionary<GameObject, (string, GameObject?)>? result = null;
-        foreach (var o in Scene.Objects)
-            if (o.Prefab is not null) (result ??= [])[o] = (_serializer.ObjectToJson(o).ToJsonString(), PrefabSync.InstanceRootOf(o, Prefabs));
+        Dictionary<GameObject, (ObjectSnapshot, GameObject?)>? result = null;
+        for (int i = 0; i < now.Objects.Count; i++)
+            if (Scene.Objects[i] is { Prefab: not null } o) (result ??= [])[o] = (now.Objects[i], PrefabSync.InstanceRootOf(o, Prefabs));
         return result;
     }
 
     /// <summary>Marks what an edit changed on prefab copies as changes of those copies, so prefab updates keep them.</summary>
-    private void RecordPrefabChanges(Dictionary<GameObject, (string Json, GameObject? Root)>? before)
+    private void RecordPrefabChanges(Dictionary<GameObject, (ObjectSnapshot Was, GameObject? Root)>? before)
     {
         var roots = new HashSet<GameObject>();
-        foreach (var o in Scene.Objects)
+        SceneSnapshot? now = null;
+        for (int i = 0; i < Scene.Objects.Count; i++)
         {
+            var o = Scene.Objects[i];
             if (o.Prefab is null) continue;
-            if (before is not null && before.TryGetValue(o, out var b) && b.Json == _serializer.ObjectToJson(o).ToJsonString()) continue;
+            if (before is not null && before.TryGetValue(o, out var b) && b.Was.SameAs((now ??= Snapshot()).Objects[i])) continue;
             if (PrefabSync.InstanceRootOf(o, Prefabs) is { } r) roots.Add(r);
         }
         if (before is not null)
@@ -573,18 +580,18 @@ public sealed class EditorSession
     }
 }
 
-/// <summary>One undoable change, stored as before/after scene snapshots (simple and always consistent).</summary>
-public sealed record UndoStep(string Description, string Before, string After, IReadOnlyList<string>? SelectedBefore = null, IReadOnlyList<string>? SelectedAfter = null,
+/// <summary>One undoable change, stored as what was there before and after it (simple and always consistent): a text or a <see cref="SceneSnapshot"/>.</summary>
+public sealed record UndoStep<T>(string Description, T Before, T After, IReadOnlyList<string>? SelectedBefore = null, IReadOnlyList<string>? SelectedAfter = null,
     IReadOnlyList<FileChange>? Files = null);
 
 /// <summary>A project file an undoable edit wrote (e.g. a prefab). Null content means the file did not exist.</summary>
 public sealed record FileChange(string FullPath, string? Before, string? After);
 
 /// <summary>Bounded undo/redo history with coalescing of rapid repeated edits.</summary>
-public sealed class UndoStack
+public sealed class UndoStack<T>
 {
-    private readonly List<UndoStep> _undo = [];
-    private readonly Stack<UndoStep> _redo = new();
+    private readonly List<UndoStep<T>> _undo = [];
+    private readonly Stack<UndoStep<T>> _redo = new();
     private string? _lastKey;
     private DateTime _lastTime;
 
@@ -598,7 +605,7 @@ public sealed class UndoStack
     /// Adds a step. A step with the same non-null key as the previous one merges into it when it follows within 1.5 s,
     /// or regardless of time when <paramref name="ignoreTime"/> is set (strokes).
     /// </summary>
-    public void Push(UndoStep step, string? coalesceKey, bool ignoreTime = false)
+    public void Push(UndoStep<T> step, string? coalesceKey, bool ignoreTime = false)
     {
         _redo.Clear();
         var now = DateTime.UtcNow;
@@ -613,7 +620,7 @@ public sealed class UndoStack
         _lastTime = now;
     }
 
-    public UndoStep? Undo()
+    public UndoStep<T>? Undo()
     {
         if (_undo.Count == 0) return null;
         var s = _undo[^1];
@@ -623,7 +630,7 @@ public sealed class UndoStack
         return s;
     }
 
-    public UndoStep? Redo()
+    public UndoStep<T>? Redo()
     {
         if (_redo.Count == 0) return null;
         var s = _redo.Pop();

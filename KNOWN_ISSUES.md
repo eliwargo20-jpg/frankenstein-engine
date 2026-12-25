@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.11.0)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 220 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 224 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -144,7 +144,7 @@
   boxes. Use a Kinematic body for anything that moves.
 - **Games exported from a development build or the CLI need the .NET 10 runtime.** Those from the installed editor don't.
 - **An exported game is about 60 MB even when it is tiny** (77 MB with C# scripts, which may use any part of .NET). Most of that is .NET itself. Exports made with the CLI still contain the whole CLI.
-- **Every edit writes the whole scene twice in memory.** That can be felt from several thousand objects on: with 5,000, moving one object or undoing it takes about 0.4 seconds ([F3](PRIORITY_FIXES.md)).
+- **An edit in a scene of 5,000 objects still takes 0.1 to 0.2 seconds,** most of it for drawing the panels again. In a scene with damaged parts every edit writes the whole scene, which takes longer.
 - **Every 3D object is its own draw call.** 5,000 objects with a shadow take about 6 ms to draw with integrated graphics. There is no batching or instancing, and shadows are drawn for everything, also for what is outside the picture.
 - **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
