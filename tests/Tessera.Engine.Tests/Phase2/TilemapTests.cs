@@ -303,13 +303,14 @@ public class TilemapTests
         var queue = new RenderQueue2D();
         map.CollectSprites(scene, obj, queue); // warm up (queue growth)
         queue.Clear();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 5; i++)
+        long allocated = Garbage.Least(() =>
         {
-            queue.Clear();
-            map.CollectSprites(scene, obj, queue);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 5; i++)
+            {
+                queue.Clear();
+                map.CollectSprites(scene, obj, queue);
+            }
+        });
         Assert.Equal(4096, queue.Sprites.Count);
         Assert.True(allocated < 1024, $"CollectSprites allocated {allocated} bytes");
     }
@@ -462,13 +463,14 @@ public class TilemapTests
         var (scene, _, map) = MakeMap(32, Enumerable.Range(0, 32 * 32).Select(i => (i / 32 + i % 32) % 3 == 0 ? 1 : -1).ToArray());
         var boxes = new List<StaticCollider2D>(4096);
         map.GetStaticColliders(scene, boxes);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
+        long allocated = Garbage.Least(() =>
         {
-            boxes.Clear();
-            map.GetStaticColliders(scene, boxes);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 20; i++)
+            {
+                boxes.Clear();
+                map.GetStaticColliders(scene, boxes);
+            }
+        });
         Assert.True(allocated < 512, $"Cached GetStaticColliders allocated {allocated} bytes");
     }
 

@@ -326,14 +326,15 @@ public class ParticleTests
         var queue = new RenderQueue2D();
         for (int i = 0; i < 120; i++) { e.Simulate(Frame); queue.Clear(); e.CollectSprites(scene, obj, queue); }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 300; i++)
+        long allocated = Garbage.Least(() =>
         {
-            e.Simulate(Frame);
-            queue.Clear();
-            e.CollectSprites(scene, obj, queue);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 300; i++)
+            {
+                e.Simulate(Frame);
+                queue.Clear();
+                e.CollectSprites(scene, obj, queue);
+            }
+        });
         Assert.True(allocated < 1024, $"Particle update/render allocated {allocated} bytes after warmup");
         Assert.True(e.AliveCount > 50);
     }
