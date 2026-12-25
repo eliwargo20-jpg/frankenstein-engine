@@ -27,6 +27,7 @@
         <MenuItem x:Name="MenuNewScene" Header="New Scene…" />
         <MenuItem x:Name="MenuOpenScene" Header="Open Scene" />
         <Separator />
+        <MenuItem x:Name="MenuRestore" Header="Restore a _Backup…" ToolTip.Tip="Go back to an older version of a scene, script or picture, or get back something you deleted" />
         <MenuItem x:Name="MenuShowFolder" Header="Show Project Folder" />
         <MenuItem x:Name="MenuClose" Header="_Close Project" />
         <MenuItem x:Name="MenuExit" Header="E_xit" InputGesture="Alt+F4" />

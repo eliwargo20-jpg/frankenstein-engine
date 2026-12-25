@@ -1,7 +1,7 @@
 # Known issues and limitations (v0.12.0)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 234 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 240 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -48,14 +48,14 @@
   the text differently when the drawing is opened and saved there. "Turn into shape" avoids that.
 - **Pixels to shapes** suits simple pictures with few colors. Photos give very many shapes.
 - **SVG import** leaves out filters, masks, clip paths, patterns, style sheets (`<style>`) and pictures inside; the page says so.
-- **Deleting a drawing** can't be undone with Ctrl+Z. A copy is in the project's backup folder, and the picture stays.
+- **Deleting a drawing** can't be undone with Ctrl+Z. File > Restore a Backup brings it back, and the picture stays.
 - **Projects with costume blocks need 0.8.0.** Version 0.7.0 reports errors for them. The files are not changed.
 
 ## Particle effects
 - **The scene view plays only selected effects**, and their particles don't hit other objects there. Press Play to see that.
 - **Very heavy effects** run slower in the editor, and on computers without a graphics card only a part of their particles is drawn there. The preview says so, the scene view doesn't. Games draw all of them.
 - **Removing a layer** keeps its effect in the project, so unused copies of presets can pile up. Delete them in the Effects list.
-- **Deleting an effect** can't be undone with Ctrl+Z; a copy is in the project's backup folder. Only the open scene is checked for objects that use it.
+- **Deleting an effect** can't be undone with Ctrl+Z; File > Restore a Backup brings it back. Only the open scene is checked for objects that use it.
 - **"Change to Particle System"** does not change blocks or scripts that use the old emitter.
 - **CPU only.** There is no GPU simulation.
 - **Connect works with modules, not single particles.** Pieces are the modules, controls, calculations and added effects. There are no pieces that program what one particle does, as in other engines' VFX graphs.
@@ -91,6 +91,8 @@
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
 - **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
+- **Backups keep 10 versions of each file name.** Two files with the same name in different folders share those ten. Older copies of pictures with the same name can't be told apart, so the restore window leaves them out and says how many.
+- **Restoring keeps today's name** of a scene, script or effect, because blocks find them by name. Deleting and restoring are not part of undo; restore the other version to go back.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
 - **3D physics is simple:** axis-aligned boxes and spheres. Bodies don't rotate, and a turned box collides as if it stood upright, so nothing slides down a turned ramp ([F4](PRIORITY_FIXES.md)). Fast, thin objects can still tunnel.

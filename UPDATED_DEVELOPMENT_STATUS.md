@@ -33,4 +33,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-The rest of everyday comfort in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): restoring a backup, and deleting and renaming scripts. F1, F2, F3, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.
+The step after everyday comfort in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md). Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.

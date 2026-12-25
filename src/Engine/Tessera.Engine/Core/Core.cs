@@ -207,7 +207,9 @@ public static class SafeFile
         var name = Path.GetFileName(fullPath);
         var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         File.Copy(fullPath, Path.Combine(backupDirectory, $"{name}.{stamp}.bak"), overwrite: true);
-        var old = Directory.GetFiles(backupDirectory, name + ".*.bak").OrderByDescending(f => f, StringComparer.Ordinal).Skip(BackupsPerFile);
+        // Of this file only: the search for "a.png" also finds the backups of "a.png.meta".
+        int length = name.Length + stamp.Length + ".".Length + ".bak".Length;
+        var old = Directory.GetFiles(backupDirectory, name + ".*.bak").Where(f => Path.GetFileName(f).Length == length).OrderByDescending(f => f, StringComparer.Ordinal).Skip(BackupsPerFile);
         foreach (var f in old) { try { File.Delete(f); } catch (IOException) { } }
     }
 }

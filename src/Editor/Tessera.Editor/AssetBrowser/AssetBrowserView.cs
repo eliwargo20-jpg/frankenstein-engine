@@ -419,11 +419,15 @@ public sealed class AssetBrowserView : UserControl
             {
                 Make("Rename…", "Gives the file a new name. The id stays, so nothing that uses it breaks.", () => RenameAsync(asset, session)),
                 Make("Duplicate", "Makes a copy with its own id, next to this one.", () => { Duplicate(asset, session); return Task.CompletedTask; }),
-                Make("Delete…", "Moves the file to the project's trash folder (.tessera/trash), where you can get it back.", () => DeleteAsync(asset, session)),
+                Make("Delete…", "Moves the file to the project's trash folder (.tessera/trash). File > Restore a Backup brings it back.", () => DeleteAsync(asset, session)),
                 Make("Show in Folder", "Opens the folder that holds this file.", () => { ShowInFolder(asset.FullPath); return Task.CompletedTask; }),
             },
         });
     }
+
+    /// <summary>Block scripts and effects are open in their workspaces, so their files must have all changes before they move.</summary>
+    private async Task<bool> SettledAsync(AssetEntry asset) =>
+        asset.Type is not (AssetType.VisualScript or AssetType.ParticleEffect) || BeforeBlocksChange is not { } before || await before();
 
     /// <summary>Asks to save open changes before files with blocks change. False = the user doesn't want to go on.</summary>
     public Func<Task<bool>>? BeforeBlocksChange;
@@ -436,6 +440,7 @@ public sealed class AssetBrowserView : UserControl
         var (name, ext) = AssetFiles.SplitName(asset.FileName);
         var answer = await Dialogs.Prompt(owner, "Rename asset", $"New name (it stays a {ext} file, and everything that uses it keeps working):", name);
         if (answer is null || answer.Trim() == name) return;
+        if (!await SettledAsync(asset)) return;
         // Renaming a sound changes the blocks that name it, so those can't have unsaved changes.
         bool inBlocks = asset.Type == AssetType.Audio && Tessera.Audio.Sounds.UsedByName(session.Project, asset.Id);
         if (inBlocks && BeforeBlocksChange is { } before && !await before()) return;
@@ -472,13 +477,13 @@ public sealed class AssetBrowserView : UserControl
     {
         if (Owner is not { } owner) return;
         var uses = AssetFiles.FindUsages(session.Project, asset.Id);
-        var message = $"Move '{asset.FileName}' to the project's trash folder (.tessera/trash)? You can move it back from there.";
+        var message = $"Move '{asset.FileName}' to the project's trash folder (.tessera/trash)? File > Restore a Backup brings it back.";
         if (uses.Count > 0)
             message += $"\n\nIt is still used by {uses.Count} file{(uses.Count == 1 ? "" : "s")}:\n" +
                        string.Join("\n", uses.Take(8).Select(u => "• " + u.File + (u.Objects.Count > 0 ? $" ({string.Join(", ", u.Objects.Take(4))}{(u.Objects.Count > 4 ? ", …" : "")})" : ""))) +
                        (uses.Count > 8 ? "\n• …" : "") + "\n\nThose will show a missing asset until you pick another one.";
         if (asset.Type == AssetType.Prefab) message += "\n\nCopies of this prefab stay in your scenes as they are, but no longer change with it.";
-        if (await Dialogs.Ask(owner, "Delete asset", message, "Move to Trash", "Cancel") != "Move to Trash") return;
+        if (await Dialogs.Ask(owner, "Delete asset", message, "Move to Trash", "Cancel") != "Move to Trash" || !await SettledAsync(asset)) return;
         try
         {
             var trash = AssetFiles.MoveToTrash(session.Project, asset);

@@ -211,6 +211,8 @@ public partial class MainWindow
                 new("Go to Assets", "", () => Navigate(Destination.Assets)),
                 new("Check Project for Problems", "Ctrl+Shift+V", () => Navigate(Destination.Testing)),
                 new("Build Game", "Ctrl+B", () => _ = BuildAsync()),
+                new("Restore a Backup…", "", () => _ = RestoreBackupAsync()),
+                new("Delete This Script…", "", () => { Navigate(Destination.Logic); _ = _blocks.DeleteAsync(); }),
                 new("Export Project Package…", "", () => _ = ExportPackageAsync()),
                 new("Project Settings…", "", () => Navigate(Destination.Settings)),
                 new("New Scene…", "", () => _ = NewSceneAsync()),

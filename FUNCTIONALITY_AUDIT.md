@@ -61,7 +61,7 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | Unreadable scene (cut off, empty, garbage, unknown version) | VERIFIED | Clear message (TS1001, TS1007), exit code 1, file untouched. The editor opens a new scene and saves it under another name |
 | **Scene with one bad object** | **BROKEN (F1)** | Object with a damaged `id` field: the editor opens the rest and warns, then Ctrl+S removes the object from the file |
 | **Script with one bad block** | **BROKEN (F1)** | Same, but the block page shows "0 errors". The only trace is a line in the console |
-| Backups | PARTIAL | 10 versions per file in `.tessera`. After ten more saves the last good one is gone. There is no restore button |
+| Backups | WORKING | File > Restore a Backup lists older versions and deleted files and restores one. 10 versions per file: after ten more saves the last good one is gone |
 | Autosave and recovery after a crash | VERIFIED | `ProjectTests.Recovery_*`, draft tests for blocks, drawings and effects |
 | Packages (`.frankpack`) | VERIFIED | Packed and unpacked: identical files |
 | Project version checks | PARTIAL (F12) | `formatVersion` stayed 1 while new blocks and fields were added, so an older editor reports errors instead of "made with a newer version" |
@@ -169,7 +169,7 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 | Slice, input map and physics windows | UNVERIFIED | They open, but were never used from start to end in a test |
 | Profiler | MISSING | Frame statistics only |
 
-**Editing files by hand is still needed for:** 3D materials, deleting or renaming a block script, and restoring a backup.
+**Editing files by hand is still needed for:** 3D materials.
 
 ## 7. Real games
 

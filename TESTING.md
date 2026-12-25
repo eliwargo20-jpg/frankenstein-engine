@@ -152,6 +152,8 @@ Each is the middle of nine or ten runs. The window ran with 1,000 objects first,
 
 **Pasting** 5,000 objects next to themselves takes 1.5 seconds in the whole window, duplicating them 1.2 to 1.4 (the first time after a start up to 4). `ClipTests` checks what copies contain and that other texts do no harm; `CopyPasteTests` uses keys and menus in the window, with a stand-in for the clipboard. The real Windows clipboard was tried by hand on 2026-12-24.
 
+**Backups:** `ProjectBackupsTests` restores older versions, deleted things, damaged files and the oldest copy, and checks that a damaged copy changes nothing. `BackupEditorTests` uses the menu, the restore window and the Logic page: unsaved changes, deleting and renaming scripts, and drawings with their pictures.
+
 **What guards it:** `SceneRecorderTests` changes every property of every component and makes random changes, and compares each snapshot with writing and reading the whole scene. `SessionHistoryTests` does the same through undo and redo, and fails when an edit with 5,000 objects makes more than 20 MB of garbage or a hundred steps keep more than 30 MB. `LargeSceneEditorTests` counts the rows that have controls with 5,000 objects. `LargeSceneTests` plays scenes of 1,000 and 5,000 objects and fails above a limit of garbage per frame, which is the same on every computer, and above a
 generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
 every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.

@@ -61,7 +61,7 @@ Each subsystem lists purpose, integration, dependencies, data, API and tests, pe
 - **Purpose:** shared primitives: `Color`, `Ids`, `AssetRef`, `EntityRef`, `SafeFile`, `ProjectPaths`, `EngineInfo`.
 - **Integration:** used by every other module.
 - **Data:** ids are strings matching `^[A-Za-z0-9_.-]{1,64}$`: GUID hex from the editor, readable ids allowed for hand-written/AI files.
-- **API:** `SafeFile.WriteAllText(path, content, backupDir)` writes atomically (temp file + flush + `File.Replace`) and keeps rolling backups. `ProjectPaths.ResolveInside` rejects paths that escape the project.
+- **API:** `SafeFile.WriteAllText(path, content, backupDir)` writes atomically (temp file + flush + `File.Replace`) and keeps rolling backups. `ProjectBackups` finds those and deleted files, matches them to the project by id, and restores one. `ProjectPaths.ResolveInside` rejects paths that escape the project.
 - **Tests:** `ProjectTests.SafeFile_*`, `ProjectTests.ProjectPaths_RejectEscapes`.
 
 ### Entity–component system (`Tessera.EntityComponentSystem`)

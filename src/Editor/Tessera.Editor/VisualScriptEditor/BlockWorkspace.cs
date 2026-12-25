@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.Copying;
@@ -30,10 +31,12 @@ public sealed partial class BlockWorkspace : UserControl
     private sealed class OpenScript
     {
         public required BlockScriptDocument Doc;
-        public readonly UndoStack<string> Undo = new() { Capacity = 300 };
+        public UndoStack<string> Undo = new() { Capacity = 300 };
         /// <summary>The program differs from the saved file.</summary>
         public bool Changed;
         public string Saved = "";
+        /// <summary>The name in the saved file, or null when there is no file yet. The file is renamed when a script with another name is saved.</summary>
+        public string? SavedName;
         public bool Dirty => Changed;
         /// <summary>Blocks the game pauses at (kept with the blocks while they are moved; not saved in the file).</summary>
         public readonly HashSet<BlockNode> Breakpoints = new(ReferenceEqualityComparer.Instance);
@@ -58,7 +61,7 @@ public sealed partial class BlockWorkspace : UserControl
     private readonly TextBox _fieldEditor = new() { IsVisible = false, FontSize = 12, Padding = new Thickness(4, 1), MinHeight = 0, MinWidth = 40 };
     private readonly AvCanvas _overlay = new();
     private LInput? _editing;
-    private readonly Button _attach, _save, _removeDamage;
+    private readonly Button _attach, _save, _removeDamage, _delete;
     private readonly DockPanel _paletteDock;
     private readonly Panel _canvasHost;
 
@@ -88,6 +91,12 @@ public sealed partial class BlockWorkspace : UserControl
         {
             if (text is not null) { drafts.Save(path, text); _drafted.Add(path); }
             else if (_drafted.Remove(path)) drafts.Clear(path);
+        }
+        // Scripts that were deleted or got another file.
+        foreach (var gone in _drafted.Where(d => !_scripts.Any(s => string.Equals(s.Doc.RelativePath, d, StringComparison.OrdinalIgnoreCase))).ToList())
+        {
+            _drafted.Remove(gone);
+            drafts.Clear(gone);
         }
     }
 
@@ -132,8 +141,10 @@ public sealed partial class BlockWorkspace : UserControl
         // ---------- toolbar
         var newBtn = _new = ToolButton("New Script", "Create a new block script in VisualScripts/");
         newBtn.Click += async (_, _) => await NewScriptAsync();
-        var rename = ToolButton("Rename", "Rename the open script (its id and file stay the same)");
+        var rename = ToolButton("Rename", "Gives the open script and its file another name. Objects that use it keep working.");
         rename.Click += async (_, _) => await RenameAsync();
+        _delete = ToolButton("Delete…", "Deletes the open script. File > Restore a Backup brings it back.");
+        _delete.Click += async (_, _) => await DeleteAsync();
         _attach = ToolButton("Attach to Selection", "Adds a VisualScript component running this script to the objects selected in the hierarchy");
         _attach.Click += (_, _) => AttachToSelected();
         _save = ToolButton("Save Scripts", "Save all changed block scripts (Ctrl+S saves the scene and scripts)");
@@ -155,7 +166,7 @@ public sealed partial class BlockWorkspace : UserControl
         var toolbar = new WrapPanel // wraps on narrow windows, so no button is ever cut off
         {
             Margin = new Thickness(8, 6, 2, 2),
-            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _attach, _save, comment, cleanUp, resetView, _removeDamage, _status },
+            Children = { new TextBlock { Text = "Script", VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Muted }, _scriptBox, newBtn, rename, _delete, _attach, _save, comment, cleanUp, resetView, _removeDamage, _status },
         };
         foreach (var c in toolbar.Children) c.Margin = new Thickness(0, 0, 6, 4);
 
@@ -356,7 +367,7 @@ public sealed partial class BlockWorkspace : UserControl
             var issues = new IssueList();
             var lib = VisualScriptLibrary.Load(session.Project.RootPath, issues);
             foreach (var doc in lib.All.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
-                _scripts.Add(new OpenScript { Doc = doc, Saved = doc.Serialize() });
+                _scripts.Add(new OpenScript { Doc = doc, Saved = doc.Serialize(), SavedName = doc.Name });
             foreach (var i in issues.Items.Where(i => i.Severity == IssueSeverity.Error)) Log.Warn("blocks", i.ToString());
             foreach (var s in _scripts.Where(s => s.Doc.HasDamage))
                 Log.Warn("blocks", $"Parts of the script '{s.Doc.Name}' are damaged and can't run. Saving keeps them in the file as they are. The Blocks page shows where they are.");
@@ -415,21 +426,8 @@ public sealed partial class BlockWorkspace : UserControl
         bool ok = true, wrote = false;
         foreach (var s in _scripts.Where(s => s.Changed))
         {
-            try
-            {
-                var path = _session.Project.FullPath(s.Doc.RelativePath!);
-                var text = s.Doc.Serialize();
-                SafeFile.WriteAllText(path, text, _session.Project.BackupPath);
-                s.Saved = text;
-                s.Changed = false;
-                wrote = true;
-                Log.Info("blocks", $"Saved {s.Doc.RelativePath}");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-            {
-                ok = false;
-                Log.Error("blocks", $"Could not save {s.Doc.RelativePath}: {ex.Message}. The script stays open with its changes.");
-            }
+            if (Write(s)) wrote = true;
+            else ok = false;
         }
         if (wrote)
         {
@@ -439,6 +437,120 @@ public sealed partial class BlockWorkspace : UserControl
         RefreshCombo();
         UpdateState();
         return ok;
+    }
+
+    private bool Write(OpenScript s)
+    {
+        try
+        {
+            var project = _session!.Project;
+            if (s.SavedName is { } was && was != s.Doc.Name)
+            {
+                var to = FreePath(s.Doc.Name, s.Doc.RelativePath);
+                if (!string.Equals(to, s.Doc.RelativePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(project.FullPath(s.Doc.RelativePath!))) File.Move(project.FullPath(s.Doc.RelativePath!), project.FullPath(to));
+                    Log.Info("blocks", $"Renamed {s.Doc.RelativePath} to {to}");
+                    s.Doc.RelativePath = to;
+                }
+            }
+            var text = s.Doc.Serialize();
+            SafeFile.WriteAllText(project.FullPath(s.Doc.RelativePath!), text, project.BackupPath);
+            s.Saved = text;
+            s.SavedName = s.Doc.Name;
+            s.Changed = false;
+            Log.Info("blocks", $"Saved {s.Doc.RelativePath}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            Log.Error("blocks", $"Could not save {s.Doc.RelativePath}: {ex.Message}. The script stays open with its changes.");
+            return false;
+        }
+    }
+
+    /// <summary>A file for a script with this name that no other script has. <paramref name="current"/> is the file it has now, which it may keep.</summary>
+    private string FreePath(string name, string? current = null)
+    {
+        var stem = new string(name.Where(c => char.IsLetterOrDigit(c) || c is '_' or '-').ToArray());
+        if (stem.Length == 0) stem = "Script";
+        if (stem.Length > 60) stem = stem[..60];
+        var folder = current is not null && Path.GetDirectoryName(current)?.Replace('\\', '/') is { Length: > 0 } f ? f : BlockScriptDocument.Folder;
+        for (int n = 1; ; n++)
+        {
+            var path = $"{folder}/{stem}{(n == 1 ? "" : n.ToString(CultureInfo.InvariantCulture))}{BlockScriptDocument.FileExtension}";
+            if (string.Equals(path, current, StringComparison.OrdinalIgnoreCase)) return path;
+            if (!_scripts.Any(s => string.Equals(s.Doc.RelativePath, path, StringComparison.OrdinalIgnoreCase)) && !File.Exists(_session!.Project.FullPath(path))) return path;
+        }
+    }
+
+    /// <summary>Reads the files again after some were added, renamed, changed or removed elsewhere. Scripts with unsaved changes stay as they are.</summary>
+    public void Refresh()
+    {
+        if (_session is null) return;
+        var files = VisualScriptLibrary.Load(_session.Project.RootPath, new IssueList()).All.ToDictionary(d => d.Id, StringComparer.Ordinal);
+        var current = _current;
+        bool changed = _scripts.RemoveAll(s => !s.Changed && !files.ContainsKey(s.Doc.Id)) > 0, reopen = false;
+        foreach (var s in _scripts)
+        {
+            if (!files.Remove(s.Doc.Id, out var file)) continue;
+            if (s.Doc.RelativePath != file.RelativePath) { s.Doc.RelativePath = file.RelativePath; changed = true; }
+            if (s.Changed || file.Serialize() is var text && text == s.Saved) continue;
+            s.Doc = file;
+            s.Saved = text;
+            s.SavedName = file.Name;
+            s.Undo = new() { Capacity = 300 };
+            s.Breakpoints.Clear();
+            s.BreakpointsAt.Clear();
+            changed = true;
+            reopen |= s == current;
+        }
+        foreach (var file in files.Values) { _scripts.Add(new OpenScript { Doc = file, Saved = file.Serialize(), SavedName = file.Name }); changed = true; }
+        if (!changed) return;
+        _scripts.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Doc.Name, b.Doc.Name));
+        if (reopen || current is null || !_scripts.Contains(current)) Open(current is not null && _scripts.Contains(current) ? current : _scripts.FirstOrDefault());
+        else { RefreshCombo(); UpdateState(); }
+    }
+
+    /// <summary>Asks before a script is deleted. Without it nothing is deleted.</summary>
+    public Func<BlockScriptDocument, Task<bool>>? AskDelete;
+
+    /// <summary>What runs a script, in plain words: objects of the open scene as they are now, and the other files of the project.</summary>
+    public IReadOnlyList<string> UsersOf(BlockScriptDocument script)
+    {
+        if (_session is null) return [];
+        var scene = _session.Project.FindScene(_session.Scene.Id)?.RelativePath;
+        var here = _session.Scene.Objects.Where(o => o.GetComponents<VisualScript>().Any(v => v.Script.Id == script.Id)).Select(o => $"'{o.Name}' in this scene");
+        var elsewhere = AssetFiles.FindUsages(_session.Project, script.Id).Where(u => u.File != scene && u.File != script.RelativePath)
+            .Select(u => AssetFiles.SplitName(Path.GetFileName(u.File)).Name is var file && u.Objects.Count > 0 ? $"{string.Join(", ", u.Objects.Take(4).Select(o => $"'{o}'"))}{(u.Objects.Count > 4 ? ", …" : "")} in {file}" : file);
+        return [.. here, .. elsewhere];
+    }
+
+    /// <summary>Deletes the open script after asking. Its file, with the latest changes, moves to the project's trash.</summary>
+    public async Task DeleteAsync()
+    {
+        CommitField();
+        if (_session is not { } session || _current is not { } script || AskDelete is not { } ask || !await ask(script.Doc) || _session != session || !_scripts.Contains(script)) return;
+        if (script.Changed && !Write(script)) return;
+        try
+        {
+            var path = session.Project.FullPath(script.Doc.RelativePath!);
+            if (File.Exists(path)) AssetFiles.MoveToTrash(session.Project, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("blocks", $"Could not delete {script.Doc.RelativePath}: {ex.Message}");
+            return;
+        }
+        int at = _scripts.IndexOf(script);
+        _scripts.RemoveAt(at);
+        session.Project.Assets.Refresh(new IssueList(), createMissingMeta: false);
+        Log.Info("blocks", $"Deleted the script '{script.Doc.Name}'. File > Restore a Backup brings it back.");
+        if (_current == script) Open(_scripts.Count == 0 ? null : _scripts[Math.Min(at, _scripts.Count - 1)]);
+        else RefreshCombo();
+        if (script.Breakpoints.Count > 0) BreakpointsChanged?.Invoke();
+        Saved?.Invoke();
+        UpdateState();
     }
 
     public void DiscardChanges()
@@ -467,11 +579,7 @@ public sealed partial class BlockWorkspace : UserControl
     /// <summary>Makes a new script file with one event and opens it.</summary>
     private BlockScriptDocument Create(string name, BlockNode hat)
     {
-        var fileBase = new string(name.Where(c => char.IsLetterOrDigit(c) || c is '_' or '-').ToArray());
-        if (fileBase.Length == 0) fileBase = "Script";
-        var rel = $"{BlockScriptDocument.Folder}/{fileBase}{BlockScriptDocument.FileExtension}";
-        for (int n = 2; _scripts.Any(s => string.Equals(s.Doc.RelativePath, rel, StringComparison.OrdinalIgnoreCase)) || File.Exists(_session!.Project.FullPath(rel)); n++)
-            rel = $"{BlockScriptDocument.Folder}/{fileBase}{n}{BlockScriptDocument.FileExtension}";
+        var rel = FreePath(name);
         var id = string.Join('-', name.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => new string(w.Where(char.IsLetterOrDigit).ToArray())).Where(w => w.Length > 0));
         if (id.Length == 0) id = "script";
         var baseId = id;
@@ -698,6 +806,7 @@ public sealed partial class BlockWorkspace : UserControl
     private void UpdateState()
     {
         bool has = _current is not null;
+        _delete.IsEnabled = has;
         _attach.IsEnabled = has && _session?.Selected is not null;
         _save.IsEnabled = IsDirty;
         _removeDamage.IsVisible = HasDamage;

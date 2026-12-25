@@ -1,5 +1,18 @@
 # Changelog
 
+## Not released yet
+
+### Added
+- **Restore a backup** (File menu). A window lists older versions of scenes, block scripts, pictures and other files, and what was deleted, with the date and what is in them. Restoring keeps the version you have now in the list, so you can go back.
+- **Delete a block script** in Logic. The editor first lists the objects and files that use it. "Restore a Backup" brings it back with its last changes.
+
+### Changed
+- Renaming a block script in Logic also renames its file when you save. Objects that use it keep working.
+
+### Fixed
+- Logic follows scripts that are renamed or deleted in the asset list. It kept the old file, so saving could bring a deleted script back, or make a second file with the same id.
+- Backups of a picture no longer push each other out when its settings change often. Pictures and their settings each keep 10 versions.
+
 ## 0.12.0, Frankenstein Engine (2026-12-24)
 
 ### Added

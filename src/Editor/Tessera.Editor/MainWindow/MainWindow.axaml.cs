@@ -162,6 +162,7 @@ public partial class MainWindow : Window
         MenuUndo.Click += (_, _) => UndoActive();
         MenuRedo.Click += (_, _) => RedoActive();
         SetUpCopying();
+        SetUpBackups();
         MenuRemoveDamage.Click += (_, _) => { if (Workspaces.SelectedItem == TabBlocks) _blocks.RemoveDamage(); else _session?.RemoveDamage(); };
         MenuSelectAll.Click += (_, _) => _session?.SelectAll();
         MenuMove.Click += (_, _) => SetTool(SceneTool.Move);
@@ -237,6 +238,7 @@ public partial class MainWindow : Window
         _uiWorkspace.Canvas.ReloadTextures();
         Viewport3D.ReloadAssets();
         Palette.Reload();
+        ReloadBlocks();
         ReloadEffects();
         ReloadAnimations();
         ReloadDrawings();
@@ -251,7 +253,7 @@ public partial class MainWindow : Window
         SetupDrawings();
         SetupUiDesigner();
         _blocks.StateChanged += UpdateState;
-        _blocks.Saved += () => Inspector.Rebuild();
+        _blocks.Saved += () => { Inspector.Rebuild(); Bottom.Assets.Refresh(rescan: false); };
     }
 
     private void SetupPlayMode()
@@ -772,7 +774,7 @@ public partial class MainWindow : Window
         foreach (var c in new Control[] { BtnSave, BtnUndo, BtnRedo, Btn2D, Btn3D, BtnValidate, BtnPlay })
             c.IsEnabled = has;
         if (!has) BtnPause.IsEnabled = BtnStop.IsEnabled = BtnRestart.IsEnabled = false;
-        foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuSelectAll,
+        foreach (var m in new MenuItem[] { MenuSave, MenuExportProject, MenuRestore, MenuNewScene, MenuOpenScene, MenuShowFolder, MenuClose, MenuUndo, MenuRedo, MenuSelectAll,
                      MenuCreateEmpty, MenuCreateSprite, MenuCreate, MenuSettings, MenuInputMap, MenuValidate, MenuImport, MenuPlay, MenuPlayFirst, MenuPause, MenuStop, MenuRestart, MenuBuild, MenuOpenBuilds })
             m.IsEnabled = has;
         if (!has) { UpdateSelectionMenus(); PlayStatus.Text = ""; SetStatus("No project open"); StatusRight.Text = ""; return; }
