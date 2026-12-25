@@ -1,5 +1,19 @@
 # Changelog
 
+## Not released yet
+
+### Added
+- **Blocks that change things bit by bit:** glide to a place or an object, turn, grow or shrink, fade, and change color. Each has a time, seven kinds of movement (smoothly, evenly, speeding up, slowing down, past it and back, with a bounce, like a spring), and either waits or goes on. "Stop gliding and changing" and "gliding or changing?" go with them.
+- **More sound blocks:** play a sound until it is done, play it higher or lower, stop one sound, "sound playing?", music that fades in and out and goes on in the next scene, and volumes for music, sound effects and the whole game.
+- **A sound window.** In Assets you can listen to sounds, and "Edit Sound" cuts, fades, reverses them and makes them louder or quieter. Saving keeps a backup. An .ogg is saved as a .wav copy.
+- **Your own fonts.** Import a .ttf or .otf file and choose it under Font in a text or a screen element. Assets shows what it looks like, and says so when the maker of the font forbids putting it into other files. Letters that a font doesn't have come from the built-in one.
+- **Loops that only calculate run at once** in new projects, as in Scratch. "Repeat 1000" that adds numbers takes no time you can see instead of 17 seconds. Projects you already have stay as they are; Project Settings has a checkbox for it.
+- Crystal Yard has music, sounds, gliding crystals and its own font. Crimson Circle made with blocks uses the faster loops.
+
+### Fixed
+- **"Play sound" was silent in games** since the volume it used was 0. Sounds of an AudioSource were not affected.
+- Reading a .wav file no longer rounds every sample down.
+
 ## 0.14.0, Frankenstein Engine (2026-12-25)
 
 ### Added

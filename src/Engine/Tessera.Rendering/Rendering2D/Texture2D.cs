@@ -54,6 +54,16 @@ public sealed unsafe class Texture2D : IDisposable
         fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, TextureFilter.Linear) { IsDistanceField = true };
     }
 
+    /// <summary>Uploads the letters that a font of the project has so far.</summary>
+    public static Texture2D FromFont(GL gl, Tessera.Rendering2D.FileFont font)
+    {
+        var (rgba, height, version) = font.CopyRgba();
+        fixed (byte* p = rgba) return new Texture2D(gl, Tessera.Rendering2D.FileFont.AtlasWidth, height, p, TextureFilter.Linear) { IsDistanceField = true, Version = version };
+    }
+
+    /// <summary>For the atlas of a font: which letters it has.</summary>
+    public int Version { get; private init; }
+
     /// <summary>Uploads the engine's built-in particle pictures.</summary>
     public static Texture2D BuiltInParticles(GL gl)
     {
@@ -108,8 +118,16 @@ public sealed class TextureCache(GL gl, AssetDatabase assets) : IDisposable
     public Texture2D? Get(string? assetId)
     {
         if (string.IsNullOrEmpty(assetId)) return null;
-        if (_cache.TryGetValue(assetId, out var t)) return t;
-        if (assetId == Tessera.Rendering2D.BuiltInFont.TextureId) return _cache[assetId] = Texture2D.BuiltInFont(gl);
+        bool known = _cache.TryGetValue(assetId, out var t);
+        if (Tessera.Rendering2D.ProjectFonts.ByTexture(assets, assetId) is { } font)
+        {
+            // Letters are added when they are first shown. That happens before anything is drawn, so at most once in a frame.
+            if (t?.Version == font.Version) return t;
+            t?.Dispose();
+            return _cache[assetId] = Texture2D.FromFont(gl, font);
+        }
+        if (known) return t;
+        if (assetId == Tessera.Rendering2D.BuiltInFont.Texture) return _cache[assetId] = Texture2D.BuiltInFont(gl);
         if (assetId == Tessera.Particles.ParticleShapes.TextureId) return _cache[assetId] = Texture2D.BuiltInParticles(gl);
         var entry = assets.Get(assetId);
         Texture2D? tex = null;

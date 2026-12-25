@@ -429,6 +429,8 @@ internal sealed class ScriptThread
     public readonly Stack<Frame> Frames = new();
     public bool Stopped { get; private set; }
     public bool Done => Stopped || _stack.Count == 0;
+    /// <summary>The sound this thread waits for ("play sound until done"), or 0.</summary>
+    public int Sound;
     /// <summary>The statement this thread ran last (kept only while a debugger is attached).</summary>
     public CStmt? At;
     /// <summary>True while the thread waits (seconds or "wait until").</summary>
@@ -531,6 +533,10 @@ internal abstract class CStmt
     protected static bool Unwinding(BlockContext c) =>
         c.Thread is { } t && (t.Stopped || (t.Frames.Count > 0 && t.Frames.Peek().Returning));
 
+    /// <summary>Whether a loop lets the game draw a frame after this turn.</summary>
+    protected static bool WaitsAfterTurn(BlockContext c, LoopTurns turns) =>
+        turns == LoopTurns.OnePerFrame || (turns == LoopTurns.Fast && c.Steps >= BlockLimits.FastStepsPerFrame);
+
     protected void Count(BlockContext c)
     {
         if (++c.Steps > BlockLimits.MaxStepsPerFrame)
@@ -543,6 +549,8 @@ public static class BlockLimits
 {
     /// <summary>Blocks one script may run in a single frame before it is stopped as a runaway loop.</summary>
     public const int MaxStepsPerFrame = 200_000;
+    /// <summary>Blocks after which a fast loop goes on in the next frame. It is a number of blocks and not a time, so a game does the same on every computer.</summary>
+    public const int FastStepsPerFrame = 20_000;
     /// <summary>Maximum custom-block call depth (recursion).</summary>
     public const int MaxCallDepth = 256;
 }
@@ -671,20 +679,31 @@ internal sealed class CIf : CStmt
     }
 }
 
-/// <summary>repeat / repeat until / forever. Outside instant functions every repeat waits one frame (like Scratch).</summary>
+/// <summary>When a loop lets the game draw the next frame.</summary>
+internal enum LoopTurns
+{
+    /// <summary>After every turn.</summary>
+    OnePerFrame,
+    /// <summary>Only after so many blocks that the game would stutter (<see cref="BlockLimits.FastStepsPerFrame"/>).</summary>
+    Fast,
+    /// <summary>Never: inside an instant custom block.</summary>
+    AtOnce,
+}
+
+/// <summary>repeat / repeat until / forever. <see cref="LoopTurns"/> says when a repeat waits for the next frame.</summary>
 internal sealed class CLoop : CStmt
 {
     public enum Kind { Times, Until, Forever }
     private readonly Kind _kind;
     private readonly CExpr? _arg;
     private readonly CSeq _body;
-    private readonly bool _yieldEachRepeat;
+    private readonly LoopTurns _turns;
 
-    public CLoop(Kind kind, CExpr? arg, CSeq body, bool instant)
+    public CLoop(Kind kind, CExpr? arg, CSeq body, LoopTurns turns)
     {
         _kind = kind; _arg = arg; _body = body;
-        _yieldEachRepeat = !instant;
-        CanYield = _yieldEachRepeat || body.CanYield;
+        _turns = turns;
+        CanYield = turns != LoopTurns.AtOnce || body.CanYield;
     }
 
     public override void Exec(BlockContext c)
@@ -722,7 +741,7 @@ internal sealed class CLoop : CStmt
             if (_body.CanYield) yield return _body.Run(c);
             else _body.Exec(c);
             if (Unwinding(c)) yield break;
-            if (_yieldEachRepeat) yield return NextFrameSignal.Instance;
+            if (WaitsAfterTurn(c, _turns)) yield return NextFrameSignal.Instance;
         }
     }
 }
@@ -730,20 +749,20 @@ internal sealed class CLoop : CStmt
 /// <summary>
 /// "for each item in list": sets the item variable to every item in turn and runs the body. It walks a copy of the list
 /// taken when the loop starts, so adding or deleting items inside the loop can't make it skip items or never end.
-/// Outside instant functions every turn waits one frame, like "repeat".
+/// It waits for the next frame like "repeat".
 /// </summary>
 internal sealed class CForEach : CStmt
 {
     private readonly VarRef _item;
     private readonly VarRef _list;
     private readonly CSeq _body;
-    private readonly bool _yieldEachRepeat;
+    private readonly LoopTurns _turns;
 
-    public CForEach(VarRef item, VarRef list, CSeq body, bool instant)
+    public CForEach(VarRef item, VarRef list, CSeq body, LoopTurns turns)
     {
         _item = item; _list = list; _body = body;
-        _yieldEachRepeat = !instant;
-        CanYield = _yieldEachRepeat || body.CanYield;
+        _turns = turns;
+        CanYield = turns != LoopTurns.AtOnce || body.CanYield;
     }
 
     private BlockValue[] Items(BlockContext c) => _list.Get(c).AsList()?.Items.ToArray() ?? [];
@@ -770,7 +789,7 @@ internal sealed class CForEach : CStmt
             if (_body.CanYield) yield return _body.Run(c);
             else _body.Exec(c);
             if (Unwinding(c)) yield break;
-            if (_yieldEachRepeat) yield return NextFrameSignal.Instance;
+            if (WaitsAfterTurn(c, _turns)) yield return NextFrameSignal.Instance;
         }
     }
 }

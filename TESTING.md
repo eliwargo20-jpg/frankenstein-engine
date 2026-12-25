@@ -44,6 +44,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   with blocks (58 tests, about a minute, one of them with only a gamepad); it was also run in a window by a bot with every weapon, both bosses and 340 enemies.
   Drawings (pixels, shapes, tracing, SVG, files, checks and the costume blocks) are in `Phase7/DrawingTests.cs`.
   The profiler (known times, adding up, names, removed objects, its messages, and its own cost with 3,000 scripts) is in `Phase7/FrameProfilerTests.cs`.
+  Tweens and loops, sound blocks, edited sounds and fonts (among them 3,000 damaged font files) are in `Phase7/TweenAndLoopTests.cs`, `SoundBlockTests.cs`, `SoundEditTests.cs` and `FontTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
 - `tests/Tessera.Editor.Tests` (246, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license

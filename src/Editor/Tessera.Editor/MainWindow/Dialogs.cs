@@ -182,6 +182,8 @@ public static class Dialogs
         var height = new NumericUpDown { Value = s.Window.Height, Minimum = 64, Maximum = 16384, Increment = 1, FormatString = "0" };
         var vsync = new CheckBox { Content = "VSync", IsChecked = s.Window.VSync };
         var resizable = new CheckBox { Content = "Resizable window", IsChecked = s.Window.Resizable };
+        var fastLoops = new CheckBox { Content = "Loops that only calculate run at once", IsChecked = s.FastLoops };
+        ToolTip.SetTip(fastLoops, "On: a repeat with only calculations finishes within one frame. Loops that move, draw or wait still take a frame per turn.\nOff: every loop takes a frame per turn, as in projects made before version 0.15.");
         var startup = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = project.Scenes.Select(x => $"{x.Name}  ({x.RelativePath})").ToList() };
         startup.SelectedIndex = project.Scenes.ToList().FindIndex(x => x.Id == s.StartupScene);
         static string Num(float v) => Math.Round(v, 6).ToString("0.######", CultureInfo.InvariantCulture);
@@ -210,7 +212,7 @@ public static class Dialogs
             if (!Parse(timestep, out var step) || step < 0.001f || step > 0.1f)
                 problem ??= "Fixed timestep must be a number between 0.001 and 0.1 seconds (0.016667 = 60 Hz).";
             if (problem is not null) { error.Text = problem; error.IsVisible = true; return; }
-            var previous = (s.Name, s.Description, s.Window.Title, s.Window.Width, s.Window.Height, s.Window.VSync, s.Window.Resizable, s.StartupScene, s.Physics.Gravity, s.Physics.FixedTimestep);
+            var previous = (s.Name, s.Description, s.Window.Title, s.Window.Width, s.Window.Height, s.Window.VSync, s.Window.Resizable, s.StartupScene, s.Physics.Gravity, s.Physics.FixedTimestep, s.FastLoops);
             s.Physics.Gravity = new System.Numerics.Vector2(gx, gy);
             s.Physics.FixedTimestep = step;
             s.Name = string.IsNullOrWhiteSpace(name.Text) ? s.Name : name.Text.Trim();
@@ -220,6 +222,7 @@ public static class Dialogs
             s.Window.Height = (int)(height.Value ?? 720);
             s.Window.VSync = vsync.IsChecked == true;
             s.Window.Resizable = resizable.IsChecked == true;
+            s.FastLoops = fastLoops.IsChecked == true;
             if (startup.SelectedIndex >= 0) s.StartupScene = project.Scenes[startup.SelectedIndex].Id;
             try { project.SaveSettings(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -229,6 +232,7 @@ public static class Dialogs
                     (previous.Name, previous.Description, previous.Title, previous.Width, previous.Height, previous.VSync, previous.Resizable, previous.StartupScene);
                 s.Physics.Gravity = previous.Gravity;
                 s.Physics.FixedTimestep = previous.FixedTimestep;
+                s.FastLoops = previous.FastLoops;
                 error.Text = $"Could not save the project file: {ex.Message}";
                 error.IsVisible = true;
                 return;
@@ -255,6 +259,7 @@ public static class Dialogs
                 },
                 Label("Physics fixed timestep"),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { timestep, timestepHz } },
+                Label("Blocks"), fastLoops,
                 error,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), Children = { save, cancel } },
             },

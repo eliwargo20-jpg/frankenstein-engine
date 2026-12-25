@@ -221,7 +221,7 @@ public static class GameLauncher
         LogIssues("effect", effectIssues);
 
         var scriptIssues = new IssueList();
-        services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues));
+        services.Register(VisualScripting.VisualScriptLibrary.Load(project.RootPath, scriptIssues, settings.FastLoops));
         LogIssues("script", scriptIssues);
         return services;
     }

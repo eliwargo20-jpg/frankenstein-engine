@@ -39,6 +39,7 @@ Schema: [../schemas/project.schema.json](../schemas/project.schema.json)
 | `description` | no | |
 | `engineVersion` | no | written by the engine (informational) |
 | `startupScene` | for run/build | scene **id** to load first |
+| `fastLoops` | no | `true` = loops that only calculate do their turns at once. Written for new projects; missing = `false` |
 | `window` | no | `title`, `width` (64–16384), `height`, `vsync`, `resizable` |
 
 ## `Scenes/<Name>.scene.json`

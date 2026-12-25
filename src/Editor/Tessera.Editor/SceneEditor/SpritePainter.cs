@@ -47,7 +47,7 @@ internal sealed class SpritePainter
             double minX = Math.Min(Math.Min(s0.X, s1.X), Math.Min(s2.X, s3.X)), maxX = Math.Max(Math.Max(s0.X, s1.X), Math.Max(s2.X, s3.X));
             double minY = Math.Min(Math.Min(s0.Y, s1.Y), Math.Min(s2.Y, s3.Y)), maxY = Math.Max(Math.Max(s0.Y, s1.Y), Math.Max(s2.Y, s3.Y));
             if (maxX < 0 || maxY < 0 || minX > size.Width || minY > size.Height) continue;
-            if (d.TextureId == BuiltInFont.TextureId) { _glyphs.Draw(ctx, d, s0, s2, s3); continue; }
+            if (TextFont.IsFont(d.TextureId)) { _glyphs.Draw(ctx, project.Assets, d, s0, s2, s3); continue; }
             var bmp = GetBitmap(project, d.TextureId, out var filter, out var meta);
             var c = d.Color;
             if (bmp is not null && (c.R8 != 255 || c.G8 != 255 || c.B8 != 255)) bmp = GetTinted(d.TextureId!, bmp, c);

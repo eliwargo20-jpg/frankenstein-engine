@@ -43,7 +43,7 @@ public static class UiValidation
     /// <summary>warning: the back button of a menu isn't in it.</summary>
     public const string NoBackButton = "TS2306";
 
-    public static void Validate(Scene scene, IssueList issues)
+    public static void Validate(Scene scene, IssueList issues, AssetManagement.AssetDatabase? assets = null)
     {
         for (int i = 0; i < scene.Objects.Count; i++)
         {
@@ -75,10 +75,10 @@ public static class UiValidation
                         issues.Warning(NoBackButton, $"There is no button called '{menu.BackButton}' in the menu '{o.Name}'.", path + ".backButton", "Use the name of a button inside the menu, or leave Back Button empty.");
                 }
                 var text = e switch { UiTextBox b => b.Text + b.Hint, UiDialogue d => d.Speaker + d.Text, IHasText h => h.Text, _ => "" };
-                var missing = text.EnumerateRunes().Where(r => !Rune.IsControl(r) && !BuiltInFont.Default.Has(r)).Distinct().Take(10).ToList();
+                var missing = TextValidation.Missing(text, e, assets);
                 if (missing.Count > 0)
-                    issues.Warning(TextValidation.UnsupportedCharacter, $"The text of '{o.Name}' uses characters the built-in font doesn't have: {string.Join(" ", missing)}. They show as empty boxes.",
-                        $"{path}.text", "Use Latin, Greek or Cyrillic letters, digits and common symbols, or use a picture.");
+                    issues.Warning(TextValidation.UnsupportedCharacter, $"The text of '{o.Name}' uses characters its font doesn't have: {string.Join(" ", missing)}. They show as empty boxes.",
+                        $"{path}.text", "Choose a font that has them (import a .ttf or .otf file), or use Latin, Greek or Cyrillic letters, digits and common symbols.");
             }
         }
     }

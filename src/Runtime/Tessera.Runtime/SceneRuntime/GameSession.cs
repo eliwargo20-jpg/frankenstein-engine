@@ -8,7 +8,7 @@ namespace Tessera.Runtime.SceneRuntime;
 
 /// <summary>
 /// A running game: the scene that is played, and going from one scene to another. Between two frames the old scene is closed
-/// (OnDestroy, sounds stop, saved values are written) and the next one starts from its file with a new physics world.
+/// (OnDestroy, sounds stop but the music goes on, saved values are written) and the next one starts from its file with a new physics world.
 /// The player's input, saved values, loaded files and the variables of the whole game stay
 /// (<see cref="GameServices.ForNextScene"/>). Independent of windowing, so tests run it headless.
 /// </summary>
@@ -69,7 +69,7 @@ public sealed class GameSession : IDisposable
         }
         var old = Runner;
         (_updates, _fixedSteps, _gameTime) = (UpdateCount, FixedStepCount, GameTime);
-        old.Shutdown();
+        old.Shutdown(goesOn: true);
         var services = old.Services.ForNextScene();
         GameLauncher.CreateWorlds(services, _game.Project, next);
         (old.Services.Physics2D as IDisposable)?.Dispose(); // frees the Box2D world

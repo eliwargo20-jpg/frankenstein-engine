@@ -36,6 +36,7 @@ Draws text in the world, or fixed to the screen. Works in 2D and 3D scenes.
 |---|---|---|---|
 | `text` | text | `"Text"` | `\n` starts a new line. `{name}` shows a block variable: first one of this object's scripts, then a scene or game variable. Unknown names stay visible as written |
 | `size` | number > 0 | `0.5` | Letter size. In the world: world units. On the screen: the screen is always 10 units high |
+| `font` | asset id (Font) or `null` | `null` | A `.ttf` or `.otf` file in `Assets/`; `null` = the built-in font. The texts of `UiLabel`, `UiButton`, `UiBar`, `UiTextBox`, `UiDialogue` and `UiGrid` have it too |
 | `color` | `"#RRGGBB[AA]"` | `"#FFFFFF"` | |
 | `anchor` | `World`, `TopLeft`, `Top`, `TopRight`, `Left`, `Center`, `Right`, `BottomLeft`, `Bottom`, `BottomRight` | `World` | Anything but `World` fixes the text to the screen; the Transform position is then the offset from there (`y` up) |
 | `align` | `Auto`, `Left`, `Center`, `Right` | `Auto` | `Auto` = centered in the world, towards the corner on the screen |
@@ -45,7 +46,8 @@ Draws text in the world, or fixed to the screen. Works in 2D and 3D scenes.
 | `visible` | boolean | `true` | |
 
 A score in the top-left corner: `"anchor": "TopLeft"`, position `[0.3, -0.2, 0]`, text `"Score: {score}"`.
-The built-in font covers Latin, Greek and Cyrillic letters and common symbols. Other characters show as empty boxes (warning TS2101).
+The built-in font covers Latin, Greek and Cyrillic letters and common symbols. A letter that the chosen font doesn't have comes from the built-in one.
+Characters that neither has show as empty boxes (warning TS2101).
 
 ## Screen elements (UI)
 `UiPanel`, `UiLabel`, `UiImage`, `UiButton`, `UiBar`, `UiSlider`, `UiTextBox`, `UiGrid` and `UiDialogue`: see [UI.md](UI.md).
@@ -84,6 +86,7 @@ Plays a sound. `sound.*` blocks control it.
 | `pitch` | number | `1` | 2 = an octave higher |
 | `loop` / `playOnStart` / `spatial` | boolean | `false` | `spatial` fades with distance from the listener |
 | `maxDistance` | number | `30` | Distance at which a spatial sound becomes silent |
+| `channel` | `Effects` or `Music` | `Effects` | Which volume of `sound.setGroupVolume` it follows |
 
 ## AudioListener (Audio)
 Spatial sounds are heard from this object (default: the main camera). `masterVolume` (number 0-1, default `1`) sets the overall volume.

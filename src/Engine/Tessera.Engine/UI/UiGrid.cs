@@ -2,13 +2,14 @@ using System.Numerics;
 using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
+using Tessera.Rendering2D;
 using Tessera.VisualScripting;
 
 namespace Tessera.UI;
 
 /// <summary>Rows of cells that show the items of a list: an inventory, a level choice, a shop.</summary>
 [ComponentInfo("UiGrid", Category = "UI", Description = "Rows of cells that show the items of a list variable, such as an inventory. An item with the name of a picture in the project is drawn as that picture.")]
-public sealed class UiGrid : UiBox
+public sealed class UiGrid : UiBox, IHasFont
 {
     private readonly Dictionary<string, string?> _pictures = new(StringComparer.OrdinalIgnoreCase);
     private (AssetDatabase? Assets, int Count) _picturesOf;
@@ -35,6 +36,9 @@ public sealed class UiGrid : UiBox
 
     [Property("Letter height of items that are text. They get smaller when they don't fit.", Min = 0.05)]
     public float TextSize { get; set; } = 0.35f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color TextColor { get; set; } = Color.White;

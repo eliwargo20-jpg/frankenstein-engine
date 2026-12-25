@@ -25,6 +25,8 @@ public sealed class VisualScriptLibrary
 
     public IReadOnlyList<BlockScriptDocument> All => _all;
     public BlockLibrary Blocks { get; init; } = BlockLibrary.Default;
+    /// <summary>Loops that only calculate do their turns at once (the project's setting). Set it before the first script is compiled.</summary>
+    public bool FastLoops { get; init; }
 
     public BlockScriptDocument? Get(string? id) => id is null ? null : _byId.GetValueOrDefault(id);
 
@@ -45,16 +47,16 @@ public sealed class VisualScriptLibrary
         {
             if (_compiled.TryGetValue(id, out var c)) return c;
             if (Get(id) is not { } doc) return null;
-            c = BlockCompiler.Compile(doc, new IssueList(), Blocks);
+            c = BlockCompiler.Compile(doc, new IssueList(), Blocks, FastLoops);
             _compiled[id] = c;
             return c;
         }
     }
 
     /// <summary>Loads every script file of a project. Problems go to <paramref name="issues"/>; never throws.</summary>
-    public static VisualScriptLibrary Load(string projectRoot, IssueList issues)
+    public static VisualScriptLibrary Load(string projectRoot, IssueList issues, bool fastLoops = false)
     {
-        var lib = new VisualScriptLibrary();
+        var lib = new VisualScriptLibrary { FastLoops = fastLoops };
         string root;
         try { root = Path.GetFullPath(projectRoot); }
         catch (Exception) { return lib; }

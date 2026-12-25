@@ -22,8 +22,10 @@ Push it there, or hit it with balls.
 | View | camera follows, field of view, a second camera |
 | Ball, Goal, Gate | 3D touches, mass, speed, messages |
 | Button, Lift | 3D collisions, a message with a wait, a moving platform that carries the player |
-| Crystal | turning, "when I touch", a variable of the whole game |
-| Small Ball, Game | copies that remove themselves, text on the screen, a win |
+| Crystal | turning, gliding and shrinking bit by bit, a sound that gets higher, "when I touch", a variable of the whole game |
+| Small Ball, Game | copies that remove themselves, text on the screen in the game's own font, music that fades, a win |
+
+The letters (`Assets/CrystalYard.ttf`) and the sounds are made by `tools/make_assets.py`, so nothing here belongs to someone else.
 
 ```bash
 tessera validate examples/CrystalYard

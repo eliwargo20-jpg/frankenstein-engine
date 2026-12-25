@@ -17,7 +17,7 @@ internal static class BuiltInListBlocks
         yield return new("lists.forEach", Lists, BlockShape.CBlock, "for each {variable} in {list}")
         { Control = BlockControl.ForEach, Branches = ["body"],
           Inputs = [new BlockInput("variable", BlockType.Any, BlockValue.EmptyText, InputKind.Variable), List],
-          Description = "Runs the inner blocks once for every item, with the variable set to that item (one frame per item, unless inside an instant function). Changing the list inside the loop doesn't change which items it visits." };
+          Description = "Runs the inner blocks once for every item, with the variable set to that item. The game draws a frame after every item, unless the blocks only calculate. Changing the list inside the loop doesn't change which items it visits." };
         yield return new("lists.add", Lists, BlockShape.Stack, "add {item} to {list}")
         { Inputs = [Item(), List], Code = "{list}.Add({item});", Description = "Adds an item at the end of the list.",
           Execute = (c, a) => { if (a[1].AsList() is { } l && !l.Add(a[0])) Full(c); } };

@@ -155,7 +155,7 @@ public static partial class ProjectCreator
         }
 
         var scene = template.BuildScene();
-        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, Window = { Title = name, Width = width, Height = height } };
+        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, FastLoops = true, Window = { Title = name, Width = width, Height = height } };
         var project = new GameProject(root, Path.Combine(root, name + EngineInfo.ProjectExtension), settings);
         project.SaveScene(scene);
         project.SaveSettings();

@@ -834,7 +834,7 @@ public sealed partial class SceneViewport : Control
             if (d.Owner is null || d.Batched) continue;
             if (drawn.Add(d.Owner) && GlyphPainter.BoundsOf(_queue, d.Owner) is { } text
                 && text.Min.X <= max.X && text.Max.X >= min.X && text.Min.Y <= max.Y && text.Max.Y >= min.Y) inside.Add(d.Owner);
-            if (!inside.Contains(d.Owner) && d.TextureId != BuiltInFont.TextureId && Touches([d.C0, d.C1, d.C2, d.C3], min, max)) inside.Add(d.Owner);
+            if (!inside.Contains(d.Owner) && !TextFont.IsFont(d.TextureId) && Touches([d.C0, d.C1, d.C2, d.C3], min, max)) inside.Add(d.Owner);
         }
         foreach (var o in scene.Objects)
         {

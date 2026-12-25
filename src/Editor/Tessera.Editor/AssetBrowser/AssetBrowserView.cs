@@ -8,11 +8,13 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Tessera.Animation;
+using Tessera.Audio;
 using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.Debugging;
 using Tessera.Editor.MainWindow;
 using Tessera.Editor.ProjectManager;
+using Tessera.Editor.Sounds;
 using Tessera.Prefabs;
 using Tessera.Rendering2D;
 using Tessera.Validation;
@@ -79,6 +81,7 @@ public sealed class AssetBrowserView : UserControl
         {
             if (Selected is { Type: AssetType.Prefab } p) PlacePrefab(p.Id);
             else if (Selected is { Type: AssetType.Drawing } d) EditDrawingRequested?.Invoke(d.Id);
+            else if (Selected is { Type: AssetType.Audio } s && _session is { } session) _ = EditSoundAsync(s, session);
         };
         _list.AddHandler(PointerPressedEvent, OnListPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _list.AddHandler(PointerMovedEvent, OnListPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -297,6 +300,7 @@ public sealed class AssetBrowserView : UserControl
     {
         _usages?.Cancel();
         _usages = null;
+        SoundOutput.Stop();
         _details.Children.Clear();
         if (_session is not { } session) return;
         if (Selected is not { } asset)
@@ -322,7 +326,8 @@ public sealed class AssetBrowserView : UserControl
                 AddLine("A drawing you can change. The game shows the picture that is made from it when you save.", muted: true);
                 AddOpen("Open in Draw", "Shows it on the Draw page, where you can change it", () => EditDrawingRequested?.Invoke(asset.Id));
                 break;
-            case AssetType.Audio: AddLine("A sound. Play it with an AudioSource component or the sound blocks.", muted: true); break;
+            case AssetType.Audio: BuildSoundDetails(asset, session); break;
+            case AssetType.Font: BuildFontDetails(asset, session); break;
             default: AddLine("This kind of asset has no settings.", muted: true); break;
         }
         BuildFileActions(asset, session);
@@ -347,6 +352,59 @@ public sealed class AssetBrowserView : UserControl
         var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         if (muted) block.Classes.Add("muted");
         _details.Children.Add(block);
+    }
+
+    /// <summary>Shows the font as the game draws it.</summary>
+    private void BuildFontDetails(AssetEntry asset, EditorSession session)
+    {
+        var font = ProjectFonts.For(session.Project.Assets, new AssetRef(asset.Id)) as FileFont;
+        if (font is null) { AddLine("This font can't be used, so texts show the built-in one. The Console tab says why.", muted: true); return; }
+        AddLine($"A font with {font.CharacterCount} characters. Choose it under Font in a TextRenderer or a text of the UI Designer.", muted: true);
+        _details.Children.Add(new Border { BorderBrush = Tokens.Border, BorderThickness = new Thickness(1), Margin = new Thickness(0, 6, 0, 0), Child = new FontSample(session.Project, asset.Id) });
+        if (font.EmbeddingForbidden) AddLine("The maker of this font set that it may not be put into other files. Ask them before you share a game that uses it.");
+    }
+
+    private void BuildSoundDetails(AssetEntry asset, EditorSession session)
+    {
+        AddLine("A sound. The blocks of the Sound category play it.", muted: true);
+        var player = new SoundStrip(SoundOutput) { Margin = new Thickness(0, 6, 0, 0) };
+        _details.Children.Add(player);
+        AddOpen("Edit Sound…", "Cut it, make it louder or quieter, and fade it in or out", () => _ = EditSoundAsync(asset, session));
+        var edit = _details.Children[^1];
+        edit.IsEnabled = false;
+        var path = asset.FullPath;
+        // Decoding a song takes a moment, so it is done beside the interface.
+        Task.Run(() =>
+        {
+            AudioClipData? clip = null;
+            string? problem = null;
+            try { clip = SoundFiles.Read(path); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException) { problem = ex.Message; }
+            Dispatcher.UIThread.Post(() => { player.Show(clip, problem); edit.IsEnabled = clip is not null; });
+        });
+    }
+
+    /// <summary>Plays sounds in the editor.</summary>
+    internal ISoundOutput SoundOutput { get; set; } = new OpenAlOutput();
+    /// <summary>Shows the sound window. Tests replace it, because they can't wait for a window that blocks.</summary>
+    internal Func<Window, SoundWindow, Task> ShowSoundWindow { get; set; } = (owner, w) => w.ShowDialog(owner);
+
+    private async Task EditSoundAsync(AssetEntry asset, EditorSession session)
+    {
+        if (Owner is not { } owner) return;
+        AudioClipData clip;
+        try { clip = await Task.Run(() => SoundFiles.Read(asset.FullPath)); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
+        {
+            await Dialogs.Ask(owner, "Cannot open this sound", ex.Message, "OK");
+            return;
+        }
+        SoundOutput.Stop();
+        var window = new SoundWindow(session.Project, asset, clip, SoundOutput);
+        await ShowSoundWindow(owner, window);
+        if (window.Saved is not { } saved) return;
+        session.Project.Assets.Refresh(new IssueList(), createMissingMeta: true);
+        AfterFileChange(asset, session, session.Project.Assets.GetByPath(saved)?.Id);
     }
 
     private void BuildPrefabDetails(AssetEntry asset, EditorSession session)

@@ -25,6 +25,20 @@
             "variable": "crystals",
             "value": 0
           }
+        },
+        {
+          "block": "sound.setGroupVolume",
+          "inputs": {
+            "group": "music",
+            "volume": 50
+          }
+        },
+        {
+          "block": "sound.playMusic",
+          "inputs": {
+            "sound": "yard",
+            "seconds": 2
+          }
         }
       ]
     },
@@ -69,6 +83,25 @@
                 "inputs": {
                   "strength": 0.2,
                   "seconds": 0.4
+                }
+              },
+              {
+                "block": "sound.stopMusic",
+                "inputs": {
+                  "seconds": 0.5
+                }
+              },
+              {
+                "block": "sound.playAndWait",
+                "inputs": {
+                  "sound": "won"
+                }
+              },
+              {
+                "block": "sound.playMusic",
+                "inputs": {
+                  "sound": "yard",
+                  "seconds": 3
                 }
               }
             ]

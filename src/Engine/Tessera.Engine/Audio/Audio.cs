@@ -104,7 +104,7 @@ public static class AudioDecoders
                     3 => ((data[o] << 8 | data[o + 1] << 16 | data[o + 2] << 24) >> 8) / 8388608f,
                     _ => BitConverter.ToInt32(data, o) / 2147483648f,
                 };
-                samples[f * outChannels + c] = (short)Math.Clamp(v * 32767f, -32768f, 32767f);
+                samples[f * outChannels + c] = (short)Math.Clamp(MathF.Round(v * 32768f), -32768f, 32767f); // 16-bit sounds stay exactly as they are
             }
         return new AudioClipData(outChannels, rate, samples);
     }
@@ -124,8 +124,15 @@ public static class AudioDecoders
     }
 }
 
+/// <summary>Sounds with a volume of their own, so that a game can turn its music down and keep its effects.</summary>
+public enum AudioChannel { Effects, Music }
+
 /// <summary>Options for playing a sound.</summary>
-public readonly record struct AudioPlayOptions(float Volume = 1, float Pitch = 1, bool Loop = false, Vector3? Position = null, float MaxDistance = 30);
+public readonly record struct AudioPlayOptions(float Volume = 1, float Pitch = 1, bool Loop = false, Vector3? Position = null, float MaxDistance = 30, AudioChannel Channel = AudioChannel.Effects)
+{
+    /// <summary>Normal volume and pitch. Without this, <c>new AudioPlayOptions()</c> would be all zeros, which is silence.</summary>
+    public AudioPlayOptions() : this(1) { }
+}
 
 /// <summary>
 /// Plays sounds at game time (<see cref="GameServices.Audio"/>). The runtime uses OpenAL; headless runs and tests use
@@ -136,7 +143,15 @@ public interface IAudioPlayer
     /// <summary>Starts a sound asset; returns a handle (0 when it could not play).</summary>
     int Play(string clipId, AudioPlayOptions options);
     void Stop(int handle);
-    void StopAll();
+    /// <summary>Stops every sound, but for the one with this handle.</summary>
+    void StopAll(int except = 0);
+    /// <summary>Stops every sound effect that plays this sound asset. Music goes on.</summary>
+    void StopClip(string clipId);
+    /// <summary>Whether this sound asset can be heard, as an effect or as music.</summary>
+    bool IsClipPlaying(string clipId);
+    /// <summary>0..1 multiplier applied to every sound of a channel, also to those that are playing.</summary>
+    void SetChannelVolume(AudioChannel channel, float volume);
+    float GetChannelVolume(AudioChannel channel);
     bool IsPlaying(int handle);
     void SetVolume(int handle, float volume);
     void SetPosition(int handle, Vector3 position);
@@ -152,7 +167,8 @@ public interface IAudioPlayer
 /// <summary>Silent player: keeps the same bookkeeping as a real one (used headless, in tests, and when no audio device exists).</summary>
 public sealed class NullAudioPlayer(AssetDatabase? assets = null) : IAudioPlayer
 {
-    private readonly Dictionary<int, (string Clip, double Remaining, bool Loop)> _voices = new();
+    private readonly Dictionary<int, (string Clip, double Remaining, bool Loop, AudioChannel Channel, float Volume)> _voices = new();
+    private readonly float[] _channels = [1, 1];
     private readonly Dictionary<string, float> _lengths = new(StringComparer.Ordinal);
     private int _next = 1;
 
@@ -165,14 +181,20 @@ public sealed class NullAudioPlayer(AssetDatabase? assets = null) : IAudioPlayer
     {
         Played.Add((clipId, options));
         int h = _next++;
-        _voices[h] = (clipId, GetLength(clipId) / Math.Max(0.01f, options.Pitch), options.Loop);
+        _voices[h] = (clipId, GetLength(clipId) / Math.Max(0.01f, options.Pitch), options.Loop, options.Channel, options.Volume);
         return h;
     }
 
     public void Stop(int handle) => _voices.Remove(handle);
-    public void StopAll() => _voices.Clear();
+    public void StopAll(int except = 0) { foreach (var h in _voices.Keys.Where(h => h != except).ToList()) _voices.Remove(h); }
+    public void StopClip(string clipId) { foreach (var h in _voices.Where(v => v.Value.Clip == clipId && v.Value.Channel != AudioChannel.Music).Select(v => v.Key).ToList()) _voices.Remove(h); }
     public bool IsPlaying(int handle) => _voices.ContainsKey(handle);
-    public void SetVolume(int handle, float volume) { }
+    public bool IsClipPlaying(string clipId) => _voices.Values.Any(v => v.Clip == clipId);
+    public void SetVolume(int handle, float volume) { if (_voices.TryGetValue(handle, out var v)) _voices[handle] = v with { Volume = volume }; }
+    public void SetChannelVolume(AudioChannel channel, float volume) => _channels[(int)channel] = Math.Clamp(volume, 0, 1);
+    public float GetChannelVolume(AudioChannel channel) => _channels[(int)channel];
+    /// <summary>What can be heard: the sound, how loud (0..1, without distance), and its channel. For tests.</summary>
+    public IEnumerable<(string Clip, float Volume, AudioChannel Channel)> Playing => _voices.Values.Select(v => (v.Clip, v.Volume * _channels[(int)v.Channel] * MasterVolume, v.Channel));
     public void SetPosition(int handle, Vector3 position) { }
 
     public float GetLength(string clipId)
@@ -218,6 +240,9 @@ public sealed class AudioSource : Component
     [Property("Start playing when the scene starts.")]
     public bool PlayOnStart { get; set; }
 
+    [Property("Which volume it follows: that of the sound effects or that of the music.")]
+    public AudioChannel Channel { get; set; }
+
     [Property("Fade with distance from the listener (3D position).")]
     public bool Spatial { get; set; }
 
@@ -237,7 +262,7 @@ public sealed class AudioSource : Component
         if (Game?.Audio is not { } audio || Clip.IsEmpty) return;
         if (_handle != 0) audio.Stop(_handle);
         _audio = audio;
-        _handle = audio.Play(Clip.Id!, new AudioPlayOptions(Volume, Pitch, Loop, Spatial ? WorldPosition : null, MaxDistance));
+        _handle = audio.Play(Clip.Id!, new AudioPlayOptions(Volume, Pitch, Loop, Spatial ? WorldPosition : null, MaxDistance, Channel));
     }
 
     private IAudioPlayer? _audio;
@@ -269,6 +294,9 @@ public sealed class AudioListener : Component
 {
     [Property("Overall volume 0..1 for the whole game.", Min = 0, Max = 1)]
     public float MasterVolume { get; set; } = 1f;
+
+    /// <summary>The volume the game got from here. It is set again only when it changes, so "set game volume" works in the same scene.</summary>
+    internal float? Applied;
 }
 
 /// <summary>Updates the listener position each frame (called by the runtime).</summary>
@@ -278,9 +306,15 @@ public static class AudioFrame
     {
         GameObject? listener = null;
         foreach (var o in scene.Objects)
-            if (scene.IsActiveInHierarchy(o) && o.GetComponent<AudioListener>() is { } l) { listener = o; audio.MasterVolume = l.MasterVolume; break; }
+            if (scene.IsActiveInHierarchy(o) && o.GetComponent<AudioListener>() is { } l)
+            {
+                listener = o;
+                if (l.Applied != l.MasterVolume) l.Applied = audio.MasterVolume = l.MasterVolume;
+                break;
+            }
         listener ??= CameraMath.FindMainCamera(scene)?.GameObject;
         if (listener is not null) audio.ListenerPosition = scene.GetWorldMatrix(listener).Translation;
+        if (scene.Services is { } game) game.Get<MusicPlayer>()?.Update(audio, (float)game.Time.UnscaledDeltaTime);
         audio.Update(deltaTime);
     }
 }

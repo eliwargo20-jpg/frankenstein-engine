@@ -133,9 +133,9 @@ public class ScreenElementTests
     {
         var scene = new Scene("S");
         var button = Add<UiButton>(scene, "B", b => { b.Size = new(2, 0.8f); b.Text = "Start the game"; });
-        var layout = button.LayOut(0, button.Text, button.TextSize, new Vector2(1.8f, 0.6f), 0.5f, true);
+        var layout = button.LayOut(0, button.Text, button.TextSize, new Vector2(1.8f, 0.6f), 0.5f, true, Tessera.Rendering2D.BuiltInFont.Default);
         Assert.True(layout.Size.X <= 1.81f && layout.Size.Y <= 0.61f, layout.Size.ToString());
-        Assert.Same(layout, button.LayOut(0, button.Text, button.TextSize, new Vector2(1.8f, 0.6f), 0.5f, true));
+        Assert.Same(layout, button.LayOut(0, button.Text, button.TextSize, new Vector2(1.8f, 0.6f), 0.5f, true, Tessera.Rendering2D.BuiltInFont.Default));
     }
 
     // ---- clicking ----------------------------------------------------------------------------------------------

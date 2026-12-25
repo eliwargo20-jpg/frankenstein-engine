@@ -101,6 +101,11 @@ can run on many objects (each object gets its own `object` variables).
 
 - **Waiting:** `logic.wait`, `logic.waitUntil`, `text.sayFor`, `text.thinkFor` and `input.ask` pause only this script; the game keeps running.
 - **Loops:** `logic.repeat`, `logic.repeatUntil` and `logic.forever` take **one frame per repeat**, like Scratch. A `forever` loop that moves an object animates it smoothly.
+  - With `"fastLoops": true` in the project file (new projects have it), `logic.repeat`, `logic.repeatUntil` and `lists.forEach` do all turns **at once** when they only work with variables, lists,
+    dictionaries, vectors and maths. A `repeatUntil` must also change what it asks for. After 20,000 steps in a frame they go on in the next frame.
+- **Changes over time:** `movement.glideTo` (`x`, `y`), `movement.glideToObject` (`object`), `motion3d.glideTo` (`x`, `y`, `z`), `transform.turnBy` and `transform.turnTo` (`degrees`), `motion3d.turnBy`,
+  `transform.scaleTo` (`scale`), `graphics.fadeTo` (`percent`) and `graphics.colorTo` (`color`). Each also takes `seconds`, `easing` (`smoothly`, `evenly`, `speeding up`, `slowing down`,
+  `past it and back`, `with a bounce`, `like a spring`) and `then` (`and wait` or `and go on`). A new change of the same kind replaces the old one. `movement.stopChanges` ends all; `movement.isChanging` asks.
 - **Instant custom blocks:** custom blocks marked `"instant": true`, and every custom block that returns a value, run instantly: their loops don't wait between repeats. In exchange they cannot contain `wait` or `forever`, or call a custom block that waits (error TS1810).
 - **Runaway protection:** a script that runs more than 200,000 blocks in one frame without waiting, or recurses more than 256 levels deep, is stopped with an error. The game keeps running.
 - **Errors:** a runtime error stops only that script. The console shows the object, the script and the block's JSON path.
@@ -147,9 +152,11 @@ can run on many objects (each object gets its own `object` variables).
 | `scene.closeGame` | | Ends the game |
 
 - `scene` is a scene's **name** (upper and lower case are the same) or id. An unknown name is the warning TS1825 and the block does nothing.
+- **Sound:** `sound.play`, `sound.playAndWait`, `sound.playPitch` (`volume`, `pitch` in percent; 200 = an octave higher), `sound.stop`, `sound.isSoundPlaying`, `sound.playMusic` and `sound.stopMusic` (`seconds` to fade),
+  `sound.setGroupVolume` and `sound.groupVolume` (`group`: `music`, `sound effects` or `whole game`; percent).
 - `sound` is a sound's **file name**, with or without its ending, or its asset id. An unknown one is the warning TS1827 and nothing is played.
 - They end their script, like `logic.stop`: no blocks go below them. Other scripts still finish the frame.
-- `global` variables, saved values and the player's input stay. Object and scene variables, messages, physics, game speed and timer start again; sounds stop.
+- `global` variables, saved values and the player's input stay. Object and scene variables, messages, physics, game speed and timer start again; sounds stop, but music of `sound.playMusic` goes on.
 - `events.whenGameStarts` runs every time a scene starts. For something that happens once per game, check a `global` variable.
 - Several wishes in one frame: the last one counts. A scene with errors is not started; the old one goes on and the console says why.
 

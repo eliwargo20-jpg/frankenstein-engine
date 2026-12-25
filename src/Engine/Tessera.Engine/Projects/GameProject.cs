@@ -43,7 +43,13 @@ public sealed class ProjectSettings
     public WindowSettings Window { get; set; } = new();
     public PhysicsSettings Physics { get; set; } = new();
 
-    private static readonly string[] Keys = ["formatVersion", "id", "name", "description", "engineVersion", "startupScene", "window", "physics"];
+    /// <summary>
+    /// Loops that only calculate do their turns at once, instead of one in each frame. New projects have it on. A project without
+    /// the setting keeps the loops it was made with.
+    /// </summary>
+    public bool FastLoops { get; set; }
+
+    private static readonly string[] Keys = ["formatVersion", "id", "name", "description", "engineVersion", "startupScene", "fastLoops", "window", "physics"];
     private static readonly string[] WindowKeys = ["title", "width", "height", "vsync", "resizable"];
     private static readonly string[] PhysicsKeys = ["gravity", "fixedTimestep"];
     /// <summary>Largest allowed magnitude of each gravity component (units/s²); larger values make physics unstable.</summary>
@@ -58,28 +64,33 @@ public sealed class ProjectSettings
         return Json.Format(root);
     }
 
-    private JsonObject ToJson() => new()
+    private JsonObject ToJson()
     {
-        ["formatVersion"] = EngineInfo.FormatVersion,
-        ["id"] = Id,
-        ["name"] = Name,
-        ["description"] = Description,
-        ["engineVersion"] = EngineVersion,
-        ["startupScene"] = StartupScene,
-        ["window"] = new JsonObject
+        var root = new JsonObject
         {
-            ["title"] = Window.Title,
-            ["width"] = Window.Width,
-            ["height"] = Window.Height,
-            ["vsync"] = Window.VSync,
-            ["resizable"] = Window.Resizable,
-        },
-        ["physics"] = new JsonObject
-        {
-            ["gravity"] = Json.Vec(Physics.Gravity),
-            ["fixedTimestep"] = Json.R(Physics.FixedTimestep),
-        },
-    };
+            ["formatVersion"] = EngineInfo.FormatVersion,
+            ["id"] = Id,
+            ["name"] = Name,
+            ["description"] = Description,
+            ["engineVersion"] = EngineVersion,
+            ["startupScene"] = StartupScene,
+            ["window"] = new JsonObject
+            {
+                ["title"] = Window.Title,
+                ["width"] = Window.Width,
+                ["height"] = Window.Height,
+                ["vsync"] = Window.VSync,
+                ["resizable"] = Window.Resizable,
+            },
+            ["physics"] = new JsonObject
+            {
+                ["gravity"] = Json.Vec(Physics.Gravity),
+                ["fixedTimestep"] = Json.R(Physics.FixedTimestep),
+            },
+        };
+        if (FastLoops) root.Insert(6, "fastLoops", true); // left out when off, so that saving an older project doesn't add it
+        return root;
+    }
 
     public static ProjectSettings? Deserialize(string text, IssueList issues)
     {
@@ -94,6 +105,7 @@ public sealed class ProjectSettings
             Description = Json.ReadString(root, "description", "", issues, required: false, fallback: "") ?? "",
             EngineVersion = Json.ReadString(root, "engineVersion", "", issues, required: false, fallback: EngineInfo.Version) ?? EngineInfo.Version,
         };
+        s.FastLoops = Json.ReadBool(root, "fastLoops", "", issues, false);
         if (root.TryGetPropertyValue("startupScene", out var ss) && ss is not null)
             s.StartupScene = Json.ReadId(root, "startupScene", "", issues, required: false);
 

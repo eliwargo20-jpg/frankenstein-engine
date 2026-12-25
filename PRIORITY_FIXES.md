@@ -13,7 +13,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F10 | ~~No copy and paste for objects and blocks~~ **Done 2026-12-24** | Medium | Everyone, daily | | M |
 | F5 | 2D bodies never sleep | Medium | Games with 500 bodies or more | | M |
 | F8 | "Nearest" is slow with many objects | Medium | Games with crowds | | S |
-| F7 | Loops of pure maths take a frame per turn | Medium | People coming from Scratch | A decision | M |
+| F7 | ~~Loops of pure maths take a frame per turn~~ **Fixed 2026-12-25** for new projects, a setting for others | Medium | People coming from Scratch | | M |
 | F12 | ~~Older editors can't tell that a project is newer~~ **Fixed 2026-12-23** | Medium | Friends with an old version | | S |
 | F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
 | F6 | 3D scenes and materials can't be made comfortably. **3D objects are in the menu since 2026-12-23** | Medium for 3D | 3D games | F2 | L |
@@ -44,7 +44,7 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 
 **F8. Nearest.** Do: find objects by tag in a grid that is built once per frame.
 
-**F7. Loops.** Changing this changes how existing games run. Do: a project setting, on for new projects, that runs loops without waiting or drawing blocks at once.
+**F7. Loops. Fixed 2026-12-25.** The project setting `fastLoops`, on for new projects, runs loops at once that only work with variables, lists and maths (`LoopSpeed`), up to 20,000 steps in a frame; then they go on in the next one. That limit takes about 0.5 ms here. Tests: `BlockBehaviourTests`, `TweenAndLoopTests`.
 
 **F12. Versions. Fixed 2026-12-23.** `NewerFiles` looks at every file before a project is opened, and the editor says "Made with a newer version". When to raise `formatVersion` is in [ARCHITECTURE.md](ARCHITECTURE.md). Versions up to 0.9.1 don't have this check. Tests: `NewerVersionTests`, `NewerVersionEditorTests`.
 

@@ -241,7 +241,7 @@ public class TextTests
         scene.CreateObject("Sprite").AddComponent(new SpriteRenderer { Layer = 100 });
         Assert.True(Build(scene).Sprites[^1].Screen);
         text.Visible = false;
-        Assert.DoesNotContain(Build(scene).Sprites, d => d.TextureId == BuiltInFont.TextureId);
+        Assert.DoesNotContain(Build(scene).Sprites, d => d.TextureId == BuiltInFont.Texture);
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public class TextTests
         h.Frames(30);
         Assert.Equal("Hi", s.SpeechBubble);
         Assert.False(s.GetVariable("done").AsBool());
-        Assert.Contains(Build(h.Scene).Sprites, d => d.TextureId == BuiltInFont.TextureId);
+        Assert.Contains(Build(h.Scene).Sprites, d => d.TextureId == BuiltInFont.Texture);
         h.Frames(40);
         Assert.Equal("", s.SpeechBubble);
         Assert.True(s.GetVariable("done").AsBool());
@@ -317,7 +317,7 @@ public class TextTests
         Assert.Equal("Bye", s.SpeechBubble);
         h.Frames(40);
         Assert.Equal("", s.SpeechBubble);
-        Assert.DoesNotContain(Build(h.Scene).Sprites, d => d.TextureId == BuiltInFont.TextureId);
+        Assert.DoesNotContain(Build(h.Scene).Sprites, d => d.TextureId == BuiltInFont.Texture);
         Assert.NotNull(o);
     }
 

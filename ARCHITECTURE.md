@@ -197,6 +197,12 @@ The engine-side code has no graphics dependency:
 lights. `GameWindowHost` picks the 2D or 3D renderer from the scene's dimension. `GameLauncher.CreateServices` adds a
 `PhysicsWorld3D` for 3D scenes and registers the material and mesh libraries as services.
 
+## Text and fonts
+
+`TextLayout` places letters of a `TextFont`: the built-in one (a picture made beforehand) or a `FileFont` (a .ttf or .otf file of the project). Both keep letters as distances to
+their edge at 48 pixels, so one letter looks sharp at every size. A `FileFont` makes a letter when it is first shown and puts it into an atlas that grows; `Version` tells the game's
+texture and the editor that it changed. `ProjectFonts` reads each file once. Font files are untrusted: `FontReader` and `CffOutlines` check every position and limit sizes, depth and steps.
+
 ## Speed: what is kept between frames
 
 - `Scene.Changes` goes up when objects or components appear, disappear, move in the hierarchy or are switched on or off. `SceneRunner` makes its

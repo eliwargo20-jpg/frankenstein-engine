@@ -35,6 +35,19 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     [Property("Start values of this object's variables, by name. Variables that are not here start with the value of the script.")]
     public ScriptValues StartValues { get; set; } = ScriptValues.None;
 
+    /// <summary>The glides and other smooth changes this script started.</summary>
+    internal Tweens Tweens { get; } = new();
+
+    private IEnumerable<VisualScript> ScriptsHere => GameObject?.GetComponents<VisualScript>() ?? [];
+    internal bool HasTweens => ScriptsHere.Any(s => s.Tweens.Any);
+    internal void StopTweens() { foreach (var s in ScriptsHere) s.Tweens.StopAll(); }
+
+    internal void StartTween(TweenKind kind, double seconds, string easing, ScriptThread? owner, Action<float> set)
+    {
+        foreach (var other in ScriptsHere) other.Tweens.Stop(kind); // two scripts can't pull an object to two places
+        Tweens.Start(kind, seconds, easing, owner, set);
+    }
+
     private BlockMessageBus? _bus; // set while this script listens to messages
     private bool _broken;
 
@@ -246,6 +259,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (_program is null || _context is null || Game is null) return;
         if (_bubble.Length > 0 && (_bubbleSeconds -= deltaTime) <= 0) _bubble = "";
         Game.Get<AskPrompt>()?.Update(Game);
+        if (Tweens.Any && GameObject is { } self) Tweens.Update(self, deltaTime); // before the scripts, so that one waiting for the end goes on in this frame
         var input = _context.Input;
         foreach (var s in _program.StackList)
         {
@@ -271,6 +285,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     {
         foreach (var t in _threads) t.Stop();
         _threads.Clear();
+        Tweens.StopAll();
         _bus?.Unsubscribe(this); // not through Game: a removed object isn't in the scene any more
         _bus = null;
         if (_ui is not null)

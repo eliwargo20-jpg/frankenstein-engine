@@ -124,6 +124,9 @@ public sealed class BlockDefinition
     /// <summary>The script waits after <see cref="Execute"/> for as long as this is true ("wait until effect is over"), or null.</summary>
     public Func<BlockContext, BlockValue[], bool>? WaitWhile { get; init; }
 
+    /// <summary>True for built-in blocks that only work with values, so a loop made of them can do its turns at once (see <see cref="LoopSpeed"/>).</summary>
+    internal bool Calculates { get; set; }
+
     public bool IsStatement => Shape is BlockShape.Stack or BlockShape.CBlock or BlockShape.Cap;
     public bool IsExpression => Shape is BlockShape.Reporter or BlockShape.Boolean;
 

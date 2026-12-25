@@ -15,8 +15,8 @@
 | 3 Program runtime | Mostly | **Usable in 2D and 3D** | A 3D game was made with blocks only (F2 fixed) |
 | 4 Scene editor | Mostly | **Usable** | Undo is quick with 1,000 objects; opening them takes about 3 s (F3). No locking |
 | 5 Code mode | Removed | **Removed on purpose** | The text form stays for the command line |
-| 6 2D engine | Mostly | **Usable** | No lights, shaders or tweens. Many bodies are slow (F5) |
-| 7 Content tools | Started | **Mostly** | Draw page, animations, effects, UI and prefabs work. No audio tools, no state machines |
+| 6 2D engine | Mostly | **Usable** | No lights or shaders. Many bodies are slow (F5) |
+| 7 Content tools | Started | **Mostly** | Draw page, animations, effects, UI and prefabs, sounds and own fonts work. No state machines |
 | 8 Debugging | Started | **Partly** | The block debugger works in a real game. The profiler names what each script, effect and moving 3D body costs |
 | 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 61 MB. Other systems: nothing |
 | 10 Polish | Started | **Started** | One tutorial |
@@ -33,4 +33,4 @@
 | 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
 
 ## Next milestone
-Step 6 in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): sounds and tweens. The profiler (step 5) is done. Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.
+Step 7 in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): 3D that can be made. Sounds, tweens, fonts and faster loops (step 6) and the profiler (step 5) are done. Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F7, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.

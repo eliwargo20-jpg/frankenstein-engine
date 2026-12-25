@@ -47,9 +47,9 @@ public sealed class CompiledBlockScript
 /// </summary>
 public static class BlockCompiler
 {
-    public static CompiledBlockScript Compile(BlockScriptDocument doc, IssueList issues, BlockLibrary? library = null)
+    public static CompiledBlockScript Compile(BlockScriptDocument doc, IssueList issues, BlockLibrary? library = null, bool fastLoops = false)
     {
-        var c = new Compiler(doc, issues, library ?? BlockLibrary.Default);
+        var c = new Compiler(doc, issues, library ?? BlockLibrary.Default, fastLoops);
         return c.Run();
     }
 
@@ -62,8 +62,9 @@ public static class BlockCompiler
         public static readonly Scope Script = new();
     }
 
-    private sealed class Compiler(BlockScriptDocument doc, IssueList issues, BlockLibrary lib)
+    private sealed class Compiler(BlockScriptDocument doc, IssueList issues, BlockLibrary lib, bool fastLoops)
     {
+        private readonly LoopSpeed? _speed = fastLoops ? new LoopSpeed(doc, lib) : null;
         private readonly CompiledBlockScript _out = new(doc);
         private readonly Dictionary<string, (BlockVariable Var, int Slot)> _vars = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, CompiledFunction> _functions = new(StringComparer.OrdinalIgnoreCase);
@@ -262,14 +263,14 @@ public static class BlockCompiler
                     result = new CIf(Arg(node, def, "condition", scope), Branch(node, "then", scope), Branch(node, "else", scope));
                     break;
                 case BlockControl.Repeat:
-                    result = new CLoop(CLoop.Kind.Times, Arg(node, def, "times", scope), Branch(node, "body", scope), scope.Instant);
+                    result = new CLoop(CLoop.Kind.Times, Arg(node, def, "times", scope), Branch(node, "body", scope), Turns(node, scope));
                     break;
                 case BlockControl.RepeatUntil:
-                    result = new CLoop(CLoop.Kind.Until, Arg(node, def, "condition", scope), Branch(node, "body", scope), scope.Instant);
+                    result = new CLoop(CLoop.Kind.Until, Arg(node, def, "condition", scope), Branch(node, "body", scope), Turns(node, scope));
                     break;
                 case BlockControl.Forever:
                     if (scope.Instant) WaitInInstant(path, "\"forever\" never ends");
-                    result = new CLoop(CLoop.Kind.Forever, null, Branch(node, "body", scope), scope.Instant);
+                    result = new CLoop(CLoop.Kind.Forever, null, Branch(node, "body", scope), Turns(node, scope));
                     break;
                 case BlockControl.Wait:
                     if (scope.Instant) WaitInInstant(path, "\"wait\" pauses the script");
@@ -287,7 +288,7 @@ public static class BlockCompiler
                     var item = ResolveVariable(node, scope, assigns: true);
                     var list = ResolveVariable(node, scope, "list", want: BlockType.List);
                     var body = Branch(node, "body", scope);
-                    result = item is null || list is null ? null : new CForEach(item.Value, list.Value, body, scope.Instant);
+                    result = item is null || list is null ? null : new CForEach(item.Value, list.Value, body, Turns(node, scope));
                     break;
                 }
                 case BlockControl.SetVariable:
@@ -354,6 +355,9 @@ public static class BlockCompiler
             if (result is not null) result.Path = path;
             return result;
         }
+
+        private LoopTurns Turns(BlockNode loop, Scope scope) =>
+            scope.Instant ? LoopTurns.AtOnce : _speed?.IsFast(loop) == true ? LoopTurns.Fast : LoopTurns.OnePerFrame;
 
         private CSeq Branch(BlockNode node, string name, Scope scope) =>
             node.Branches.TryGetValue(name, out var list) ? CompileStatements(list, scope, Path(Path(node.Path, "branches"), name)) : new CSeq([]);

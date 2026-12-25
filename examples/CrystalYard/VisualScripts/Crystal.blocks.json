@@ -8,6 +8,10 @@
       "name": "crystals",
       "scope": "global",
       "default": 0
+    },
+    {
+      "name": "taken",
+      "default": false
     }
   ],
   "functions": [],
@@ -24,11 +28,14 @@
           "branches": {
             "body": [
               {
-                "block": "motion3d.turn",
+                "block": "motion3d.turnBy",
                 "inputs": {
                   "x": 0,
-                  "y": 2,
-                  "z": 0
+                  "y": 360,
+                  "z": 0,
+                  "seconds": 3,
+                  "easing": "evenly",
+                  "then": "and wait"
                 }
               }
             ]
@@ -47,20 +54,98 @@
       },
       "body": [
         {
-          "block": "variables.change",
+          "block": "logic.if",
           "inputs": {
-            "variable": "crystals",
-            "amount": 1
+            "condition": {
+              "block": "logic.not",
+              "inputs": {
+                "value": {
+                  "var": "taken"
+                }
+              }
+            }
+          },
+          "branches": {
+            "then": [
+              {
+                "block": "variables.set",
+                "inputs": {
+                  "variable": "taken",
+                  "value": true
+                }
+              },
+              {
+                "block": "variables.change",
+                "inputs": {
+                  "variable": "crystals",
+                  "amount": 1
+                }
+              },
+              {
+                "block": "events.broadcast",
+                "inputs": {
+                  "message": "crystal"
+                }
+              },
+              {
+                "block": "sound.playPitch",
+                "inputs": {
+                  "sound": "crystal",
+                  "volume": 80,
+                  "pitch": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": 90,
+                      "b": {
+                        "block": "math.multiply",
+                        "inputs": {
+                          "a": {
+                            "var": "crystals"
+                          },
+                          "b": 8
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "block": "motion3d.glideTo",
+                "inputs": {
+                  "x": {
+                    "block": "motion3d.x"
+                  },
+                  "y": {
+                    "block": "math.add",
+                    "inputs": {
+                      "a": {
+                        "block": "motion3d.y"
+                      },
+                      "b": 1.5
+                    }
+                  },
+                  "z": {
+                    "block": "motion3d.z"
+                  },
+                  "seconds": 0.5,
+                  "easing": "slowing down",
+                  "then": "and go on"
+                }
+              },
+              {
+                "block": "transform.scaleTo",
+                "inputs": {
+                  "scale": 0,
+                  "seconds": 0.5,
+                  "easing": "speeding up",
+                  "then": "and wait"
+                }
+              },
+              {
+                "block": "scene.destroySelf"
+              }
+            ]
           }
-        },
-        {
-          "block": "events.broadcast",
-          "inputs": {
-            "message": "crystal"
-          }
-        },
-        {
-          "block": "scene.destroySelf"
         }
       ]
     }

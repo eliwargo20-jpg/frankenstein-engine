@@ -1,14 +1,16 @@
 using System.Numerics;
+using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
 using Tessera.Input;
+using Tessera.Rendering2D;
 using Tessera.VisualScripting;
 
 namespace Tessera.UI;
 
 /// <summary>A box in which characters talk. The block "… says … in … and wait" writes in it letter by letter.</summary>
 [ComponentInfo("UiDialogue", Category = "UI", Description = "A box in which characters talk, letter by letter. A click on it, Space, Enter or A on a gamepad goes on. It is hidden until a block uses it.")]
-public sealed class UiDialogue : UiBox, IHasText
+public sealed class UiDialogue : UiBox, IHasText, IHasFont
 {
     private float _shown;
     private int _closing;
@@ -28,6 +30,9 @@ public sealed class UiDialogue : UiBox, IHasText
 
     [Property("Letter height. The screen is 10 units high.", Min = 0.05)]
     public float TextSize { get; set; } = 0.42f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color TextColor { get; set; } = Color.White;

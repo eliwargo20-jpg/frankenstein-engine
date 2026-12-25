@@ -5,6 +5,7 @@
   "description": "Crimson Circle made only with blocks: a top-down survivor roguelite with seeded maps, 28 weapons, waves and bosses.",
   "engineVersion": "0.14.0",
   "startupScene": "arena",
+  "fastLoops": true,
   "window": {
     "title": "Crimson Circle (Blocks)",
     "width": 1280,

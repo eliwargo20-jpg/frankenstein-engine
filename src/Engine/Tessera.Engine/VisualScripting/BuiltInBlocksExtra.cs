@@ -15,17 +15,17 @@ internal static class BuiltInBlocksExtra
     private static BlockValue N(double d) => BlockValue.Number(d);
     private static float F(BlockValue v) => (float)v.AsNumber();
 
-    private static IAudioPlayer? Audio(BlockContext c)
+    internal static IAudioPlayer? Audio(BlockContext c)
     {
         var a = c.Game?.Audio;
         if (a is null) c.WarnOnce("audio", "Sound blocks only make sound while the game runs.");
         return a;
     }
 
-    private static BlockInput SoundName => new("sound", BlockType.Text, BlockValue.EmptyText, Suggest: BlockSuggestion.Sound);
+    internal static BlockInput SoundName => new("sound", BlockType.Text, BlockValue.EmptyText, Suggest: BlockSuggestion.Sound);
 
     /// <summary>The id of the sound a block names, or null after saying why it can't be played. That is said once for each object and sound.</summary>
-    private static string? SoundId(BlockContext c, BlockValue sound)
+    internal static string? SoundId(BlockContext c, BlockValue sound)
     {
         var text = sound.AsText();
         if (c.Game?.Assets is not { } assets) return text.Length > 0 ? text : null;
@@ -72,7 +72,7 @@ internal static class BuiltInBlocksExtra
         yield return new("sound.stopSource", Sound, BlockShape.Stack, "stop this object's sound")
         { Code = "GetComponent<AudioSource>().Stop();", Execute = (c, _) => c.Self.GetComponent<AudioSource>()?.Stop() };
         yield return new("sound.stopAll", Sound, BlockShape.Stack, "stop all sounds")
-        { Code = "Audio.StopAll();", Execute = (c, _) => Audio(c)?.StopAll() };
+        { Code = "Audio.StopAll();", Description = "Stops every sound and the music.", Execute = (c, _) => { if (Audio(c) is { } au) { au.StopAll(); MusicPlayer.For(c.Game!).Clear(); } } };
         yield return new("sound.setVolume", Sound, BlockShape.Stack, "set game volume to {volume} %")
         { Inputs = [Num("volume", 100)], Code = "Audio.MasterVolume = {volume} / 100f;",
           Execute = (c, a) => { if (Audio(c) is { } au) au.MasterVolume = Math.Clamp(F(a[0]) / 100f, 0, 1); } };

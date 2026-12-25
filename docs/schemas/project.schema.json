@@ -16,6 +16,7 @@
       "anyOf": [{ "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" }, { "type": "null" }],
       "description": "Id of the scene loaded when the game starts (the scene file's \"id\", not its file name). Required for run/build."
     },
+    "fastLoops": { "type": "boolean", "default": false, "description": "Loops that only calculate do all their turns at once instead of one per frame. New projects have it on; a project without it keeps one turn per frame." },
     "window": {
       "type": "object",
       "properties": {

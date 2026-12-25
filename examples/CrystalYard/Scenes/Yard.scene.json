@@ -894,6 +894,7 @@
           "type": "UiLabel",
           "id": "score.uilabel",
           "text": "Crystals: {crystals} of 5",
+          "font": "yard-font",
           "anchor": "TopLeft",
           "size": [8, 0.6],
           "textSize": 0.4,
@@ -914,6 +915,7 @@
           "type": "UiLabel",
           "id": "hint.uilabel",
           "text": "WASD walk   Space jump   E use button   Click throws a ball   M map",
+          "font": "yard-font",
           "anchor": "Bottom",
           "size": [16, 0.6],
           "textSize": 0.32
@@ -933,6 +935,7 @@
           "type": "UiLabel",
           "id": "won-label.uilabel",
           "text": "You found all the crystals!",
+          "font": "yard-font",
           "anchor": "Center",
           "size": [14, 1.2],
           "textSize": 0.9,

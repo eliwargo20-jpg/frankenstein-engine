@@ -202,7 +202,7 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 
 | Code | Meaning / fix |
 |---|---|
-| TS2101 | A `TextRenderer` text has characters the built-in font can't draw; they show as empty boxes (warning) |
+| TS2101 | A `TextRenderer` text has characters that neither its font nor the built-in one has; they show as empty boxes (warning) |
 
 ## Prefabs (TS22xx): [PREFABS.md](PREFABS.md)
 

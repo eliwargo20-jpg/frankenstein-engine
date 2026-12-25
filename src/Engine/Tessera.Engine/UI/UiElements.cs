@@ -3,6 +3,7 @@ using System.Numerics;
 using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
+using Tessera.Rendering2D;
 using Tessera.VisualScripting;
 
 namespace Tessera.UI;
@@ -80,13 +81,16 @@ public sealed class UiPanel : UiBox
 
 /// <summary>Text on the screen.</summary>
 [ComponentInfo("UiLabel", Category = "UI", Description = "Text on the screen that wraps inside its box. {name} shows the variable 'name' while the game runs, e.g. \"Score: {score}\".")]
-public sealed class UiLabel : UiElement, IHasText
+public sealed class UiLabel : UiElement, IHasText, IHasFont
 {
     [Property("Text to show. {name} shows a variable. It gets smaller when it doesn't fit its box.", Multiline = true)]
     public string Text { get; set; } = "Text";
 
     [Property("Letter height. The screen is 10 units high.", Min = 0.05)]
     public float TextSize { get; set; } = 0.5f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color TextColor { get; set; } = Color.White;
@@ -123,7 +127,7 @@ public sealed class UiImage : UiElement
 
 /// <summary>Something to click.</summary>
 [ComponentInfo("UiButton", Category = "UI", Description = "A button. The block \"when … is clicked\" runs when the player clicks it.")]
-public sealed class UiButton : UiBox, IHasText
+public sealed class UiButton : UiBox, IHasText, IHasFont
 {
     public UiButton() => Color = Color.FromBytes(0x2F, 0x6F, 0xDE);
 
@@ -132,6 +136,9 @@ public sealed class UiButton : UiBox, IHasText
 
     [Property("Letter height. The screen is 10 units high.", Min = 0.05)]
     public float TextSize { get; set; } = 0.45f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color TextColor { get; set; } = Color.White;
@@ -158,7 +165,7 @@ public enum UiBarDirection { Right, Left, Up, Down }
 
 /// <summary>A progress or health bar.</summary>
 [ComponentInfo("UiBar", Category = "UI", Description = "A bar that shows how full something is: health, progress, time left. Name a variable and it follows it by itself.")]
-public sealed class UiBar : UiValueElement
+public sealed class UiBar : UiValueElement, IHasFont
 {
     [Property("Color of the full part.")]
     public Color FillColor { get; set; } = Color.FromBytes(0x4C, 0xC4, 0x6A);
@@ -183,6 +190,9 @@ public sealed class UiBar : UiValueElement
 
     [Property("What is written on the bar.")]
     public UiBarText ShowText { get; set; }
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Color of what is written on the bar.")]
     public Color TextColor { get; set; } = Color.White;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
 using Tessera.SceneManagement;
@@ -27,9 +28,9 @@ public enum TextAnchor
 /// <summary>Draws text in the world or fixed to the screen (scores, messages, labels).</summary>
 [ComponentInfo("TextRenderer", Category = "2D",
     Description = "Draws text in the world or fixed to the screen. {name} in the text shows the variable 'name' while the game runs, e.g. \"Score: {score}\".")]
-public sealed class TextRenderer : Component, ISpriteSource2D, IHasText
+public sealed class TextRenderer : Component, ISpriteSource2D, IHasText, IHasFont
 {
-    private (string Text, float Size, float MaxWidth, float Align) _key;
+    private (string Text, float Size, float MaxWidth, float Align, TextFont Font) _key;
     private TextLayout? _layout;
 
     [Property("Text to show. {name} shows a block variable: first one of this object, then a scene or game variable.", Multiline = true)]
@@ -37,6 +38,9 @@ public sealed class TextRenderer : Component, ISpriteSource2D, IHasText
 
     [Property("Letter size. In the world: world units. On the screen: the screen is 10 units high, so 0.5 is 1/20 of its height.", Min = 0.01)]
     public float Size { get; set; } = 0.5f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color Color { get; set; } = Color.White;
@@ -75,10 +79,11 @@ public sealed class TextRenderer : Component, ISpriteSource2D, IHasText
         var pivot = AnchorPoint(Anchor);
         float align = Align switch { TextAlign.Left => 0, TextAlign.Center => 0.5f, TextAlign.Right => 1, _ => pivot.X };
         if (!onScreen) pivot.X = align;
-        var key = (text, Size, MaxWidth, align);
+        var font = ProjectFonts.For(queue.Assets, Font);
+        var key = (text, Size, MaxWidth, align, font);
         if (_layout is null || _key != key)
         {
-            _layout = TextLayout.Create(text, Size, MaxWidth, align);
+            _layout = TextLayout.Create(text, Size, MaxWidth, align, font);
             _key = key;
         }
 
@@ -111,18 +116,25 @@ public static class TextValidation
     /// <summary>warning: the text has characters the built-in font can't draw.</summary>
     public const string UnsupportedCharacter = "TS2101";
 
-    public static void Validate(Scene scene, IssueList issues)
+    /// <summary>Characters that neither the chosen font nor the built-in one has.</summary>
+    internal static List<Rune> Missing(string text, Component c, AssetDatabase? assets)
+    {
+        var font = ProjectFonts.For(assets, (c as IHasFont)?.Font ?? default);
+        return text.EnumerateRunes().Where(r => !Rune.IsControl(r) && !font.Has(r) && !BuiltInFont.Default.Has(r)).Distinct().Take(10).ToList();
+    }
+
+    public static void Validate(Scene scene, IssueList issues, AssetDatabase? assets = null)
     {
         for (int i = 0; i < scene.Objects.Count; i++)
             for (int j = 0; j < scene.Objects[i].Components.Count; j++)
             {
                 if (scene.Objects[i].Components[j] is not TextRenderer t) continue;
-                var missing = t.Text.EnumerateRunes().Where(r => !Rune.IsControl(r) && !BuiltInFont.Default.Has(r)).Distinct().Take(10).ToList();
+                var missing = Missing(t.Text, t, assets);
                 if (missing.Count > 0)
                     issues.Warning(UnsupportedCharacter,
-                        $"The text of '{scene.Objects[i].Name}' uses characters the built-in font doesn't have: {string.Join(" ", missing)}. They show as empty boxes.",
+                        $"The text of '{scene.Objects[i].Name}' uses characters its font doesn't have: {string.Join(" ", missing)}. They show as empty boxes.",
                         $"{Serialization.JsonPaths.Component(scene, i, j)}.text",
-                        "Use Latin, Greek or Cyrillic letters, digits and common symbols, or draw the text as a sprite.");
+                        "Choose a font that has them (import a .ttf or .otf file), or use Latin, Greek or Cyrillic letters, digits and common symbols.");
             }
     }
 }

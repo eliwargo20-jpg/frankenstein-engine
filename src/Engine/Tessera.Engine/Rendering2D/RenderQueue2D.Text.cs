@@ -50,7 +50,7 @@ public sealed partial class RenderQueue2D
         return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateTranslation(p.X / p.W * ScreenHeight / 2 * Aspect, p.Y / p.W * ScreenHeight / 2, 0);
     }
 
-    private void AddGlyph(Matrix4x4 m, Vector2 min, Vector2 size, PixelRect source, Color color, int layer, int order, GameObject? owner, bool screen)
+    private void AddGlyph(Matrix4x4 m, Vector2 min, Vector2 size, PixelRect source, Color color, int layer, int order, GameObject? owner, bool screen, string texture = BuiltInFont.Texture)
     {
         Vector2 P(float x, float y) => new(x * m.M11 + y * m.M21 + m.M41, x * m.M12 + y * m.M22 + m.M42);
         var max = min + size;
@@ -61,7 +61,7 @@ public sealed partial class RenderQueue2D
         }
         Add(new SpriteDraw
         {
-            TextureId = BuiltInFont.TextureId, Frame = -1, Source = source, Color = color, Layer = layer, Order = order, Owner = owner, Screen = screen,
+            TextureId = texture, Frame = -1, Source = source, Color = color, Layer = layer, Order = order, Owner = owner, Screen = screen,
             C0 = P(min.X, min.Y), C1 = P(max.X, min.Y), C2 = P(max.X, max.Y), C3 = P(min.X, max.Y),
         });
     }
@@ -77,7 +77,7 @@ public sealed partial class RenderQueue2D
         if (color.A <= 0) return;
         var topLeft = new Vector2(-pivot.X * layout.Size.X, (1 - pivot.Y) * layout.Size.Y);
         for (int i = 0; i < layout.Glyphs.Count && i < count; i++)
-            if (layout.Glyphs[i] is var g) AddGlyph(at, topLeft + g.Min, g.Size, g.Source, color, layer, order, owner, screen);
+            if (layout.Glyphs[i] is var g) AddGlyph(at, topLeft + g.Min, g.Size, g.Source, color, layer, order, owner, screen, g.Texture);
     }
 
     /// <summary>Adds a filled box with rounded corners, made of nine pieces of the atlas' circle.</summary>

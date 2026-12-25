@@ -178,7 +178,7 @@ public sealed class AssetDatabase
         new(AssetType.Texture, [".png", ".jpg", ".jpeg", ".bmp", ".tga"], "Images used as sprites and textures"),
         new(AssetType.Audio, [".wav", ".ogg", ".mp3", ".flac"], "Sound effects and music (AudioSource; .wav and .ogg play)"),
         new(AssetType.Model, [".gltf", ".glb", ".obj"], "3D models (MeshRenderer.model)"),
-        new(AssetType.Font, [".ttf", ".otf"], "Fonts for UI text (later phase)"),
+        new(AssetType.Font, [".ttf", ".otf"], "Fonts for texts in the game"),
     ];
 
     private readonly Dictionary<string, AssetEntry> _byId = new(StringComparer.Ordinal);

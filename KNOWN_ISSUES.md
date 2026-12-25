@@ -23,7 +23,7 @@
 ## Blocks for many objects
 - **No structures, enums or color type.** Colors are texts such as `#FF7A2A`; dictionaries and lists don't nest.
 - **Custom blocks still belong to one script.** Scripts share work through messages and variables of other objects.
-- **Changing scenes** stops all sounds and music, and takes no objects along: use game variables for what the next scene needs to know.
+- **Changing scenes** stops all sounds except the music of the block "play music", and takes no objects along: use game variables for what the next scene needs to know.
   Scenes are read when the game goes to them, without a loading screen, so a very large one can make the picture stand still for a moment.
 - **Projects with the new 3D blocks need 0.10.0.** Version 0.9.2 reports errors for them. The files are not changed.
 - **Projects with the scene blocks need 0.9.0.** Version 0.8.0 reports errors for them. The files are not changed.
@@ -66,7 +66,8 @@
 - **Overlapping additive particles** can lose their color and turn yellow or white in the middle, because the picture has no HDR.
 
 ## Lists and text
-- **One built-in font.** Latin, Greek and Cyrillic letters and common symbols. No Chinese, Japanese, Korean, Arabic or emoji, and no own fonts yet.
+- **Fonts.** The built-in font has Latin, Greek and Cyrillic letters and common symbols. For others, import a font that has them. Letters stand one after the other: no kerning, no joined
+  letters and no writing from right to left, so Arabic and Hebrew don't work. Color emoji fonts and variable .otf fonts can't be used; a variable .ttf shows its normal weight.
 - **Text in 3D scenes** always faces the camera, keeps its size on screen and is drawn over objects in front of it.
 - **"Make a List" splits the first items at commas,** so an item can't contain one there. Adding it with a block, or in the file, works.
 - **Renaming a variable changes `{name}` only in the texts of the open scene** and in "set text" blocks. Other scenes, prefabs and C# scripts keep the old name.
@@ -85,12 +86,12 @@
 - **Undo stores whole-scene snapshots.** Tile strokes now cost two snapshots instead of three per mouse move, but very large maps (over about 256 × 256) still make each undo step big.
 - **2D physics: tilemaps stay upright and have no slopes** (use a PolygonCollider2D for a slope). Only upright static boxes are merged into the smooth ground outline; turned boxes, capsules, polygons and one-way platforms are separate shapes, so a body can catch slightly where one meets the ground (a capsule player rides over these seams). A polygon has at most 256 corners and must not cross itself (TS1566). Like any surface, a one-way platform lets a fast faller sink about 0.15 units into it for a frame or two before pushing it out. Turned static boxes are not merged into the smooth ground outline, so a body can catch slightly where a turned box meets an upright one. A joint pinned to a static object stays where it was made if a script later moves that object.
 - **Audio** plays `.wav` and `.ogg`. `.mp3` and `.flac` do not play: importing them is refused, and a project that already has them gets a warning.
-  When the name of a sound is worked out while the game runs, renaming the sound file doesn't change it. There are no audio editing tools.
+  When the name of a sound is worked out while the game runs, renaming the sound file doesn't change it. The sound window edits one sound at a time: no mixing of tracks and no recording.
 
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view is software-rendered:** no textures, no shadows, per-vertex lighting. The game looks better. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
-- **The Animation workspace makes frame animations only.** There are no state machines, tweens, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
+- **The Animation workspace makes frame animations only.** There are no state machines, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
 - **Backups keep 10 versions of each file name.** Two files with the same name in different folders share those ten. Older copies of pictures with the same name can't be told apart, so the restore window leaves them out and says how many.
 - **Restoring keeps today's name** of a scene, script or effect, because blocks find them by name. Deleting and restoring are not part of undo; restore the other version to go back.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.

@@ -204,13 +204,22 @@ public sealed class SceneRunner
     }
 
     /// <summary>Calls OnDestroy on every started component and detaches services.</summary>
-    public void Shutdown()
+    /// <param name="goesOn">The game goes to another scene, so its music plays on.</param>
+    public void Shutdown(bool goesOn = false)
     {
         foreach (var c in _started)
             Destroy(c);
         _started.Clear();
         Services.Get<Tessera.Saving.SaveStore>()?.Flush();
-        try { Services.Audio?.StopAll(); } catch (Exception ex) { Log.Error("audio", ex.Message); }
+        try
+        {
+            if (Services.Audio is { } audio)
+            {
+                if (goesOn && Services.Get<Tessera.Audio.MusicPlayer>() is { } music) music.EndScene(audio);
+                else audio.StopAll();
+            }
+        }
+        catch (Exception ex) { Log.Error("audio", ex.Message); }
         Scene.Services = null;
     }
 }

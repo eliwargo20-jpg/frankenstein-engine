@@ -19,6 +19,8 @@ public sealed class BlockLibrary
         var lib = new BlockLibrary();
         foreach (var d in BuiltInBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInBlocksExtra.All()) lib.Register(d);
+        foreach (var d in BuiltInSoundBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInTweenBlocks.All()) lib.Register(d);
         foreach (var d in BuiltIn3DBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInListBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInDictionaryBlocks.All()) lib.Register(d);
@@ -33,6 +35,7 @@ public sealed class BlockLibrary
         foreach (var d in BuiltInCostumeBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInSceneBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInUiBlocks.All()) lib.Register(d);
+        foreach (var d in lib._all) d.Calculates = LoopSpeed.Calculates(d);
         return lib;
     }
 

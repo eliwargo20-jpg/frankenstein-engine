@@ -19,22 +19,23 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
     private readonly AL _al;
     private readonly Device* _device;
     private readonly Context* _context;
-    private readonly AssetDatabase _assets;
+    private readonly AssetDatabase? _assets;
     private readonly Dictionary<string, (uint Buffer, float Length)?> _buffers = new(StringComparer.Ordinal);
-    private readonly Dictionary<int, (uint Source, bool Loop, float Volume, long Started)> _voices = new();
+    private readonly Dictionary<int, (uint Source, bool Loop, float Volume, long Started, string Clip, AudioChannel Channel)> _voices = new();
+    private readonly float[] _channels = [1, 1];
     private int _next = 1;
     private long _clock;
     private float _master = 1;
     private Vector3 _listener;
 
-    private OpenALAudioPlayer(ALContext alc, AL al, Device* device, Context* context, AssetDatabase assets)
+    private OpenALAudioPlayer(ALContext alc, AL al, Device* device, Context* context, AssetDatabase? assets)
     {
         _alc = alc; _al = al; _device = device; _context = context; _assets = assets;
         _al.DistanceModel(DistanceModel.LinearDistanceClamped);
     }
 
     /// <summary>Opens the default audio device. Returns null (and logs why) when there is none.</summary>
-    public static OpenALAudioPlayer? TryCreate(AssetDatabase assets)
+    public static OpenALAudioPlayer? TryCreate(AssetDatabase? assets)
     {
         try
         {
@@ -71,7 +72,7 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
     {
         if (_buffers.TryGetValue(clipId, out var b)) return b;
         b = null;
-        var entry = _assets.Get(clipId);
+        var entry = _assets?.Get(clipId);
         if (entry is null || entry.Type != AssetType.Audio) Log.Warn("audio", $"Sound asset '{clipId}' not found.");
         else
         {
@@ -91,6 +92,27 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
         return b;
     }
 
+    private const string LooseClip = ":loose";
+
+    /// <summary>Plays a sound that is not a file of the project, such as one that is being edited. It replaces the one before.</summary>
+    public int Play(AudioClipData clip, bool loop = false)
+    {
+        StopClip(LooseClip);
+        if (_buffers.Remove(LooseClip, out var old) && old is { } o) _al.DeleteBuffer(o.Buffer);
+        uint buf = _al.GenBuffer();
+        _al.BufferData(buf, clip.Channels == 1 ? BufferFormat.Mono16 : BufferFormat.Stereo16, clip.Samples, clip.SampleRate);
+        _buffers[LooseClip] = (buf, clip.Length);
+        return Play(LooseClip, new AudioPlayOptions(Loop: loop));
+    }
+
+    /// <summary>How far a playing sound is, in seconds.</summary>
+    public float PositionOf(int handle)
+    {
+        if (!_voices.TryGetValue(handle, out var v)) return 0;
+        _al.GetSourceProperty(v.Source, SourceFloat.SecOffset, out float seconds);
+        return seconds;
+    }
+
     public int Play(string clipId, AudioPlayOptions options)
     {
         if (Buffer(clipId) is not { } buf) return 0;
@@ -102,7 +124,7 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
         }
         uint src = _al.GenSource();
         _al.SetSourceProperty(src, SourceInteger.Buffer, (int)buf.Buffer);
-        _al.SetSourceProperty(src, SourceFloat.Gain, Math.Clamp(options.Volume, 0, 1));
+        _al.SetSourceProperty(src, SourceFloat.Gain, Gain(options.Volume, options.Channel));
         _al.SetSourceProperty(src, SourceFloat.Pitch, Math.Clamp(options.Pitch, 0.1f, 4f));
         _al.SetSourceProperty(src, SourceBoolean.Looping, options.Loop);
         if (options.Position is { } p)
@@ -120,7 +142,7 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
         }
         _al.SourcePlay(src);
         int h = _next++;
-        _voices[h] = (src, options.Loop, options.Volume, _clock++);
+        _voices[h] = (src, options.Loop, options.Volume, _clock++, clipId, options.Channel);
         return h;
     }
 
@@ -131,9 +153,27 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
         _al.DeleteSource(v.Source);
     }
 
-    public void StopAll()
+    public void StopAll(int except = 0)
     {
-        foreach (var h in _voices.Keys.ToList()) Stop(h);
+        foreach (var h in _voices.Keys.Where(h => h != except).ToList()) Stop(h);
+    }
+
+    public void StopClip(string clipId)
+    {
+        foreach (var h in _voices.Where(v => v.Value.Clip == clipId && v.Value.Channel != AudioChannel.Music).Select(v => v.Key).ToList()) Stop(h);
+    }
+
+    public bool IsClipPlaying(string clipId) => _voices.Any(v => v.Value.Clip == clipId && IsPlaying(v.Key));
+
+    private float Gain(float volume, AudioChannel channel) => Math.Clamp(volume, 0, 1) * _channels[(int)channel];
+
+    public float GetChannelVolume(AudioChannel channel) => _channels[(int)channel];
+
+    public void SetChannelVolume(AudioChannel channel, float volume)
+    {
+        _channels[(int)channel] = Math.Clamp(volume, 0, 1);
+        foreach (var v in _voices.Values)
+            if (v.Channel == channel) _al.SetSourceProperty(v.Source, SourceFloat.Gain, Gain(v.Volume, channel));
     }
 
     public bool IsPlaying(int handle)
@@ -145,7 +185,9 @@ public sealed unsafe class OpenALAudioPlayer : IAudioPlayer, IDisposable
 
     public void SetVolume(int handle, float volume)
     {
-        if (_voices.TryGetValue(handle, out var v)) _al.SetSourceProperty(v.Source, SourceFloat.Gain, Math.Clamp(volume, 0, 1));
+        if (!_voices.TryGetValue(handle, out var v)) return;
+        _voices[handle] = v with { Volume = volume };
+        _al.SetSourceProperty(v.Source, SourceFloat.Gain, Gain(volume, v.Channel));
     }
 
     public void SetPosition(int handle, Vector3 position)

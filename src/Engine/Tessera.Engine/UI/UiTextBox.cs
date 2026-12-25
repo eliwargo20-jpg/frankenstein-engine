@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Tessera.AssetManagement;
 using Tessera.Core;
 using Tessera.EntityComponentSystem;
 using Tessera.Input;
@@ -11,7 +12,7 @@ namespace Tessera.UI;
 
 /// <summary>A box the player types in.</summary>
 [ComponentInfo("UiTextBox", Category = "UI", Description = "A box the player clicks and types in, such as a name or a code. Enter or a click elsewhere finishes. While typing, keys don't control the game.")]
-public sealed class UiTextBox : UiBox, IHasText
+public sealed class UiTextBox : UiBox, IHasText, IHasFont
 {
     private const float RepeatDelay = 0.45f, RepeatEvery = 0.04f;
     private float _repeat, _blink;
@@ -33,6 +34,9 @@ public sealed class UiTextBox : UiBox, IHasText
 
     [Property("Letter height. The screen is 10 units high.", Min = 0.05)]
     public float TextSize { get; set; } = 0.42f;
+
+    [Property("Font file to use. Import a .ttf or .otf file in Assets. Empty = the built-in font.", AssetType = AssetType.Font)]
+    public AssetRef Font { get; set; }
 
     [Property("Text color.")]
     public Color TextColor { get; set; } = Color.FromBytes(0x12, 0x12, 0x12);
@@ -93,16 +97,17 @@ public sealed class UiTextBox : UiBox, IHasText
         r = new UiRect(r.Min + new Vector2(0.12f, 0), r.Max - new Vector2(0.12f, 0));
         if (!(r.Size.X > 0) || !(r.Size.Y > 0)) return;
         var left = new Vector2(0, 0.5f);
-        float size = MathF.Min(TextSize, r.Size.Y / BuiltInFont.Default.LineHeight);
+        var font = paint.Font;
+        float size = MathF.Min(TextSize, r.Size.Y / font.LineHeight);
         if (Text.Length == 0 && !typing) paint.Text(0, Hint, r, size, TextColor with { A = TextColor.A * 0.5f }, left, wrap: false);
         // The end of a long text stays visible: that is where the player types.
         var shown = Text;
-        float width = TextLayout.Create(shown, size).Size.X;
+        float width = TextLayout.Create(shown, size, font: font).Size.X;
         for (int skip = 1; width > r.Size.X - 0.08f && skip < Text.Length; skip++)
         {
             if (char.IsLowSurrogate(Text[skip])) continue;
             shown = Text[skip..];
-            width = TextLayout.Create(shown, size).Size.X;
+            width = TextLayout.Create(shown, size, font: font).Size.X;
         }
         paint.Text(1, shown, r, size, TextColor, left, wrap: false);
         if (typing && _blink % 1 < 0.5f)

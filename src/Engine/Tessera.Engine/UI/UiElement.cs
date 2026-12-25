@@ -109,18 +109,18 @@ public abstract class UiElement : Component, ISpriteSource2D
     internal void RaiseChanged() => Changed?.Invoke(this);
 
     // Laying out text is slow compared to drawing it, so each text of an element is kept until it changes.
-    private readonly List<((string, float, Vector2, float, bool) Key, TextLayout? Layout)> _layouts = [];
+    private readonly List<((string, float, Vector2, float, bool, TextFont) Key, TextLayout? Layout)> _layouts = [];
 
-    internal TextLayout LayOut(int slot, string text, float size, Vector2 room, float align, bool wrap)
+    internal TextLayout LayOut(int slot, string text, float size, Vector2 room, float align, bool wrap, TextFont font)
     {
         while (_layouts.Count <= slot) _layouts.Add((default, null));
-        var key = (text, size, room, align, wrap);
+        var key = (text, size, room, align, wrap, font);
         if (_layouts[slot].Layout is { } kept && _layouts[slot].Key == key) return kept;
         // Text that doesn't fit gets smaller, down to a third.
         TextLayout layout;
         for (float s = size; ; s *= 0.92f)
         {
-            layout = TextLayout.Create(text, s, wrap ? MathF.Max(room.X, 0.01f) : 0, align);
+            layout = TextLayout.Create(text, s, wrap ? MathF.Max(room.X, 0.01f) : 0, align, font);
             if (s <= size / 3 || (layout.Size.X <= room.X + 0.001f && layout.Size.Y <= room.Y + 0.001f)) break;
         }
         _layouts[slot] = (key, layout);
@@ -170,6 +170,8 @@ internal readonly struct UiPainter(RenderQueue2D queue, UiElement element, UiPla
     private readonly Matrix4x4 _at = queue.ScreenPlacement(new Vector2(0.5f, 0.5f));
 
     public AssetDatabase? Assets => queue.Assets;
+    /// <summary>The font the element's text is written in.</summary>
+    public TextFont Font => ProjectFonts.For(queue.Assets, (element as IHasFont)?.Font ?? default);
 
     private Color Dim(Color c) => placed.Enabled ? c : c with { A = c.A * 0.45f };
 
@@ -213,7 +215,7 @@ internal readonly struct UiPainter(RenderQueue2D queue, UiElement element, UiPla
     public void Text(int slot, string text, UiRect r, float size, Color color, Vector2 at, bool wrap = true, float part = 1)
     {
         if (text.Length == 0 || !(r.Size.X > 0) || !(r.Size.Y > 0)) return;
-        var layout = element.LayOut(slot, text, size, r.Size, at.X, wrap);
+        var layout = element.LayOut(slot, text, size, r.Size, at.X, wrap, Font);
         var p = r.At(at);
         queue.AddText(layout, Matrix4x4.CreateTranslation(p.X, p.Y, 0) * _at, at, Dim(color), placed.Layer, placed.Order, element.GameObject, screen: true,
             count: part >= 1 ? int.MaxValue : (int)(layout.Glyphs.Count * MathF.Max(part, 0)));

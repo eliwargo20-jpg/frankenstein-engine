@@ -83,7 +83,18 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Text blocks and speech bubbles | `BuiltInTextBlocks`, `VisualScript` in the same folder |
 | Text component, font, layout | `src/Engine/Tessera.Engine/Rendering2D/` (`TextRenderer`, `TextLayout`, `RenderQueue2D.Text`) |
 | Drawing in the game and in the editor | `Tessera.Rendering/Rendering2D/SpriteBatch.cs`, `Tessera.Editor/SceneEditor/GlyphPainter.cs` |
-| Tests | `tests/Tessera.Engine.Tests/Phase3/ListAndTextTests.cs`, `tests/Tessera.Editor.Tests` |
+| Own fonts: reading .ttf and .otf, letters as distances, one set per project | `src/Engine/Tessera.Engine/Rendering2D/Fonts/` (`FontReader`, `CffOutlines`, `GlyphField`, `ProjectFonts`) |
+| Font sample in Assets | `src/Editor/Tessera.Editor/AssetBrowser/FontSample.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase3/ListAndTextTests.cs`, `Phase7/FontTests.cs`, `tests/Tessera.Editor.Tests` |
+
+## Sounds, tweens and fast loops: where things are
+| Feature | Location |
+|---|---|
+| Tween and sound blocks | `src/Engine/Tessera.Engine/VisualScripting/` (`Tweens`, `BuiltInTweenBlocks`, `BuiltInSoundBlocks`) |
+| Which loops only calculate | `LoopSpeed` in the same folder; the setting is `ProjectSettings.FastLoops` |
+| Music that goes on between scenes, editing samples | `src/Engine/Tessera.Engine/Audio/` (`MusicPlayer`, `SoundEdits`) |
+| Sound window and the player in Assets | `src/Editor/Tessera.Editor/Sounds/` |
+| Tests | `Phase7/TweenAndLoopTests.cs`, `SoundBlockTests.cs`, `SoundEditTests.cs`, `Audit/BlockBehaviourTests.cs`; `SoundWindowTests.cs` in the editor's tests |
 
 ## Code mode: where things are
 | Feature | Location |

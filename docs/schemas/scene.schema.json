@@ -566,7 +566,8 @@
         "loop": { "type": "boolean", "default": false },
         "playOnStart": { "type": "boolean", "default": false },
         "spatial": { "type": "boolean", "default": false },
-        "maxDistance": { "type": "number", "minimum": 0.1, "default": 30 }
+        "maxDistance": { "type": "number", "minimum": 0.1, "default": 30 },
+        "channel": { "enum": ["Effects", "Music"], "default": "Effects", "description": "Which volume it follows." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
@@ -598,6 +599,7 @@
       "description": "A bar that shows how full something is: health, progress, time left. Name a variable and it follows it by itself.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "fillColor": { "$ref": "#/$defs/color", "default": "#4CC46A", "description": "Color of the full part." },
         "lowColor": { "$ref": "#/$defs/color", "default": "#E5484D", "description": "Color of the full part when little is left (see Low Percent)." },
         "lowPercent": { "type": "number", "minimum": 0, "maximum": 100, "default": 0, "description": "At this percentage and below, the bar uses the Low Color (0 = never)." },
@@ -626,6 +628,7 @@
       "description": "A button. The block \"when … is clicked\" runs when the player clicks it.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "text": { "type": "string", "default": "Button", "description": "Text on the button. {name} shows a variable. It gets smaller when it doesn't fit." },
         "textSize": { "type": "number", "minimum": 0.05, "default": 0.45, "description": "Letter height. The screen is 10 units high." },
         "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
@@ -650,6 +653,7 @@
       "description": "A box in which characters talk, letter by letter. A click on it, Space, Enter or A on a gamepad goes on. It is hidden until a block uses it.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "speaker": { "type": "string", "default": "Name", "description": "Who is talking (empty = nobody). In the editor this is an example; blocks set it." },
         "text": { "type": "string", "default": "Hello! Click to go on.", "description": "What is said. In the editor this is an example; blocks set it." },
         "textSize": { "type": "number", "minimum": 0.05, "default": 0.42, "description": "Letter height. The screen is 10 units high." },
@@ -678,6 +682,7 @@
       "description": "Rows of cells that show the items of a list variable, such as an inventory. An item with the name of a picture in the project is drawn as that picture.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "columns": { "type": "integer", "minimum": 1, "maximum": 50, "default": 5, "description": "Cells in a row." },
         "rows": { "type": "integer", "minimum": 1, "maximum": 50, "default": 3, "description": "Rows of cells." },
         "gap": { "type": "number", "minimum": 0, "default": 0.12, "description": "Space between the cells and around them." },
@@ -726,6 +731,7 @@
       "description": "Text on the screen that wraps inside its box. {name} shows the variable 'name' while the game runs, e.g. \"Score: {score}\".",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "text": { "type": "string", "default": "Text", "description": "Text to show. {name} shows a variable. It gets smaller when it doesn't fit its box." },
         "textSize": { "type": "number", "minimum": 0.05, "default": 0.5, "description": "Letter height. The screen is 10 units high." },
         "textColor": { "$ref": "#/$defs/color", "default": "#FFFFFF", "description": "Text color." },
@@ -794,6 +800,7 @@
       "description": "A box the player clicks and types in, such as a name or a code. Enter or a click elsewhere finishes. While typing, keys don't control the game.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "text": { "type": "string", "default": "", "description": "Text that is in it at the start." },
         "hint": { "type": "string", "default": "Type here", "description": "Pale text shown while it is empty." },
         "maxLength": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 30, "description": "How many characters fit in." },
@@ -821,6 +828,7 @@
       "description": "Draws text in the world or fixed to the screen. {name} in the text shows the block variable 'name' while the game runs.",
       "properties": {
         "type": {}, "id": {},
+        "font": { "$ref": "#/$defs/assetRef", "description": "Font asset (.ttf or .otf). Null = the built-in font." },
         "text": { "type": "string", "default": "Text", "description": "Line breaks start new lines. {name} shows a variable: first one of this object's scripts, then a scene or game variable." },
         "size": { "type": "number", "minimum": 0.01, "default": 0.5, "description": "Letter size in world units; on the screen, the screen is 10 units high." },
         "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },

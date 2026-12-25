@@ -75,7 +75,7 @@ internal static class BuiltInBlocks
         yield return new("logic.ifElse", Logic, BlockShape.CBlock, "if {condition} then / else")
         { Control = BlockControl.IfElse, Inputs = [Bool("condition")], Branches = ["then", "else"] };
         yield return new("logic.repeat", Logic, BlockShape.CBlock, "repeat {times}")
-        { Control = BlockControl.Repeat, Inputs = [Num("times", 10)], Branches = ["body"], Description = "Runs the inner blocks a number of times (one frame per repeat, unless inside an instant function)." };
+        { Control = BlockControl.Repeat, Inputs = [Num("times", 10)], Branches = ["body"], Description = "Runs the inner blocks a number of times. The game draws a frame after every turn, so movement can be seen. A loop that only calculates does its turns at once." };
         yield return new("logic.repeatUntil", Logic, BlockShape.CBlock, "repeat until {condition}")
         { Control = BlockControl.RepeatUntil, Inputs = [Bool("condition")], Branches = ["body"] };
         yield return new("logic.forever", Logic, BlockShape.CBlock, "forever")

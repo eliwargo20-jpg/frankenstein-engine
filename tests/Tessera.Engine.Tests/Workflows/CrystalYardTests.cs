@@ -140,6 +140,8 @@ public sealed class CrystalYardTests : IDisposable
     public void TheGame_CanBeWon_AndAgainAfterSavingAndReopening()
     {
         Start(Example);
+        Assert.Equal("yard-yard", _run!.Services.Get<Audio.MusicPlayer>()?.Clip);
+        Assert.IsType<Rendering2D.FileFont>(Rendering2D.ProjectFonts.For(_run.Services.Assets, Find("Won Label")!.GetComponent<UiLabel>()!.Font));
         PlayToTheEnd();
 
         var copy = Path.Combine(_tmp.Path, "Copy");

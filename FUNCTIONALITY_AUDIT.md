@@ -79,14 +79,14 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | Lists inside lists, structures | MISSING | By design so far |
 | Custom blocks | PARTIAL | Parameters, results and recursion work. Each belongs to one script and can't take a vector or dictionary |
 | Events, conditions, loops, messages, copies | VERIFIED | `VisualScriptingExecutionTests`, `BlockBehaviourTests` |
-| Loops of pure maths | PARTIAL (F7) | One turn per frame: "repeat 1000" takes 17 seconds. Scratch runs such loops much faster. An "instant" custom block runs them at once |
+| Loops of pure maths | VERIFIED since 2026-12-25 (was F7) | At once in new projects, a setting in others; `TweenAndLoopTests`. Other loops take one turn per frame |
 | 2D collisions, physics, joints, raycasts | VERIFIED | `BlockBehaviourTests`, `RotationJointTests`, `ShapesOneWayTests` |
 | **3D: "when I bump into", "when I touch", "touching?"** | **BROKEN (F2)** | Never run, without a message. `VisualScript.cs` handles only the 2D callbacks |
 | **Physics blocks on a 3D body** | **BROKEN (F2)** | Do nothing and ask for a Rigidbody2D |
 | 3D movement, turning, jumping, distance blocks | VERIFIED | `BlockBehaviourTests` |
 | "Move the camera to" in 3D | BROKEN (F2) | Ignores z |
 | Costumes, sprite animation, UI blocks | VERIFIED | `DrawingTests`, `ScreenElementTests`, `MenuTests` |
-| Sound blocks | WORKING | Sounds are chosen by name from a menu; a missing one gives a message (was F9) |
+| Sound blocks | WORKING | Sounds are chosen by name; pitch, music, volumes for groups; `SoundBlockTests`. "Play sound" was silent in games until 2026-12-25, which this audit missed |
 | Runtime errors | PARTIAL | Recursion, endless instant loops, missing bodies and missing costumes are reported. Division by zero quietly gives 0 |
 | Saving and reopening scripts | VERIFIED | 0.77 typed into a wait block of Crimson Circle: exactly one file changed |
 | Debugger | VERIFIED | Breakpoint, step, live variables, continue and stop against a real game process |
@@ -95,7 +95,7 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | Script size | PARTIAL | About 17,000 blocks load in 2.2 s. Over 20,000 blocks the rest is ignored with an error |
 | Copy and paste of blocks | VERIFIED since 2026-12-24 | `ClipTests`, `CopyPasteTests`, also between scripts |
 
-**Blocks of the specification that don't exist:** glide and tweens, blend animations, sound effects such as pitch, controller connected, vibration, remap
+**Blocks of the specification that don't exist:** blend animations, controller connected, vibration, remap
 controls, apply shader, lighting, materials, log a warning or error, set a breakpoint from a block, measure performance, and pathfinding outside of tilemaps.
 
 ## 3. Draw page (asset editor)
@@ -122,15 +122,16 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 | Physics, collisions, joints, one-way platforms | VERIFIED | Phase 2 tests |
 | Many moving bodies | PARTIAL (F5) | 1,000 boxes: 14 ms per frame, also after 20 seconds at rest, because sleeping is turned off |
 | Sprite animation | VERIFIED | `AnimationAnimatorTests`, `AnimationEditorTests` |
-| State machines, blending, tweens | MISSING | |
+| Tweens | VERIFIED since 2026-12-25 | `BlockBehaviourTests`, `TweenAndLoopTests` |
+| State machines, blending | MISSING | |
 | Particles (on the processor) | VERIFIED | Phase 6 tests |
 | Lights and shaders in 2D | MISSING | |
-| Audio | PARTIAL | WAV and OGG. MP3 and FLAC can be imported but don't play. The device opened, but nobody listened during this audit |
+| Audio | WORKING | WAV and OGG; importing MP3 and FLAC is refused. A window edits sounds (`SoundWindowTests`). Nobody has listened to it in a test |
 | UI and menus | VERIFIED | `ScreenElementTests`, `MenuTests` |
 | Keyboard and mouse | VERIFIED | Scripted input in the real player |
 | Real gamepad | UNVERIFIED | Only simulated |
 | Several scenes, saving | VERIFIED | `SceneChangeTests`, `ObjectBlockTests` |
-| Own fonts | MISSING | Can be imported, can't be used |
+| Own fonts | VERIFIED since 2026-12-25 | .ttf and .otf; `FontTests` in the engine and the editor, and a screenshot of Crystal Yard |
 | All of it in one game | VERIFIED | Crimson Circle with blocks |
 
 ## 5. 3D runtime

@@ -12,6 +12,12 @@
       "position": [40, 40],
       "body": [
         {
+          "block": "sound.play",
+          "inputs": {
+            "sound": "button"
+          }
+        },
+        {
           "block": "events.broadcast",
           "inputs": {
             "message": "lift"
