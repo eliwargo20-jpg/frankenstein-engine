@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0, Frankenstein Engine (2026-12-24)
 
 ### Added
 - **Sounds have names in blocks.** "Play sound" and the other sound blocks have a menu with the project's sounds. The id of a sound still works, and renaming a sound also changes the blocks that name it.
