@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.17.0)
+# Known issues and limitations (v0.18.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -107,7 +107,7 @@
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
 - **3D projects made with 0.17.0 need 0.17.0.** Older versions don't know the capsule shape or the physics with turning.
-- **Projects with the blocks for turning in 3D need the next version.** That includes the template 3D Marble Run. Version 0.17.0 reports errors for them. The files are not changed.
+- **Projects with the blocks for turning in 3D need 0.18.0.** That includes the template 3D Marble Run. Version 0.17.0 reports errors for them. The files are not changed.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
