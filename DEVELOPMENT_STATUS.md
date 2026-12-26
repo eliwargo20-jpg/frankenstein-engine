@@ -1,6 +1,6 @@
 # Development status
 
-Updated 2026-12-25 · version 0.18.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-26 · version 0.19.0 · phases follow the Frankenstein Engine specification.
 
 **The state of every phase is in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md)** since the audit of 2026-12-22. This file says where things are.
 
@@ -28,7 +28,7 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D isl
 | The choice between them (`physics.realistic3D`) | `Projects/GameProject.cs`, `GameLauncher.CreateWorlds`, project settings in `MainWindow/Dialogs.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase5/RigidWorld3DTests.cs`, `Workflows/Blocks3DTests.cs` (both kinds), `CrystalYardTests.cs`, `MarbleRunTests.cs` |
 
-## Animated 3D models (2026-12-26, not released yet)
+## Animated 3D models (2026-12-26)
 | Part | Location |
 |---|---|
 | Reading skeletons, animations and pictures | `src/Engine/Tessera.Engine/Rendering3D/ModelImport.Rig.cs` |

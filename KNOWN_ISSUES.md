@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.18.0)
+# Known issues and limitations (v0.19.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -98,7 +98,7 @@
 - **Animated 3D models have limits.** Shape keys (often used for faces) are skipped with a message, and so are bumps and shine pictures. An object can't be attached to a hand yet, an animation can't send events in the middle, and a character plays one animation at a time: no waving while walking. A walk in the file doesn't move the object; use the walk blocks. Animations are made in another program, such as Blender.
 - **Models were tested with files made by our own tests,** not yet with files from many other programs. If one looks wrong, its import messages in the Console tab help to find out why.
 - **The preview of an animation plays in the scene view.** In very big scenes it shows fewer pictures per second, so that the editor still answers.
-- **Projects with animated 3D models need the version after 0.18.0.** That includes the template 3D Robot Yard. Older versions report errors for them. The files are not changed.
+- **Projects with animated 3D models need 0.19.0.** That includes the template 3D Robot Yard. Older versions report errors for them. The files are not changed.
 - **Older projects keep the old 3D physics** (upright boxes and balls, nothing turns) until "3D physics" is turned on in the project settings. Things then move a little differently, so play the game afterwards.
 - **3D shapes for collisions are boxes, balls and capsules.** A model collides as one of these, not by its own surface. There are no joints in 3D and no cylinder or cone shapes: a cylinder tips and rolls like the box around it.
 - **A 3D character slides down slopes** when it stands still on one, because it needs friction 0 not to hold on to walls.

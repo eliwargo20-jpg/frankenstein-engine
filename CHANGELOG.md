@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0, Frankenstein Engine (2026-12-26)
 
 ### Added
 - **Animated 3D characters.** Models in `.glb` and `.gltf` files bring their skeleton, animations and color pictures. They move in the game, with their shadows, and change smoothly from one animation to the next.
