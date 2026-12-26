@@ -232,7 +232,9 @@ public static class GameLauncher
         var g = project.Settings.Physics.Gravity;
         // Always present at play time: objects with physics can be spawned later, and gameplay code may raycast.
         services.Physics2D = new Physics2D.PhysicsWorld2D(scene, g);
-        if (scene.Dimension == SceneDimension.ThreeD) services.Physics3D = new Physics3D.PhysicsWorld3D(scene, new System.Numerics.Vector3(g.X, g.Y, 0));
+        if (scene.Dimension != SceneDimension.ThreeD) return;
+        var g3 = new System.Numerics.Vector3(g.X, g.Y, 0);
+        services.Physics3D = project.Settings.Physics.Realistic3D ? new Physics3D.RigidWorld3D(scene, g3) : new Physics3D.PhysicsWorld3D(scene, g3);
     }
 
     private static void LogIssues(string category, IssueList issues)

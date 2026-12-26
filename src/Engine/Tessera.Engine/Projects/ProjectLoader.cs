@@ -158,7 +158,7 @@ public static partial class ProjectCreator
             SafeFile.WriteAllText(Path.Combine(root, Rendering3D.Material.Folder, material.Name + Rendering3D.Material.FileExtension), material.Serialize());
 
         var scene = template.BuildScene();
-        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, FastLoops = true, Window = { Title = name, Width = width, Height = height } };
+        var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, FastLoops = true, Physics = { Realistic3D = true }, Window = { Title = name, Width = width, Height = height } };
         var project = new GameProject(root, Path.Combine(root, name + EngineInfo.ProjectExtension), settings);
         project.SaveScene(scene);
         project.SaveSettings();

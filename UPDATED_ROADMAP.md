@@ -11,13 +11,13 @@ A step is finished when its test is in the repository and it works in a real gam
 | **2. Blocks work in 3D** (**done** 2026-12-23) | F2 collision and touch events, physics and camera blocks | The 3D entries in `BlockBehaviourTests` pass, except the turned ramp |
 | **3. Big scenes** | F3 undo, opening and edits (**done**), F8 "nearest", F5 sleeping bodies | Undo under 0.2 s with 1,000 objects; 1,000 boxes at rest cost almost nothing |
 | **4. Everyday comfort** | F10 copy and paste, restoring a backup, deleting and renaming scripts, F9 smaller exports and messages for missing sounds (**all done**) | None of these needs a file manager |
-| **5. A profiler** (**done** 2026-12-25) | What each script, effect and moving 3D body costs; 2D physics only as a whole | Acceptance test 11 passes |
+| **5. A profiler** (**done** 2026-12-25) | What each script, effect and moving 3D body costs; physics as a whole, except in older 3D projects | Acceptance test 11 passes |
 | **6. Sounds, tweens** (**done** 2026-12-25) | Audio tools, glide and tween blocks, own fonts, F7 faster loops | Each used in an example game (Crystal Yard, Crimson Circle with blocks) |
-| **7. 3D that can be made** | F6 menu (**done**), template, materials, then F4 physics | A small 3D game made with blocks only (**done**: `examples/CrystalYard`), and one with a ramp and rolling things |
+| **7. 3D that can be made** | F6 menu, template, materials, F4 physics (**all done** 2026-12-25) | A small 3D game made with blocks only (**done**: `examples/CrystalYard`), and one with a ramp and rolling things |
 | **8. Later** | Linux and macOS, state machines, skeletal animation, more lessons, plug-ins, phones | |
 
 **Postponed on purpose:** docking panels, GPU particles, shaders, consoles, phones.
 
 **Decisions to make along the way:**
-- 3D physics: a library, or simple shapes only (before step 7).
+- 3D physics: decided, Jitter2, on for new projects (step 7).
 - Loops: decided, a project setting that is on for new projects (step 6).

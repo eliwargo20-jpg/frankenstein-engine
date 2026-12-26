@@ -16,6 +16,7 @@ Reviewed 2026-12-18 (Microsoft.CodeAnalysis and Tmds.DBus.Protocol again on 2026
 | Tmds.DBus.Protocol (through Avalonia, version set by us) | 0.21.3 | Linux desktop, not used on Windows | MIT |
 | Microsoft.CodeAnalysis.CSharp | 5.13.0 | C# scripts | MIT |
 | Box2D.NET | 3.1.654 | 2D physics (added 2026-12-20) | MIT |
+| Jitter2 | 2.15.1, exactly | 3D physics (added 2026-12-25). New versions often change its API or results: try one with `RigidWorld3DTests` first | MIT |
 | **Inter SemiBold** (font, as an image) | 3.019 | Text in games | SIL Open Font License 1.1 |
 | xunit, Microsoft.NET.Test.Sdk, Avalonia.Headless.XUnit | 2.9.2, 17.12.0, 11.2.3 | Tests only | not reviewed (not distributed) |
 

@@ -144,6 +144,16 @@ public sealed class CrystalYardTests : IDisposable
         Assert.IsType<Rendering2D.FileFont>(Rendering2D.ProjectFonts.For(_run.Services.Assets, Find("Won Label")!.GetComponent<UiLabel>()!.Font));
         PlayToTheEnd();
 
+        var project = CopyOfTheExample();
+        var copy = project.RootPath;
+        project.SaveScene(project.LoadScene("yard", new IssueList())!);
+        foreach (var doc in VisualScriptLibrary.Load(copy, new IssueList()).All.ToList()) File.WriteAllText(project.FullPath(doc.RelativePath!), doc.Serialize());
+        Start(copy);
+        PlayToTheEnd();
+    }
+
+    private GameProject CopyOfTheExample()
+    {
         var copy = Path.Combine(_tmp.Path, "Copy");
         foreach (var f in Directory.EnumerateFiles(Example, "*", SearchOption.AllDirectories))
         {
@@ -151,17 +161,34 @@ public sealed class CrystalYardTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(f, to);
         }
-        var project = ProjectLoader.Open(copy).Project!;
-        project.SaveScene(project.LoadScene("yard", new IssueList())!);
-        foreach (var doc in VisualScriptLibrary.Load(copy, new IssueList()).All.ToList()) File.WriteAllText(project.FullPath(doc.RelativePath!), doc.Serialize());
-        Start(copy);
+        return ProjectLoader.Open(copy).Project!;
+    }
+
+    /// <summary>What someone does who switches an older project to the 3D physics with turning: the setting first, then "Can rotate" on what should roll.</summary>
+    private string WithTurning(bool rolling)
+    {
+        var project = CopyOfTheExample();
+        project.Settings.Physics.Realistic3D = true;
+        project.SaveSettings();
+        if (!rolling) return project.RootPath;
+        var scene = project.LoadScene("yard", new IssueList())!;
+        foreach (var o in scene.Objects.Where(o => o.Name.StartsWith("Crate") || o.Name.EndsWith("Ball"))) o.GetComponent<Rigidbody3D>()!.CanRotate = true;
+        project.SaveScene(scene);
+        return project.RootPath;
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void TheGame_CanStillBeWon_WithTurning(bool rolling)
+    {
+        Start(WithTurning(rolling));
+        Assert.IsType<RigidWorld3D>(_run!.Services.Physics3D);
         PlayToTheEnd();
     }
 
-    [Fact]
-    public void Balls_KnockDownCrates_AndGoAway_TheCameraFollows_AndTheMapOpens()
+    [Theory, InlineData(false), InlineData(true)]
+    public void Balls_KnockDownCrates_AndGoAway_TheCameraFollows_AndTheMapOpens(bool turning)
     {
-        Start(Example);
+        Start(turning ? WithTurning(rolling: true) : Example);
         Walk(0, 2);
         Frames(60);
         Assert.True(Vector3.Distance(At("Main Camera"), At("Player") + new Vector3(0, 6, 9)) < 0.3f, $"{At("Main Camera")}");

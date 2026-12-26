@@ -39,6 +39,26 @@ public static class Space3D
         return new Vector3(MathF.Asin(Math.Clamp(d.Y, -1f, 1f)), yaw, 0) * (180f / MathF.PI);
     }
 
+    /// <summary>The same rotation as <see cref="Transform.Rotation"/> in degrees.</summary>
+    public static Quaternion ToQuaternion(Vector3 degrees)
+    {
+        const float half = MathF.PI / 360f;
+        Quaternion x = new(MathF.Sin(degrees.X * half), 0, 0, MathF.Cos(degrees.X * half));
+        Quaternion y = new(0, MathF.Sin(degrees.Y * half), 0, MathF.Cos(degrees.Y * half));
+        Quaternion z = new(0, 0, MathF.Sin(degrees.Z * half), MathF.Cos(degrees.Z * half));
+        return Quaternion.Normalize(z * y * x); // around x first
+    }
+
+    /// <summary>What <see cref="Transform.Rotation"/> has to be for a rotation.</summary>
+    public static Vector3 ToDegrees(Quaternion rotation)
+    {
+        var m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(rotation));
+        float flat = MathF.Sqrt(m.M11 * m.M11 + m.M12 * m.M12), y = MathF.Atan2(-m.M13, flat);
+        // Straight up or down, x and z turn the same way: use x only.
+        var r = flat < 1e-5f ? new Vector3(MathF.Atan2(-m.M32, m.M22), y, 0) : new Vector3(MathF.Atan2(m.M23, m.M33), y, MathF.Atan2(m.M12, m.M11));
+        return r * (180f / MathF.PI);
+    }
+
     /// <summary>A direction on the ground for a stick or WASD (x = right, y = forward) as the player sees it: up on the stick walks away from the camera.</summary>
     public static Vector3 WalkDirection(Scene scene, Vector2 move)
     {

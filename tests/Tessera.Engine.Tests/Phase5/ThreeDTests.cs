@@ -201,7 +201,7 @@ public class Rendering3DTests
 
 public class Physics3DTests
 {
-    private static (Scene Scene, SceneRunner Runner, InputState Keys) World()
+    private static (Scene Scene, SceneRunner Runner, InputState Keys) World(bool turning)
     {
         var scene = new Scene("P") { Dimension = SceneDimension.ThreeD };
         var ground = scene.CreateObject("Ground");
@@ -209,7 +209,7 @@ public class Physics3DTests
         ground.AddComponent(new BoxCollider3D { Size = new Vector3(1, 0.2f, 1), Center = new Vector3(0, -0.1f, 0) });
         var keys = new InputState();
         var services = new GameServices(new ActionInput(keys, InputMap.CreateDefault()));
-        services.Physics3D = new PhysicsWorld3D(scene, new Vector3(0, -20, 0));
+        services.Physics3D = turning ? new RigidWorld3D(scene, new Vector3(0, -20, 0)) : new PhysicsWorld3D(scene, new Vector3(0, -20, 0));
         return (scene, new SceneRunner(scene, services), keys);
     }
 
@@ -218,10 +218,10 @@ public class Physics3DTests
         for (int i = 0; i < frames; i++) { before?.Invoke(i); r.Update(1f / 60f); keys.NextFrame(); }
     }
 
-    [Fact]
-    public void Box_FallsAndRests_StackStaysStacked()
+    [Theory, InlineData(false), InlineData(true)]
+    public void Box_FallsAndRests_StackStaysStacked(bool turning)
     {
-        var (scene, runner, keys) = World();
+        var (scene, runner, keys) = World(turning);
         var boxes = new List<GameObject>();
         for (int i = 0; i < 3; i++)
         {
@@ -240,10 +240,10 @@ public class Physics3DTests
         Assert.True(boxes[0].GetComponent<Rigidbody3D>()!.IsGrounded);
     }
 
-    [Fact]
-    public void Sphere_RollsOffNothing_TriggersFire_RaycastHits()
+    [Theory, InlineData(false), InlineData(true)]
+    public void Sphere_RollsOffNothing_TriggersFire_RaycastHits(bool turning)
     {
-        var (scene, runner, keys) = World();
+        var (scene, runner, keys) = World(turning);
         var ball = scene.CreateObject("Ball");
         ball.Transform!.Position = new Vector3(0, 3, 0);
         ball.AddComponent(new Rigidbody3D());
@@ -270,9 +270,30 @@ public class Physics3DTests
     }
 
     [Fact]
-    public void CharacterController_WalksForward_AndJumps()
+    public void CharacterController_JumpsAsHigh_WhenItRunsIntoAWall()
     {
-        var (scene, runner, keys) = World();
+        float Peak(bool wall)
+        {
+            var (scene, runner, keys) = World(turning: true);
+            if (wall) scene.CreateObject("Wall").AddComponent(new BoxCollider3D { Size = new(20, 20, 1), Center = new(0, 5, -1.05f) });
+            var p = scene.CreateObject("Player");
+            p.Transform!.Position = new Vector3(0, 1, 0);
+            p.AddComponent(new Rigidbody3D());
+            p.AddComponent(new CapsuleCollider3D()); // with the friction that every shape has
+            p.AddComponent(new CharacterController3D { CameraRelative = false });
+            Run(runner, keys, 30, _ => keys.SetKey(Key.W, true));
+            float top = 0;
+            Run(runner, keys, 40, i => { keys.SetKey(Key.W, true); keys.SetKey(Key.Space, i == 1); top = MathF.Max(top, p.Transform.Position.Y); });
+            return top;
+        }
+        Assert.True(Peak(false) > 1.8f);
+        Assert.Equal(Peak(false), Peak(true), 0.05f);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void CharacterController_WalksForward_AndJumps(bool turning)
+    {
+        var (scene, runner, keys) = World(turning);
         var p = scene.CreateObject("Player");
         p.Transform!.Position = new Vector3(0, 1, 0);
         p.AddComponent(new Rigidbody3D());
@@ -291,8 +312,8 @@ public class Physics3DTests
 
 public class Hello3DExampleTests
 {
-    [Fact]
-    public void Hello3D_IsValid_AndSettles()
+    [Theory, InlineData(false), InlineData(true)]
+    public void Hello3D_IsValid_AndSettles(bool turning)
     {
         _ = ComponentRegistry.Default;
         var path = Path.Combine(Assertions.RepoRoot(), "examples", "Hello3D");
@@ -303,6 +324,8 @@ public class Hello3DExampleTests
         var issues = new IssueList();
         var game = GameLauncher.Prepare(new LaunchOptions { ProjectPath = path }, issues);
         Assert.NotNull(game);
+        game!.Project.Settings.Physics.Realistic3D = turning; // not saved
+        if (turning) foreach (var body in game.Scene.Objects.Where(o => o.Name != "Player").Select(o => o.GetComponent<Rigidbody3D>()).OfType<Rigidbody3D>()) body.CanRotate = true;
         var keys = new InputState();
         var runner = new SceneRunner(game!.Scene, GameLauncher.CreateServices(game.Project, game.Scene, keys));
         for (int i = 0; i < 180; i++) { runner.Update(1f / 60f); keys.NextFrame(); }

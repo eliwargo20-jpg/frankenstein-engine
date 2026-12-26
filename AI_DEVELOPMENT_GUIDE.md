@@ -100,7 +100,7 @@ lists every block, and `tessera code <project> --script <id>` shows the equivale
 Set `"dimension": "3D"` on the scene and give the camera `"projection": "Perspective"`. Then build the scene from:
 - `MeshRenderer` (built-in `shape`, or a `.gltf`/`.glb`/`.obj` `model`) with a `material` from `Materials/*.material.json`
 - `Light` (one Directional with `castShadows`, plus one Ambient)
-- `Rigidbody3D` with `BoxCollider3D`/`SphereCollider3D`
+- `Rigidbody3D` with `BoxCollider3D`/`SphereCollider3D`/`CapsuleCollider3D`
 - `CharacterController3D` + `CameraFollow3D` for a player
 
 Objects face their local -Z. `rotation: [-50, -30, 0]` aims a sun down and to the side. Full reference:

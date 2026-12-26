@@ -15,7 +15,7 @@ From the [audit of 2026-12-22](FUNCTIONALITY_AUDIT.md). In the recommended order
 | F8 | "Nearest" is slow with many objects | Medium | Games with crowds | | S |
 | F7 | ~~Loops of pure maths take a frame per turn~~ **Fixed 2026-12-25** for new projects, a setting for others | Medium | People coming from Scratch | | M |
 | F12 | ~~Older editors can't tell that a project is newer~~ **Fixed 2026-12-23** | Medium | Friends with an old version | | S |
-| F4 | 3D physics ignores rotation | High for 3D | 3D games | F2, a decision | L |
+| F4 | ~~3D physics ignores rotation~~ **Fixed 2026-12-25** | High for 3D | 3D games | F2, a decision | L |
 | F6 | ~~3D scenes and materials can't be made comfortably~~ **Fixed 2026-12-25** | Medium for 3D | 3D games | F2 | L |
 
 ## Details
@@ -27,7 +27,7 @@ Done when: a test damages one block and one object, edits something else, saves,
 
 **F2. 3D events. Fixed 2026-12-23.** Events, "touching?", physics and camera blocks work in 3D, with new blocks for what was missing. Tests: `Blocks3DTests`, `CrystalYardTests`. Before: `VisualScript` overrides `OnCollisionEnter2D` and `OnTriggerEnter2D` only. The 3D callbacks exist and work for C#.
 Do: handle them too, let "touching?" ask the 3D world, let the physics blocks move a Rigidbody3D or say clearly that they are for 2D, and keep z in "move the camera to".
-Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and the tests pass. The turned ramp stays there until F4.
+Done when: the names are removed from `Broken` in `BlockBehaviourTests.cs` and the tests pass. The turned ramp was taken out with F4.
 
 **F3. Undo and opening.** Undo is done: the list keeps its rows (`HierarchyPanel.Arrange`), 1,000 objects follow in 0.05 s in a release build, the whole window in about 0.3 s in a debug build (`LargeSceneEditorTests`, TESTING.md). Opening is done too: the list is flat and only makes the rows that can be seen (`HierarchyRow.cs`), so opening is about ten times faster (TESTING.md). Edits are done since 2026-12-24: `SceneRecorder` only writes and puts back the objects that changed, so with 5,000 objects a move takes 0.12 s and an undo 0.17 s in the whole window.
 Done when: undo with 1,000 objects takes under 0.2 seconds.
@@ -47,6 +47,8 @@ Done when: undo with 1,000 objects takes under 0.2 seconds.
 **F7. Loops. Fixed 2026-12-25.** The project setting `fastLoops`, on for new projects, runs loops at once that only work with variables, lists and maths (`LoopSpeed`), up to 20,000 steps in a frame; then they go on in the next one. That limit takes about 0.5 ms here. Tests: `BlockBehaviourTests`, `TweenAndLoopTests`.
 
 **F12. Versions. Fixed 2026-12-23.** `NewerFiles` looks at every file before a project is opened, and the editor says "Made with a newer version". When to raise `formatVersion` is in [ARCHITECTURE.md](ARCHITECTURE.md). Versions up to 0.9.1 don't have this check. Tests: `NewerVersionTests`, `NewerVersionEditorTests`.
+
+**Fixed on 2026-12-25** with Jitter2 (MIT, 0.4 MB, chosen after a trial against Jolt) in `Physics3D/RigidWorld3D.cs`: turned shapes, tipping and rolling, capsules, sleeping, thin walls. It is on for new projects; older ones have a setting. Mesh shapes and joints are still missing.
 
 **F4. 3D physics.** Rotation, capsules and mesh shapes are too much to add to the present solver. Decide between a library (ask first; license, size and Windows support have to be checked) and staying with simple shapes. The same `Physics3D` components can stay.
 

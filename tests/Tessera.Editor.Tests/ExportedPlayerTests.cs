@@ -81,6 +81,8 @@ public sealed class ExportedPlayerTests : IDisposable
         Assert.All(Listed(some.Dependencies), f => Assert.Contains(some.Files, k => Path.GetFileName(k.Target) == f));
         Assert.DoesNotContain("System.Private.DataContractSerialization.dll", Listed(some.Dependencies));
 
+        Assert.Contains("Jitter2", names); // 3D physics
+
         File.Delete(Path.Combine(engine, "Box2D.NET.dll"));
         Assert.Contains("Box2D.NET.dll", Assert.Throws<InvalidDataException>(() => PlayerFiles.Find(engine, allOfDotNet: false)).Message);
     }

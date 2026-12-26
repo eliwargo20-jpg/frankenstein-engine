@@ -71,7 +71,7 @@ public sealed class ProfilerView : UserControl
         var header = Row("Name", "Kind", "Objects", "Each frame", "Slowest", Tokens.Muted);
         header.Margin = new Thickness(4, 0, 4, 2);
         var middle = Docked(new StackPanel { Children = { Title("What costs most"), header } }, _items);
-        ToolTip.SetTip(_touchTitle, "Things that touch many others are the most work for the physics. How long one single object takes can't be measured in 2D.");
+        ToolTip.SetTip(_touchTitle, "Things that touch many others are the most work for the physics. How long one single object takes can only be measured in 3D games made before version 0.17.");
         var counts = Docked(Title("In the scene now"), new ScrollViewer { Content = _counts });
         _touchColumn = Docked(_touchTitle, _touching);
         _touchColumn.Width = 150;

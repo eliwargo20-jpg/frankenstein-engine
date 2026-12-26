@@ -164,6 +164,25 @@ public sealed class SoundWindowTests : IDisposable
     }
 
     [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public void ProjectSettings_Turn3DPhysicsOnAndOff(bool before)
+    {
+        _project.Settings.Physics.Realistic3D = before;
+        _project.SaveSettings();
+        var owner = new Window();
+        owner.Show();
+        var done = MainWindow.Dialogs.ProjectSettings(owner, _project);
+        Run();
+        var w = owner.OwnedWindows.Single();
+        var box = w.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == "3D objects collide the way they are turned, and can tip over and roll");
+        Assert.Equal(before, box.IsChecked);
+        box.IsChecked = !before;
+        Click(w, "Save");
+        Assert.True(done.IsCompletedSuccessfully && done.Result);
+        Assert.Equal(!before, ProjectSettings.Deserialize(File.ReadAllText(_project.ProjectFilePath), new IssueList())!.Physics.Realistic3D);
+        owner.Close();
+    }
+
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
     public void ProjectSettings_TurnFastLoopsOnAndOff(bool before)
     {
         _project.Settings.FastLoops = before;

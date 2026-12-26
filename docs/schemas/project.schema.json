@@ -33,7 +33,8 @@
       "type": "object",
       "properties": {
         "gravity": { "type": "array", "items": { "type": "number", "minimum": -1000000, "maximum": 1000000 }, "minItems": 2, "maxItems": 2, "default": [0, -20], "description": "World gravity in units/s²." },
-        "fixedTimestep": { "type": "number", "minimum": 0.001, "maximum": 0.1, "default": 0.016667, "description": "Physics step in seconds." }
+        "fixedTimestep": { "type": "number", "minimum": 0.001, "maximum": 0.1, "default": 0.016667, "description": "Physics step in seconds." },
+        "realistic3D": { "type": "boolean", "default": false, "description": "3D objects collide the way they are turned, and can tip over and roll. On in projects made with 0.17 or newer; left out when off." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

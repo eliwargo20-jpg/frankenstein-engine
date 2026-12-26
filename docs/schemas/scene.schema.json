@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -111,6 +111,7 @@
         { "if": { "properties": { "type": { "const": "Rigidbody3D" } } }, "then": { "$ref": "#/$defs/Rigidbody3D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
         { "if": { "properties": { "type": { "const": "SphereCollider3D" } } }, "then": { "$ref": "#/$defs/SphereCollider3D" } },
+        { "if": { "properties": { "type": { "const": "CapsuleCollider3D" } } }, "then": { "$ref": "#/$defs/CapsuleCollider3D" } },
         { "if": { "properties": { "type": { "const": "CharacterController3D" } } }, "then": { "$ref": "#/$defs/CharacterController3D" } },
         { "if": { "properties": { "type": { "const": "CameraFollow3D" } } }, "then": { "$ref": "#/$defs/CameraFollow3D" } },
         { "if": { "properties": { "type": { "const": "AudioSource" } } }, "then": { "$ref": "#/$defs/AudioSource" } },
@@ -149,21 +150,24 @@
     },
 
     "Rigidbody3D": {
-      "description": "Simulates the object with 3D physics. Needs a 3D collider. Rotation is not simulated.",
+      "description": "Simulates the object with 3D physics. Needs a 3D collider. Turning needs the project setting physics.realistic3D.",
       "properties": {
         "type": {}, "id": {},
         "bodyType": { "enum": ["Dynamic", "Kinematic"], "default": "Dynamic" },
         "mass": { "type": "number", "minimum": 0.0001, "default": 1 },
         "gravityScale": { "type": "number", "default": 1 },
         "linearDamping": { "type": "number", "minimum": 0, "default": 0 },
-        "velocity": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] }
+        "velocity": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "canRotate": { "type": "boolean", "default": false, "description": "Tips over and rolls. Off: stays upright, as a character should." },
+        "angularVelocity": { "$ref": "#/$defs/vector3", "default": [0, 0, 0], "description": "Degrees per second around x, y and z." },
+        "angularDamping": { "type": "number", "minimum": 0, "default": 0.1 }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
     },
 
     "BoxCollider3D": {
-      "description": "Axis-aligned box. Without a Rigidbody3D it is static.",
+      "description": "Box, turned with the object when physics.realistic3D is on. Without a Rigidbody3D it is static.",
       "properties": {
         "type": {}, "id": {},
         "size": { "$ref": "#/$defs/vector3", "default": [1, 1, 1] },
@@ -182,6 +186,22 @@
       "properties": {
         "type": {}, "id": {},
         "radius": { "type": "number", "minimum": 0.0001, "default": 0.5 },
+        "center": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "CapsuleCollider3D": {
+      "description": "Capsule along the y axis of the object, for characters. Without physics.realistic3D it acts as a box around it. Without a Rigidbody3D it is static.",
+      "properties": {
+        "type": {}, "id": {},
+        "radius": { "type": "number", "minimum": 0.0001, "default": 0.5 },
+        "height": { "type": "number", "minimum": 0.0001, "default": 2, "description": "With both round ends." },
         "center": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
         "isTrigger": { "type": "boolean", "default": false },
         "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },

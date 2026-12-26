@@ -20,7 +20,7 @@
 | 8 Debugging | Started | **Partly** | The block debugger works in a real game. The profiler names what each script, effect and moving 3D body costs |
 | 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 61 MB. Other systems: nothing |
 | 10 Polish | Started | **Started** | One tutorial |
-| 3D (not a phase of its own) | "Done except skeletal animation" | **Small games can be made** | No material editor, no template, simple physics without turning, no animated models |
+| 3D (not a phase of its own) | "Done except skeletal animation" | **Small games can be made** | Template, material window, physics with turning. No animated models, mesh shapes for collisions or 3D joints |
 
 ## The specification's acceptance tests
 

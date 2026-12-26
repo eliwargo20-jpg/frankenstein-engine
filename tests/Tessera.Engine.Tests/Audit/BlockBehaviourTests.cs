@@ -50,13 +50,19 @@ public sealed class BlockBehaviourTests : IDisposable
     [Theory, MemberData(nameof(Working))]
     public void Block_DoesWhatItSays(string name) => Play(name);
 
+    /// <summary>Projects from before 3D had turning keep their physics, and the blocks have to work there too.</summary>
+    [Theory, MemberData(nameof(OlderProjects))]
+    public void Block_DoesWhatItSays_InOlderProjects(string name) => Play(name, older: true);
+    public static TheoryData<string> OlderProjects { get { var d = new TheoryData<string>(); foreach (var (n, p) in Probes) if (p.Is3D && n != "3d turned box is a ramp") d.Add(n); return d; } }
+
     [Theory(Skip = "Known broken, see PRIORITY_FIXES.md. Remove a name from Broken when it is fixed."), MemberData(nameof(KnownBroken))]
     public void Block_ShouldDoWhatItSays(string name) => Play(name);
 
-    private void Play(string name)
+    private void Play(string name, bool older = false)
     {
         var probe = Probes[name];
         var project = ProjectCreator.Create(_dir, "Game", "blank");
+        if (older) { project.Settings.Physics.Realistic3D = false; project.SaveSettings(); }
         var read = BlockCode.Parse("script \"S\"\n" + probe.Code);
         Assert.True(read.Document is not null && !read.Issues.Any(i => i.Severity == IssueSeverity.Error), string.Join("\n", read.Issues));
         read.Document!.Id = "s";
@@ -80,7 +86,6 @@ public sealed class BlockBehaviourTests : IDisposable
 
     private static readonly HashSet<string> Broken =
     [
-        "3d touching ignored tilt: rotated box ramp",
     ];
 
     static BlockBehaviourTests()
@@ -160,7 +165,7 @@ public sealed class BlockBehaviourTests : IDisposable
         Add("3d whenTriggerEnter", true, V + "when triggerEnter(\"Coin\") { r += 1 }", (s,m) => { Body3(m); var c = At(s,"C",0,-2); c.Tag="Coin"; c.AddComponent(new BoxCollider3D{IsTrigger=true}); }, v => v("r").AsNumber()==1);
         Add("3d physics.isTouching", true, V + "when gameStarts { wait 1.5\n if physics.isTouching(\"Ground\") { r = 1 } }", (s,m) => { Floor3(s); Body3(m); }, v => v("r").AsNumber()==1, 120);
         Add("3d physics block on 3D body", true, V + "when gameStarts { physics.setVelocity(3,0)\n wait 0.5\n r = motion3d.x() }", (_,m) => Body3(m), v => Near(v("r"),1.5,0.2));
-        Add("3d touching ignored tilt: rotated box ramp", true, V + "when gameStarts { wait 2\n r = motion3d.x() }", (s,m) => { var f = At(s,"R",0,-3); f.Transform!.Rotation = new(0,0,-35); f.AddComponent(new BoxCollider3D{Size=new(20,1,20)}); Body3(m); }, v => Math.Abs(v("r").AsNumber())>0.5, 150);
+        Add("3d turned box is a ramp", true, V + "when gameStarts { wait 2\n r = motion3d.x() }", (s,m) => { var f = At(s,"R",0,-3); f.Transform!.Rotation = new(0,0,-35); f.AddComponent(new BoxCollider3D{Size=new(20,1,20)}); Body3(m); }, v => Math.Abs(v("r").AsNumber())>0.5, 150);
         Add("missing sound warns", false, V+"when gameStarts { sound.play(\"nosuch\")\n r = 1 }", null, v => _warnings.Count(w => w.Contains("There is no sound named 'nosuch'")) == 1);
     }
 }

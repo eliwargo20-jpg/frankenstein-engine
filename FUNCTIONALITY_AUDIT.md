@@ -26,7 +26,7 @@ Since the audit: **F1, F12, F2 and the undo half of F3 are fixed** (2026-12-22 a
 | Many 3D bodies | PARTIAL | VERIFIED up to 5,000 mixed objects | `LargeSceneTests`; `dotnet run -c Release --project tests/Tessera.Benchmarks -- 3D` |
 | Undo with 1,000 objects | PARTIAL, seconds | VERIFIED | `LargeSceneEditorTests`: 0.05 s in a release build for the list alone |
 | Opening 1,000 objects | PARTIAL | PARTIAL (F3) | About 3 s |
-| Turned boxes, turning bodies, capsules and mesh shapes in 3D | PARTIAL, MISSING | the same (F4) | `BlockBehaviourTests`, entry "rotated box ramp" in `Broken` |
+| Turned boxes, turning bodies, capsules and mesh shapes in 3D | PARTIAL, MISSING | VERIFIED since 2026-12-25 (F4), except mesh shapes | `RigidWorld3DTests`, `BlockBehaviourTests` "3d turned box is a ramp" |
 | A message for a missing sound | WORKING (was F9) | says which sound and which ones there are | `BlockBehaviourTests` "missing sound warns", `SoundNamesTests` |
 | Animated models, animation states, mouse lock | MISSING | the same | No blocks were added, because the engine has nothing behind them |
 | Clicking through the new menus by hand in the real window | | UNVERIFIED | Tested with a simulated mouse. The real window was opened with 1,000 objects and closed again |
@@ -144,8 +144,8 @@ controls, apply shader, lighting, materials, log a warning or error, set a break
 | Making a 3D scene in the editor | PARTIAL (F6) | A 2D/3D switch. No 3D template, and the "+" menu has no cube, light or other 3D object: add an empty object, then components |
 | Making materials | MISSING in the editor (F6) | `Materials/*.material.json` has to be written by hand |
 | Editor view | PARTIAL | Selecting and handles are tested with a simulated mouse. No textures or shadows. Orbiting UNVERIFIED by hand |
-| 3D physics | PARTIAL (F4) | Upright boxes and spheres. Falling, pushing, triggers and rays work. A box on a 35° ramp doesn't slide |
-| Capsule and mesh colliders, turning bodies, 3D joints | MISSING (F4) | |
+| 3D physics | PARTIAL (F4), fixed 2026-12-25 for new projects | Before: upright boxes and spheres. Falling, pushing, triggers and rays work. A box on a 35° ramp doesn't slide |
+| Capsule and mesh colliders, turning bodies, 3D joints | MISSING (F4) | Capsules and turning bodies since 2026-12-25. Mesh shapes and joints are missing |
 | Many bodies | PARTIAL (F4) | 500 boxes: 9 ms and 16 MB of garbage per frame. Every pair is compared |
 | C# callbacks for 3D collisions | VERIFIED | `Physics3DTests` |
 | Blocks for 3D collisions | BROKEN (F2) | See part 2 |

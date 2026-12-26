@@ -96,10 +96,13 @@
 - **Restoring keeps today's name** of a scene, script or effect, because blocks find them by name. Deleting and restoring are not part of undo; restore the other version to go back.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
 - **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
-- **3D physics is simple:** axis-aligned boxes and spheres. Bodies don't rotate, and a turned box collides as if it stood upright, so nothing slides down a turned ramp ([F4](PRIORITY_FIXES.md)). Fast, thin objects can still tunnel.
-- **Rays and "what is near" in 3D look at every collider.** Hundreds of rays per frame in a scene of thousands of colliders will be slow.
+- **Older projects keep the old 3D physics** (upright boxes and balls, nothing turns) until "3D physics" is turned on in the project settings. Things then move a little differently, so play the game afterwards.
+- **3D shapes for collisions are boxes, balls and capsules.** A model collides as one of these, not by its own surface. There are no joints in 3D and no cylinder or cone shapes: a cylinder tips and rolls like the box around it.
+- **A 3D character slides down slopes** when it stands still on one, because it needs friction 0 not to hold on to walls.
+- **Children don't make one body in 3D.** A child's collider moves with its parent, but doesn't add to the parent's shape or weight.
+- **Rays and "what is near" in 3D first check every collider for changes.** With 5,000 colliders a ray takes 0.2 to 0.5 ms, about 1.7 times as long as with the old physics, so hundreds of rays per frame will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, turning bodies by physics, and friction and bounciness (set them in the Inspector).
+- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, the turning speed of a body, and friction and bounciness (set them in the Inspector).
 - **3D shapes can't be see-through.** The fade block says so and does nothing there.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
@@ -124,7 +127,7 @@
 - **C# blocks cannot wait** (no coroutines) and accept only number, text, boolean and object inputs.
 
 ## Profiler
-- **Single bodies are only timed in 3D.** Box2D works on all 2D bodies together and can't tell what one costs. The tab lists the 2D objects that touch the most others instead.
+- **Single bodies are only timed in older 3D projects.** Box2D (2D) and Jitter2 (3D) work on all bodies together and can't tell what one costs. The tab lists the objects that touch the most others instead.
 - **"Waiting" can't be split up.** It is the time outside the game's own work: the screen, the graphics card, the window and other programs. The graphics card itself is not measured.
 - **C# code that runs on a collision** counts as physics. Block scripts don't: a collision only starts them, and they run with the scripts.
 - **Only games started from the editor** can be measured, not exported ones. Frames that load a scene or stop at a breakpoint are left out.

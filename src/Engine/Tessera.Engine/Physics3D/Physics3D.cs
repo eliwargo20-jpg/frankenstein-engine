@@ -15,9 +15,9 @@ public enum BodyType3D
     Kinematic,
 }
 
-/// <summary>Makes an object part of the 3D physics simulation. Needs a BoxCollider3D or SphereCollider3D on the same object.</summary>
+/// <summary>Makes an object part of the 3D physics simulation. Needs a 3D collider on the same object.</summary>
 [ComponentInfo("Rigidbody3D", Category = "Physics 3D",
-    Description = "Simulates the object with 3D physics (gravity, velocity, collisions). Needs a 3D collider on the same object. Rotation is not simulated.")]
+    Description = "Simulates the object with 3D physics (gravity, velocity, collisions). Needs a 3D collider on the same object. 'canRotate' lets it tip over and roll (only when the project's 3D physics has turning, which new projects have).")]
 public sealed class Rigidbody3D : Component
 {
     [Property("Dynamic (gravity + collisions) or Kinematic (moved by velocity only).")]
@@ -34,6 +34,15 @@ public sealed class Rigidbody3D : Component
 
     [Property("Initial velocity in units per second.")]
     public Vector3 Velocity { get; set; }
+
+    [Property("Let bumps and pushes turn this object, so it can tip over and roll (crates, balls). Off: it stays upright, like a player character. Needs the project setting 'realistic3D'.")]
+    public bool CanRotate { get; set; }
+
+    [Property("Turning speed around x, y and z in degrees per second. Dynamic bodies need 'canRotate' to turn; Kinematic bodies always do. Needs the project setting 'realistic3D'.")]
+    public Vector3 AngularVelocity { get; set; }
+
+    [Property("Turning drag: how quickly spinning slows down by itself (0 = never).", Min = 0)]
+    public float AngularDamping { get; set; } = 0.1f;
 
     /// <summary>True when the body rested on an upward-facing surface during the last step.</summary>
     public bool IsGrounded { get; set; }
@@ -64,9 +73,9 @@ public abstract class Collider3D : Component
     public float Bounciness { get; set; }
 }
 
-/// <summary>Axis-aligned box collider (scaled by the object's world scale; rotation is ignored).</summary>
+/// <summary>Box collider (scaled by the object's world scale). It turns with the object when the project's 3D physics has turning.</summary>
 [ComponentInfo("BoxCollider3D", Category = "Physics 3D",
-    Description = "Axis-aligned box collision shape. Size is scaled by the object's scale; rotation is ignored. Without a Rigidbody3D it is a static wall/floor.")]
+    Description = "Box collision shape. Size is scaled by the object's scale. It turns with the object, except in older projects without 'realistic3D'. Without a Rigidbody3D it is a static wall/floor.")]
 public sealed class BoxCollider3D : Collider3D
 {
     [Property("Box size in local units.")]
@@ -80,6 +89,18 @@ public sealed class SphereCollider3D : Collider3D
 {
     [Property("Radius in local units.", Min = 0.0001)]
     public float Radius { get; set; } = 0.5f;
+}
+
+/// <summary>Upright capsule: a cylinder with round ends. It slides over small steps and edges, so it suits characters.</summary>
+[ComponentInfo("CapsuleCollider3D", Category = "Physics 3D",
+    Description = "Capsule collision shape (a cylinder with round ends), good for characters: it glides over small steps. Scaled by the object's scale. In older projects without 'realistic3D' it collides like a box of the same size.")]
+public sealed class CapsuleCollider3D : Collider3D
+{
+    [Property("Radius in local units.", Min = 0.0001)]
+    public float Radius { get; set; } = 0.5f;
+
+    [Property("Whole height with the round ends, in local units.", Min = 0.0001)]
+    public float Height { get; set; } = 2f;
 }
 
 /// <summary>A collision or trigger contact passed to OnCollision*3D / OnTrigger*3D.</summary>
@@ -102,6 +123,8 @@ public readonly record struct RaycastHit3D(GameObject Object, Collider3D Collide
 public interface IPhysicsWorld3D
 {
     Vector3 Gravity { get; set; }
+    /// <summary>Pairs of colliders that touched in the last step.</summary>
+    int ContactCount { get; }
     void Step(float fixedDeltaTime);
     RaycastHit3D? Raycast(Vector3 origin, Vector3 direction, float maxDistance, int layerMask = -1, GameObject? ignore = null);
     IReadOnlyList<GameObject> OverlapSphere(Vector3 center, float radius, int layerMask = -1, bool includeTriggers = false);
@@ -110,7 +133,7 @@ public interface IPhysicsWorld3D
 /// <summary>
 /// Simple, deterministic 3D physics: axis-aligned boxes and spheres, gravity, damping, sub-stepped movement for fast bodies,
 /// push-out collision resolution with friction and bounce, grounded detection, triggers and enter/exit callbacks. Bodies do
-/// not rotate. Colliders are discovered from the scene every step, so objects may be added or removed at any time.
+/// not rotate. Projects made before turning was added keep this world; the others use <see cref="RigidWorld3D"/>. Colliders are discovered from the scene every step, so objects may be added or removed at any time.
 /// </summary>
 public sealed class PhysicsWorld3D : IPhysicsWorld3D
 {
@@ -222,6 +245,8 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         }
         else if (s.Collider is BoxCollider3D box)
             s.HalfExtents = Vector3.Max(Vector3.Abs(box.Size * scale) * 0.5f, new Vector3(1e-4f));
+        else if (s.Collider is CapsuleCollider3D pill)
+            s.HalfExtents = Vector3.Max(new Vector3(pill.Radius, MathF.Max(pill.Height / 2, pill.Radius), pill.Radius) * scale, new Vector3(1e-4f));
     }
 
     public void Step(float dt)
@@ -461,7 +486,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 
     private Shape? ShapeOf(Collider3D c)
     {
-        if (c.GameObject is not { } o || c is not (BoxCollider3D or SphereCollider3D)) return null;
+        if (c.GameObject is not { } o || c is not (BoxCollider3D or SphereCollider3D or CapsuleCollider3D)) return null;
         var s = new Shape { Collider = c, Object = o, Body = o.GetComponent<Rigidbody3D>() };
         Measure(s);
         return s;
@@ -497,7 +522,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         Notify(b.GameObject, forB, enter, trigger);
     }
 
-    private static void Notify(GameObject o, Collision3D c, bool enter, bool trigger)
+    internal static void Notify(GameObject o, Collision3D c, bool enter, bool trigger)
     {
         foreach (var comp in o.Components.ToArray())
         {

@@ -15,6 +15,15 @@ Copyright (c) 2022 Erin Catto
 Copyright (c) 2025 Choi Ikpil
 
 ------------------------------------------------------------------------------------------
+Jitter2 2.15.1
+
+Used for:  3D physics
+From:      https://github.com/notgiven688/jitterphysics2
+License:   MIT License (text 1)
+
+Copyright (c) Thorben Linneweber and contributors
+
+------------------------------------------------------------------------------------------
 Silk.NET 2.22.0 (Core, Maths, OpenGL, GLFW, Input, Windowing, OpenAL)
 
 Used for:  Game window, graphics, input and sound

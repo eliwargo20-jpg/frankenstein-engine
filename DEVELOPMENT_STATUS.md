@@ -19,6 +19,15 @@ Updated 2026-12-25 · version 0.16.0 · phases follow the Frankenstein Engine sp
 
 Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands. RPG and visual novel templates are not made yet.
 
+## 3D physics (2026-12-25)
+| Part | Location |
+|---|---|
+| Physics with turning: bodies, reading and writing the scene, stepping | `src/Engine/Tessera.Engine/Physics3D/RigidWorld3D.cs` |
+| What touches what, triggers, rays, "what is near" | `src/Engine/Tessera.Engine/Physics3D/RigidWorld3D.Touching.cs` |
+| Components, and the physics of older projects | `src/Engine/Tessera.Engine/Physics3D/Physics3D.cs` |
+| The choice between them (`physics.realistic3D`) | `Projects/GameProject.cs`, `GameLauncher.CreateWorlds`, project settings in `MainWindow/Dialogs.cs` |
+| Tests | `tests/Tessera.Engine.Tests/Phase5/RigidWorld3DTests.cs`, `Workflows/Blocks3DTests.cs` (both kinds), `CrystalYardTests.cs` |
+
 ## Example game: Crimson Circle
 `examples/CrimsonCircle`, a survivor roguelite made only with engine systems. Parts and folders are in its
 [README](examples/CrimsonCircle/README.md). All 20 acceptance points of its specification have an automated test. Not made: an own

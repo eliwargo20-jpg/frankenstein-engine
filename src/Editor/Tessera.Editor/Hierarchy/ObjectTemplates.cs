@@ -68,9 +68,10 @@ public static class ObjectTemplates
         o.Transform!.Position = new(0, height, 0);
         o.Transform.Scale = scale;
         o.AddComponent(new MeshRenderer { Shape = shape, Color = Color.Parse(color) });
-        if (mass is { } kg) o.AddComponent(new Rigidbody3D { Mass = kg });
+        if (mass is { } kg) o.AddComponent(new Rigidbody3D { Mass = kg, CanRotate = shape != PrimitiveShape.Capsule });
         if (shape == PrimitiveShape.Sphere) o.AddComponent(new SphereCollider3D { Bounciness = 0.4f });
-        else o.AddComponent(new BoxCollider3D { Size = shape == PrimitiveShape.Capsule ? new(1, 2, 1) : Vector3.One });
+        else if (shape == PrimitiveShape.Capsule) o.AddComponent(new CapsuleCollider3D { Friction = 0 }); // or it holds on to walls when it jumps
+        else o.AddComponent(new BoxCollider3D());
     }) { Group = Group3D, Tip = tip };
 
     /// <summary>All templates in menu order.</summary>

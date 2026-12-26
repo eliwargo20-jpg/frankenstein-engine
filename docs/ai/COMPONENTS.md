@@ -73,7 +73,7 @@ Runs a block script on this object. An object may have several.
 | `startValues` | object | `{}` | Own start values for the script's object variables, by name: `{ "health": 50, "drops": ["coin"] }` |
 
 ## 3D components
-`MeshRenderer`, `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CharacterController3D` and `CameraFollow3D` are
+`MeshRenderer`, `Light`, `Rigidbody3D`, `BoxCollider3D`, `SphereCollider3D`, `CapsuleCollider3D`, `CharacterController3D` and `CameraFollow3D` are
 described in [3D.md](3D.md). `tessera components --json` lists every property with its type and default.
 
 ## AudioSource (Audio)

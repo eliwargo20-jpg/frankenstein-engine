@@ -30,7 +30,7 @@ the runtime never references the editor.
 
 | Assembly | Folders (spec module names) | Depends on |
 |---|---|---|
-| Tessera.Engine | Core, EntityComponentSystem, SceneManagement, Serialization, AssetManagement, Projects, Validation, Debugging, Extensibility | Box2D.NET |
+| Tessera.Engine | Core, EntityComponentSystem, SceneManagement, Serialization, AssetManagement, Projects, Validation, Debugging, Extensibility | Box2D.NET, Jitter2 |
 | Tessera.Rendering | Rendering, Rendering2D, Rendering3D | Engine, Silk.NET.OpenGL, StbImageSharp, StbImageWriteSharp |
 | Tessera.Runtime | GameLoop, SceneRuntime, GameWindow, BuildSystem | Engine, Rendering, Silk.NET.Windowing/Input |
 | Tessera.Cli | ProjectCommands, Validation, BuildCommands, RunCommands | Engine, Runtime |
@@ -44,6 +44,7 @@ New modules are added as folders or assemblies in their phases; see [ROADMAP.md]
 | Risk | Plan |
 |---|---|
 | 2D physics shapes | `PhysicsWorld2D` runs on Box2D with turning bodies, joints (`PhysicsWorld2D.Joints.cs`), capsules, polygons and one-way platforms (`PhysicsWorld2D.Shapes.cs`) since 2026-12-21; tilemap slopes would be the next shape (Phase 6) |
+| 3D physics shapes | `RigidWorld3D` runs on Jitter2 (pinned to 2.15.1) behind `IPhysicsWorld3D`; projects from before 0.17 keep `PhysicsWorld3D` (`physics.realistic3D`). Mesh shapes and joints would be next |
 | Exports need .NET and are only tried on Windows | Self-contained builds first, other platforms only once they have been run (Phase 9) |
 | Menus need a mouse | Screen elements (`Tessera.UI`) share one layout (`UiLayout`) for drawing, mouse and editor; moving between them with keys or a gamepad comes next |
 | Mobile support of this stack is unproven | Trial on a device before planning on it |

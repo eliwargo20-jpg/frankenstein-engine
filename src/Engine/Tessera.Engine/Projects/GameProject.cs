@@ -25,6 +25,11 @@ public sealed class PhysicsSettings
     public System.Numerics.Vector2 Gravity { get; set; } = new(0, -20f);
     /// <summary>Fixed simulation step in seconds (1/60 by default).</summary>
     public float FixedTimestep { get; set; } = 1f / 60f;
+    /// <summary>
+    /// 3D objects collide the way they are turned, and can tip over and roll (<see cref="Physics3D.RigidWorld3D"/>). New projects have it on.
+    /// A project without the setting keeps the simpler 3D physics it was made with.
+    /// </summary>
+    public bool Realistic3D { get; set; }
     internal KeptJson? Kept { get; set; }
 }
 
@@ -51,7 +56,7 @@ public sealed class ProjectSettings
 
     private static readonly string[] Keys = ["formatVersion", "id", "name", "description", "engineVersion", "startupScene", "fastLoops", "window", "physics"];
     private static readonly string[] WindowKeys = ["title", "width", "height", "vsync", "resizable"];
-    private static readonly string[] PhysicsKeys = ["gravity", "fixedTimestep"];
+    private static readonly string[] PhysicsKeys = ["gravity", "fixedTimestep", "realistic3D"];
     /// <summary>Largest allowed magnitude of each gravity component (units/s²); larger values make physics unstable.</summary>
     public const double MaxGravity = 1_000_000;
 
@@ -88,6 +93,7 @@ public sealed class ProjectSettings
                 ["fixedTimestep"] = Json.R(Physics.FixedTimestep),
             },
         };
+        if (Physics.Realistic3D) ((JsonObject)root["physics"]!)["realistic3D"] = true; // the same for this one
         if (FastLoops) root.Insert(6, "fastLoops", true); // left out when off, so that saving an older project doesn't add it
         return root;
     }
@@ -142,6 +148,7 @@ public sealed class ProjectSettings
                     else issues.Error(IssueCodes.WrongType, "\"gravity\" must be an array of 2 numbers, e.g. [0, -20].", "physics.gravity",
                         "Write \"gravity\": [0, -20] (x and y in world units per second squared).");
                 }
+                s.Physics.Realistic3D = Json.ReadBool(p, "realistic3D", "physics", issues, false);
                 if (p.TryGetPropertyValue("fixedTimestep", out var ft) && ft is not null)
                 {
                     if (Json.TryNumber(ft, out var step) && step >= 0.001 && step <= 0.1) s.Physics.FixedTimestep = (float)step;

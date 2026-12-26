@@ -98,7 +98,7 @@ Remaining Phase 1 polish (non-blocking): see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 | Materials (`Materials/*.material.json`), indexed as assets, validated (TS2004-TS2006) | ✅ | `Materials_Validate_AndAreIndexedAsAssets` |
 | Material window with preview, pictures in the editor's 3D view, 3D project template ✅ 2026-12-25 | ✅ | `MaterialWindowTests`, `MaterialEditorTests`, `SurfaceTests`, `ProjectTemplateTests` |
 | glTF 2.0 (.gltf with data URI / .bin, .glb) and OBJ (+MTL) import, node transforms, untrusted-file limits | ✅ | `Gltf_…`, `Obj_…`; Hello3D models |
-| 3D physics: boxes and spheres, stacking, friction, bounce, triggers, raycasts, overlap queries, 3D callbacks | ✅ | `Physics3DTests`, Hello3D crate stack |
+| 3D physics on Jitter2: turned boxes, spheres and capsules, tipping and rolling, stacking, friction, bounce, triggers, raycasts, overlap queries, 3D callbacks | ✅ | `RigidWorld3DTests`, `Physics3DTests`, Hello3D crate stack |
 | `CharacterController3D` (camera-relative walking, turning, jumping) | ✅ | `CharacterController_WalksForward_AndJumps`, real window |
 | Editor 3D view: orbit/pan/zoom, depth-tested grid, light and camera markers, click selection, axis move gizmo with undo | 🟡 | `FrankensteinEngine --render-scene` snapshots; orbit and gizmo dragging not clicked through by hand |
 | CPU renderer shared by editor and tests | ✅ | `SoftwareRenderer_DrawsLitCube…` |

@@ -9,16 +9,21 @@ using Tessera.VisualScripting;
 
 namespace Tessera.Engine.Tests.Workflows;
 
+/// <summary>The same tests with the 3D physics of projects that were made before version 0.17. Those keep it, so the blocks have to work there too.</summary>
+public sealed class Blocks3DTests_InOlderProjects : Blocks3DTests { protected override bool Older => true; }
+
 /// <summary>Every 3D block in a real 3D game: saved to files, opened, checked and played. The results are places and speeds of real objects.</summary>
 [Collection("CSharpScripts")]
 public class Blocks3DTests
 {
+    protected virtual bool Older => false;
     private const string Vars = "var r = 0\nvar n = 0\nvar yes = false\nvar no = true\n";
 
     /// <summary>A 3D scene with "Me" (the script), "T" at (5, 0, 0) and a camera at (0, 0, 10) that looks along -Z.</summary>
-    private static GameOnDisk Play(string code, int frames = 3, Action<GameOnDisk>? set = null, Action<GameOnDisk>? started = null)
+    private GameOnDisk Play(string code, int frames = 3, Action<GameOnDisk>? set = null, Action<GameOnDisk>? started = null)
     {
         var game = new GameOnDisk(SceneDimension.ThreeD);
+        if (Older) { game.Project.Settings.Physics.Realistic3D = false; game.Project.SaveSettings(); }
         var me = game.Object("Me");
         game.Object("T", 5);
         set?.Invoke(game);
@@ -325,7 +330,7 @@ public class Blocks3DTests
         void Wall(GameOnDisk x) { Floor(x); Solid(x); x.Scene.FindByName("Me")!.GetComponent<Rigidbody3D>()!.GravityScale = 1; x.Object("Wall", 0, 1, -6, new BoxCollider3D { Size = new(10, 4, 1) }); }
         const string Walk = "when gameStarts { forever { motion3d.walk(motion3d.walkDirection(), 5) } }";
         using var g = Play(Walk, 60, Wall, x => x.Keys.SetKey(Key.W, true));
-        Near(new(0, 0, -5), g.At("Me"), 0.15f);
+        Near(new(0, 0, -5), g.At("Me"), 0.2f); // a few steps short: the first frame, and friction with the floor
         g.Frames(60);
         Near(new(0, 0, -5), g.At("Me"), 0.05f); // the wall
         g.Keys.SetKey(Key.W, false);

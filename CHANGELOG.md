@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **3D physics with turning,** on Jitter2 2.15.1 (MIT). Ramps, stairs and turned walls work. Crates tip over, balls roll, towers stand, and things at rest sleep. Fast things don't pass through thin walls, and lifts take along what stands on them.
+- **It is on for new projects.** Older projects keep the 3D physics they were made with. To switch one, turn on "3D physics" in the project settings, then "Can Rotate" on the things that should roll, and play the game: some things move a little differently.
+- **Rigidbody3D has "Can Rotate"**, a turning speed and turning drag. **CapsuleCollider3D** is a new shape for characters that glides over steps. The shapes and the character of the "+" menu use them.
+- The profiler lists the 3D objects that touch the most others. How long one single body takes is only shown in older 3D projects.
+
+### Changed
+- A trigger in 3D notices things that sleep, start inside it or are deleted, and reports each only once.
+
 ## 0.16.0, Frankenstein Engine (2026-12-25)
 
 ### Added

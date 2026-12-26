@@ -72,12 +72,19 @@ public sealed class GameSession : IDisposable
         old.Shutdown(goesOn: true);
         var services = old.Services.ForNextScene();
         GameLauncher.CreateWorlds(services, _game.Project, next);
-        (old.Services.Physics2D as IDisposable)?.Dispose(); // frees the Box2D world
+        FreeWorlds(old.Services);
         Runner = new SceneRunner(next, services) { MaxFixedStepsPerFrame = old.MaxFixedStepsPerFrame };
         Scenes.Finished(loaded: true);
         _justLoaded = true;
         Log.Info("scene", $"Now in scene '{next.Name}' ({next.Objects.Count} objects).");
     }
 
-    public void Dispose() => (Services.Physics2D as IDisposable)?.Dispose();
+    public void Dispose() => FreeWorlds(Services);
+
+    /// <summary>The physics worlds use memory that .NET doesn't clean up by itself.</summary>
+    private static void FreeWorlds(GameServices services)
+    {
+        (services.Physics2D as IDisposable)?.Dispose();
+        (services.Physics3D as IDisposable)?.Dispose();
+    }
 }

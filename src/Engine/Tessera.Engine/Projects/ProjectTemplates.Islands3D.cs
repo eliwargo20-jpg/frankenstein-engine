@@ -69,7 +69,7 @@ public static partial class ProjectTemplates
         var player = Solid(scene, "Player", new Vector3(0, 0.8f, 4), new Vector3(0.8f), "mat-hero", PrimitiveShape.Capsule);
         player.Tag = "Player";
         player.AddComponent(new Rigidbody3D());
-        player.AddComponent(new BoxCollider3D { Size = new Vector3(1, 2, 1), Friction = 0 });
+        player.AddComponent(new CapsuleCollider3D { Friction = 0 });
         player.AddComponent(new CharacterController3D { JumpSpeed = 9 });
         player.AddComponent(new VisualScript { Script = new AssetRef("hero") });
         camera.AddComponent(new CameraFollow3D { Target = new EntityRef(player.Id), Offset = new Vector3(0, 5.5f, 9) });

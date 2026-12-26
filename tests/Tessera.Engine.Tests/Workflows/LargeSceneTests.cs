@@ -93,12 +93,13 @@ public sealed class LargeSceneTests(ITestOutputHelper output) : IDisposable
         Assert.InRange(clock.Elapsed.TotalSeconds, 0, 15);
     }
 
-    [Fact]
-    public void ManyCopies_ComeAndGo_AndNothingStaysBehind()
+    [Theory, InlineData(false), InlineData(true)]
+    public void ManyCopies_ComeAndGo_AndNothingStaysBehind(bool turning)
     {
         var scene = new Scene();
         using var world = new Tessera.Physics2D.PhysicsWorld2D(scene, new(0, -9.81f));
-        var services = new GameServices { Physics2D = world, Physics3D = new PhysicsWorld3D(scene, new(0, -9.81f, 0)) };
+        using var rigid = new RigidWorld3D(scene, new(0, -9.81f, 0));
+        var services = new GameServices { Physics2D = world, Physics3D = turning ? rigid : new PhysicsWorld3D(scene, new(0, -9.81f, 0)) };
         var run = new SceneRunner(scene, services);
         var kept = new List<WeakReference>();
         for (int round = 0; round < 60; round++) Round(scene, run, kept);

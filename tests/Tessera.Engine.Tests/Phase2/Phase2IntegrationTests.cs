@@ -582,6 +582,7 @@ public class Phase2IntegrationTests
               { "type": "Rigidbody3D", "id": "box3d.rb", "bodyType": "Kinematic", "mass": 2, "gravityScale": 0.5, "linearDamping": 0.1, "velocity": [0, 0, 0] },
               { "type": "BoxCollider3D", "id": "box3d.col", "size": [1, 2, 1], "center": [0, 0, 0], "isTrigger": false, "layer": 4, "friction": 0.1, "bounciness": 0 },
               { "type": "SphereCollider3D", "id": "box3d.sph", "radius": 0.4, "center": [0, 1, 0], "isTrigger": true },
+              { "type": "CapsuleCollider3D", "id": "box3d.cap", "radius": 0.3, "height": 1.5, "center": [0, 1, 0], "isTrigger": true },
               { "type": "CharacterController3D", "id": "box3d.ctl", "moveSpeed": 4, "acceleration": 30, "jumpSpeed": 6, "turnSpeed": 360,
                 "cameraRelative": false, "horizontalAxis": "MoveX", "verticalAxis": "MoveY", "jumpAction": "Jump" } ] },
             { "id": "sun3d", "name": "Sun 3D", "components": [

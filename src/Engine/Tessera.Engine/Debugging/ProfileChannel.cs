@@ -65,10 +65,17 @@ public sealed class ProfileChannel(FrameProfiler profiler, Func<Scene?> scene, F
         if (scene.Services?.Physics2D is PhysicsWorld2D world)
         {
             contacts = world.ContactCount;
-            touching.AddRange(world.Touches().OrderByDescending(t => t.Value).ThenBy(t => t.Key.Id, StringComparer.Ordinal).Take(10).Select(t => (t.Key.Id, t.Key.Name, t.Value)));
+            List(world.Touches());
         }
-        else if (scene.Services?.Physics3D is PhysicsWorld3D world3D) contacts = world3D.ContactCount;
+        else if (scene.Services?.Physics3D is { } world3D)
+        {
+            contacts = world3D.ContactCount;
+            if (world3D is RigidWorld3D rigid) List(rigid.Touches());
+        }
         return new ProfileCounts(scene.Objects.Count, scripts, particles, bodies, contacts, sprites, drawCalls, GC.GetTotalMemory(false) / (1024.0 * 1024.0), touching);
+
+        void List(IEnumerable<KeyValuePair<GameObject, int>> touches) => touching.AddRange(touches.OrderByDescending(t => t.Value).ThenBy(t => t.Key.Id, StringComparer.Ordinal)
+            .Take(10).Select(t => (t.Key.Id, t.Key.Name, t.Value)));
     }
 
     private static string Write(ProfileReport r, ProfileCounts c)
