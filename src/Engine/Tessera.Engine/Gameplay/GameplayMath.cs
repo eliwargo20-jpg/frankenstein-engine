@@ -101,7 +101,7 @@ public static class GameplayMath
             t.Position = new Vector3(worldXY.X, worldXY.Y, t.Position.Z);
             return;
         }
-        var parentWorld = scene.GetWorldMatrix(parent);
+        var parentWorld = scene.GetParentMatrix(obj);
         if (!Matrix4x4.Invert(parentWorld, out var inv)) return; // degenerate parent scale (0): cannot place the child
         var current = GetWorldPosition(obj);
         var local = Vector3.Transform(new Vector3(worldXY.X, worldXY.Y, current.Z), inv);

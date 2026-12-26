@@ -39,7 +39,7 @@ internal static class BuiltInBlocksExtra
     internal static void MoveBy3(BlockContext c, Vector3 delta)
     {
         if (c.Transform is not { } t || !float.IsFinite(delta.X) || !float.IsFinite(delta.Y) || !float.IsFinite(delta.Z)) return;
-        if (c.Scene.Find(c.Self.ParentId) is { } parent && Matrix4x4.Invert(c.Scene.GetWorldMatrix(parent), out var inv))
+        if (c.Self.ParentId is not null && Matrix4x4.Invert(c.Scene.GetParentMatrix(c.Self), out var inv))
             delta = Vector3.TransformNormal(delta, inv);
         t.Position += delta;
     }

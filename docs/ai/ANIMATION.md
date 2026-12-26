@@ -166,6 +166,6 @@ Code: `src/Editor/Tessera.Editor/Animations/`. Tests: `AnimationEditorTests` (ed
 
 ## 9. Blocks
 
-3D models use the same blocks, see "Animated models" in [3D.md](3D.md). `animation.play`, `animation.playOnce`, `animation.progress`, `animation.restart`, `animation.playUntilDone`, `animation.frame` (position of the shown frame, from 1), and the
+3D models use the same blocks, see "Animated models" in [3D.md](3D.md). Playing on one body part and holding things are described there too. `animation.play`, `animation.playOnce`, `animation.progress`, `animation.restart`, `animation.playUntilDone`, `animation.frame` (position of the shown frame, from 1), and the
 hats `animation.whenEvent` ("when animation reaches [step]") and `animation.whenFinished` (an empty clip means any). The clip and event
 fields offer what the project has; other text can be typed. Hats listen to the SpriteAnimator on the script's own object.

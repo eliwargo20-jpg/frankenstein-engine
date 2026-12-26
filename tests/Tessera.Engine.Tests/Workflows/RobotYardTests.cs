@@ -112,6 +112,34 @@ public sealed class RobotYardTests : IDisposable
     }
 
     [Fact]
+    public void ItWavesWhileItWalks_TheGuardWavesBack_AndTheLampStaysInTheHand()
+    {
+        Seconds(0.5);
+        _keys.SetKey(Key.W, true);
+        Seconds(0.3);
+        _keys.SetKey(Key.E, true);
+        Seconds(0.1);
+        _keys.SetKey(Key.E, false);
+        Assert.True(Robot.IsPlayingOn("Left Arm"));
+        Assert.Equal("Walk", Robot.CurrentClipId);
+        float high = 0, near = 9, far = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            Seconds(1.0 / 60);
+            high = MathF.Max(high, Robot.PoseFor(Robot.Mesh!)!.Corners().Points.Max(p => MathF.Abs(p.X) > 0.3f ? p.Y : 0)); // the hand; the head is in the middle
+            float apart = Vector3.Distance(At("Lamp"), At("Robot"));
+            (near, far) = (MathF.Min(near, apart), MathF.Max(far, apart));
+        }
+        Assert.InRange(high, 1.4f, 2.2f);
+        Assert.True(near > 0.4f && far < 1.1f && far - near > 0.02f, $"{near} {far}");
+        Assert.True(Find("Guard").GetComponent<ModelAnimator>()!.IsPlayingOn("Left Arm"));
+        _keys.SetKey(Key.W, false);
+        Seconds(2);
+        Assert.False(Robot.IsPlayingOn(""));
+        Assert.Empty(_problems);
+    }
+
+    [Fact]
     public void TheAnimation_FitsWhatTheRobotDoes()
     {
         Seconds(0.5);

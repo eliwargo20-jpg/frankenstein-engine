@@ -40,7 +40,7 @@ public sealed class TransformDrag
         foreach (var o in objects)
         {
             if (o.Transform is not { } t) continue;
-            var toView = (scene.Find(o.ParentId) is { } parent ? scene.GetWorldMatrix(parent) : Matrix4x4.Identity) * (placement?.Invoke(o) ?? Matrix4x4.Identity);
+            var toView = scene.GetParentMatrix(o) * (placement?.Invoke(o) ?? Matrix4x4.Identity);
             // A parent scaled to nothing has no way back; then the object moves in its own units.
             if (!Matrix4x4.Invert(toView, out var toLocal)) toView = toLocal = Matrix4x4.Identity;
             _items.Add(new Item

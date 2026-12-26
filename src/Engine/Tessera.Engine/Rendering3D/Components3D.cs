@@ -20,6 +20,9 @@ public sealed class MeshRenderer : Component
     [Property("Degrees the model is turned around its middle. Most characters in .glb files look backward here: 180 makes them walk forward.", Min = -360, Max = 360)]
     public float ModelTurn { get; set; }
 
+    [Property("Names of the model's parts that are not drawn, with commas between them, such as \"Shield, Helmet\".")]
+    public string HiddenParts { get; set; } = "";
+
     [Property("Material id (Materials/*.material.json). Empty = the model's own colors, or white.", AssetType = AssetType.Material)]
     public AssetRef Material { get; set; }
 
@@ -31,6 +34,71 @@ public sealed class MeshRenderer : Component
 
     [Property("Casts shadows from shadow-casting lights.")]
     public bool CastShadows { get; set; } = true;
+
+    internal Matrix4x4 TurnMatrix => float.IsFinite(ModelTurn) ? Matrix4x4.CreateRotationY(ModelTurn * MathF.PI / 180) : Matrix4x4.Identity;
+
+    private string? _hiddenFrom;
+    private string[] _hidden = [];
+    private (string? Id, Mesh? Mesh) _shown;
+
+    private string[] Hidden
+    {
+        get
+        {
+            if (!ReferenceEquals(_hiddenFrom, HiddenParts))
+            {
+                _hiddenFrom = HiddenParts;
+                _hidden = (HiddenParts ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            return _hidden;
+        }
+    }
+
+    /// <summary>The names in <see cref="HiddenParts"/>.</summary>
+    public IReadOnlyList<string> HiddenNames => Hidden;
+
+    /// <summary>True when this part of the model is not drawn.</summary>
+    public bool IsPartHidden(string? part)
+    {
+        if (string.IsNullOrEmpty(HiddenParts) || part is null) return false;
+        foreach (var name in Hidden) if (string.Equals(name, part, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>Hides a part of the model, or shows it again.</summary>
+    public void ShowPart(string part, bool show)
+    {
+        part = part.Trim();
+        if (part.Length == 0 || IsPartHidden(part) != show) return;
+        HiddenParts = string.Join(", ", show ? Hidden.Where(n => !string.Equals(n, part, StringComparison.OrdinalIgnoreCase)) : Hidden.Append(part));
+    }
+
+    /// <summary>Reads the model again when its file has changed.</summary>
+    internal Mesh? Refresh(AssetDatabase assets, MeshLibrary meshes)
+    {
+        if (Model.IsEmpty) return null;
+        _shown = (Model.Id, meshes.Get(assets, Model.Id));
+        return _shown.Mesh;
+    }
+
+    /// <summary>The model as it was last drawn or needed. Null when there is none, or in the editor before the scene was drawn.</summary>
+    internal Mesh? Shown => Model.IsEmpty ? null : _shown.Mesh is { } mesh && _shown.Id == Model.Id ? mesh : Game is { Assets: { } assets } game ? Refresh(assets, MeshLibrary.For(game)) : null;
+}
+
+/// <summary>Files from different programs use different units, so some models are a hundred times too big or too small.</summary>
+public static class ModelSize
+{
+    /// <summary>A scale for a new object with this model: 1, or a power of ten that brings it to the size of things in a scene.</summary>
+    public static float ScaleFor(Mesh mesh)
+    {
+        var size = mesh.Bounds.Size;
+        double largest = Math.Max(size.X, Math.Max(size.Y, size.Z)), scale = 1;
+        if (!double.IsFinite(largest) || largest <= 0) return 1;
+        // A level of 40 units is fine as it is. A fox of 155 units is not.
+        if (largest > 50) while (largest * scale > 5) scale /= 10;
+        else if (largest < 0.05) while (largest * scale < 0.5 && scale < 1e6) scale *= 10;
+        return (float)scale;
+    }
 }
 
 /// <summary>Kind of light.</summary>
@@ -114,6 +182,10 @@ public sealed class RenderQueue3D
         var ambient = Vector3.Zero;
         bool anyLight = false;
         var objects = scene.Objects;
+        // Where something attached to a model is depends on that model, which may come later in the list.
+        if (assets is not null)
+            for (int i = 0; i < objects.Count; i++)
+                if (objects[i].Anchor is not null) scene.Find(objects[i].ParentId)?.GetComponent<MeshRenderer>()?.Refresh(assets, meshes);
         for (int i = 0; i < objects.Count; i++)
         {
             var o = objects[i];
@@ -150,16 +222,17 @@ public sealed class RenderQueue3D
     private void AddMesh(Scene scene, GameObject o, MeshRenderer mr, AssetDatabase? assets, MeshLibrary meshes, MaterialLibrary materials)
     {
         Mesh? mesh = null;
-        if (!mr.Model.IsEmpty && assets is not null) mesh = meshes.Get(assets, mr.Model.Id);
+        if (!mr.Model.IsEmpty && assets is not null) mesh = mr.Refresh(assets, meshes);
         mesh ??= MeshPrimitives.Get(mr.Shape);
         var world = scene.GetWorldMatrix(o);
-        if (mr.ModelTurn != 0 && float.IsFinite(mr.ModelTurn)) world = Matrix4x4.CreateRotationY(mr.ModelTurn * MathF.PI / 180) * world;
+        if (mr.ModelTurn != 0 && float.IsFinite(mr.ModelTurn)) world = mr.TurnMatrix * world;
         var pose = mesh.Rig is null ? null : o.GetComponent<Animation.ModelAnimator>()?.PoseFor(mesh);
         var bounds = (pose?.Bounds ?? mesh.Bounds).Transform(world);
         Bounds = Bounds.Include(bounds);
         var mat = materials.Get(mr.Material.Id);
         foreach (var part in mesh.SubMeshes)
         {
+            if (mr.IsPartHidden(part.Part)) continue;
             var own = part.MaterialIndex < mesh.Materials.Count ? mesh.Materials[part.MaterialIndex] : null;
             var baseColor = mat?.BaseColor ?? own?.BaseColor ?? Color.White;
             baseColor = new Color(baseColor.R * mr.Color.R, baseColor.G * mr.Color.G, baseColor.B * mr.Color.B, baseColor.A * mr.Color.A);

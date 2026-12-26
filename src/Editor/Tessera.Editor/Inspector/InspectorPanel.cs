@@ -90,6 +90,8 @@ public sealed partial class InspectorPanel : UserControl
         stack.Children.Add(open);
     }
 
+    private string _previewPart = "";
+
     /// <summary>Plays animations of models in the scene view.</summary>
     public SceneEditor.AnimationPreview? Preview { get; set; }
 
@@ -120,22 +122,59 @@ public sealed partial class InspectorPanel : UserControl
         var choice = new ComboBox { ItemsSource = names, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         choice.SelectedItem = (playing ? animator.CurrentClipId : rig.Find(animator.Animation)?.Name) ?? names[0];
         AutomationProperties.SetName(choice, "Animation to look at");
+        var on = BodyPartChoice(rig, "(the whole body)", _previewPart, name =>
+        {
+            _previewPart = name;
+            if (preview.Animator == animator) Begin();
+        });
+        if (on.SelectedIndex > rig.BodyParts.Count) { _previewPart = ""; on.SelectedIndex = 0; }
+        AutomationProperties.SetName(on, "Body part to look at");
+        void Begin() { if (choice.SelectedItem is string n) preview.Play(animator, n, _previewPart); }
         var play = new Button { FontSize = 12, Padding = new Thickness(8, 2), Margin = new Thickness(6, 0, 0, 0) };
         void Show()
         {
-            bool on = preview.Animator == animator;
-            play.Content = on ? "Stop" : "Play";
-            ToolTip.SetTip(play, on ? "Stops the preview" : "Shows this animation in the scene view. Nothing in the scene changes.");
+            bool runs = preview.Animator == animator;
+            play.Content = runs ? "Stop" : "Play";
+            ToolTip.SetTip(play, runs ? "Stops the preview" : "Shows this animation in the scene view. Nothing in the scene changes.");
         }
-        play.Click += (_, _) => { if (preview.Animator == animator) preview.Stop(); else if (choice.SelectedItem is string n) preview.Play(animator, n); };
-        choice.SelectionChanged += (_, _) => { if (preview.Animator == animator && choice.SelectedItem is string n) preview.Play(animator, n); };
+        play.Click += (_, _) => { if (preview.Animator == animator) preview.Stop(); else Begin(); };
+        choice.SelectionChanged += (_, _) => { if (preview.Animator == animator) Begin(); };
         play.AttachedToVisualTree += (_, _) => { preview.Changed += Show; Show(); };
         play.DetachedFromVisualTree += (_, _) => preview.Changed -= Show;
         Show();
         DockPanel.SetDock(play, Dock.Right);
         var grid = Grid2();
         AddRow(grid, 0, "Preview", new DockPanel { Children = { play, choice } }, "Shows an animation in the scene view without starting the game");
+        AddRow(grid, 1, "Preview on", on, "Plays it on one body part only, while the rest does what it starts with. In a game, the block \"play animation … on …\" does this.");
         stack.Children.Add(grid);
+    }
+
+    /// <summary>The body parts of a model. The first entry stands for none.</summary>
+    private static ComboBox BodyPartChoice(Tessera.Rendering3D.ModelRig rig, string none, string? current, Action<string> set)
+    {
+        var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12, PlaceholderText = Mixed };
+        combo.Items.Add(none);
+        foreach (var name in rig.BodyParts) combo.Items.Add(name);
+        var known = current is null ? null : rig.BodyParts.FirstOrDefault(n => string.Equals(n, current, StringComparison.OrdinalIgnoreCase));
+        combo.SelectedIndex = current is null ? -1 : current.Length == 0 ? 0 : known is not null ? rig.BodyParts.ToList().IndexOf(known) + 1 : combo.Items.Add($"(missing: {current})");
+        combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0 && combo.SelectedIndex <= rig.BodyParts.Count) set(combo.SelectedIndex == 0 ? "" : rig.BodyParts[combo.SelectedIndex - 1]); };
+        return combo;
+    }
+
+    /// <summary>A box to tick for each part of a model, instead of a text with the names of the hidden ones.</summary>
+    private static Control PartChoice(Tessera.Rendering3D.Mesh mesh, IReadOnlyList<Tessera.Rendering3D.MeshRenderer> renderers, Action<string, bool> show)
+    {
+        var list = new StackPanel();
+        foreach (var name in mesh.PartNames.Concat(renderers.SelectMany(r => r.HiddenNames)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            bool Hidden() => renderers[0].IsPartHidden(name);
+            bool exists = mesh.PartNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+            var box = new CheckBox { Content = new TextBlock { Text = exists ? name : $"{name} (missing)" }, FontSize = 12, MinHeight = 24, Padding = new Thickness(6, 0), IsChecked = renderers.All(r => r.IsPartHidden(name) == Hidden()) ? !Hidden() : null };
+            ToolTip.SetTip(box, exists ? "Off = this part of the model is not drawn" : "The model has no part with this name. Tick it to forget it.");
+            box.IsCheckedChanged += (_, _) => { if (box.IsChecked is { } on) show(name, on); };
+            list.Children.Add(box);
+        }
+        return new ScrollViewer { Content = list, MaxHeight = 220 };
     }
 
     /// <summary>The names of a model's animations instead of a text field.</summary>
@@ -465,6 +504,20 @@ public sealed partial class InspectorPanel : UserControl
         };
         AddRow(grid, row++, "Parent", parent, "Child objects move, rotate and scale with their parent.");
 
+        if (ModelOf(s.Scene.Find(obj.ParentId))?.Rig is { } held)
+        {
+            var link = obj.GetComponent<Tessera.Rendering3D.AttachToModel>();
+            var on = BodyPartChoice(held, "(the whole object)", link?.BodyPart ?? "", name => s.Execute(name.Length == 0 ? $"Let go of {obj.Name}" : $"Attach {obj.Name} to {name}", () =>
+            {
+                if (name.Length > 0) { Tessera.Rendering3D.AttachToModel.Attach(s.Scene, obj, s.Scene.Find(obj.ParentId)!, name); return; }
+                var (parent, at) = (obj.ParentId, s.Scene.GetWorldMatrix(obj).Translation);
+                obj.RemoveComponent(obj.GetComponent<Tessera.Rendering3D.AttachToModel>()!);
+                Tessera.SceneManagement.Space3D.MoveTo(s.Scene, obj, at);
+            }, structural: true));
+            AutomationProperties.SetName(on, "Body part it is attached to");
+            AddRow(grid, row++, "Attached to", on, "Holds this object on a body part of its parent, such as a sword in a hand. It then moves with the animations.");
+        }
+
         var id = new SelectableTextBlock { Text = obj.Id, FontSize = 11, Foreground = Tokens.Muted, VerticalAlignment = VerticalAlignment.Center };
         AddRow(grid, row, "Id", id, "Stable id used by references in project files. Never changes.");
 
@@ -513,7 +566,7 @@ public sealed partial class InspectorPanel : UserControl
         {
             var grid = Grid2();
             int row = 0;
-            foreach (var p in desc.Properties.Where(p => p.Kind is not (PropertyKind.EffectValues or PropertyKind.ScriptValues))) // shown above, with their names
+            foreach (var p in desc.Properties.Where(p => p.Kind is not (PropertyKind.EffectValues or PropertyKind.ScriptValues) && !IsPartless(comps, p))) // shown above, with their names
                 AddRow(grid, row++, p.DisplayName, BuildEditor(comps, p), p.Description);
             stack.Children.Add(grid);
         }
@@ -523,6 +576,10 @@ public sealed partial class InspectorPanel : UserControl
         card.Child = stack;
         return card;
     }
+
+    /// <summary>A shape, or a model in one piece, has no parts to hide.</summary>
+    private bool IsPartless(IReadOnlyList<Component> comps, PropertyDescriptor p) =>
+        p.Name == "hiddenParts" && comps.OfType<Tessera.Rendering3D.MeshRenderer>().All(r => r.HiddenParts.Length == 0 && ModelOf(r.GameObject) is not { PartNames.Count: > 1 });
 
     private static void RemoveAll(IReadOnlyList<Component> comps)
     {
@@ -633,6 +690,10 @@ public sealed partial class InspectorPanel : UserControl
             }
             case PropertyKind.String when comp is Tessera.Animation.ModelAnimator && p.DisplayName == nameof(Tessera.Animation.ModelAnimator.Animation) && ModelOf(comp.GameObject)?.Rig is { } rig:
                 return AnimationChoice(rig, mixed ? null : (string?)value ?? "", name => Set(name));
+            case PropertyKind.String when comp is Tessera.Rendering3D.AttachToModel && p.Name == "bodyPart" && ModelOf(_session!.Scene.Find(comp.GameObject?.ParentId))?.Rig is { } rig:
+                return BodyPartChoice(rig, "(none)", mixed ? null : (string?)value ?? "", name => Set(name));
+            case PropertyKind.String when p.Name == "hiddenParts" && ModelOf(comp.GameObject) is { } mesh && comps.OfType<Tessera.Rendering3D.MeshRenderer>().ToList() is var all && all.All(r => ModelOf(r.GameObject) == mesh):
+                return PartChoice(mesh, all, (name, show) => _session!.Execute($"{(show ? "Show" : "Hide")} {name}", () => { foreach (var r in all) r.ShowPart(name, show); }, ChangeSource.Inspector));
             case PropertyKind.String:
             {
                 var tb = new TextBox { Text = mixed ? "" : (string?)value ?? "", Classes = { "field" }, Watermark = Hint() };

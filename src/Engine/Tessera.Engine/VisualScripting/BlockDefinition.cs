@@ -63,6 +63,10 @@ public enum BlockSuggestion
     EffectControl,
     /// <summary>Names of the project's sounds.</summary>
     Sound,
+    /// <summary>Names of the body parts of the animated 3D models.</summary>
+    BodyPart,
+    /// <summary>Names of the parts of 3D models that can be hidden.</summary>
+    ModelPart,
 }
 
 /// <summary>Special evaluation handled by the compiler instead of a plain delegate.</summary>

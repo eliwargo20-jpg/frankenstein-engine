@@ -107,7 +107,7 @@ public sealed class BlockContext
     {
         if (Transform is not { } t || !float.IsFinite(dx) || !float.IsFinite(dy)) return;
         var delta = new Vector3(dx, dy, 0);
-        if (Scene.Find(Self.ParentId) is { } parent && Matrix4x4.Invert(Scene.GetWorldMatrix(parent), out var inv))
+        if (Self.ParentId is not null && Matrix4x4.Invert(Scene.GetParentMatrix(Self), out var inv))
             delta = Vector3.TransformNormal(delta, inv);
         t.Position += delta;
     }

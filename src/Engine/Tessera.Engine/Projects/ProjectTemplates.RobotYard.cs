@@ -14,7 +14,7 @@ namespace Tessera.Projects;
 public static partial class ProjectTemplates
 {
     private static ProjectTemplate RobotYard { get; } = new("character", "3D Robot Yard", "Walk and jump as an animated robot, and collect the power cells while a guard looks for you.",
-        "Walk with WASD or the arrow keys and jump with Space. Collect all 5 power cells, two of them on the boxes, then step on the green pad. "
+        "Walk with WASD or the arrow keys and jump with Space. Press E to wave while you walk. Collect all 5 power cells, two of them on the boxes, then step on the green pad. "
         + "The red guard follows you when you come close: if it catches you, you go back to the start. Press R to start again.",
         Yard, new Dictionary<string, string>
         {
@@ -23,6 +23,7 @@ public static partial class ProjectTemplates
     {
         Materials =
         [
+            new() { Id = "mat-lamp", Name = "Lamp", BaseColor = Color.Parse("#FFE2A0"), Roughness = 0.3f, Emissive = Color.Parse("#C98A2B") },
             new() { Id = "mat-yard", Name = "Yard", BaseColor = Color.Parse("#7B8C9E"), Roughness = 0.95f },
             new() { Id = "mat-wall", Name = "Wall", BaseColor = Color.Parse("#3E5166"), Roughness = 0.8f },
             new() { Id = "mat-box", Name = "Box", BaseColor = Color.Parse("#C79A62"), Roughness = 0.9f },
@@ -67,6 +68,12 @@ public static partial class ProjectTemplates
         }
         var robot = Character("Robot", new(0, 0, 8.5f), Color.White, "robot");
         robot.Tag = "Player";
+        // The lamp is held by the hand, so it swings with every animation.
+        var lamp = scene.CreateObject("Lamp", robot.Id);
+        (lamp.Transform!.Position, lamp.Transform.Scale) = (new(0, -0.42f, 0), new(0.15f, 0.2f, 0.15f));
+        lamp.AddComponent(new MeshRenderer { Shape = PrimitiveShape.Cylinder, Material = new AssetRef("mat-lamp"), CastShadows = false });
+        lamp.AddComponent(new Light { LightType = LightType.Point, Color = Color.Parse("#FFD27A"), Intensity = 1.2f, Range = 4, CastShadows = false });
+        lamp.AddComponent(new AttachToModel { BodyPart = "Right Hand" });
         Character("Guard", new(0, 0, -2), Color.Parse("#FF8A7A"), "guard-robot").Tag = "Guard";
         camera.AddComponent(new CameraFollow3D { Target = new EntityRef(robot.Id), Offset = new Vector3(0, 5.5f, 8.5f) });
 
@@ -113,6 +120,9 @@ public static partial class ProjectTemplates
             { "id": "jump", "position": [40, 330], "event": { "block": "events.whenActionPressed", "inputs": { "action": "Jump" } }, "body": [
               { "block": "logic.if", "inputs": { "condition": { "block": "logic.and", "inputs": { "a": { "block": "motion3d.isGrounded" }, "b": { "block": "logic.not", "inputs": { "value": { "var": "busy" } } } } } },
                 "branches": { "then": [ { "block": "motion3d.jump", "inputs": { "speed": 7 } } ] } } ] },
+            { "id": "wave", "position": [330, 500], "event": { "block": "events.whenKeyPressed", "inputs": { "key": "E" } }, "body": [
+              { "block": "animation.playOn", "inputs": { "clip": "Wave", "times": "once", "part": "Left Arm" } },
+              { "block": "events.broadcast", "inputs": { "message": "hello" } } ] },
             { "id": "caught", "position": [40, 500], "event": { "block": "events.whenMessage", "inputs": { "message": "caught" } }, "body": [
               { "block": "logic.if", "inputs": { "condition": { "block": "logic.not", "inputs": { "value": { "var": "busy" } } } },
                 "branches": { "then": [
@@ -161,6 +171,11 @@ public static partial class ProjectTemplates
                 { "block": "motion3d.lookAt", "inputs": { "object": "me", "target": { "var": "goal" } } },
                 { "block": "motion3d.walk", "inputs": { "direction": { "block": "motion3d.direction", "inputs": { "side": "forward", "object": "me" } }, "speed": { "var": "speed" } } },
                 { "block": "animation.setSpeed", "inputs": { "speed": { "block": "math.divide", "inputs": { "a": { "var": "speed" }, "b": 3 } } } } ] } } ] },
+            { "id": "greet", "position": [330, 420], "event": { "block": "events.whenMessage", "inputs": { "message": "hello" } }, "body": [
+              { "block": "logic.if", "inputs": { "condition": { "block": "logic.lessThan", "inputs": { "a": { "block": "motion3d.distanceTo", "inputs": { "object": "Robot" } }, "b": 12 } } },
+                "branches": { "then": [
+                  { "block": "logic.wait", "inputs": { "seconds": 0.4 } },
+                  { "block": "animation.playOn", "inputs": { "clip": "Wave", "times": "once", "part": "Left Arm" } } ] } } ] },
             { "id": "catch", "position": [40, 420], "event": { "block": "events.whenCollision", "inputs": { "tag": "Player" } }, "body": [
               { "block": "events.broadcast", "inputs": { "message": "caught" } } ] }
           ]

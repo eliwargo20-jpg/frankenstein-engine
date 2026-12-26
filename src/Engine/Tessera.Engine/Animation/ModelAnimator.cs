@@ -25,6 +25,22 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     private bool _playing;
     private bool _once;
     private bool _changed = true; // the pose is older than the time
+    private ModelAnimation? _shown; // what the pose was made from
+
+    /// <summary>An animation that plays on a part of the body.</summary>
+    private sealed class Layer
+    {
+        public required ModelAnimation Animation;
+        public required int Part;
+        public required bool[] Nodes;
+        public bool Once, Ending;
+        public double Time;
+        public float Share; // it fades in and out
+    }
+
+    private readonly List<Layer> _layers = []; // a hand after its arm, so that it wins
+    private readonly List<ModelAnimation> _over = [];
+    private ModelLayer[] _drawn = [];
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What plays when the scene starts. In the editor the model stands like the start of it.</summary>
@@ -41,6 +57,8 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     public float BlendSeconds { get; set; } = 0.2f;
 
     public ModelAnimation? Current => _current;
+    /// <summary>The model that was last drawn or used.</summary>
+    public Mesh? Mesh => _mesh;
     /// <inheritdoc />
     public string? CurrentClipId => _current?.Name;
     /// <inheritdoc />
@@ -53,6 +71,8 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     public float Progress => _current is null ? 0 : _current.Seconds > 0 ? (float)Math.Clamp(_time / _current.Seconds, 0, 1) : Rounds > 0 ? 1 : 0;
     /// <inheritdoc />
     public event Action<IAnimationPlayer>? Ended;
+    /// <summary>Raised when an animation that plays once on a part of the body reaches its end.</summary>
+    public event Action<ModelAnimation>? PartEnded;
 
     /// <inheritdoc />
     public bool IsCurrent(string name) => _current?.Matches(name) == true;
@@ -71,7 +91,9 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     /// <summary>Goes on by this time. Called by <see cref="OnUpdate"/>, and by the editor for its preview.</summary>
     public void Advance(float deltaTime)
     {
-        if (_current is not { } animation || !(deltaTime > 0) || !float.IsFinite(deltaTime)) return;
+        if (!(deltaTime > 0) || !float.IsFinite(deltaTime)) return;
+        AdvanceLayers(deltaTime);
+        if (_current is not { } animation) return;
         if (_fading)
         {
             _blended += deltaTime;
@@ -122,10 +144,88 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     /// <inheritdoc />
     public void Stop() => _playing = false;
 
+    /// <summary>
+    /// Plays an animation on a part of the body and everything that hangs on it, while the rest goes on: waving with an arm while walking.
+    /// Each part has one such animation. It has its own time and always plays at normal speed. Does nothing when it is already playing there.
+    /// </summary>
+    public void PlayOn(string bodyPart, string animation, bool once)
+    {
+        if (Rig() is not { } rig) return;
+        int part = rig.FindPart(bodyPart);
+        if (part < 0)
+        {
+            if (_warned.Add("part:" + bodyPart)) Log.Warn(LogCategory, $"The model of '{GameObject?.Name}' has no body part '{bodyPart}'. It has: {string.Join(", ", rig.BodyParts)}.");
+            return;
+        }
+        if (rig.Find(animation) is not { } found)
+        {
+            if (_warned.Add(animation)) Log.Warn(LogCategory, $"The model of '{GameObject?.Name}' has no animation '{animation}'. It has: {string.Join(", ", rig.Animations.Select(a => a.Name))}.");
+            return;
+        }
+        foreach (var l in _layers) if (l.Part == part && !l.Ending && l.Animation == found && l.Once == once) return;
+        StopOn(part);
+        int at = _layers.FindLastIndex(l => l.Part <= part) + 1;
+        _layers.Insert(at, new Layer { Animation = found, Part = part, Nodes = rig.From(part), Once = once, Share = BlendSeconds > 0 ? 0 : 1 });
+        _changed = true;
+    }
+
+    /// <summary>Ends the animation on this part of the body. It then follows the whole body again. Empty: on every part.</summary>
+    public void StopOn(string bodyPart)
+    {
+        if (string.IsNullOrEmpty(bodyPart)) { foreach (var l in _layers) l.Ending = true; Clear(); }
+        else if (_rig?.FindPart(bodyPart) is { } part and >= 0) StopOn(part);
+    }
+
+    private void StopOn(int part)
+    {
+        foreach (var l in _layers) if (l.Part == part) l.Ending = true;
+        Clear();
+    }
+
+    /// <summary>Forgets what ends and can't be seen any more.</summary>
+    private void Clear()
+    {
+        if (_layers.RemoveAll(l => l.Ending && (l.Share <= 0 || !(BlendSeconds > 0))) > 0) _changed = true;
+    }
+
+    /// <summary>True while an animation plays on this part of the body. Empty: on any part.</summary>
+    public bool IsPlayingOn(string bodyPart)
+    {
+        int part = string.IsNullOrEmpty(bodyPart) ? -1 : _rig?.FindPart(bodyPart) ?? -2;
+        foreach (var l in _layers) if (!l.Ending && (l.Part == part || string.IsNullOrEmpty(bodyPart))) return true;
+        return false;
+    }
+
+    private void AdvanceLayers(float deltaTime)
+    {
+        if (_layers.Count == 0) return;
+        _changed = true;
+        float step = BlendSeconds > 0 ? deltaTime / BlendSeconds : 1;
+        foreach (var l in _layers)
+        {
+            l.Share = Math.Clamp(l.Share + (l.Ending ? -step : step), 0, 1);
+            l.Time += deltaTime;
+            if (l.Time < l.Animation.Seconds) continue;
+            if (!l.Once && !l.Ending) { l.Time = l.Animation.Seconds > 0 ? l.Time % l.Animation.Seconds : 0; continue; }
+            l.Time = l.Animation.Seconds;
+            if (l.Ending) continue;
+            l.Ending = true;
+            _over.Add(l.Animation);
+        }
+        Clear();
+        if (_over.Count == 0) return;
+        var over = _over.ToArray(); // what runs now may play something again
+        _over.Clear();
+        foreach (var a in over)
+            try { PartEnded?.Invoke(a); }
+            catch (Exception ex) { Log.Error(LogCategory, $"What runs after an animation failed: {ex.Message}"); }
+    }
+
     /// <summary>Forgets what was playing: the model stands like in the editor again. For the editor's preview.</summary>
     public void Reset()
     {
         (_current, _time, _playing, _fading, Rounds) = (null, 0, false, false, 0);
+        _layers.Clear();
         _changed = true;
     }
 
@@ -137,11 +237,15 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
         _changed = true;
     }
 
-    private void Update()
+    private void Update() => Update(_current);
+
+    private void Update(ModelAnimation? shown)
     {
-        if (!_changed || _pose is null) return;
-        _changed = false;
-        if (_current is { } a) _pose.Set(a, (float)_time, _fading && BlendSeconds > 0 ? (float)Math.Clamp(_blended / BlendSeconds, 0, 1) : 1);
+        if (_pose is null || !_changed && ReferenceEquals(shown, _shown)) return;
+        (_changed, _shown) = (false, shown);
+        if (_drawn.Length < _layers.Count) _drawn = new ModelLayer[_layers.Count];
+        for (int i = 0; i < _layers.Count; i++) _drawn[i] = new ModelLayer(_layers[i].Animation, (float)_layers[i].Time, _layers[i].Share, _layers[i].Nodes);
+        _pose.Set(shown, _current is null ? 0 : (float)_time, _fading && BlendSeconds > 0 ? (float)Math.Clamp(_blended / BlendSeconds, 0, 1) : 1, _drawn.AsSpan(0, _layers.Count));
     }
 
     /// <summary>How the skeleton stands now, for drawing this mesh. Null when the model has no animations or nothing to show.</summary>
@@ -149,12 +253,10 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
     {
         Use(mesh);
         if (_rig is null || _pose is null) return null;
-        if (_current is not null) { Update(); return _pose; }
-        if (!PlayOnStart) return null;
         // Not started yet: like the first moment of the game.
-        if ((Animation.Length > 0 ? _rig.Find(Animation) : _rig.Animations[0]) is not { } first) return null;
-        _pose.Set(first, 0);
-        _changed = true;
+        var shown = _current ?? (!PlayOnStart ? null : Animation.Length > 0 ? _rig.Find(Animation) : _rig.Animations[0]);
+        if (shown is null && _layers.Count == 0) return null;
+        Update(shown);
         return _pose;
     }
 
@@ -163,6 +265,7 @@ public sealed class ModelAnimator : Component, IAnimationPlayer
         if (ReferenceEquals(mesh, _mesh)) return;
         (_mesh, _rig, _changed) = (mesh, mesh.Rig, true);
         _pose = _rig is null ? null : new ModelPose(mesh, _rig);
+        _layers.Clear();
         // Another model, or its file changed: the animation of the same name goes on.
         if (_current is null) return;
         _current = _rig?.Find(_current.Name);

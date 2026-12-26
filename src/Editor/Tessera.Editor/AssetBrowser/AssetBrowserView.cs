@@ -388,6 +388,7 @@ public sealed class AssetBrowserView : UserControl
         AddLine($"A 3D model with {mesh.TriangleCount} triangles. It is {Num(size.X)} wide, {Num(size.Y)} high and {Num(size.Z)} deep.", muted: true);
         if (mesh.Rig is { } rig) AddLine($"Animations: {string.Join(", ", rig.Animations.Take(40).Select(a => $"{a.Name} ({Num(a.Seconds)} s)"))}{(rig.Animations.Count > 40 ? ", …" : "")}");
         else AddLine("It has no animations.", muted: true);
+        if (mesh.PartNames.Count > 1) AddLine($"Parts that can be hidden: {string.Join(", ", mesh.PartNames.Take(40))}{(mesh.PartNames.Count > 40 ? ", …" : "")}", muted: true);
         AddOpen("Place in Scene", mesh.Rig is null ? "Adds an object with this model" : "Adds an object that shows this model and plays its animations", () => PlaceModelRequested?.Invoke(asset, mesh));
     }
 

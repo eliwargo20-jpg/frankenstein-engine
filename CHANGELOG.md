@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **3D characters hold things.** Put an object inside a character and choose a body part at "Attached to" in the Inspector, or use the blocks "hold ... with ...", "let go of ..." and "place of my ...". It moves with every animation and doesn't push the one who holds it.
+- **A second animation on one body part,** such as waving while walking: "play animation ... on ...", "stop animation on ..." and "animation playing on ...?". "Preview on" in the Inspector shows it without starting the game.
+- **Parts of a 3D model can be hidden.** Many characters come with all their weapons at once. Tick the parts to show in the Inspector, or use the block "show/hide model part".
+- In 3D Robot Yard, the robot carries a lamp and waves with E, and the guard waves back.
+
+### Changed
+- "Place in Scene" gives very big and very tiny 3D models a useful size, and says so.
+- Checking a project warns about body parts and model parts that don't exist.
+
 ## 0.19.0, Frankenstein Engine (2026-12-26)
 
 ### Added

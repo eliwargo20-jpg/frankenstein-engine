@@ -63,6 +63,9 @@ public sealed class GameObject
 
     public IReadOnlyList<Component> Components => _components;
 
+    /// <summary>The component that puts this object somewhere on its parent, such as in a hand. Almost always null.</summary>
+    internal IParentAnchor? Anchor { get; private set; }
+
     /// <summary>The object's transform (null only for malformed data that validation reports).</summary>
     public Transform? Transform => _components.Count > 0 && _components[0] is Transform first ? first : GetComponent<Transform>();
 
@@ -92,6 +95,7 @@ public sealed class GameObject
     {
         component.GameObject = this;
         _components.Add(component);
+        if (component is IParentAnchor anchor) Anchor ??= anchor;
         Scene?.CountChange();
     }
 
@@ -103,6 +107,7 @@ public sealed class GameObject
             throw new InvalidOperationException($"{desc.Name} is required and cannot be removed.");
         if (!_components.Remove(component)) return false;
         component.GameObject = null;
+        if (ReferenceEquals(Anchor, component)) Anchor = _components.OfType<IParentAnchor>().FirstOrDefault();
         Scene?.CountRemoval();
         return true;
     }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Jitter2.Collision;
 using Jitter2;
 using Jitter2.Collision.Shapes;
 using Jitter2.Dynamics;
@@ -35,6 +36,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
         Gravity = gravity;
         // Small steps with few rounds keep towers standing better than one step with many rounds.
         _world.SolverIterations = (2, 1);
+        _world.BroadPhaseFilter = new HeldThings(this);
     }
 
     public Vector3 Gravity { get; set; }
@@ -80,6 +82,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
         public BodyType3D? Type;           // null: stays where it is
         public List<Part> Parts = new();
         public Component[] Components = [];
+        public GameObject? Carrier;        // who holds it, for something attached to a 3D model
         public Vector3 Balance;            // from the object's position to the middle of its weight, turned with the object
         public Vector3 Scale = Vector3.One, Position;
         public Quaternion Turn = Quaternion.Identity;
@@ -103,12 +106,29 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
     private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
     private static Vector3 Speed(Vector3 v) => !IsFinite(v) ? Vector3.Zero : v.Length() is var l && l > LargestSpeed ? v * (LargestSpeed / l) : v;
 
+    /// <summary>What a character holds doesn't push the character.</summary>
+    private sealed class HeldThings(RigidWorld3D world) : IBroadPhaseFilter
+    {
+        public bool Filter(IDynamicTreeProxy a, IDynamicTreeProxy b) => !world._anyCarried || a is not RigidBodyShape x || b is not RigidBodyShape y
+            || !world._partOf.TryGetValue(x.ShapeId, out var p) || !world._partOf.TryGetValue(y.ShapeId, out var q) || !world.Together(p.Item, q.Item);
+    }
+
+    private bool _anyCarried;
+    private long _changesSeen = -1;
+
+    private bool Together(Item a, Item b) => PhysicsWorld3D.Together(_scene, a.Object, a.Carrier, b.Object, b.Carrier);
+
+    /// <summary>Something that is held goes where the hand goes, whatever its body says.</summary>
+    private static BodyType3D? TypeOf(Item item, Rigidbody3D? rigid) => rigid is null ? null : item.Carrier is not null ? BodyType3D.Kinematic : rigid.BodyType;
+
     // ---- reading the scene ---------------------------------------------------------------------------------------
 
     /// <summary>Brings the bodies in line with the scene.</summary>
     private void Sync()
     {
         _stamp++;
+        bool rearranged = _changesSeen != _scene.Changes; // something may have been picked up or let go
+        if (rearranged) (_changesSeen, _anyCarried) = (_scene.Changes, false);
         var objects = _scene.Objects;
         bool changed = false;
         if (_at.Count > objects.Count) _at.RemoveRange(objects.Count, _at.Count - objects.Count);
@@ -136,6 +156,11 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
             }
             _at[i] = item;
             item.Stamp = _stamp;
+            if (rearranged)
+            {
+                item.Carrier = o.ParentId is null ? null : _scene.CarrierOf(o);
+                _anyCarried |= item.Carrier is not null;
+            }
             bool moved = ReadPlace(item);
             if (known && !moved && LooksTheSame(item)) { ReadSurface(item); continue; } // nearly everything, nearly always
             if (!known)
@@ -194,7 +219,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
     /// <summary>A quick look at the numbers as they are in the components, for an object of the same scale as before.</summary>
     private static bool LooksTheSame(Item item)
     {
-        if (item.Type != item.Rigid?.BodyType) return false;
+        if (item.Type != TypeOf(item, item.Rigid)) return false;
         foreach (var p in item.Parts)
             if (p.Collider.Center != p.GivenCenter || p.Collider.IsTrigger != p.Looks.Trigger || SizeOf(p.Collider) != p.GivenSize) return false;
         return true;
@@ -224,7 +249,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
 
     private static bool NeedsNewShapes(Item item, Rigidbody3D? rigid)
     {
-        if (item.Rigid != rigid || item.Type != rigid?.BodyType) return true;
+        if (item.Rigid != rigid || item.Type != TypeOf(item, rigid)) return true;
         int n = 0;
         var components = item.Object.Components;
         for (int i = 0; i < components.Count; i++)
@@ -241,7 +266,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
         var spin = item.Body is { } old && item.Type is not null && item.Rigid == rigid ? old.AngularVelocity : (JVector?)null;
         Clear(item);
         item.Rigid = rigid;
-        item.Type = rigid?.BodyType;
+        item.Type = TypeOf(item, rigid);
         item.Smallest = float.MaxValue;
         item.OnlyUpright = true;
         var looks = item.Object.Components.OfType<Collider3D>().Select(c => LooksOf(c, item.Scale)).ToList();
@@ -337,6 +362,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
         foreach (var item in _order)
         {
             if (item.Rigid is not { } rigid || item.Body is not { } body) continue;
+            if (item.Carrier is not null) rigid.Velocity = rigid.AngularVelocity = Vector3.Zero;
             GiveSpeeds(item, rigid, body, dt);
             if (item.Moves) GiveForces(item, rigid, body, gravity, dt);
             else rigid.VelocityBeforeHits = rigid.Velocity;
@@ -434,7 +460,7 @@ public sealed partial class RigidWorld3D : IPhysicsWorld3D, IDisposable
         else turned = false;
         item.Position = center - Vector3.Transform(item.Balance, item.Turn);
         var t = item.Object.Transform!;
-        if (item.HasParent && _scene.Find(item.Object.ParentId) is { } parent && _scene.GetWorldMatrix(parent) is var above && Matrix4x4.Invert(above, out var inverse))
+        if (item.HasParent && _scene.GetParentMatrix(item.Object) is var above && Matrix4x4.Invert(above, out var inverse))
         {
             t.Position = Vector3.Transform(item.Position, inverse);
             if (turned && Matrix4x4.Decompose(above, out _, out var outer, out _)) t.Rotation = Space3D.ToDegrees(Quaternion.Inverse(outer) * item.Turn);

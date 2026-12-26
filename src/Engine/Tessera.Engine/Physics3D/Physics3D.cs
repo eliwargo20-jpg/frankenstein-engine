@@ -163,6 +163,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         public required Collider3D Collider;
         public required GameObject Object;
         public Rigidbody3D? Body;
+        public GameObject? Carrier; // who holds it, for something attached to a 3D model
         public int Index;        // in the list of shapes
         public int First, Count; // the shapes of the same object
         public bool IsSphere;
@@ -171,7 +172,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         public float Radius;        // world (spheres)
         public Vector3 Min => IsSphere ? Center - new Vector3(Radius) : Center - HalfExtents;
         public Vector3 Max => IsSphere ? Center + new Vector3(Radius) : Center + HalfExtents;
-        public bool Moves => Body is { BodyType: BodyType3D.Dynamic };
+        public bool Moves => Carrier is null && Body is { BodyType: BodyType3D.Dynamic };
     }
 
     private void Collect()
@@ -201,16 +202,18 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                 Measure(s);
                 sizes += Math.Log(Math.Max(1e-4, s.IsSphere ? s.Radius * 2 : MathF.Max(s.HalfExtents.X, MathF.Max(s.HalfExtents.Y, s.HalfExtents.Z)) * 2));
             }
+            var carrier = first < _shapes.Count && o.ParentId is not null ? _scene.CarrierOf(o) : null;
             for (int s = first; s < _shapes.Count; s++)
             {
                 _shapes[s].Body = body;
+                _shapes[s].Carrier = carrier;
                 _shapes[s].Count = _shapes.Count - first;
             }
         }
         _grid.Clear(_shapes.Count, _shapes.Count == 0 ? 1 : (float)Math.Exp(sizes / _shapes.Count));
         foreach (var s in _shapes) _grid.Add(s.Index, s.Min, s.Max);
         // Nothing may be kept in memory by a shape that isn't used any more.
-        foreach (var s in _spare) { s.Collider = null!; s.Object = null!; s.Body = null; }
+        foreach (var s in _spare) { s.Collider = null!; s.Object = null!; s.Body = null; s.Carrier = null; }
     }
 
     private Shape NewShape(Collider3D collider, GameObject o)
@@ -259,7 +262,8 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         {
             if (_shapes[i].Body is not { } body) continue;
             body.IsGrounded = false;
-            if (body.BodyType == BodyType3D.Dynamic)
+            if (_shapes[i].Carrier is not null) body.Velocity = Vector3.Zero; // it goes where the hand goes
+            else if (body.BodyType == BodyType3D.Dynamic)
             {
                 var v = body.Velocity + (Gravity * body.GravityScale + body.AccumulatedForce / MathF.Max(body.Mass, 1e-4f)) * dt;
                 if (body.LinearDamping > 0) v *= MathF.Max(0, 1 - body.LinearDamping * dt);
@@ -274,7 +278,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 
         // Move kinematic bodies first, then dynamic bodies with collision resolution.
         for (int i = 0; i < _shapes.Count; i += _shapes[i].Count)
-            if (_shapes[i].Body is { BodyType: BodyType3D.Kinematic } body) MoveObject(_shapes[i].Object, body.Velocity * dt);
+            if (_shapes[i].Body is { BodyType: BodyType3D.Kinematic } body && _shapes[i].Carrier is null) MoveObject(_shapes[i].Object, body.Velocity * dt);
 
         // Lowest bodies first, so a stack settles from the ground up.
         _moving.Sort();
@@ -334,7 +338,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
                     if (k >= _near.Count) break;
                     last = _near[k];
                     var b = _shapes[last];
-                    if (b.Object == a.Object || b.Collider.IsTrigger) continue;
+                    if (b.Object == a.Object || b.Collider.IsTrigger || Together(_scene, a.Object, a.Carrier, b.Object, b.Carrier)) continue;
                     if (!Overlaps(a.Min, a.Max, b.Min, b.Max)) continue;
                     if (!Penetration(a, b, out var normal, out var depth) || depth <= 1e-6f) continue;
                     any = true;
@@ -453,7 +457,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
     {
         if (o.Transform is not { } t || worldDelta == Vector3.Zero) return;
         var local = worldDelta;
-        if (_scene.Find(o.ParentId) is { } parent && Matrix4x4.Invert(_scene.GetWorldMatrix(parent), out var inv))
+        if (o.ParentId is not null && Matrix4x4.Invert(_scene.GetParentMatrix(o), out var inv))
             local = Vector3.TransformNormal(worldDelta, inv);
         t.Position = Finite(t.Position + local);
     }
@@ -474,7 +478,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
             {
                 var b = _shapes[j];
                 if (a.Object == b.Object || (a.Body is null && b.Body is null)) continue;
-                if (!Overlaps(a.Min - pad, a.Max + pad, b.Min, b.Max)) continue;
+                if (!Overlaps(a.Min - pad, a.Max + pad, b.Min, b.Max) || Together(_scene, a.Object, a.Carrier, b.Object, b.Carrier)) continue;
                 if ((a.IsSphere || b.IsSphere) && !Penetration(Grow(a, 0.01f), b, out _, out _)) continue;
                 _next.Add((a.Collider, b.Collider));
             }
@@ -482,6 +486,15 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         foreach (var pair in _next) if (!_contacts.Contains(pair)) Fire(pair, enter: true);
         foreach (var pair in _contacts) if (!_next.Contains(pair)) Fire(pair, enter: false);
         (_contacts, _next) = (_next, _contacts);
+    }
+
+    /// <summary>True for a character and what it holds, and for two things held by the same one. They don't touch each other.</summary>
+    internal static bool Together(Scene scene, GameObject a, GameObject? carrierOfA, GameObject b, GameObject? carrierOfB)
+    {
+        if (carrierOfA is null && carrierOfB is null) return false;
+        if (carrierOfA == carrierOfB) return true;
+        return carrierOfA is not null && (scene.IsInside(b, carrierOfA) || scene.IsInside(carrierOfA, b))
+            || carrierOfB is not null && (scene.IsInside(a, carrierOfB) || scene.IsInside(carrierOfB, a));
     }
 
     private Shape? ShapeOf(Collider3D c)
@@ -543,7 +556,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
         RaycastHit3D? best = null;
         foreach (var s in _shapes)
         {
-            if (s.Collider.IsTrigger || s.Object == ignore || (layerMask & (1 << s.Collider.Layer)) == 0) continue;
+            if (s.Collider.IsTrigger || s.Object == ignore || ignore is not null && s.Carrier == ignore || (layerMask & (1 << s.Collider.Layer)) == 0) continue;
             Refresh(s);
             float t; Vector3 n;
             if (s.IsSphere)

@@ -11,7 +11,7 @@ A private, custom visual programming game engine, 2D and 3D, for Windows (Linux/
 - a CLI that AI coding agents can use to create, validate, inspect, run and build games without the editor,
 - Scratch-style **block** programming: the editor makes games with blocks only. C# files still work as an extension for trusted projects, edited outside the editor.
 
-**Status:** 2D games can be made, played and exported with blocks. Small 3D games can too (`examples/CrystalYard`), with simple physics and without animated models. See
+**Status:** 2D games can be made, played and exported with blocks. Small 3D games can too (`examples/CrystalYard`), with physics and animated characters. See
 [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md) for what works, [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md) for what's next, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
 
 ## Build and run

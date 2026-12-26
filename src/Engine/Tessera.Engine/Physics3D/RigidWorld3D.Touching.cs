@@ -146,7 +146,7 @@ public sealed partial class RigidWorld3D
             if (p.Trigger) continue;
             var box = p.Shape.WorldBoundingBox;
             foreach (var other in Around(box))
-                if (other.Item != item && !other.Item.Moves && (other.Item.Type is null || other.Index > p.Index) && Inside(p, other, out var normal, out var point)
+                if (other.Item != item && !Together(item, other.Item) && !other.Item.Moves && (other.Item.Type is null || other.Index > p.Index) && Inside(p, other, out var normal, out var point)
                     && IsNew(p, other, solid: true, out var touch, out bool swapped)) (touch.Normal, touch.Point) = (swapped ? normal : -normal, point);
         }
     }
@@ -175,7 +175,7 @@ public sealed partial class RigidWorld3D
 
         void Check(Part p, Part other)
         {
-            if (other.Item == p.Item || (p.Item.Rigid is null && other.Item.Rigid is null)) return;
+            if (other.Item == p.Item || (p.Item.Rigid is null && other.Item.Rigid is null) || Together(p.Item, other.Item)) return;
             if (Inside(p, other, out var normal, out var point) && IsNew(p, other, solid: false, out var touch, out bool swapped))
                 (touch.Normal, touch.Point) = (swapped ? normal : -normal, point);
         }
@@ -228,7 +228,7 @@ public sealed partial class RigidWorld3D
         var n = Vec(normal);
         return new RaycastHit3D(part.Item.Object, part.Collider, origin + dir * distance, IsFinite(n) && n.LengthSquared() > 1e-6f ? Vector3.Normalize(n) : -dir, distance);
 
-        bool Counts(IDynamicTreeProxy p) => p is RigidBodyShape s && _partOf.TryGetValue(s.ShapeId, out var part) && part.Item.Object != ignore && InLayers(part, layerMask);
+        bool Counts(IDynamicTreeProxy p) => p is RigidBodyShape s && _partOf.TryGetValue(s.ShapeId, out var part) && part.Item.Object != ignore && (ignore is null || part.Item.Carrier != ignore) && InLayers(part, layerMask);
     }
 
     private static bool InLayers(Part p, int mask) => (mask & (1 << p.Collider.Layer)) != 0;

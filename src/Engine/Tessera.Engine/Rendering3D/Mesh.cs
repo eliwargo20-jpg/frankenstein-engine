@@ -4,7 +4,11 @@ using Tessera.Core;
 namespace Tessera.Rendering3D;
 
 /// <summary>A range of a mesh's index buffer drawn with one material.</summary>
-public readonly record struct SubMesh(int Start, int Count, int MaterialIndex);
+public readonly record struct SubMesh(int Start, int Count, int MaterialIndex)
+{
+    /// <summary>The name of the part of a glTF model that this belongs to, such as "Helmet". A <see cref="MeshRenderer"/> can hide it.</summary>
+    public string? Part { get; init; }
+}
 
 /// <summary>Material information that came with a model file (used when the MeshRenderer has no material of its own).</summary>
 public sealed record MeshMaterialInfo(string Name, Color BaseColor, float Metallic = 0, float Roughness = 0.6f, ModelPicture? Picture = null);
@@ -32,6 +36,7 @@ public sealed class Mesh
         SubMeshes = subMeshes is { Count: > 0 } ? subMeshes : [new SubMesh(0, indices.Length, 0)];
         Materials = materials ?? [];
         Rig = rig;
+        PartNames = SubMeshes.Select(s => s.Part).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Bounds = BoundingBox.FromPoints(positions);
     }
 
@@ -45,6 +50,8 @@ public sealed class Mesh
     public BoundingBox Bounds { get; }
     /// <summary>The skeleton and the animations, when the model has animations.</summary>
     public ModelRig? Rig { get; }
+    /// <summary>The parts that can be hidden. Empty for shapes and .obj files.</summary>
+    public IReadOnlyList<string> PartNames { get; }
     public int TriangleCount => Indices.Length / 3;
 
     /// <summary>Smooth vertex normals from area-weighted face normals.</summary>

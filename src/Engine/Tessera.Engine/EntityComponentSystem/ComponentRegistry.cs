@@ -150,6 +150,7 @@ public sealed class ComponentRegistry
         r.Register<Audio.AudioSource>();
         r.Register<Audio.AudioListener>();
         r.Register<Rendering3D.MeshRenderer>();
+        r.Register<Rendering3D.AttachToModel>();
         r.Register<Rendering3D.Light>();
         r.Register<Physics3D.Rigidbody3D>();
         r.Register<Physics3D.BoxCollider3D>();

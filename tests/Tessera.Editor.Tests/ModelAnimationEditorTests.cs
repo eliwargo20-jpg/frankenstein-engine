@@ -138,6 +138,118 @@ public sealed class ModelAnimationEditorTests : IDisposable
         var blocks = typeof(MainWindow.MainWindow).GetField("_blocks", Private)!.GetValue(_w)!;
         var offer = (Delegate)blocks.GetType().GetProperty("Suggestions")!.GetValue(blocks)!;
         var names = ((System.Collections.IEnumerable)offer.DynamicInvoke(VisualScripting.BlockSuggestion.AnimationClip)!).Cast<(string Label, string Value)>().Select(x => x.Value);
-        Assert.Equal(["Idle", "Walk", "Jump", "Fall", "Cheer"], names);
+        Assert.Equal(["Idle", "Walk", "Jump", "Fall", "Cheer", "Wave"], names);
+    }
+
+    private ComboBox Choice(string name) => InInspector<ComboBox>().Single(c => AutomationProperties.GetName(c) == name);
+    private System.Numerics.Vector3 At(string name) => Session.Scene.GetWorldMatrix(Session.Scene.FindByName(name)!).Translation;
+    private static void Near(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => Assert.True(System.Numerics.Vector3.Distance(a, b) < 0.01f, $"{a} {b}");
+
+    [AvaloniaFact]
+    public void SomethingInsideACharacter_IsAttachedToAHand_AndLetGoAgain()
+    {
+        Select("Lamp");
+        Assert.Equal("Right Hand", Choice("Body part it is attached to").SelectedItem);
+        var held = At("Lamp");
+        Assert.InRange(held.Y, 0.3f, 0.7f);
+        Choice("Body part it is attached to").SelectedItem = "(the whole object)";
+        Run();
+        Assert.Null(Session.Selected!.GetComponent<AttachToModel>());
+        Near(held, At("Lamp"));
+        Choice("Body part it is attached to").SelectedItem = "Head";
+        Run();
+        Assert.Equal("Head", Session.Selected!.GetComponent<AttachToModel>()!.BodyPart);
+        Assert.InRange(At("Lamp").Y, 1.1f, 1.4f);
+        Assert.Equal(0.2f, Session.Selected.Transform!.Scale.Y, 3);
+        // Moving it with the handles means moving it in the scene, whatever way the head is turned.
+        var before = At("Lamp");
+        var drag = new SceneEditor.TransformDrag(Session.Scene, [Session.Selected]);
+        drag.Move(new(1, 2, 3), snap: false);
+        Near(before + new System.Numerics.Vector3(1, 2, 3), At("Lamp"));
+        for (int i = 0; i < 2; i++) { Session.Undo(); Run(); }
+        Near(held, At("Lamp"));
+        Assert.Equal("Right Hand", Session.Scene.FindByName("Lamp")!.GetComponent<AttachToModel>()!.BodyPart);
+        // Something without a character around it has no such choice.
+        Select("Low Box");
+        Assert.DoesNotContain(InInspector<ComboBox>(), c => AutomationProperties.GetName(c) == "Body part it is attached to");
+    }
+
+    [AvaloniaFact]
+    public void ThePreview_CanPlayOnOneBodyPart()
+    {
+        var robot = Select("Robot");
+        var animations = Choice("Animation to look at");
+        var play = ((DockPanel)animations.Parent!).Children.OfType<Button>().Single();
+        float Hand() => robot.GetComponent<ModelAnimator>()!.PoseFor(robot.GetComponent<ModelAnimator>()!.Mesh!)!.Corners().Points.Max(p => p.X > 0.3f ? p.Y : 0);
+        float standing = Hand();
+        animations.SelectedItem = "Wave";
+        Choice("Body part to look at").SelectedItem = "Left Arm";
+        Press(play);
+        for (int i = 0; i < 25; i++) _w.Viewport3D.Preview.Step(1 / 30f);
+        Assert.Equal("Idle", robot.GetComponent<ModelAnimator>()!.CurrentClipId);
+        Assert.True(robot.GetComponent<ModelAnimator>()!.IsPlayingOn("Left Arm"));
+        Assert.True(Hand() > standing + 0.2f, $"{Hand()} {standing}");
+        Press(play);
+        Assert.Equal(standing, Hand(), 3);
+        Assert.False(Session.IsDirty);
+        Select("Guard");
+    }
+
+    /// <summary>A model file with two parts, as big as asked.</summary>
+    private string TwoParts(float size)
+    {
+        var data = new[] { 0f, 0, 0, size, 0, 0, 0, size, 0 }.SelectMany(BitConverter.GetBytes).ToArray();
+        var path = Path.Combine(_dir, $"Knight{size}.gltf");
+        File.WriteAllText(path, $$"""
+            { "asset": { "version": "2.0" }, "buffers": [ { "byteLength": 36, "uri": "data:application/octet-stream;base64,{{Convert.ToBase64String(data)}}" } ], "bufferViews": [ { "buffer": 0, "byteLength": 36 } ],
+              "accessors": [ { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3" } ], "meshes": [ { "primitives": [ { "attributes": { "POSITION": 0 } } ] } ],
+              "nodes": [ { "name": "Body", "mesh": 0 }, { "name": "Sword", "mesh": 0 } ], "scenes": [ { "nodes": [0, 1] } ] }
+            """);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public void AGiantModel_IsPlacedInAUsefulSize_AndItsPartsCanBeTickedOff()
+    {
+        var asset = Session.Project.Assets.Import(TwoParts(155));
+        _w.Bottom.ShowAssets();
+        _w.Bottom.Assets.Refresh(rescan: false);
+        Run();
+        _w.Bottom.Assets.Show(asset.Id);
+        Run();
+        Press(_w.Bottom.Assets.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Place in Scene"));
+        Assert.Equal(0.01f, Session.Selected!.Transform!.Scale.X, 4);
+        Assert.Contains("1% of that size", _w.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => t?.Contains("of that size") == true) ?? "");
+
+        CheckBox Tick(string name) => InInspector<CheckBox>().Single(c => (c.Content as TextBlock)?.Text == name);
+        Assert.True(Tick("Sword").IsChecked);
+        Tick("Sword").IsChecked = false;
+        Run();
+        Assert.Equal("Sword", Session.Selected.GetComponent<MeshRenderer>()!.HiddenParts);
+        Assert.True(Tick("Body").IsChecked);
+        Session.Undo();
+        Run();
+        Assert.Equal("", Session.Selected!.GetComponent<MeshRenderer>()!.HiddenParts);
+        Assert.True(Tick("Sword").IsChecked);
+        // A model in one piece has no such list.
+        Select("Robot");
+        Assert.DoesNotContain(InInspector<TextBlock>(), t => t.Text == "Hidden Parts");
+    }
+
+    [AvaloniaTheory, InlineData(1.6f, 1), InlineData(40, 1), InlineData(155, 0.01f), InlineData(180000, 0.00001f), InlineData(0.002f, 1000)]
+    public void ASize_IsOnlyChanged_WhenItCanNotBeMeant(float size, float scale)
+    {
+        var mesh = ModelImporter.Load(TwoParts(size), new IssueList())!;
+        Assert.Equal(scale, ModelSize.ScaleFor(mesh), scale / 1000);
+    }
+
+    [AvaloniaFact]
+    public void Blocks_OfferBodyParts()
+    {
+        var blocks = typeof(MainWindow.MainWindow).GetField("_blocks", Private)!.GetValue(_w)!;
+        var offer = (Delegate)blocks.GetType().GetProperty("Suggestions")!.GetValue(blocks)!;
+        var names = ((System.Collections.IEnumerable)offer.DynamicInvoke(VisualScripting.BlockSuggestion.BodyPart)!).Cast<(string Label, string Value)>().Select(x => x.Value).ToList();
+        Assert.Equal(11, names.Count);
+        Assert.Contains("Right Hand", names);
     }
 }

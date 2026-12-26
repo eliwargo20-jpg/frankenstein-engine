@@ -137,7 +137,7 @@ public sealed class ParticleSystem2D : Component, ISpriteSource2D
     {
         if (GameObject is not { Scene: { } scene, Transform: { } t } o || !float.IsFinite(x) || !float.IsFinite(y)) return;
         var at = new System.Numerics.Vector3(x, y, scene.GetWorldMatrix(o).M43);
-        if (scene.Find(o.ParentId) is { } parent && System.Numerics.Matrix4x4.Invert(scene.GetWorldMatrix(parent), out var inverse)) at = System.Numerics.Vector3.Transform(at, inverse);
+        if (o.ParentId is not null && System.Numerics.Matrix4x4.Invert(scene.GetParentMatrix(o), out var inverse)) at = System.Numerics.Vector3.Transform(at, inverse);
         t.Position = at;
     }
 

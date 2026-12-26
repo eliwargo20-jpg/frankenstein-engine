@@ -37,7 +37,7 @@ internal static class BuiltInTweenBlocks
     {
         if (c.Transform is not { } t || !Finite(to)) return null;
         var delta = to - BuiltInBlocksExtra.Position3(c);
-        if (c.Scene.Find(c.Self.ParentId) is { } parent && Matrix4x4.Invert(c.Scene.GetWorldMatrix(parent), out var inv)) delta = Vector3.TransformNormal(delta, inv);
+        if (c.Self.ParentId is not null && Matrix4x4.Invert(c.Scene.GetParentMatrix(c.Self), out var inv)) delta = Vector3.TransformNormal(delta, inv);
         return Change(t.Position, t.Position + delta, p => t.Position = p);
     }
 

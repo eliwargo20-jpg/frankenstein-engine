@@ -121,6 +121,9 @@ public sealed class GameOnDisk : IDisposable
     public BlockValue Value(string name, string variable) => Get(name).GetComponent<VisualScript>()!.GetVariable(variable);
     public double Number(string name, string variable) => Value(name, variable).AsNumber();
 
+    /// <summary>Sends a message to all scripts, like the broadcast block.</summary>
+    public void Send(string message) => BlockMessageBus.For(Run.Scene.Services!).Broadcast(message);
+
     public void Stop() { _run?.Runner.Shutdown(); _run?.Dispose(); _run = null; }
     public void Dispose() { Log.Logged -= Hear; Stop(); _tmp.Dispose(); }
 }

@@ -26,6 +26,10 @@ public static class Model3DIssueCodes
     public const string NothingToAnimate = "TS2007";
     /// <summary>A ModelAnimator starts with an animation that its model does not have.</summary>
     public const string UnknownAnimation = "TS2008";
+    /// <summary>An AttachToModel whose parent object has no animated model, or not the chosen part.</summary>
+    public const string NothingToAttachTo = "TS2009";
+    /// <summary>A MeshRenderer hides a part that its model does not have.</summary>
+    public const string UnknownPart = "TS2010";
     /// <summary>A 3D component is used in a 2D scene (or the other way round) or is missing something it needs.</summary>
     public const string Setup3D = "TS2007";
 }
@@ -315,12 +319,14 @@ public static partial class ModelImporter
                 var world = local * parent;
                 int part = _nodes.Count;
                 _parts[index] = part;
-                _nodes.Add(new ModelNode(Text(node["name"]) ?? $"part {index}", parentPart, place, turn, size, whole));
+                _nodes.Add(new ModelNode(Text(node["name"]) ?? MeshName(node["mesh"]) ?? $"part {index}", parentPart, place, turn, size, whole));
                 _worlds.Add(world);
                 if (drawn && node["mesh"] is JsonValue mv) _drawn.Add((mv.GetValue<int>(), part, node["skin"]?.GetValue<int>()));
                 if (node["children"] is JsonArray children)
                     foreach (var c in children) Visit(nodes, c!.GetValue<int>(), world, part, depth + 1, drawn);
             }
+
+            private string? MeshName(JsonNode? mesh) => mesh is JsonValue v && v.TryGetValue(out int i) && i >= 0 && root["meshes"] is JsonArray all && i < all.Count ? Text(all[i]?["name"]) : null;
 
             private static Vector3 Vec3(JsonNode? n, Vector3 fallback) =>
                 n is JsonArray a && a.Count == 3 ? new Vector3((float)a[0]!.GetValue<double>(), (float)a[1]!.GetValue<double>(), (float)a[2]!.GetValue<double>()) : fallback;
@@ -333,6 +339,8 @@ public static partial class ModelImporter
                 var normalMatrix = Matrix4x4.Transpose(inv);
                 bool flip = world.GetDeterminant() < 0;
                 var skin = skinIndex is { } si ? Skin(si) : null;
+                // A comma separates the names in the list of hidden parts.
+                var name = ((part >= 0 ? _nodes[part].Name : null) ?? Text(meshes[meshIndex]!["name"]) ?? $"part {meshIndex}").Replace(',', ' ').Trim();
                 foreach (var primNode in prims)
                 {
                     if (primNode is not JsonObject prim) continue;
@@ -372,7 +380,7 @@ public static partial class ModelImporter
                         if (turned) (b, c) = (c, b);
                         _idx.Add(baseVertex + a); _idx.Add(baseVertex + b); _idx.Add(baseVertex + c);
                     }
-                    _subs.Add(new SubMesh(start, _idx.Count - start, MaterialIndex(prim["material"]?.GetValue<int>())));
+                    _subs.Add(new SubMesh(start, _idx.Count - start, MaterialIndex(prim["material"]?.GetValue<int>())) { Part = name });
                     if (_animations.Count > 0) KeepForRig(positions, normals, bones, part);
                 }
             }

@@ -269,9 +269,50 @@ public sealed class Scene
     {
         var m = obj.Transform?.LocalMatrix ?? Matrix4x4.Identity;
         int guard = _objects.Count;
+        var below = obj;
         for (var p = Find(obj.ParentId); p is not null && guard-- > 0; p = Find(p.ParentId))
+        {
+            if (below.Anchor is { } anchor) m *= anchor.PlaceOn(p);
             m *= p.Transform?.LocalMatrix ?? Matrix4x4.Identity;
+            below = p;
+        }
         return m;
+    }
+
+    /// <summary>
+    /// What the object's own position, rotation and scale are relative to: its parent, or the place on the parent that it is attached to.
+    /// Identity for an object without a parent.
+    /// </summary>
+    public Matrix4x4 GetParentMatrix(GameObject obj)
+    {
+        if (Find(obj.ParentId) is not { } parent) return Matrix4x4.Identity;
+        var m = GetWorldMatrix(parent);
+        return obj.Anchor is { } anchor ? anchor.PlaceOn(parent) * m : m;
+    }
+
+    /// <summary>
+    /// The object that carries this one: the parent of whatever is attached (to a hand, for example), when this object is that or is inside
+    /// of it. Null for everything else.
+    /// </summary>
+    internal GameObject? CarrierOf(GameObject obj)
+    {
+        GameObject? carrier = null;
+        int guard = _objects.Count;
+        for (var o = obj; o.ParentId is not null && guard-- > 0;)
+        {
+            if (Find(o.ParentId) is not { } parent) break;
+            if (o.Anchor is not null) carrier = parent;
+            o = parent;
+        }
+        return carrier;
+    }
+
+    /// <summary>True for the object itself and for everything inside it.</summary>
+    internal bool IsInside(GameObject obj, GameObject container)
+    {
+        int guard = _objects.Count + 1;
+        for (var o = obj; o is not null && guard-- > 0; o = Find(o.ParentId)) if (o == container) return true;
+        return false;
     }
 
     /// <summary>Returns <paramref name="baseName"/> or "baseName (n)" so siblings have distinct names.</summary>

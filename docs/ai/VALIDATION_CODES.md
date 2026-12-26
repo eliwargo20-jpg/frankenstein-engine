@@ -199,6 +199,8 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS2006 | Two material files use the same id |
 | TS2007 | A `ModelAnimator` has no 3D model on its object, or one without animations (warning; nothing moves) |
 | TS2008 | A `ModelAnimator` starts with an animation its model doesn't have (warning; the fix lists the names) |
+| TS2009 | An `AttachToModel` has no parent with an animated 3D model, or names a body part it doesn't have (warning; the object stays at its parent's middle) |
+| TS2010 | `hiddenParts` of a `MeshRenderer` names a part its model doesn't have (warning; the fix lists the parts) |
 
 ## Text (TS21xx)
 

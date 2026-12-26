@@ -6,8 +6,8 @@ using Tessera.Core;
 namespace Tessera.Projects;
 
 /// <summary>
-/// Makes the robot of the 3D character template: a .glb file with a skeleton of eleven bones and the animations Idle, Walk, Jump, Fall and
-/// Cheer. It is made here and not copied from anywhere, so everybody may use it. Like most glTF characters it looks toward +Z and stands on 0.
+/// Makes the robot of the 3D character template: a .glb file with a skeleton of eleven bones and the animations Idle, Walk, Jump, Fall,
+/// Cheer and Wave. It is made here and not copied from anywhere, so everybody may use it. Like most glTF characters it looks toward +Z and stands on 0.
 /// </summary>
 internal static class RobotModel
 {
@@ -162,6 +162,13 @@ internal static class RobotModel
                 new(Head, (0, 0, 0, 0), (0.25f, -15, 0, 0), (0.85f, -15, 0, 8), (1.5f, -15, 0, 0)),
             ],
             new((0, 0, 0, 0), (0.25f, 0, 0.18f, 0), (0.55f, 0, 0, 0), (0.85f, 0, 0.18f, 0), (1.15f, 0, 0, 0), (1.5f, 0, 0, 0))),
+        // Made to be played on the left arm only, while the rest walks or stands.
+        ("Wave",
+            [
+                new(ArmL, (0, 0, 0, 10), (0.25f, 0, 0, 135), (1.55f, 0, 0, 135), (1.8f, 0, 0, 10)),
+                new(HandL, (0, 0, 0, 0), (0.25f, 0, 0, 45), (0.5f, 0, 0, -15), (0.75f, 0, 0, 45), (1, 0, 0, -15), (1.25f, 0, 0, 45), (1.55f, 0, 0, 0), (1.8f, 0, 0, 0)),
+            ],
+            new((0, 0, 0, 0), (1.8f, 0, 0, 0))),
     ];
 
     /// <summary>The whole .glb file.</summary>

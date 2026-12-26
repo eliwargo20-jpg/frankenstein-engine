@@ -19,7 +19,7 @@ namespace Tessera.Engine.Tests.Phase5;
 public sealed class ModelAnimationTests
 {
     /// <summary>Makes small .gltf files. A strip of three points: bone 0 holds x = 0, bone 1 holds x = 2, and x = 1 follows both.</summary>
-    private sealed class Maker
+    internal sealed class Maker
     {
         private readonly MemoryStream _data = new();
         private readonly JsonArray _views = [], _accessors = [];
@@ -48,7 +48,7 @@ public sealed class ModelAnimationTests
 
     private static readonly float R = MathF.Sqrt(0.5f);
 
-    private static Maker Strip(string steps = "LINEAR", string name = "Bend")
+    internal static Maker Strip(string steps = "LINEAR", string name = "Bend")
     {
         var m = new Maker();
         int p = m.Numbers("VEC3", 0, 0, 0, 1, 0, 0, 2, 0, 0), n = m.Numbers("VEC3", 0, 0, 1, 0, 0, 1, 0, 0, 1), i = m.Shorts(0, 1, 2);
@@ -66,7 +66,7 @@ public sealed class ModelAnimationTests
         return m;
     }
 
-    private static Mesh Read(string path, params string[] problems)
+    internal static Mesh Read(string path, params string[] problems)
     {
         var issues = new IssueList();
         var mesh = ModelImporter.Load(path, issues);
@@ -76,7 +76,7 @@ public sealed class ModelAnimationTests
         return mesh!;
     }
 
-    private static void Near(Vector3 expected, Vector3 actual, float off = 0.001f) => Assert.True(Vector3.Distance(expected, actual) <= off, $"{actual} is not {expected}");
+    internal static void Near(Vector3 expected, Vector3 actual, float off = 0.001f) => Assert.True(Vector3.Distance(expected, actual) <= off, $"{actual} is not {expected}");
 
     // ---- reading and posing
 
@@ -215,7 +215,7 @@ public sealed class ModelAnimationTests
         var path = Path.Combine(tmp.Path, "Robot.glb");
         File.WriteAllBytes(path, RobotModel.Glb());
         var mesh = Read(path);
-        Assert.Equal(["Idle", "Walk", "Jump", "Fall", "Cheer"], mesh.Rig!.Animations.Select(a => a.Name));
+        Assert.Equal(["Idle", "Walk", "Jump", "Fall", "Cheer", "Wave"], mesh.Rig!.Animations.Select(a => a.Name));
         Assert.InRange(mesh.Bounds.Min.Y, -0.01f, 0.03f);
         foreach (var a in mesh.Rig.Animations)
         {

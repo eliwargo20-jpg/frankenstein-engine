@@ -33,10 +33,12 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D isl
 |---|---|
 | Reading skeletons, animations and pictures | `src/Engine/Tessera.Engine/Rendering3D/ModelImport.Rig.cs` |
 | Skeleton, animation, pose | `src/Engine/Tessera.Engine/Rendering3D/ModelRig.cs` |
-| Playing and blending | `src/Engine/Tessera.Engine/Animation/ModelAnimator.cs` |
+| Playing and blending, animations on one body part | `src/Engine/Tessera.Engine/Animation/ModelAnimator.cs` |
+| Holding things, hidden parts | `src/Engine/Tessera.Engine/Rendering3D/AttachToModel.cs`, `Components3D.cs` |
+| Blocks | `src/Engine/Tessera.Engine/VisualScripting/BuiltInModelBlocks.cs` |
 | Drawing in games | `src/Engine/Tessera.Rendering/Rendering3D/SceneRenderer3D.cs` |
 | Preview, Inspector, Assets | `src/Editor/Tessera.Editor/` (`SceneEditor/AnimationPreview.cs`, `Inspector/InspectorPanel.cs`, `AssetBrowser/AssetBrowserView.cs`) |
-| Tests | `Phase5/ModelAnimationTests.cs`, `Workflows/RobotYardTests.cs`, `tests/Tessera.Editor.Tests/ModelAnimationEditorTests.cs` |
+| Tests | `Phase5/ModelAnimationTests.cs`, `Phase5/ModelPartsTests.cs`, `Workflows/RobotYardTests.cs`, `tests/Tessera.Editor.Tests/ModelAnimationEditorTests.cs` |
 
 ## Example game: Crimson Circle
 `examples/CrimsonCircle`, a survivor roguelite made only with engine systems. Parts and folders are in its

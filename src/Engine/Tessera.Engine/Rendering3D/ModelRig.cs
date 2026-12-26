@@ -7,7 +7,11 @@ public sealed record ModelPicture(string Id, byte[] File);
 
 /// <summary>One part of a model's skeleton, and how it stands when nothing plays. Parents come before their children.</summary>
 /// <param name="Fixed">Set when the file gave a matrix that can't be split into place, rotation and size. Such a part can't be animated.</param>
-public sealed record ModelNode(string Name, int Parent, Vector3 Place, Quaternion Turn, Vector3 Size, Matrix4x4? Fixed = null);
+public sealed record ModelNode(string Name, int Parent, Vector3 Place, Quaternion Turn, Vector3 Size, Matrix4x4? Fixed = null)
+{
+    /// <summary>False for a mesh that only hangs on a body part, such as a sword or a helmet.</summary>
+    public bool IsBodyPart { get; init; } = true;
+}
 
 /// <summary>What moves points of the mesh: a node, the step from the points' own space to the node's, and the box around the points it moves.</summary>
 public readonly record struct ModelBone(int Node, Matrix4x4 Bind, BoundingBox Reach);
@@ -69,6 +73,40 @@ public sealed class ModelRig(IReadOnlyList<ModelNode> nodes, IReadOnlyList<Model
     public float[] Weights { get; } = weights;
     public IReadOnlyList<ModelAnimation> Animations { get; } = animations;
 
+    /// <summary>Where each node is in the model when nothing plays.</summary>
+    internal Matrix4x4[] Rest { get; } = RestOf(nodes);
+
+    /// <summary>The names of the body parts, such as "Left Hand". Something can be attached to them, or an animation played on one.</summary>
+    public IReadOnlyList<string> BodyParts { get; } = nodes.Where(n => n.IsBodyPart).Select(n => n.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static Matrix4x4[] RestOf(IReadOnlyList<ModelNode> nodes)
+    {
+        var world = new Matrix4x4[nodes.Count];
+        for (int i = 0; i < world.Length; i++)
+        {
+            var n = nodes[i];
+            var local = n.Fixed ?? ModelPose.Local(n.Place, n.Turn, n.Size);
+            world[i] = n.Parent < 0 ? local : local * world[n.Parent];
+        }
+        return world;
+    }
+
+    /// <summary>The number of a body part, or -1. Upper and lower case don't matter.</summary>
+    public int FindPart(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return -1;
+        for (int i = 0; i < Nodes.Count; i++) if (string.Equals(Nodes[i].Name, name, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    /// <summary>Marks a part and everything that hangs on it.</summary>
+    internal bool[] From(int part)
+    {
+        var inside = new bool[Nodes.Count];
+        for (int i = part; i < inside.Length; i++) inside[i] = i == part || Nodes[i].Parent >= 0 && inside[Nodes[i].Parent];
+        return inside;
+    }
+
     public ModelAnimation? Find(string? name)
     {
         foreach (var a in Animations) if (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)) return a;
@@ -88,12 +126,19 @@ public sealed class ModelRig(IReadOnlyList<ModelNode> nodes, IReadOnlyList<Model
     }
 }
 
+/// <summary>An animation that plays on a part of the body only, on top of the one of the whole model.</summary>
+/// <param name="Nodes">The nodes that it moves.</param>
+/// <param name="Share">From 0 to 1: how much of it is seen.</param>
+internal readonly record struct ModelLayer(ModelAnimation Animation, float Time, float Share, bool[] Nodes);
+
 /// <summary>How the skeleton of one object stands right now.</summary>
 public sealed class ModelPose(Mesh mesh, ModelRig rig)
 {
     private readonly (Vector3 Place, Quaternion Turn, Vector3 Size)[] _now = Rest(rig);
     private readonly (Vector3 Place, Quaternion Turn, Vector3 Size)[] _from = Rest(rig);
-    private readonly Matrix4x4[] _world = new Matrix4x4[rig.Nodes.Count];
+    private readonly (Vector3 Place, Quaternion Turn, Vector3 Size)[] _whole = Rest(rig); // without what plays on a part only
+    private readonly (Vector3 Place, Quaternion Turn, Vector3 Size)[] _layer = Rest(rig);
+    private readonly Matrix4x4[] _world = [.. rig.Rest];
     private readonly Matrix4x4[] _bones = new Matrix4x4[rig.Bones.Count];
     private Vector3[]? _points, _normals;
     private bool _moved = true;
@@ -107,32 +152,51 @@ public sealed class ModelPose(Mesh mesh, ModelRig rig)
 
     private static (Vector3, Quaternion, Vector3)[] Rest(ModelRig rig) => rig.Nodes.Select(n => (n.Place, n.Turn, n.Size)).ToArray();
 
-    /// <summary>The next <see cref="Set"/> can start from how the model stands now.</summary>
-    public void Remember() => _now.CopyTo(_from, 0);
+    internal static Matrix4x4 Local(Vector3 place, Quaternion turn, Vector3 size) => Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place);
 
-    /// <summary>Stands like the animation at this time. Below 1, <paramref name="share"/> mixes it with what <see cref="Remember"/> kept.</summary>
-    public void Set(ModelAnimation animation, float time, float share = 1)
+    /// <summary>Where a node is in the model now.</summary>
+    internal Matrix4x4 PlaceOf(int node) => _world[node];
+
+    /// <summary>The next <see cref="Set"/> can start from how the model stands now.</summary>
+    public void Remember() => _whole.CopyTo(_from, 0);
+
+    private void Read(ModelAnimation? animation, float time, (Vector3 Place, Quaternion Turn, Vector3 Size)[] into, bool[]? only)
     {
-        for (int i = 0; i < _now.Length; i++) { var n = Rig.Nodes[i]; _now[i] = (n.Place, n.Turn, n.Size); }
+        for (int i = 0; i < into.Length; i++) { var n = Rig.Nodes[i]; into[i] = (n.Place, n.Turn, n.Size); }
+        if (animation is null) return;
         foreach (var track in animation.Tracks)
         {
+            if (only is not null && !only[track.Node]) continue;
             var v = track.At(time);
-            ref var part = ref _now[track.Node];
+            ref var part = ref into[track.Node];
             if (track.Kind == TrackKind.Place) part.Place = new(v.X, v.Y, v.Z);
             else if (track.Kind == TrackKind.Size) part.Size = new(v.X, v.Y, v.Z);
             else { var q = new Quaternion(v.X, v.Y, v.Z, v.W); part.Turn = q.LengthSquared() > 1e-12f ? Quaternion.Normalize(q) : Quaternion.Identity; }
         }
-        if (share < 1)
-            for (int i = 0; i < _now.Length; i++)
-            {
-                var (place, turn, size) = _from[i];
-                _now[i] = (Vector3.Lerp(place, _now[i].Place, share), Quaternion.Slerp(turn, _now[i].Turn, share), Vector3.Lerp(size, _now[i].Size, share));
-            }
+    }
+
+    private static (Vector3, Quaternion, Vector3) Mix((Vector3 Place, Quaternion Turn, Vector3 Size) a, (Vector3 Place, Quaternion Turn, Vector3 Size) b, float share) =>
+        (Vector3.Lerp(a.Place, b.Place, share), Quaternion.Slerp(a.Turn, b.Turn, share), Vector3.Lerp(a.Size, b.Size, share));
+
+    /// <summary>Stands like the animation at this time. Below 1, <paramref name="share"/> mixes it with what <see cref="Remember"/> kept.</summary>
+    public void Set(ModelAnimation animation, float time, float share = 1) => Set(animation, time, share, []);
+
+    /// <summary>The same with animations of body parts on top, in this order. Without an animation the rest stands as if nothing plays.</summary>
+    internal void Set(ModelAnimation? animation, float time, float share, ReadOnlySpan<ModelLayer> layers)
+    {
+        Read(animation, time, _now, null);
+        if (share < 1) for (int i = 0; i < _now.Length; i++) _now[i] = Mix(_from[i], _now[i], share);
+        _now.CopyTo(_whole, 0);
+        foreach (var layer in layers)
+        {
+            Read(layer.Animation, layer.Time, _layer, layer.Nodes);
+            for (int i = 0; i < _now.Length; i++) if (layer.Nodes[i]) _now[i] = layer.Share >= 1 ? _layer[i] : Mix(_now[i], _layer[i], layer.Share);
+        }
 
         for (int i = 0; i < _now.Length; i++)
         {
             var node = Rig.Nodes[i];
-            var local = node.Fixed ?? Matrix4x4.CreateScale(_now[i].Size) * Matrix4x4.CreateFromQuaternion(_now[i].Turn) * Matrix4x4.CreateTranslation(_now[i].Place);
+            var local = node.Fixed ?? Local(_now[i].Place, _now[i].Turn, _now[i].Size);
             _world[i] = node.Parent < 0 ? local : local * _world[node.Parent];
         }
         var bounds = BoundingBox.Empty;

@@ -32,12 +32,18 @@ public sealed class AnimationPreview
     /// <summary>A preview started or ended.</summary>
     public event Action? Changed;
 
-    /// <summary>Plays the animation again and again until <see cref="Stop"/>.</summary>
-    public void Play(ModelAnimator animator, string animation)
+    /// <summary>Plays the animation again and again until <see cref="Stop"/>. With a body part it plays only there, and the rest does what it starts the game with.</summary>
+    public void Play(ModelAnimator animator, string animation, string bodyPart = "")
     {
         if (Animator is not null && Animator != animator) Stop();
         Animator = animator;
-        animator.Play(animation, restart: true);
+        animator.StopOn("");
+        if (bodyPart.Length == 0) animator.Play(animation, restart: true);
+        else
+        {
+            if (animator.Mesh?.Rig is { } rig) animator.Play(rig.Find(animator.Animation)?.Name ?? rig.Animations[0].Name);
+            animator.PlayOn(bodyPart, animation, once: false);
+        }
         _clock.Restart();
         _timer.Start();
         Moved?.Invoke();

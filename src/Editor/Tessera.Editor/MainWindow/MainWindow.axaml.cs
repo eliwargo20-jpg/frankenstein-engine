@@ -77,13 +77,16 @@ public partial class MainWindow : Window
             Workspaces.SelectedItem = TabScene;
             var name = Tessera.AssetManagement.AssetFiles.SplitName(asset.FileName).Name;
             var at = Viewport3D.ViewCenter;
+            float scale = Tessera.Rendering3D.ModelSize.ScaleFor(mesh);
             session.CreateObject(name, null, o =>
             {
                 o.Transform!.Position = new(MathF.Round(at.X, 1), 0, MathF.Round(at.Z, 1));
+                o.Transform.Scale = new(scale);
                 // Characters in .glb files look toward +Z, and forward is -Z here.
                 o.AddComponent(new Tessera.Rendering3D.MeshRenderer { Model = new AssetRef(asset.Id), ModelTurn = mesh.Rig is null ? 0 : 180 });
                 if (mesh.Rig is not null) o.AddComponent(new Tessera.Animation.ModelAnimator());
             });
+            if (scale != 1) SetStatus($"{name} is {(scale < 1 ? "very big" : "tiny")} in its file, so it was placed at {scale * 100:0.######}% of that size. Change Scale in the Inspector if that is wrong.");
             if (session.Scene.Dimension != SceneDimension.ThreeD) SetStatus($"{name} was added, but it can't be seen: this is a 2D scene. Turn on Advanced Mode and press \"3D\" above the scene.");
         };
         Inspector.Preview = Viewport3D.Preview;

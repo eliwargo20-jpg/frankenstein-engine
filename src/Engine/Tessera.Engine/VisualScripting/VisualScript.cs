@@ -242,6 +242,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             {
                 if (_animator is Animation.SpriteAnimator sprite) sprite.EventReached += OnAnimationEvent;
                 _animator.Ended += OnAnimationFinished;
+                if (_animator is Animation.ModelAnimator model) model.PartEnded += OnPartAnimationFinished;
             }
         }
         if (_program.Stacks.Any(s => s.Event is HatEvent.Clicked or HatEvent.ElementChanged or HatEvent.ElementEntered))
@@ -298,6 +299,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (_animator is null) return;
         if (_animator is Animation.SpriteAnimator sprite) sprite.EventReached -= OnAnimationEvent;
         _animator.Ended -= OnAnimationFinished;
+        if (_animator is Animation.ModelAnimator model) model.PartEnded -= OnPartAnimationFinished;
         _animator = null;
     }
 
@@ -346,6 +348,9 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
 
     private void OnAnimationFinished(Animation.IAnimationPlayer animator) =>
         StartAnimationStacks(HatEvent.AnimationFinished, s => s.Argument.Length == 0 || animator.IsCurrent(s.Argument));
+
+    private void OnPartAnimationFinished(Rendering3D.ModelAnimation animation) =>
+        StartAnimationStacks(HatEvent.AnimationFinished, s => s.Argument.Length == 0 || animation.Matches(s.Argument));
 
     private void StartAnimationStacks(HatEvent hat, Func<CompiledStack, bool> wanted)
     {

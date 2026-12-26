@@ -134,6 +134,7 @@ public static class ProjectValidator
             issues.CurrentFile = sceneFile;
             Animation.AnimationLibrary.ValidateScene(scene, issues);
             Animation.ModelAnimator.ValidateScene(scene, issues, assets);
+            Rendering3D.AttachToModel.ValidateScene(scene, issues, assets);
             Tilemaps.Tilemap2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleEmitter2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleSystem2D.Validate(scene, issues, assets);

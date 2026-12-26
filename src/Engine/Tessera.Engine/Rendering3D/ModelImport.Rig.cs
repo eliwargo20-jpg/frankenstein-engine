@@ -123,6 +123,9 @@ public static partial class ModelImporter
                 var normals = _missingNormals ? Mesh.ComputeNormals(points, _idx.ToArray()) : _ownNormals.ToArray();
                 var reach = Enumerable.Repeat(BoundingBox.Empty, _bones.Count).ToArray();
                 for (int i = 0; i < _boneOf.Count; i++) if (_weights[i] > 0) reach[_boneOf[i]] = reach[_boneOf[i]].Include(points[i / 4]);
+                // What the lists of body parts offer: not the things that only hang on a body part, such as a sword.
+                var moved = _animations.SelectMany(a => a.Tracks).Select(t => t.Node).Concat(_nodes.Select(n => n.Parent)).ToHashSet();
+                foreach (var (_, part, skin) in _drawn) if (skin is not null || !moved.Contains(part)) _nodes[part] = _nodes[part] with { IsBodyPart = false };
                 return new ModelRig(_nodes, _bones.Select((b, i) => new ModelBone(b.Node, b.Bind, reach[i])).ToList(), points, normals, _boneOf.ToArray(), _weights.ToArray(), _animations);
             }
 

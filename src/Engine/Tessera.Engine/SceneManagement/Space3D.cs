@@ -80,7 +80,7 @@ public static class Space3D
     }
 
     private static Vector3 ToParent(Scene scene, GameObject o, Vector3 world) =>
-        scene.Find(o.ParentId) is { } parent && Matrix4x4.Invert(scene.GetWorldMatrix(parent), out var inverse) ? Vector3.TransformNormal(world, inverse) : world;
+        o.ParentId is not null && Matrix4x4.Invert(scene.GetParentMatrix(o), out var inverse) ? Vector3.TransformNormal(world, inverse) : world;
 
     private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 }

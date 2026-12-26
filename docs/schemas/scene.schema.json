@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "ModelAnimator", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "ModelAnimator", "AttachToModel", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -108,6 +108,7 @@
         { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } },
         { "if": { "properties": { "type": { "const": "MeshRenderer" } } }, "then": { "$ref": "#/$defs/MeshRenderer" } },
         { "if": { "properties": { "type": { "const": "ModelAnimator" } } }, "then": { "$ref": "#/$defs/ModelAnimator" } },
+        { "if": { "properties": { "type": { "const": "AttachToModel" } } }, "then": { "$ref": "#/$defs/AttachToModel" } },
         { "if": { "properties": { "type": { "const": "Light" } } }, "then": { "$ref": "#/$defs/Light" } },
         { "if": { "properties": { "type": { "const": "Rigidbody3D" } } }, "then": { "$ref": "#/$defs/Rigidbody3D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
@@ -130,7 +131,18 @@
         "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
         "castShadows": { "type": "boolean", "default": true },
         "visible": { "type": "boolean", "default": true, "description": "False hides the shape and its shadow (since 0.16.0)." },
-        "modelTurn": { "type": "number", "default": 0, "description": "Turns the model around its height, in degrees. 180 for characters that look toward +Z, as in most .glb files." }
+        "modelTurn": { "type": "number", "default": 0, "description": "Turns the model around its height, in degrees. 180 for characters that look toward +Z, as in most .glb files." },
+        "hiddenParts": { "type": "string", "default": "", "description": "Names of the model's parts that are not drawn, with commas between them." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "AttachToModel": {
+      "description": "Holds the object on a body part of its parent's animated 3D model. Its position, rotation and scale are then relative to that body part.",
+      "properties": {
+        "type": {}, "id": {},
+        "bodyPart": { "type": "string", "default": "", "description": "Name of the body part, such as \"Right Hand\"." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

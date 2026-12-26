@@ -580,6 +580,9 @@ public class Phase2IntegrationTests
               { "type": "Transform", "id": "bot.t", "position": [60, 0, 0] },
               { "type": "MeshRenderer", "id": "bot.m", "model": "model-bot", "modelTurn": 180 },
               { "type": "ModelAnimator", "id": "bot.a", "animation": "Walk", "playOnStart": true, "speed": 1.5, "blendSeconds": 0.3 } ] },
+            { "id": "bot-hat", "name": "Bot Hat", "parent": "bot", "components": [
+              { "type": "Transform", "id": "bot-hat.t", "position": [0, 0.5, 0] },
+              { "type": "AttachToModel", "id": "bot-hat.a", "bodyPart": "Head" } ] },
             { "id": "box3d", "name": "Box 3D", "components": [
               { "type": "Transform", "id": "box3d.t", "position": [40, 0, 0] },
               { "type": "MeshRenderer", "id": "box3d.m", "shape": "Capsule", "model": null, "material": null, "color": "#80C0FF", "castShadows": false },
