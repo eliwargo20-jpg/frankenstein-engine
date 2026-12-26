@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0, Frankenstein Engine (2026-12-26)
 
 ### Added
 - **3D characters hold things.** Put an object inside a character and choose a body part at "Attached to" in the Inspector, or use the blocks "hold ... with ...", "let go of ..." and "place of my ...". It moves with every animation and doesn't push the one who holds it.
