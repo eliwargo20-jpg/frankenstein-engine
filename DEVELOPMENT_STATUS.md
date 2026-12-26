@@ -17,7 +17,7 @@ Updated 2026-12-25 · version 0.18.0 · phases follow the Frankenstein Engine sp
 | Material window, preview, buttons in Assets and Inspector | `src/Editor/Tessera.Editor/Materials/`, `MainWindow/MainWindow.Materials.cs` |
 | Light and pictures in the editor's 3D view | `src/Engine/Tessera.Engine/Rendering3D/` (`SurfaceShading`, `SoftwareRenderer3D`) |
 
-Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands, 3D marble run (`ProjectTemplates.MarbleRun.cs`). RPG and visual novel templates are not made yet.
+Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands, 3D marble run (`ProjectTemplates.MarbleRun.cs`), 3D robot yard (`ProjectTemplates.RobotYard.cs`, its model in `RobotModel.cs`). RPG and visual novel templates are not made yet.
 
 ## 3D physics (2026-12-25)
 | Part | Location |
@@ -27,6 +27,16 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D isl
 | Components, and the physics of older projects | `src/Engine/Tessera.Engine/Physics3D/Physics3D.cs` |
 | The choice between them (`physics.realistic3D`) | `Projects/GameProject.cs`, `GameLauncher.CreateWorlds`, project settings in `MainWindow/Dialogs.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase5/RigidWorld3DTests.cs`, `Workflows/Blocks3DTests.cs` (both kinds), `CrystalYardTests.cs`, `MarbleRunTests.cs` |
+
+## Animated 3D models (2026-12-26, not released yet)
+| Part | Location |
+|---|---|
+| Reading skeletons, animations and pictures | `src/Engine/Tessera.Engine/Rendering3D/ModelImport.Rig.cs` |
+| Skeleton, animation, pose | `src/Engine/Tessera.Engine/Rendering3D/ModelRig.cs` |
+| Playing and blending | `src/Engine/Tessera.Engine/Animation/ModelAnimator.cs` |
+| Drawing in games | `src/Engine/Tessera.Rendering/Rendering3D/SceneRenderer3D.cs` |
+| Preview, Inspector, Assets | `src/Editor/Tessera.Editor/` (`SceneEditor/AnimationPreview.cs`, `Inspector/InspectorPanel.cs`, `AssetBrowser/AssetBrowserView.cs`) |
+| Tests | `Phase5/ModelAnimationTests.cs`, `Workflows/RobotYardTests.cs`, `tests/Tessera.Editor.Tests/ModelAnimationEditorTests.cs` |
 
 ## Example game: Crimson Circle
 `examples/CrimsonCircle`, a survivor roguelite made only with engine systems. Parts and folders are in its

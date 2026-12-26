@@ -22,6 +22,10 @@ public static class Model3DIssueCodes
     public const string MaterialTexture = "TS2005";
     /// <summary>Two material files use the same id.</summary>
     public const string DuplicateMaterial = "TS2006";
+    /// <summary>A ModelAnimator without a model that has animations.</summary>
+    public const string NothingToAnimate = "TS2007";
+    /// <summary>A ModelAnimator starts with an animation that its model does not have.</summary>
+    public const string UnknownAnimation = "TS2008";
     /// <summary>A 3D component is used in a 2D scene (or the other way round) or is missing something it needs.</summary>
     public const string Setup3D = "TS2007";
 }
@@ -31,7 +35,7 @@ public static class Model3DIssueCodes
 /// embedded or neighbouring .bin buffers, and .glb). Model files are untrusted input: sizes are limited, external files
 /// must sit next to the model, and problems are reported instead of thrown.
 /// </summary>
-public static class ModelImporter
+public static partial class ModelImporter
 {
     public const long MaxFileBytes = 256L * 1024 * 1024;
 
@@ -71,6 +75,31 @@ public static class ModelImporter
         var dir = Path.GetDirectoryName(Path.GetFullPath(modelPath))!;
         var full = Path.GetFullPath(Path.Combine(dir, reference.Replace('/', Path.DirectorySeparatorChar)));
         return full.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+
+    private static readonly string[] CompanionTypes = [".bin", ".png", ".jpg", ".jpeg", ".mtl"];
+
+    /// <summary>The files next to a model that belong to it (its points, pictures and colors), relative to its folder. Never throws.</summary>
+    public static IReadOnlyList<string> Companions(string path)
+    {
+        var found = new List<string>();
+        try
+        {
+            if (new FileInfo(path).Length > MaxFileBytes) return found;
+            IEnumerable<string?> named = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".gltf" when System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject root =>
+                    new[] { "buffers", "images" }.SelectMany(k => root[k] as System.Text.Json.Nodes.JsonArray ?? []).Select(x => x?["uri"]?.GetValue<string>())
+                        .Where(u => u?.StartsWith("data:", StringComparison.Ordinal) == false).Select(u => Uri.UnescapeDataString(u!)),
+                ".obj" => File.ReadLines(path).Where(l => l.StartsWith("mtllib ", StringComparison.Ordinal)).Select(l => l[7..].Trim()),
+                _ => [],
+            };
+            foreach (var name in named.Take(1000))
+                if (name is not null && CompanionTypes.Contains(Path.GetExtension(name).ToLowerInvariant()) && Sibling(path, name) is { } full && File.Exists(full)
+                    && !found.Contains(name, StringComparer.OrdinalIgnoreCase)) found.Add(name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or ArgumentException) { }
+        return found;
     }
 
     // ============================================================================================================ OBJ
@@ -182,9 +211,10 @@ public static class ModelImporter
     /// <summary>
     /// glTF 2.0: the default scene's node hierarchy is flattened into one mesh (node transforms applied). Triangle
     /// primitives with POSITION, NORMAL, TEXCOORD_0 and indices are read; each primitive becomes a sub-mesh with its
-    /// material's base color. Skins, morph targets, animations and textures are not imported (reported as TS2002).
+    /// material's base color and picture. Skins and animations go into <see cref="Mesh.Rig"/>. Morph targets and other
+    /// pictures (bumps, shine) are not imported (reported as TS2002).
     /// </summary>
-    public static class Gltf
+    public static partial class Gltf
     {
         public static Mesh? Load(string path, byte[] data, bool binary, IssueList issues)
         {
@@ -222,7 +252,7 @@ public static class ModelImporter
             }
         }
 
-        private sealed class Reader(string path, JsonObject root, byte[]? glbBin, IssueList issues)
+        private sealed partial class Reader(string path, JsonObject root, byte[]? glbBin, IssueList issues)
         {
             private readonly Dictionary<int, byte[]> _buffers = new();
             private readonly List<Vector3> _p = new(); private readonly List<Vector3> _n = new(); private readonly List<Vector2> _t = new();
@@ -234,10 +264,6 @@ public static class ModelImporter
 
             public Mesh? Read()
             {
-                if (root["skins"] is JsonArray { Count: > 0 }) issues.Warning(Model3DIssueCodes.Unsupported, "Skins (skeletal animation) are not imported yet; the model loads in its rest pose.");
-                if (root["animations"] is JsonArray { Count: > 0 }) issues.Warning(Model3DIssueCodes.Unsupported, "Animations in glTF files are not imported yet.");
-                if (root["textures"] is JsonArray { Count: > 0 }) issues.Info(Model3DIssueCodes.Unsupported, "Textures inside the model are not used; assign a material with a texture on the MeshRenderer.");
-
                 var nodes = root["nodes"] as JsonArray;
                 var roots = new List<int>();
                 int sceneIndex = root["scene"]?.GetValue<int>() ?? 0;
@@ -248,23 +274,33 @@ public static class ModelImporter
                 if (nodes is null || roots.Count == 0)
                 {
                     // No node hierarchy: import every mesh untransformed.
-                    if (root["meshes"] is JsonArray ms) for (int i = 0; i < ms.Count; i++) AddMesh(i, Matrix4x4.Identity);
+                    if (root["meshes"] is JsonArray ms) for (int i = 0; i < ms.Count; i++) AddMesh(i, Matrix4x4.Identity, -1, null);
                 }
-                else foreach (var r in roots) Visit(nodes, r, Matrix4x4.Identity, 0);
+                else
+                {
+                    foreach (var r in roots) Visit(nodes, r, Matrix4x4.Identity, -1, 0, drawn: true);
+                    VisitLooseBones(nodes);
+                    ReadAnimations();
+                    foreach (var (mesh, node, skin) in _drawn) AddMesh(mesh, _worlds[node], node, skin);
+                }
 
                 if (_idx.Count == 0) { issues.Error(Model3DIssueCodes.InvalidModel, "The glTF file contains no triangle meshes."); return null; }
-                return new Mesh(Path.GetFileNameWithoutExtension(path), _p.ToArray(), _missingNormals ? null : _n.ToArray(), _t.ToArray(), _idx.ToArray(), _subs, _materials);
+                return new Mesh(Path.GetFileNameWithoutExtension(path), _p.ToArray(), _missingNormals ? null : _n.ToArray(), _t.ToArray(), _idx.ToArray(), _subs, _materials, MakeRig());
             }
 
-            private void Visit(JsonArray nodes, int index, Matrix4x4 parent, int depth)
+            private void Visit(JsonArray nodes, int index, Matrix4x4 parent, int parentPart, int depth, bool drawn)
             {
-                if (depth > 64 || index < 0 || index >= nodes.Count || nodes[index] is not JsonObject node) return;
+                if (depth > 256 || index < 0 || index >= nodes.Count || nodes[index] is not JsonObject node || _parts.ContainsKey(index)) return;
+                var (place, turn, size) = (Vector3.Zero, Quaternion.Identity, Vector3.One);
+                Matrix4x4? whole = null;
                 var local = Matrix4x4.Identity;
                 if (node["matrix"] is JsonArray m && m.Count == 16)
                 {
                     var f = m.Select(x => (float)x!.GetValue<double>()).ToArray();
                     // glTF matrices are column-major column vectors = row-major row vectors (System.Numerics convention).
                     local = new Matrix4x4(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15]);
+                    if (Matrix4x4.Decompose(local, out var ds, out var dr, out var dt)) (place, turn, size) = (dt, dr, ds);
+                    else whole = local;
                 }
                 else
                 {
@@ -274,23 +310,29 @@ public static class ModelImporter
                         ? new Quaternion((float)q[0]!.GetValue<double>(), (float)q[1]!.GetValue<double>(), (float)q[2]!.GetValue<double>(), (float)q[3]!.GetValue<double>())
                         : Quaternion.Identity;
                     local = Matrix4x4.CreateScale(s) * Matrix4x4.CreateFromQuaternion(r) * Matrix4x4.CreateTranslation(t);
+                    (place, turn, size) = (t, r, s);
                 }
                 var world = local * parent;
-                if (node["mesh"] is JsonValue mv) AddMesh(mv.GetValue<int>(), world);
+                int part = _nodes.Count;
+                _parts[index] = part;
+                _nodes.Add(new ModelNode(Text(node["name"]) ?? $"part {index}", parentPart, place, turn, size, whole));
+                _worlds.Add(world);
+                if (drawn && node["mesh"] is JsonValue mv) _drawn.Add((mv.GetValue<int>(), part, node["skin"]?.GetValue<int>()));
                 if (node["children"] is JsonArray children)
-                    foreach (var c in children) Visit(nodes, c!.GetValue<int>(), world, depth + 1);
+                    foreach (var c in children) Visit(nodes, c!.GetValue<int>(), world, part, depth + 1, drawn);
             }
 
             private static Vector3 Vec3(JsonNode? n, Vector3 fallback) =>
                 n is JsonArray a && a.Count == 3 ? new Vector3((float)a[0]!.GetValue<double>(), (float)a[1]!.GetValue<double>(), (float)a[2]!.GetValue<double>()) : fallback;
 
-            private void AddMesh(int meshIndex, Matrix4x4 world)
+            private void AddMesh(int meshIndex, Matrix4x4 world, int part, int? skinIndex)
             {
                 if (root["meshes"] is not JsonArray meshes || meshIndex < 0 || meshIndex >= meshes.Count) return;
                 if (meshes[meshIndex]?["primitives"] is not JsonArray prims) return;
                 Matrix4x4.Invert(world, out var inv);
                 var normalMatrix = Matrix4x4.Transpose(inv);
                 bool flip = world.GetDeterminant() < 0;
+                var skin = skinIndex is { } si ? Skin(si) : null;
                 foreach (var primNode in prims)
                 {
                     if (primNode is not JsonObject prim) continue;
@@ -304,9 +346,21 @@ public static class ModelImporter
                     if (normals is null) _missingNormals = true;
                     if (_p.Count + positions.Length > Mesh.MaxVertices) throw new InvalidDataException($"More than {Mesh.MaxVertices} vertices.");
 
+                    if (prim["targets"] is JsonArray { Count: > 0 }) WarnOnce("The model has shape keys (morph targets), such as faces that move. They are not imported; the rest is.");
+                    var bones = skin is null ? null : Weights(attrs, skin, positions.Length);
+                    bool turned = flip && bones is null; // a skin ignores where its node is
+
                     int baseVertex = _p.Count, start = _idx.Count;
                     for (int i = 0; i < positions.Length; i++)
                     {
+                        if (bones is { } b)
+                        {
+                            var normal = normals is not null && i < normals.Length ? normals[i] : Vector3.UnitY;
+                            var (p, n) = ModelRig.Move(_rest, b.Of.AsSpan(i * 4, 4), b.Weight.AsSpan(i * 4, 4), positions[i], normal);
+                            _p.Add(p); _n.Add(n);
+                            _t.Add(uvs is not null && i < uvs.Length ? uvs[i] : Vector2.Zero);
+                            continue;
+                        }
                         _p.Add(Vector3.Transform(positions[i], world));
                         _n.Add(normals is not null && i < normals.Length ? SafeNormalize(Vector3.TransformNormal(normals[i], normalMatrix)) : Vector3.UnitY);
                         _t.Add(uvs is not null && i < uvs.Length ? uvs[i] : Vector2.Zero);
@@ -315,10 +369,11 @@ public static class ModelImporter
                     {
                         int a = indices[i], b = indices[i + 1], c = indices[i + 2];
                         if ((uint)a >= positions.Length || (uint)b >= positions.Length || (uint)c >= positions.Length) throw new InvalidDataException("An index is out of range.");
-                        if (flip) (b, c) = (c, b);
+                        if (turned) (b, c) = (c, b);
                         _idx.Add(baseVertex + a); _idx.Add(baseVertex + b); _idx.Add(baseVertex + c);
                     }
                     _subs.Add(new SubMesh(start, _idx.Count - start, MaterialIndex(prim["material"]?.GetValue<int>())));
+                    if (_animations.Count > 0) KeepForRig(positions, normals, bones, part);
                 }
             }
 
@@ -331,6 +386,7 @@ public static class ModelImporter
                 var color = Color.White;
                 string name = "default";
                 float metallic = 0, roughness = 0.6f;
+                ModelPicture? picture = null;
                 if (gltfMaterial is { } gm && root["materials"] is JsonArray mats && gm >= 0 && gm < mats.Count && mats[gm] is JsonObject mat)
                 {
                     name = mat["name"]?.GetValue<string>() ?? $"material {gm}";
@@ -340,9 +396,10 @@ public static class ModelImporter
                             color = new Color(LinearToSrgb(f[0]!.GetValue<double>()), LinearToSrgb(f[1]!.GetValue<double>()), LinearToSrgb(f[2]!.GetValue<double>()), (float)f[3]!.GetValue<double>());
                         metallic = (float)(pbr["metallicFactor"]?.GetValue<double>() ?? 1.0);
                         roughness = (float)(pbr["roughnessFactor"]?.GetValue<double>() ?? 1.0);
+                        if (pbr["baseColorTexture"]?["index"] is JsonValue texture) picture = Picture(texture.GetValue<int>());
                     }
                 }
-                _materials.Add(new MeshMaterialInfo(name, color, Math.Clamp(metallic, 0, 1), Math.Clamp(roughness, 0.04f, 1)));
+                _materials.Add(new MeshMaterialInfo(name, color, Math.Clamp(metallic, 0, 1), Math.Clamp(roughness, 0.04f, 1), picture));
                 _materialMap[key] = _materials.Count - 1;
                 return _materials.Count - 1;
             }
@@ -355,6 +412,7 @@ public static class ModelImporter
             {
                 var acc = (root["accessors"] as JsonArray)?[index] as JsonObject ?? throw new InvalidDataException($"Accessor {index} does not exist.");
                 int count = acc["count"]!.GetValue<int>();
+                if (count is < 0 or > 16 * 1024 * 1024) throw new InvalidDataException($"Accessor {index} is too large.");
                 int ctype = acc["componentType"]!.GetValue<int>();
                 string type = acc["type"]!.GetValue<string>();
                 bool normalized = acc["normalized"]?.GetValue<bool>() ?? false;

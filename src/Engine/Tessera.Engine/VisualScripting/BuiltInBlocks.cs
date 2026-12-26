@@ -395,20 +395,35 @@ internal static class BuiltInBlocks
           Description = "Runs when this object's animation shows a frame with this event, such as a footstep. Add events to frames in the Animation workspace. A running copy restarts." };
         yield return new("animation.whenFinished", BlockCategories.Animation, BlockShape.Hat, "when animation {clip} is over")
         { Event = HatEvent.AnimationFinished, Inputs = [Clip("")], Code = "void OnAnimationFinished_{clip}()",
-          Description = "Runs when this object's animation ends. Animations that repeat never end. Leave it empty for any animation." };
+          Description = "Runs when this object's animation ends. Animations that repeat never end, unless they were played once. Leave it empty for any animation." };
         yield return new("animation.play", BlockCategories.Animation, BlockShape.Stack, "play animation {clip}")
-        { Inputs = [Clip()], Code = "Animator.Play({clip});", Description = "Plays an animation from the Animation workspace on this object. It goes on if it is already playing. Needs a SpriteAnimator.",
+        { Inputs = [Clip()], Code = "Animator.Play({clip});", Description = "Plays an animation on this object: one from the Animation workspace, or one of its 3D model. It goes on if it is already playing. Needs a SpriteAnimator, or a ModelAnimator for a 3D model. Animations of 3D models repeat.",
           Execute = (c, a) => c.Animator?.Play(a[0].AsText()) };
         yield return new("animation.restart", BlockCategories.Animation, BlockShape.Stack, "play animation {clip} from the start")
         { Inputs = [Clip()], Code = "Animator.Play({clip}, restart: true);", Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true) };
+        yield return new("animation.playOnce", BlockCategories.Animation, BlockShape.Stack, "play animation {clip} once")
+        { Inputs = [Clip()], Code = "Animator.Play({clip}, restart: true, once: true);",
+          Description = "Plays an animation from the start and stops at its end, also when it normally repeats. The script goes on at once. \"When animation is over\" runs at the end.",
+          Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true, once: true) };
         yield return new("animation.playUntilDone", BlockCategories.Animation, BlockShape.Stack, "play animation {clip} until done")
         { Inputs = [Clip()], Code = "yield return Animator.PlayUntilDone({clip});",
-          Description = "Plays an animation from the start and waits until it was shown once. An animation that repeats goes on playing afterwards.",
-          Execute = (c, a) => c.Animator?.Play(a[0].AsText(), restart: true),
-          WaitWhile = (c, a) => c.Self.GetComponent<SpriteAnimator>() is { IsPlaying: true, Rounds: 0, CurrentClip: { } clip } && clip.Matches(a[0].AsText()) };
+          Description = "Plays an animation from the start and waits until it was shown once. An animation that repeats goes on playing afterwards. One of a 3D model stops in its last pose.",
+          Execute = (c, a) => { if (c.Animator is { } an) an.Play(a[0].AsText(), restart: true, once: an is ModelAnimator); },
+          WaitWhile = (c, a) => c.Animator is { IsPlaying: true, Rounds: 0 } an && an.IsCurrent(a[0].AsText()) };
         yield return new("animation.stop", BlockCategories.Animation, BlockShape.Stack, "stop animation") { Code = "Animator.Stop();", Execute = (c, _) => c.Animator?.Stop() };
         yield return new("animation.setSpeed", BlockCategories.Animation, BlockShape.Stack, "set animation speed to {speed}")
-        { Inputs = [Num("speed", 1)], Code = "Animator.Speed = {speed};", Execute = (c, a) => { if (c.Self.GetComponent<SpriteAnimator>() is { } an) an.Speed = (float)Math.Max(0, a[0].AsNumber()); } };
+        { Inputs = [Num("speed", 1)], Code = "Animator.Speed = {speed};", Execute = (c, a) => { if (c.Animator is { } an) an.Speed = (float)Math.Max(0, a[0].AsNumber()); } };
+        yield return new("animation.setBlend", BlockCategories.Animation, BlockShape.Stack, "change 3D animations smoothly in {seconds} seconds")
+        { Inputs = [Num("seconds", 0.2)], Code = "ModelAnimator.BlendSeconds = {seconds};",
+          Description = "How long one animation of a 3D model takes to change into the next, such as from standing to walking. 0 changes at once.",
+          Execute = (c, a) =>
+          {
+              if (c.Self.GetComponent<ModelAnimator>() is { } an) an.BlendSeconds = (float)Math.Clamp(a[0].AsNumber(), 0, 10);
+              else c.WarnOnce("blend", $"'{c.Self.Name}' has no ModelAnimator, so its animations can't change smoothly.");
+          } };
+        yield return new("animation.progress", BlockCategories.Animation, BlockShape.Reporter, "animation progress in %")
+        { ReturnType = BlockType.Number, Code = "(Animator.Progress * 100)", Description = "How much of the animation was shown, from 0 to 100. For example, a sword can hit when more than half of its swing is over.",
+          Evaluate = (c, _) => N((c.Animator?.Progress ?? 0) * 100) };
         yield return new("animation.isPlaying", BlockCategories.Animation, BlockShape.Boolean, "animation playing?")
         { ReturnType = BlockType.Boolean, Code = "Animator.IsPlaying", Evaluate = (c, _) => B(c.Animator?.IsPlaying == true) };
         yield return new("animation.frame", BlockCategories.Animation, BlockShape.Reporter, "animation frame number")

@@ -192,11 +192,13 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | Code | Meaning / fix |
 |---|---|
 | TS2001 | Model file unreadable or invalid (not glTF 2.0/OBJ, broken buffers, bad indices) |
-| TS2002 | Model feature not imported (skins, animations, textures inside the model, non-triangle primitives): warning |
+| TS2002 | Model feature not imported (shape keys, sparse accessors, more than four bones per point, non-triangle primitives, a damaged animation or picture): warning |
 | TS2003 | Model too large (256 MB file, 4 million vertices) |
 | TS2004 | Invalid material file (bad color, `metallic`/`roughness` outside 0..1, bad `tiling`) |
 | TS2005 | Material `texture` does not exist or is not a texture |
 | TS2006 | Two material files use the same id |
+| TS2007 | A `ModelAnimator` has no 3D model on its object, or one without animations (warning; nothing moves) |
+| TS2008 | A `ModelAnimator` starts with an animation its model doesn't have (warning; the fix lists the names) |
 
 ## Text (TS21xx)
 

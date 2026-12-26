@@ -112,6 +112,8 @@ public sealed class AssetBrowserView : UserControl
     public event Action? AssetsChanged;
     /// <summary>Asks the window to add a copy of this prefab where the Scene view looks.</summary>
     public event Action<Prefab>? PlacePrefabRequested;
+    /// <summary>The user wants a 3D model in the scene.</summary>
+    public event Action<AssetEntry, Tessera.Rendering3D.Mesh>? PlaceModelRequested;
     /// <summary>The user wants to open a clip in the Animation workspace.</summary>
     public event Action<string>? EditAnimationRequested;
     /// <summary>The user wants to change a material.</summary>
@@ -348,6 +350,7 @@ public sealed class AssetBrowserView : UserControl
                 AddOpen("Edit Material…", "Changes its color, its picture and how much it shines", () => EditMaterialRequested?.Invoke(asset.Id));
                 break;
             case AssetType.Font: BuildFontDetails(asset, session); break;
+            case AssetType.Model: BuildModelDetails(asset, session); break;
             default: AddLine("This kind of asset has no settings.", muted: true); break;
         }
         BuildFileActions(asset, session);
@@ -372,6 +375,20 @@ public sealed class AssetBrowserView : UserControl
         var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         if (muted) block.Classes.Add("muted");
         _details.Children.Add(block);
+    }
+
+    private void BuildModelDetails(AssetEntry asset, EditorSession session)
+    {
+        if (Tessera.Rendering3D.MeshLibrary.Shared(session.Project.Assets).Get(session.Project.Assets, asset.Id) is not { } mesh)
+        {
+            AddLine("This model can't be used. The Console tab says why.", muted: true);
+            return;
+        }
+        var size = mesh.Bounds.Size;
+        AddLine($"A 3D model with {mesh.TriangleCount} triangles. It is {Num(size.X)} wide, {Num(size.Y)} high and {Num(size.Z)} deep.", muted: true);
+        if (mesh.Rig is { } rig) AddLine($"Animations: {string.Join(", ", rig.Animations.Take(40).Select(a => $"{a.Name} ({Num(a.Seconds)} s)"))}{(rig.Animations.Count > 40 ? ", …" : "")}");
+        else AddLine("It has no animations.", muted: true);
+        AddOpen("Place in Scene", mesh.Rig is null ? "Adds an object with this model" : "Adds an object that shows this model and plays its animations", () => PlaceModelRequested?.Invoke(asset, mesh));
     }
 
     /// <summary>Shows the font as the game draws it.</summary>

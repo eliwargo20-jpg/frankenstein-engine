@@ -245,6 +245,11 @@ public sealed class MeshLibrary
 {
     private readonly Dictionary<string, (Mesh? Mesh, DateTime Stamp)> _cache = new(StringComparer.Ordinal);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AssetDatabase, MeshLibrary> OfProjects = new();
+
+    /// <summary>The models of an open project. Checking, drawing and playing share them, so a file is read once.</summary>
+    public static MeshLibrary Shared(AssetDatabase assets) => OfProjects.GetValue(assets, _ => new MeshLibrary());
+
     /// <summary>Issues from the most recent failed load (for the editor's problems list).</summary>
     public IssueList LastIssues { get; private set; } = new();
 
@@ -271,7 +276,7 @@ public sealed class MeshLibrary
     {
         if (game is null) return new MeshLibrary();
         var lib = game.Get<MeshLibrary>();
-        if (lib is null) { lib = new MeshLibrary(); game.Register(lib); }
+        if (lib is null) { lib = game.Assets is { } assets ? Shared(assets) : new MeshLibrary(); game.Register(lib); }
         return lib;
     }
 }

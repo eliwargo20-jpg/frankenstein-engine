@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "ModelAnimator", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -107,6 +107,7 @@
         { "if": { "properties": { "type": { "const": "Parallax2D" } } }, "then": { "$ref": "#/$defs/Parallax2D" } },
         { "if": { "properties": { "type": { "const": "MovingPlatform2D" } } }, "then": { "$ref": "#/$defs/MovingPlatform2D" } },
         { "if": { "properties": { "type": { "const": "MeshRenderer" } } }, "then": { "$ref": "#/$defs/MeshRenderer" } },
+        { "if": { "properties": { "type": { "const": "ModelAnimator" } } }, "then": { "$ref": "#/$defs/ModelAnimator" } },
         { "if": { "properties": { "type": { "const": "Light" } } }, "then": { "$ref": "#/$defs/Light" } },
         { "if": { "properties": { "type": { "const": "Rigidbody3D" } } }, "then": { "$ref": "#/$defs/Rigidbody3D" } },
         { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
@@ -128,7 +129,21 @@
         "material": { "$ref": "#/$defs/idOrNull", "default": null, "description": "Material id." },
         "color": { "$ref": "#/$defs/color", "default": "#FFFFFF" },
         "castShadows": { "type": "boolean", "default": true },
-        "visible": { "type": "boolean", "default": true, "description": "False hides the shape and its shadow (since 0.16.0)." }
+        "visible": { "type": "boolean", "default": true, "description": "False hides the shape and its shadow (since 0.16.0)." },
+        "modelTurn": { "type": "number", "default": 0, "description": "Turns the model around its height, in degrees. 180 for characters that look toward +Z, as in most .glb files." }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
+
+    "ModelAnimator": {
+      "description": "Plays the animations of the 3D model in the MeshRenderer on the same object (.glb or .gltf with a skeleton or moving parts).",
+      "properties": {
+        "type": {}, "id": {},
+        "animation": { "type": "string", "default": "", "description": "Name of the animation to start with; empty for the first one." },
+        "playOnStart": { "type": "boolean", "default": true },
+        "speed": { "type": "number", "default": 1 },
+        "blendSeconds": { "type": "number", "default": 0.2, "description": "How long the change from one animation to the next takes." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

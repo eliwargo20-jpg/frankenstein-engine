@@ -21,7 +21,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
 - `tests/Tessera.Engine.Tests/Workflows` (part of the next line): whole workflows on disk, through the same loader, validator and runner that a game uses. `WorkflowTests`: blocks
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
   `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. It runs with both kinds of 3D physics. `CrystalYardTests` plays the
-  example with keys and mouse until it is won. `MarbleRunTests` does the same with the marble template, at 30, 60 and 144 pictures per second. `LargeSceneTests`: see "Performance".
+  example with keys and mouse until it is won. `MarbleRunTests` does the same with the marble template, at 30, 60 and 144 pictures per second, and `RobotYardTests` with the animated robot. `LargeSceneTests`: see "Performance".
 - `tests/Tessera.Engine.Tests` (1637): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running

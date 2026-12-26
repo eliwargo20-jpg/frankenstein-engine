@@ -19,6 +19,7 @@ public static class AnimationModule
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.Register<SpriteAnimator>();
+        registry.Register<ModelAnimator>();
         AssetDatabase.RegisterDocumentIndexer(AnimationLibrary.Indexer);
     }
 

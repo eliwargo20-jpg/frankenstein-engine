@@ -84,7 +84,7 @@ public sealed class BlockContext
         get
         {
             foreach (var c in Self.Components) if (c is IAnimationPlayer p) return p;
-            WarnOnce("animator", $"'{Self.Name}' has no SpriteAnimator, so animation blocks do nothing.");
+            WarnOnce("animator", $"'{Self.Name}' has no SpriteAnimator or ModelAnimator, so animation blocks do nothing.");
             return null;
         }
     }

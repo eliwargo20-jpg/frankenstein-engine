@@ -71,6 +71,22 @@ public partial class MainWindow : Window
             Workspaces.SelectedItem = TabScene;
             _session.PlacePrefab(prefab, Viewport.IsVisible && Viewport.Bounds.Width > 0 ? Viewport.ViewCenter : null);
         };
+        Bottom.Assets.PlaceModelRequested += (asset, mesh) =>
+        {
+            if (_session is not { } session) return;
+            Workspaces.SelectedItem = TabScene;
+            var name = Tessera.AssetManagement.AssetFiles.SplitName(asset.FileName).Name;
+            var at = Viewport3D.ViewCenter;
+            session.CreateObject(name, null, o =>
+            {
+                o.Transform!.Position = new(MathF.Round(at.X, 1), 0, MathF.Round(at.Z, 1));
+                // Characters in .glb files look toward +Z, and forward is -Z here.
+                o.AddComponent(new Tessera.Rendering3D.MeshRenderer { Model = new AssetRef(asset.Id), ModelTurn = mesh.Rig is null ? 0 : 180 });
+                if (mesh.Rig is not null) o.AddComponent(new Tessera.Animation.ModelAnimator());
+            });
+            if (session.Scene.Dimension != SceneDimension.ThreeD) SetStatus($"{name} was added, but it can't be seen: this is a 2D scene. Turn on Advanced Mode and press \"3D\" above the scene.");
+        };
+        Inspector.Preview = Viewport3D.Preview;
         Hierarchy.ShowPrefabRequested += id => { ShowBottom(); Bottom.ShowAssets(); Bottom.Assets.Show(id); };
         Bottom.Assets.AssetsChanged += OnAssetsChanged;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);

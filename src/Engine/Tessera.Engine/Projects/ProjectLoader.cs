@@ -157,6 +157,13 @@ public static partial class ProjectCreator
         foreach (var material in template.Materials)
             SafeFile.WriteAllText(Path.Combine(root, Rendering3D.Material.Folder, material.Name + Rendering3D.Material.FileExtension), material.Serialize());
 
+        foreach (var file in template.Files)
+        {
+            var path = Path.Combine(root, file.Path);
+            File.WriteAllBytes(path, file.Make());
+            File.WriteAllText(path + EngineInfo.MetaExtension, new AssetManagement.AssetMeta { Id = file.Id, Type = file.Type }.Serialize());
+        }
+
         var scene = template.BuildScene();
         var settings = new ProjectSettings { Name = name, StartupScene = scene.Id, FastLoops = true, Physics = { Realistic3D = true }, Window = { Title = name, Width = width, Height = height } };
         var project = new GameProject(root, Path.Combine(root, name + EngineInfo.ProjectExtension), settings);

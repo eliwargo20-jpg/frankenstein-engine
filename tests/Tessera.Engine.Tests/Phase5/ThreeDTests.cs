@@ -81,7 +81,7 @@ public class MeshAndImportTests
         var mesh = ModelImporter.Load(gltf, issues);
         Assert.True(mesh is not null, string.Join("\n", issues.Items));
         Assert.Equal(10f, mesh!.Bounds.Min.X, 4);
-        Assertions.HasIssue(issues.Items, Model3DIssueCodes.Unsupported); // skins are reported, not fatal
+        Assert.Empty(issues.Items); // a skin that nothing uses is no problem
 
         // Same content as GLB (JSON chunk + BIN chunk).
         var json = Encoding.UTF8.GetBytes(Json(""));

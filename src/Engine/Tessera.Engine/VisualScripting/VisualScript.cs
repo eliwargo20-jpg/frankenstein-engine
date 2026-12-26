@@ -25,7 +25,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private readonly Dictionary<GameObject, int> _touching = new();
     private BlockContext? _context;
     private CompiledBlockScript? _program;
-    private Animation.SpriteAnimator? _animator; // set while this script listens to it
+    private Animation.IAnimationPlayer? _animator; // set while this script listens to it
     private UI.UiInput? _ui; // the same
 
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
@@ -236,12 +236,12 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         _bus.Subscribe(this);
         if (_program.Stacks.Any(s => s.Event is HatEvent.AnimationEvent or HatEvent.AnimationFinished))
         {
-            _animator = GameObject.GetComponent<Animation.SpriteAnimator>();
-            if (_animator is null) Log.Warn("script", $"'{GameObject.Name}' has no SpriteAnimator, so its \"when animation\" blocks never run.");
+            _animator = GameObject.Components.OfType<Animation.IAnimationPlayer>().FirstOrDefault();
+            if (_animator is null) Log.Warn("script", $"'{GameObject.Name}' has no SpriteAnimator or ModelAnimator, so its \"when animation\" blocks never run.");
             else
             {
-                _animator.EventReached += OnAnimationEvent;
-                _animator.Finished += OnAnimationFinished;
+                if (_animator is Animation.SpriteAnimator sprite) sprite.EventReached += OnAnimationEvent;
+                _animator.Ended += OnAnimationFinished;
             }
         }
         if (_program.Stacks.Any(s => s.Event is HatEvent.Clicked or HatEvent.ElementChanged or HatEvent.ElementEntered))
@@ -296,8 +296,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             _ui = null;
         }
         if (_animator is null) return;
-        _animator.EventReached -= OnAnimationEvent;
-        _animator.Finished -= OnAnimationFinished;
+        if (_animator is Animation.SpriteAnimator sprite) sprite.EventReached -= OnAnimationEvent;
+        _animator.Ended -= OnAnimationFinished;
         _animator = null;
     }
 
@@ -344,8 +344,8 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private void OnAnimationEvent(Animation.SpriteAnimator animator, string name) =>
         StartAnimationStacks(HatEvent.AnimationEvent, s => string.Equals(s.Argument, name, StringComparison.OrdinalIgnoreCase));
 
-    private void OnAnimationFinished(Animation.SpriteAnimator animator) =>
-        StartAnimationStacks(HatEvent.AnimationFinished, s => s.Argument.Length == 0 || animator.CurrentClip?.Matches(s.Argument) == true);
+    private void OnAnimationFinished(Animation.IAnimationPlayer animator) =>
+        StartAnimationStacks(HatEvent.AnimationFinished, s => s.Argument.Length == 0 || animator.IsCurrent(s.Argument));
 
     private void StartAnimationStacks(HatEvent hat, Func<CompiledStack, bool> wanted)
     {

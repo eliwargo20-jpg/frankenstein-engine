@@ -576,6 +576,10 @@ public class Phase2IntegrationTests
               { "type": "CircleCollider2D", "id": "drone.col", "radius": 0.3 },
               { "type": "TopDownController2D", "id": "drone.ctl", "moveXAxis": "MoveX", "moveYAxis": "MoveY", "speed": 4, "acceleration": 30,
                 "normalizeDiagonal": true, "flipSprite": false, "idleClip": null, "walkClip": null } ] },
+            { "id": "bot", "name": "Bot", "components": [
+              { "type": "Transform", "id": "bot.t", "position": [60, 0, 0] },
+              { "type": "MeshRenderer", "id": "bot.m", "model": "model-bot", "modelTurn": 180 },
+              { "type": "ModelAnimator", "id": "bot.a", "animation": "Walk", "playOnStart": true, "speed": 1.5, "blendSeconds": 0.3 } ] },
             { "id": "box3d", "name": "Box 3D", "components": [
               { "type": "Transform", "id": "box3d.t", "position": [40, 0, 0] },
               { "type": "MeshRenderer", "id": "box3d.m", "shape": "Capsule", "model": null, "material": null, "color": "#80C0FF", "castShadows": false },
@@ -650,8 +654,12 @@ public class Phase2IntegrationTests
         }
         """;
 
-    private static void AddFire(string root) =>
+    private static void AddFire(string root)
+    {
         File.WriteAllText(Path.Combine(root, "Effects", "Fire.effect.json"), """{ "formatVersion": 1, "id": "fx-fire", "name": "Fire" }""");
+        File.WriteAllBytes(Path.Combine(root, "Assets", "Bot.glb"), RobotModel.Glb());
+        File.WriteAllText(Path.Combine(root, "Assets", "Bot.glb.meta"), """{ "formatVersion": 1, "id": "model-bot", "type": "Model" }""");
+    }
 
     [Fact]
     public void SceneUsingEveryComponent_RoundTrips_Validates_AndRuns()

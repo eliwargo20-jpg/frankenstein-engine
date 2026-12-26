@@ -12,7 +12,8 @@ namespace Tessera.Rendering.Rendering3D;
 /// Forward renderer for 3D scenes (OpenGL 3.3): one pass per mesh part with up to 8 lights, "PBR-lite" shading
 /// (Lambert diffuse, GGX specular with Schlick Fresnel from metallic/roughness), base color textures with tiling,
 /// emissive, unlit materials, sRGB-correct lighting, and a 2048² shadow map for the first shadow-casting directional
-/// light (3×3 PCF). Meshes are uploaded once and cached.
+/// light (3×3 PCF). Meshes are uploaded once and cached. The points of animated models are moved in the vertex shaders: the bones of
+/// all of them are in one texture, which is filled once per frame.
 /// </summary>
 public sealed unsafe class SceneRenderer3D : IDisposable
 {
@@ -27,7 +28,14 @@ public sealed unsafe class SceneRenderer3D : IDisposable
     private readonly uint _shadowFbo, _shadowTex;
     private readonly Texture2D _white;
     private readonly Dictionary<string, int> _uniforms = new();
-    private readonly int _shadowMvp;
+    private readonly int _shadowMvp, _shadowFirstBone, _shadowBones;
+    private readonly uint _boneTex;
+    private readonly Dictionary<ModelPose, int> _firstBone = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ModelRig, GpuMesh> _rigs = new(ReferenceEqualityComparer.Instance);
+    private Matrix4x4[] _bones = new Matrix4x4[BonesPerRow];
+    /// <summary>Four texels hold a bone, so a row of the texture is 1024 wide, which every graphics card allows.</summary>
+    private const int BonesPerRow = 256;
+    private const int MaxBoneRows = 1024;
 
     public SceneRenderer3D(GL gl, AssetDatabase assets, TextureCache? textures = null)
     {
@@ -38,6 +46,13 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _program = Link(VertexShader, FragmentShader);
         _shadowProgram = Link(ShadowVertex, ShadowFragment);
         _shadowMvp = gl.GetUniformLocation(_shadowProgram, "uMvp");
+        _shadowFirstBone = gl.GetUniformLocation(_shadowProgram, "uFirstBone");
+        _shadowBones = gl.GetUniformLocation(_shadowProgram, "uBones");
+        _boneTex = gl.GenTexture();
+        gl.BindTexture(TextureTarget.Texture2D, _boneTex);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, 0);
 
         _shadowTex = gl.GenTexture();
         gl.BindTexture(TextureTarget.Texture2D, _shadowTex);
@@ -84,6 +99,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         var bg = camera?.BackgroundColor ?? new Core.Color(0.1f, 0.1f, 0.12f);
         _queue.Build(scene, _assets, meshes, materials);
         LastDrawCalls = 0; LastTriangles = 0;
+        UploadBones();
 
         // ---- shadow pass
         int shadowLight = ShadowsEnabled ? _queue.Lights.FindIndex(l => l.Type == LightType.Directional && l.CastShadows) : -1;
@@ -100,12 +116,13 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             _gl.Enable(EnableCap.PolygonOffsetFill);
             _gl.PolygonOffset(1.5f, 2f);
             _gl.UseProgram(_shadowProgram);
+            _gl.Uniform1(_shadowBones, 2);
             foreach (var d in _queue.Draws)
             {
                 if (!d.CastShadows) continue;
                 var mvp = d.World * lightViewProj;
                 _gl.UniformMatrix4(_shadowMvp, 1, false, (float*)&mvp);
-                DrawPart(d);
+                DrawPart(d, _shadowFirstBone);
             }
             _gl.Disable(EnableCap.PolygonOffsetFill);
             _gl.CullFace(TriangleFace.Back);
@@ -140,6 +157,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         }
         _gl.Uniform1(U("uTexture"), 0);
         _gl.Uniform1(U("uShadowMap"), 1);
+        _gl.Uniform1(U("uBones"), 2);
         _gl.ActiveTexture(TextureUnit.Texture1);
         _gl.BindTexture(TextureTarget.Texture2D, _shadowTex);
 
@@ -157,14 +175,14 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             _gl.Uniform2(U("uTiling"), s.Tiling.X, s.Tiling.Y);
             _gl.Uniform2(U("uMetalRough"), s.Metallic, Math.Clamp(s.Roughness, 0.04f, 1f));
             _gl.Uniform1(U("uUnlit"), s.Unlit ? 1 : 0);
-            var tex = s.TextureId is null ? null : _textures.Get(s.TextureId);
+            var tex = s.TextureId is not null ? _textures.Get(s.TextureId) : s.Picture is { } own ? _textures.Get(own) : null;
             (tex ?? _white).Bind(0);
             if (tex is not null)
             {
                 _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.Repeat);
                 _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.Repeat);
             }
-            DrawPart(d);
+            DrawPart(d, U("uFirstBone"));
         }
         _gl.Disable(EnableCap.CullFace);
         _gl.ActiveTexture(TextureUnit.Texture0);
@@ -182,9 +200,33 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         return view * proj;
     }
 
-    private void DrawPart(MeshDraw d)
+    /// <summary>Puts the bones of every animated model of this frame into one texture.</summary>
+    private void UploadBones()
     {
-        var gpu = Upload(d.Mesh);
+        _firstBone.Clear();
+        int count = 0;
+        foreach (var d in _queue.Draws)
+        {
+            if (d.Pose is not { } pose || _firstBone.ContainsKey(pose) || count + pose.Bones.Length > BonesPerRow * MaxBoneRows) continue;
+            _firstBone[pose] = count;
+            if (_bones.Length < count + pose.Bones.Length) Array.Resize(ref _bones, Math.Max(_bones.Length * 2, (count + pose.Bones.Length + BonesPerRow - 1) / BonesPerRow * BonesPerRow));
+            pose.Bones.CopyTo(_bones.AsSpan(count));
+            count += pose.Bones.Length;
+        }
+        if (count == 0) return;
+        _gl.ActiveTexture(TextureUnit.Texture2);
+        _gl.BindTexture(TextureTarget.Texture2D, _boneTex);
+        _gl.PixelStore(PixelStoreParameter.UnpackAlignment, 4);
+        fixed (Matrix4x4* p = _bones)
+            _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba32f, BonesPerRow * 4, (uint)((count + BonesPerRow - 1) / BonesPerRow), 0, PixelFormat.Rgba, PixelType.Float, p);
+        _gl.ActiveTexture(TextureUnit.Texture0);
+    }
+
+    private void DrawPart(MeshDraw d, int firstBoneUniform)
+    {
+        int first = d.Pose is { } pose && _firstBone.TryGetValue(pose, out var f) ? f : -1;
+        _gl.Uniform1(firstBoneUniform, first);
+        var gpu = first >= 0 ? Upload(d.Mesh, d.Pose!.Rig) : Upload(d.Mesh);
         _gl.BindVertexArray(gpu.Vao);
         _gl.DrawElements(PrimitiveType.Triangles, (uint)d.Part.Count, DrawElementsType.UnsignedInt, (void*)(d.Part.Start * sizeof(int)));
         LastDrawCalls++;
@@ -225,6 +267,35 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         return g;
     }
 
+    /// <summary>The points before a bone moves them, with their bones and weights.</summary>
+    private GpuMesh Upload(Mesh mesh, ModelRig rig)
+    {
+        if (_rigs.TryGetValue(rig, out var g)) return g;
+        const int Floats = 16;
+        int n = rig.Points.Length;
+        var data = new float[n * Floats];
+        for (int i = 0; i < n; i++)
+        {
+            var (p, no, uv) = (rig.Points[i], rig.Normals[i], mesh.UVs[i]);
+            ReadOnlySpan<float> corner = [p.X, p.Y, p.Z, no.X, no.Y, no.Z, uv.X, uv.Y];
+            corner.CopyTo(data.AsSpan(i * Floats));
+            for (int k = 0; k < 4; k++) (data[i * Floats + 8 + k], data[i * Floats + 12 + k]) = (rig.BoneOf[i * 4 + k], rig.Weights[i * 4 + k]);
+        }
+        uint vao = _gl.GenVertexArray(), vbo = _gl.GenBuffer(), ebo = _gl.GenBuffer();
+        _gl.BindVertexArray(vao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
+        fixed (float* d = data) _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), d, BufferUsageARB.StaticDraw);
+        _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, ebo);
+        fixed (int* ix = mesh.Indices) _gl.BufferData(BufferTargetARB.ElementArrayBuffer, (nuint)(mesh.Indices.Length * sizeof(int)), ix, BufferUsageARB.StaticDraw);
+        foreach (var (slot, size, at) in new[] { (0u, 3, 0), (1u, 3, 3), (2u, 2, 6), (3u, 4, 8), (4u, 4, 12) })
+        {
+            _gl.EnableVertexAttribArray(slot);
+            _gl.VertexAttribPointer(slot, size, VertexAttribPointerType.Float, false, Floats * sizeof(float), (void*)(at * sizeof(float)));
+        }
+        _gl.BindVertexArray(0);
+        return _rigs[rig] = new GpuMesh(vao, vbo, ebo);
+    }
+
     private int U(string name)
     {
         if (!_uniforms.TryGetValue(name, out var loc)) _uniforms[name] = loc = _gl.GetUniformLocation(_program, name);
@@ -251,6 +322,8 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _gl.BindAttribLocation(p, 0, "aPos");
         _gl.BindAttribLocation(p, 1, "aNormal");
         _gl.BindAttribLocation(p, 2, "aUv");
+        _gl.BindAttribLocation(p, 3, "aBones");
+        _gl.BindAttribLocation(p, 4, "aWeights");
         _gl.LinkProgram(p);
         _gl.GetProgram(p, ProgramPropertyARB.LinkStatus, out var linked);
         if (linked == 0) throw new InvalidOperationException($"3D shader failed to link: {_gl.GetProgramInfoLog(p)}");
@@ -260,13 +333,15 @@ public sealed unsafe class SceneRenderer3D : IDisposable
 
     public void Dispose()
     {
-        foreach (var g in _meshes.Values)
+        foreach (var g in _meshes.Values.Concat(_rigs.Values))
         {
             _gl.DeleteVertexArray(g.Vao);
             _gl.DeleteBuffer(g.Vbo);
             _gl.DeleteBuffer(g.Ebo);
         }
         _meshes.Clear();
+        _rigs.Clear();
+        _gl.DeleteTexture(_boneTex);
         _gl.DeleteProgram(_program);
         _gl.DeleteProgram(_shadowProgram);
         _gl.DeleteFramebuffer(_shadowFbo);
@@ -274,11 +349,30 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _white.Dispose();
     }
 
-    private const string ShadowVertex = """
-        #version 330 core
+    /// <summary>For both vertex shaders: what the bones of an animated model do to a point.</summary>
+    private const string BoneShader = """
+        layout(location = 3) in vec4 aBones;
+        layout(location = 4) in vec4 aWeights;
+        uniform int uFirstBone; // -1 = not animated
+        uniform sampler2D uBones;
+        mat4 bone(float index)
+        {
+            int i = uFirstBone + int(index + 0.5);
+            ivec2 at = ivec2((i % 256) * 4, i / 256);
+            return mat4(texelFetch(uBones, at, 0), texelFetch(uBones, at + ivec2(1, 0), 0), texelFetch(uBones, at + ivec2(2, 0), 0), texelFetch(uBones, at + ivec2(3, 0), 0));
+        }
+        mat4 bones()
+        {
+            if (uFirstBone < 0) return mat4(1.0);
+            return bone(aBones.x) * aWeights.x + bone(aBones.y) * aWeights.y + bone(aBones.z) * aWeights.z + bone(aBones.w) * aWeights.w;
+        }
+        """;
+
+    private const string ShadowVertex = "#version 330 core\n" + BoneShader + """
+
         layout(location = 0) in vec3 aPos;
         uniform mat4 uMvp;
-        void main() { gl_Position = uMvp * vec4(aPos, 1.0); }
+        void main() { gl_Position = uMvp * (bones() * vec4(aPos, 1.0)); }
         """;
 
     private const string ShadowFragment = """
@@ -286,8 +380,8 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         void main() { }
         """;
 
-    private const string VertexShader = """
-        #version 330 core
+    private const string VertexShader = "#version 330 core\n" + BoneShader + """
+
         layout(location = 0) in vec3 aPos;
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec2 aUv;
@@ -302,9 +396,17 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         out vec4 vLightSpace;
         void main()
         {
-            vec4 world = uModel * vec4(aPos, 1.0);
+            mat4 pose = bones();
+            vec4 world = uModel * (pose * vec4(aPos, 1.0));
+            // Right for bones with different sizes too, like ModelRig.Move.
+            vec3 normal = aNormal;
+            if (uFirstBone >= 0)
+            {
+                vec3 x = pose[0].xyz, y = pose[1].xyz, z = pose[2].xyz;
+                normal = normalize(cross(y, z) * aNormal.x + cross(z, x) * aNormal.y + cross(x, y) * aNormal.z) * (dot(x, cross(y, z)) < 0.0 ? -1.0 : 1.0);
+            }
             vWorld = world.xyz;
-            vNormal = (uNormalMatrix * vec4(aNormal, 0.0)).xyz;
+            vNormal = (uNormalMatrix * vec4(normal, 0.0)).xyz;
             vUv = aUv * uTiling;
             vLightSpace = uLightViewProj * world;
             gl_Position = uViewProj * world;

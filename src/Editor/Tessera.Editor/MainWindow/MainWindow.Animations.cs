@@ -54,7 +54,7 @@ public partial class MainWindow
         _blocks.Suggestions = kind => kind switch
         {
             // The id, because it stays the same when the animation gets another name.
-            BlockSuggestion.AnimationClip => _animations.All.Select(c => (c.Name == c.Id ? c.Name : $"{c.Name}  ({c.Id})", c.Id)).ToList(),
+            BlockSuggestion.AnimationClip => _animations.All.Select(c => (c.Name == c.Id ? c.Name : $"{c.Name}  ({c.Id})", c.Id)).Concat(ModelAnimationNames().Select(n => ($"{n}  (3D model)", n))).ToList(),
             BlockSuggestion.AnimationEvent => _animations.EventNames.Select(n => (n, n)).ToList(),
             BlockSuggestion.ScreenElement => ElementNames(),
             BlockSuggestion.Picture => PictureNames(),
@@ -65,6 +65,17 @@ public partial class MainWindow
             BlockSuggestion.EffectControl => _effects.All.SelectMany(e => e.Controls).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(n => (n, n)).ToList(),
             _ => [],
         };
+    }
+
+    /// <summary>The animations of the models in the open scene, or of all models when it has none.</summary>
+    private IEnumerable<string> ModelAnimationNames()
+    {
+        if (_session is not { } session) return [];
+        var assets = session.Project.Assets;
+        var library = Tessera.Rendering3D.MeshLibrary.Shared(assets);
+        List<string> Of(IEnumerable<string> models) => models.Distinct().SelectMany(id => library.Get(assets, id)?.Rig?.Animations ?? []).Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var here = Of(session.Scene.Objects.SelectMany(o => o.Components.OfType<Tessera.Rendering3D.MeshRenderer>()).Where(r => !r.Model.IsEmpty).Select(r => r.Model.Id));
+        return here.Count > 0 ? here : Of(assets.Assets.Where(a => a.Type == AssetManagement.AssetType.Model).Select(a => a.Id));
     }
 
     /// <summary>Makes an object play a clip when the scene starts. In the editor it shows the first frame.</summary>

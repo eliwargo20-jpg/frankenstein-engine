@@ -30,6 +30,7 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
     private int _step = -1;
     private bool _playing;
     private bool _finished;
+    private bool _once; // an animation that repeats was asked to stop at its end
     private int _raisedStep; // the last step whose events were raised, -1 after a start
     private int _starts;     // tells a handler that started another clip apart from one that did not
     private SpriteRenderer? _renderer;
@@ -87,11 +88,20 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
     /// <summary>How many times the clip has played to its end since it was started (looping clips keep counting).</summary>
     public int Rounds { get; private set; }
 
+    /// <inheritdoc />
+    public float Progress => NormalizedTime;
+
+    /// <inheritdoc />
+    public bool IsCurrent(string name) => _clip?.Matches(name) == true;
+
     /// <summary>Raised when playback reaches a frame with an event, with the event's name. Frames that a slow game skips still raise theirs.</summary>
     public event Action<SpriteAnimator, string>? EventReached;
 
     /// <summary>Raised once when a non-looping clip reaches its end (again after each restart). Never raised by looping clips.</summary>
     public event Action<SpriteAnimator>? Finished;
+
+    /// <inheritdoc />
+    public event Action<IAnimationPlayer>? Ended;
 
     /// <inheritdoc />
     public override void OnStart()
@@ -120,7 +130,7 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         if (!(duration > 0)) { Apply(renderer); return; }
 
         _time += (double)deltaTime * speed;
-        if (clip.Loop)
+        if (clip.Loop && !_once)
         {
             int rounds = 0;
             if (_time >= duration)
@@ -178,12 +188,16 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
     }
 
     /// <inheritdoc />
-    public void Play(string? clipId, bool restart = false)
+    public void Play(string? clipId, bool restart = false) => Play(clipId, restart, once: false);
+
+    /// <inheritdoc />
+    public void Play(string? clipId, bool restart, bool once)
     {
         if (string.IsNullOrEmpty(clipId))
         {
             Stop();
             _clip = null;
+            _once = false;
             _step = -1;
             _time = 0;
             _finished = false;
@@ -195,6 +209,8 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         var clip = _clip?.Id == clipId ? _clip : library?.Find(clipId);
         if (_clip is not null && _clip == clip)
         {
+            if (once != _once) restart = true; // the same animation, but now it stops or repeats
+            _once = once;
             if (restart) Start(_clip);
             else if (!_finished) _playing = true; // continue uninterrupted (resumes after Stop)
             return;
@@ -212,6 +228,7 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
             }
             return;
         }
+        _once = once;
         Start(clip);
     }
 
@@ -221,10 +238,12 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
         if (clip is null) { Play((string?)null); return; }
         if (ReferenceEquals(clip, _clip))
         {
+            if (_once) (restart, _once) = (true, false);
             if (restart) Start(clip);
             else if (!_finished) _playing = true;
             return;
         }
+        _once = false;
         Start(clip);
     }
 
@@ -264,9 +283,7 @@ public sealed class SpriteAnimator : Component, IAnimationPlayer
 
     private void RaiseFinished()
     {
-        var handler = Finished;
-        if (handler is null) return;
-        try { handler(this); }
+        try { Finished?.Invoke(this); Ended?.Invoke(this); }
         catch (Exception ex) { Log.Error(LogCategory, $"SpriteAnimator.Finished handler threw: {ex.Message}"); }
     }
 

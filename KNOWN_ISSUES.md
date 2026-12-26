@@ -91,18 +91,21 @@
 ## Phase 5 status
 - **Editor 3D view not clicked through.** Picking, box selection and the handles are tested with a simulated mouse, the rest with `--render-scene` snapshots. Orbiting has not been exercised by hand.
 - **The editor's 3D view has no shadows,** and calculates light at the corners of a shape, so highlights on large flat surfaces can differ from the game. The material window has no shadows either. Very large meshes (hundreds of thousands of triangles) make the editor view slow.
-- **The Animation workspace makes frame animations only.** There are no state machines, blending or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
+- **The Animation workspace makes frame animations only.** There are no state machines or bones, and all frames of an animation come from one picture: separate pictures can be put together on the Draw page.
 - **Backups keep 10 versions of each file name.** Two files with the same name in different folders share those ten. Older copies of pictures with the same name can't be told apart, so the restore window leaves them out and says how many.
 - **Restoring keeps today's name** of a scene, script or effect, because blocks find them by name. Deleting and restoring are not part of undo; restore the other version to go back.
 - **Cutting a picture is not part of undo.** It changes the picture's `.meta` file at once (the old one goes to the backup folder). The question before cutting names animations and objects of the open scene; other scenes are not checked.
-- **No skeletal animation.** glTF skins, animations, morph targets and embedded textures are reported (TS2002) and skipped.
+- **Animated 3D models have limits.** Shape keys (often used for faces) are skipped with a message, and so are bumps and shine pictures. An object can't be attached to a hand yet, an animation can't send events in the middle, and a character plays one animation at a time: no waving while walking. A walk in the file doesn't move the object; use the walk blocks. Animations are made in another program, such as Blender.
+- **Models were tested with files made by our own tests,** not yet with files from many other programs. If one looks wrong, its import messages in the Console tab help to find out why.
+- **The preview of an animation plays in the scene view.** In very big scenes it shows fewer pictures per second, so that the editor still answers.
+- **Projects with animated 3D models need the version after 0.18.0.** That includes the template 3D Robot Yard. Older versions report errors for them. The files are not changed.
 - **Older projects keep the old 3D physics** (upright boxes and balls, nothing turns) until "3D physics" is turned on in the project settings. Things then move a little differently, so play the game afterwards.
 - **3D shapes for collisions are boxes, balls and capsules.** A model collides as one of these, not by its own surface. There are no joints in 3D and no cylinder or cone shapes: a cylinder tips and rolls like the box around it.
 - **A 3D character slides down slopes** when it stands still on one, because it needs friction 0 not to hold on to walls.
 - **Children don't make one body in 3D.** A child's collider moves with its parent, but doesn't add to the parent's shape or weight.
 - **Rays and "what is near" in 3D first check every collider for changes.** With 5,000 colliders a ray takes 0.2 to 0.5 ms, about 1.7 times as long as with the old physics, so hundreds of rays per frame will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), and locking the mouse for first-person games.
+- **Not there as blocks for 3D:** locking the mouse for first-person games.
 - **3D shapes can't be see-through.** The fade block says so and does nothing there.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
@@ -136,7 +139,6 @@
 
 ## Phase 3 status
 - **Block editor only partly clicked through.** Dragging a block from the palette, making a list, saving and recovery were tested by hand; editing and choosing values, undo and deleting by drag are automated. Snapping has not been checked on its own.
-- **No block-script delete or file rename from the editor.** Delete or rename the `.blocks.json` file in `VisualScripts/` while the editor is closed.
 - **Text form (command line only):** indentation and empty lines are not kept. Renaming something and moving it in the same edit can give it a new id and place on the canvas. A script
   with value blocks that hold nested steps (none of the built-in blocks do) can only be edited as blocks.
 - **Dropdown for long lists** (key names) is a plain scrolling list without search.

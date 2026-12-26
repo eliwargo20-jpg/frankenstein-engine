@@ -25,7 +25,16 @@ public sealed record ProjectTemplate(
 {
     /// <summary>Materials for 3D shapes, saved under their names.</summary>
     public IReadOnlyList<Rendering3D.Material> Materials { get; init; } = [];
+    /// <summary>Models and other files that come with the template.</summary>
+    public IReadOnlyList<TemplateFile> Files { get; init; } = [];
 }
+
+/// <summary>A file of a template, made when a project is created from it.</summary>
+/// <param name="Path">Where it goes, inside the project.</param>
+/// <param name="Id">The asset id that the scene uses.</param>
+/// <param name="Type">What it is.</param>
+/// <param name="Make">Makes what is in it.</param>
+public sealed record TemplateFile(string Path, string Id, AssetManagement.AssetType Type, Func<byte[]> Make);
 
 /// <summary>The built-in project templates.</summary>
 public static partial class ProjectTemplates
@@ -75,6 +84,7 @@ public static partial class ProjectTemplates
             }),
         Islands3D,
         MarbleRun,
+        RobotYard,
     ]);
 
     /// <summary>Finds a template by id (case-insensitive), or null.</summary>

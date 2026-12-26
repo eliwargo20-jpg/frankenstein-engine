@@ -46,6 +46,13 @@ public sealed unsafe class Texture2D : IDisposable
         fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, filter);
     }
 
+    /// <summary>Uploads a picture that came with a 3D model.</summary>
+    public static Texture2D FromModel(GL gl, Tessera.Rendering3D.ModelPicture picture)
+    {
+        var img = ImageResult.FromMemory(picture.File, ColorComponents.RedGreenBlueAlpha);
+        fixed (byte* p = img.Data) return new Texture2D(gl, img.Width, img.Height, p, TextureFilter.Linear);
+    }
+
     /// <summary>Uploads the engine's built-in font atlas.</summary>
     public static Texture2D BuiltInFont(GL gl)
     {
@@ -139,6 +146,15 @@ public sealed class TextureCache(GL gl, AssetDatabase assets) : IDisposable
         }
         _cache[assetId] = tex;
         return tex;
+    }
+
+    /// <summary>The picture of a 3D model, or null when it can't be read.</summary>
+    public Texture2D? Get(Tessera.Rendering3D.ModelPicture picture)
+    {
+        if (_cache.TryGetValue(picture.Id, out var t)) return t;
+        try { t = Texture2D.FromModel(gl, picture); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Log.Error("render", $"A picture in a 3D model could not be read: {ex.Message}"); }
+        return _cache[picture.Id] = t;
     }
 
     public void Dispose()

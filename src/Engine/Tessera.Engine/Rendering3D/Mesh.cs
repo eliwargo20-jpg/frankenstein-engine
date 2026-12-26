@@ -7,7 +7,7 @@ namespace Tessera.Rendering3D;
 public readonly record struct SubMesh(int Start, int Count, int MaterialIndex);
 
 /// <summary>Material information that came with a model file (used when the MeshRenderer has no material of its own).</summary>
-public sealed record MeshMaterialInfo(string Name, Color BaseColor, float Metallic = 0, float Roughness = 0.6f);
+public sealed record MeshMaterialInfo(string Name, Color BaseColor, float Metallic = 0, float Roughness = 0.6f, ModelPicture? Picture = null);
 
 /// <summary>
 /// Triangle mesh in model space: positions, normals, texture coordinates and 32-bit indices (counter-clockwise front
@@ -18,7 +18,7 @@ public sealed class Mesh
     public const int MaxVertices = 4_000_000;
 
     public Mesh(string name, Vector3[] positions, Vector3[]? normals, Vector2[]? uvs, int[] indices, IReadOnlyList<SubMesh>? subMeshes = null,
-        IReadOnlyList<MeshMaterialInfo>? materials = null)
+        IReadOnlyList<MeshMaterialInfo>? materials = null, ModelRig? rig = null)
     {
         if (indices.Length % 3 != 0) throw new ArgumentException("Index count must be a multiple of 3.");
         if (positions.Length > MaxVertices) throw new ArgumentException($"Meshes are limited to {MaxVertices} vertices.");
@@ -31,6 +31,7 @@ public sealed class Mesh
         UVs = uvs is not null && uvs.Length == positions.Length ? uvs : new Vector2[positions.Length];
         SubMeshes = subMeshes is { Count: > 0 } ? subMeshes : [new SubMesh(0, indices.Length, 0)];
         Materials = materials ?? [];
+        Rig = rig;
         Bounds = BoundingBox.FromPoints(positions);
     }
 
@@ -42,6 +43,8 @@ public sealed class Mesh
     public IReadOnlyList<SubMesh> SubMeshes { get; }
     public IReadOnlyList<MeshMaterialInfo> Materials { get; }
     public BoundingBox Bounds { get; }
+    /// <summary>The skeleton and the animations, when the model has animations.</summary>
+    public ModelRig? Rig { get; }
     public int TriangleCount => Indices.Length / 3;
 
     /// <summary>Smooth vertex normals from area-weighted face normals.</summary>

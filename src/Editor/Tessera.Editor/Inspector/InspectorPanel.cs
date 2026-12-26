@@ -90,6 +90,66 @@ public sealed partial class InspectorPanel : UserControl
         stack.Children.Add(open);
     }
 
+    /// <summary>Plays animations of models in the scene view.</summary>
+    public SceneEditor.AnimationPreview? Preview { get; set; }
+
+    /// <summary>The model on an object, or null when it has none or its file can't be read.</summary>
+    private Tessera.Rendering3D.Mesh? ModelOf(GameObject? o) =>
+        o?.GetComponent<Tessera.Rendering3D.MeshRenderer>() is { Model.IsEmpty: false } r ? Tessera.Rendering3D.MeshLibrary.Shared(_session!.Project.Assets).Get(_session.Project.Assets, r.Model.Id) : null;
+
+    /// <summary>For 3D models that can move: what animations there are, and buttons to see them or to use them.</summary>
+    private void AddModelTools(StackPanel stack, GameObject o, Component comp)
+    {
+        void Say(string text) => stack.Children.Add(new TextBlock { Text = text, Foreground = WarningBrush, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        var rig = ModelOf(o)?.Rig;
+        if (comp is Tessera.Rendering3D.MeshRenderer)
+        {
+            if (rig is null || o.GetComponent<Tessera.Animation.ModelAnimator>() is not null) return;
+            var add = new Button { Content = "Play its Animations", FontSize = 12, Margin = new Thickness(0, 4, 0, 0) };
+            ToolTip.SetTip(add, $"Adds a ModelAnimator. This model has: {string.Join(", ", rig.Animations.Select(a => a.Name))}");
+            add.Click += (_, _) => _session!.Execute("Add ModelAnimator", () => o.AddComponent(new Tessera.Animation.ModelAnimator()), structural: true);
+            stack.Children.Add(add);
+            return;
+        }
+        if (comp is not Tessera.Animation.ModelAnimator animator) return;
+        if (o.GetComponent<Tessera.Rendering3D.MeshRenderer>() is not { Model.IsEmpty: false }) { Say("⚠ Needs a 3D model: choose one under Model in a MeshRenderer on this object."); return; }
+        if (rig is null) { Say("⚠ This model has no animations. Choose one that has some, such as an animated character in a .glb file."); return; }
+        if (Preview is not { } preview) return;
+        var names = rig.Animations.Select(a => a.Name).ToList();
+        bool playing = preview.Animator == animator;
+        var choice = new ComboBox { ItemsSource = names, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
+        choice.SelectedItem = (playing ? animator.CurrentClipId : rig.Find(animator.Animation)?.Name) ?? names[0];
+        AutomationProperties.SetName(choice, "Animation to look at");
+        var play = new Button { FontSize = 12, Padding = new Thickness(8, 2), Margin = new Thickness(6, 0, 0, 0) };
+        void Show()
+        {
+            bool on = preview.Animator == animator;
+            play.Content = on ? "Stop" : "Play";
+            ToolTip.SetTip(play, on ? "Stops the preview" : "Shows this animation in the scene view. Nothing in the scene changes.");
+        }
+        play.Click += (_, _) => { if (preview.Animator == animator) preview.Stop(); else if (choice.SelectedItem is string n) preview.Play(animator, n); };
+        choice.SelectionChanged += (_, _) => { if (preview.Animator == animator && choice.SelectedItem is string n) preview.Play(animator, n); };
+        play.AttachedToVisualTree += (_, _) => { preview.Changed += Show; Show(); };
+        play.DetachedFromVisualTree += (_, _) => preview.Changed -= Show;
+        Show();
+        DockPanel.SetDock(play, Dock.Right);
+        var grid = Grid2();
+        AddRow(grid, 0, "Preview", new DockPanel { Children = { play, choice } }, "Shows an animation in the scene view without starting the game");
+        stack.Children.Add(grid);
+    }
+
+    /// <summary>The names of a model's animations instead of a text field.</summary>
+    private ComboBox AnimationChoice(Tessera.Rendering3D.ModelRig rig, string? current, Action<string> set)
+    {
+        var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12, PlaceholderText = Mixed };
+        combo.Items.Add($"(the first one: {rig.Animations[0].Name})");
+        foreach (var a in rig.Animations) combo.Items.Add(a.Name);
+        int at = current is null ? -1 : current.Length == 0 ? 0 : rig.Find(current) is { } found ? rig.Animations.ToList().IndexOf(found) + 1 : combo.Items.Add($"(missing: {current})");
+        combo.SelectedIndex = at;
+        combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0 && combo.SelectedIndex <= rig.Animations.Count) set(combo.SelectedIndex == 0 ? "" : rig.Animations[combo.SelectedIndex - 1].Name); };
+        return combo;
+    }
+
     /// <summary>The controls of the effect with the values of these objects. Only when all of them play the same effect.</summary>
     private void AddEffectControls(StackPanel stack, IReadOnlyList<ParticleSystem2D> systems)
     {
@@ -459,6 +519,7 @@ public sealed partial class InspectorPanel : UserControl
         }
         if (objects.Count == 1) AddEffectTools(stack, objects[0], comp);
         if (objects.Count == 1 && comp is Tessera.Animation.SpriteAnimator animator) AddAnimationTools(stack, animator);
+        if (objects.Count == 1) AddModelTools(stack, objects[0], comp);
         card.Child = stack;
         return card;
     }
@@ -570,6 +631,8 @@ public sealed partial class InspectorPanel : UserControl
                 cb.IsCheckedChanged += (_, _) => Set(cb.IsChecked == true);
                 return cb;
             }
+            case PropertyKind.String when comp is Tessera.Animation.ModelAnimator && p.DisplayName == nameof(Tessera.Animation.ModelAnimator.Animation) && ModelOf(comp.GameObject)?.Rig is { } rig:
+                return AnimationChoice(rig, mixed ? null : (string?)value ?? "", name => Set(name));
             case PropertyKind.String:
             {
                 var tb = new TextBox { Text = mixed ? "" : (string?)value ?? "", Classes = { "field" }, Watermark = Hint() };
@@ -619,7 +682,7 @@ public sealed partial class InspectorPanel : UserControl
                     var i = combo.SelectedIndex;
                     if (i == 0) Set(AssetRef.None);
                     else if (i > 0 && i <= assets.Count) Set(new AssetRef(assets[i - 1].Id));
-                    if (p.AssetType == AssetType.Material) Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild); // the button beside it does something else now
+                    if (p.AssetType is AssetType.Material or AssetType.Model) Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild); // the button beside it does something else now
                 };
                 if (p.AssetType == AssetType.Material)
                     return WithMaterialButton(combo, mixed || current.IsEmpty || missing ? null : current.Id, comp.GameObject?.Name ?? "Material", id => Set(new AssetRef(id)));

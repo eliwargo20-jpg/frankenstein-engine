@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Animated 3D characters.** Models in `.glb` and `.gltf` files bring their skeleton, animations and color pictures. They move in the game, with their shadows, and change smoothly from one animation to the next.
+- **"Place in Scene" for 3D models** in Assets, which also lists a model's animations. In the Inspector, choose an animation by name and press Play beside Preview to see it in the scene without starting the game.
+- **Blocks:** "play animation once", "animation progress in %" and "change 3D animations smoothly". The other animation blocks work for 3D models too, and offer the names of their animations.
+- **A third 3D project template, 3D Robot Yard.** Walk and jump as an animated robot, collect the power cells and avoid the guard. Everything is made with blocks.
+- **Model Turn** on MeshRenderer, for models that look the wrong way.
+
+### Changed
+- **Importing a `.gltf` or `.obj` also brings the files it needs,** such as its points and pictures, in a folder of its own. Before, only the one file was copied and the model could not be read.
+- Checking a project warns when a model has no animations, or not the one it should start with.
+
 ## 0.18.0, Frankenstein Engine (2026-12-25)
 
 ### Added

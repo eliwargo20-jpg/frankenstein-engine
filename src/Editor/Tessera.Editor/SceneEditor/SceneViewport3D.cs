@@ -36,7 +36,7 @@ public sealed class SceneViewport3D : Control
     private readonly RenderQueue3D _queue = new();
     private readonly RenderQueue2D _texts = new();
     private readonly SpritePainter _painter = new();
-    private readonly MeshLibrary _meshes = new();
+    private MeshLibrary _meshes = new();
     private readonly Materials.SurfacePictures _pictures = new();
     private MaterialLibrary _materials = new();
     private EditorSession? _session;
@@ -59,6 +59,11 @@ public sealed class SceneViewport3D : Control
     private IReadOnlyList<GameObject> _boxBase = [];
     private SceneTool _tool;
 
+    /// <summary>Plays animations of models in this view.</summary>
+    public AnimationPreview Preview { get; } = new();
+    /// <summary>The place in the middle of the view.</summary>
+    public Vector3 ViewCenter => _target;
+
     private static readonly IPen SelectionPen = new Pen(Tokens.Accent, 1.5);
     private static readonly IBrush[] AxisBrushes = [Tokens.AxisX, Tokens.AxisY, Tokens.AxisZ];
     private static readonly IBrush HoverBrush = Tokens.Accent;
@@ -74,10 +79,14 @@ public sealed class SceneViewport3D : Control
             ? new Color(d.Surface.BaseColor.R * 0.75f + 0.25f, d.Surface.BaseColor.G * 0.75f + 0.25f, d.Surface.BaseColor.B * 0.75f + 0.25f)
             : null;
         _renderer.Pictures = id => _session is null ? null : _pictures.Get(_session.Project.Assets, id);
+        _renderer.ModelPictures = _pictures.Get;
+        Preview.Shown = a => IsEffectivelyVisible && a.GameObject is { } o && _session is { } s && s.IsSelected(o) && ReferenceEquals(s.Scene.Find(o.Id), o) && o.Components.Contains(a);
+        Preview.Moved += Invalidate;
     }
 
     public void Attach(EditorSession? session)
     {
+        Preview.Stop();
         if (_session is not null)
         {
             _session.ObjectChanged -= OnChanged;
@@ -85,6 +94,7 @@ public sealed class SceneViewport3D : Control
             _session.SceneStructureChanged -= Invalidate;
         }
         _session = session;
+        _meshes = session is null ? new MeshLibrary() : MeshLibrary.Shared(session.Project.Assets);
         ReloadAssets();
         if (session is not null)
         {
@@ -221,6 +231,7 @@ public sealed class SceneViewport3D : Control
         var scene = _session.Scene;
         if (_dirty || _bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h)
         {
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
             _queue.Build(scene, _session.Project.Assets, _meshes, _materials);
             _renderer.Resize(w, h);
             var bg = CameraMath.FindMainCamera(scene)?.BackgroundColor ?? Color.FromBytes(0x0A, 0x0A, 0x0A);
@@ -239,6 +250,7 @@ public sealed class SceneViewport3D : Control
                     System.Runtime.InteropServices.Marshal.Copy(src, y * w, fb.Address + y * fb.RowBytes, w);
             }
             _dirty = false;
+            Preview.Drawn(System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
         }
         ctx.DrawImage(_bitmap, new Rect(0, 0, w, h));
 
@@ -420,7 +432,7 @@ public sealed class SceneViewport3D : Control
     {
         var b = BoundingBox.Empty;
         foreach (var d in _queue.Draws)
-            if (d.Object == o || IsDescendant(d.Object, o)) b = b.Include(d.Mesh.Bounds.Transform(d.World));
+            if (d.Object == o || IsDescendant(d.Object, o)) b = b.Include(d.Bounds);
         return b;
     }
 
@@ -438,15 +450,14 @@ public sealed class SceneViewport3D : Control
         // Exact triangle test against meshes.
         foreach (var d in _queue.Draws)
         {
-            var wb = d.Mesh.Bounds.Transform(d.World);
-            if (!RayBox(origin, dir, wb, out _)) continue;
+            if (!RayBox(origin, dir, d.Bounds, out _)) continue;
             if (!Matrix4x4.Invert(d.World, out var inv)) continue;
             var lo = Vector3.Transform(origin, inv);
             var ld = Vector3.TransformNormal(dir, inv);
-            var m = d.Mesh;
+            var (m, points) = (d.Mesh, d.Points);
             for (int i = d.Part.Start; i + 2 < d.Part.Start + d.Part.Count; i += 3)
             {
-                if (!RayTriangle(lo, ld, m.Positions[m.Indices[i]], m.Positions[m.Indices[i + 1]], m.Positions[m.Indices[i + 2]], out var t)) continue;
+                if (!RayTriangle(lo, ld, points[m.Indices[i]], points[m.Indices[i + 1]], points[m.Indices[i + 2]], out var t)) continue;
                 var hit = Vector3.Transform(lo + ld * t, d.World);
                 var dist = Vector3.Distance(origin, hit);
                 if (dist < bestT) { bestT = dist; best = d.Object; }
@@ -595,7 +606,7 @@ public sealed class SceneViewport3D : Control
         foreach (var d in _queue.Draws)
         {
             if (inside.Contains(d.Object)) continue;
-            var b = d.Mesh.Bounds.Transform(d.World);
+            var b = d.Bounds;
             Rect? shown = null;
             for (int i = 0; i < 8; i++)
             {

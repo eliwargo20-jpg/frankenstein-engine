@@ -347,7 +347,8 @@ public sealed class AssetDatabase
 
     /// <summary>
     /// Copies an external file into the project's Assets folder (optionally a subfolder) and creates its .meta file.
-    /// Returns the new entry. Existing files are never overwritten; a numbered name is chosen instead.
+    /// Returns the new entry. Existing files are never overwritten; a numbered name is chosen instead. A model that needs files
+    /// next to it gets a folder of its own with them, because the model finds them by their names.
     /// </summary>
     public AssetEntry Import(string sourceFile, string? subfolder = null, AssetType? type = null)
     {
@@ -368,6 +369,21 @@ public sealed class AssetDatabase
         if (!Path.GetFullPath(sourceFile).Equals(Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
         {
             for (int i = 1; File.Exists(target); i++) target = Path.Combine(targetDir, $"{name}_{i}{ext}");
+            var companions = (type ?? TypeForExtension(sourceFile)) == AssetType.Model ? Rendering3D.ModelImporter.Companions(sourceFile) : [];
+            if (companions.Count > 0)
+            {
+                var folder = Path.Combine(targetDir, name);
+                for (int i = 1; Directory.Exists(folder); i++) folder = Path.Combine(targetDir, $"{name}_{i}");
+                Directory.CreateDirectory(folder);
+                target = Path.Combine(folder, name + ext);
+                foreach (var file in companions)
+                {
+                    var copy = Path.Combine(folder, file.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                    File.Copy(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(sourceFile))!, file), copy);
+                    SafeFile.WriteAllText(copy + EngineInfo.MetaExtension, new AssetMeta { Type = TypeForExtension(copy) }.Serialize());
+                }
+            }
             File.Copy(sourceFile, target);
         }
 

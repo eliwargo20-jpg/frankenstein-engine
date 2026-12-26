@@ -17,6 +17,9 @@ public sealed class MeshRenderer : Component
     [Property("Model asset id (.gltf, .glb or .obj in Assets/). Overrides 'shape'.", AssetType = AssetType.Model)]
     public AssetRef Model { get; set; }
 
+    [Property("Degrees the model is turned around its middle. Most characters in .glb files look backward here: 180 makes them walk forward.", Min = -360, Max = 360)]
+    public float ModelTurn { get; set; }
+
     [Property("Material id (Materials/*.material.json). Empty = the model's own colors, or white.", AssetType = AssetType.Material)]
     public AssetRef Material { get; set; }
 
@@ -72,10 +75,18 @@ public readonly record struct MeshDraw(Mesh Mesh, SubMesh Part, Matrix4x4 World,
 {
     /// <summary>The box around the whole mesh, in the world.</summary>
     public BoundingBox Bounds { get; init; }
+    /// <summary>How the skeleton stands, for a model that is animated.</summary>
+    public ModelPose? Pose { get; init; }
+    /// <summary>The points of the mesh as they stand now.</summary>
+    public Vector3[] Points => Pose?.Corners().Points ?? Mesh.Positions;
 }
 
 /// <summary>Material values after combining the material, the model's own color and the renderer tint.</summary>
-public readonly record struct SurfaceData(Color BaseColor, string? TextureId, Vector2 Tiling, float Metallic, float Roughness, Color Emissive, bool Unlit);
+public readonly record struct SurfaceData(Color BaseColor, string? TextureId, Vector2 Tiling, float Metallic, float Roughness, Color Emissive, bool Unlit)
+{
+    /// <summary>The picture that came with the model. Used when there is no material.</summary>
+    public ModelPicture? Picture { get; init; }
+}
 
 /// <summary>A light in world space. Colors are already multiplied by intensity.</summary>
 public readonly record struct LightData(LightType Type, Vector3 Color, Vector3 Position, Vector3 Direction, float Range, float CosOuter, float CosInner, bool CastShadows);
@@ -142,7 +153,9 @@ public sealed class RenderQueue3D
         if (!mr.Model.IsEmpty && assets is not null) mesh = meshes.Get(assets, mr.Model.Id);
         mesh ??= MeshPrimitives.Get(mr.Shape);
         var world = scene.GetWorldMatrix(o);
-        var bounds = mesh.Bounds.Transform(world);
+        if (mr.ModelTurn != 0 && float.IsFinite(mr.ModelTurn)) world = Matrix4x4.CreateRotationY(mr.ModelTurn * MathF.PI / 180) * world;
+        var pose = mesh.Rig is null ? null : o.GetComponent<Animation.ModelAnimator>()?.PoseFor(mesh);
+        var bounds = (pose?.Bounds ?? mesh.Bounds).Transform(world);
         Bounds = Bounds.Include(bounds);
         var mat = materials.Get(mr.Material.Id);
         foreach (var part in mesh.SubMeshes)
@@ -151,8 +164,8 @@ public sealed class RenderQueue3D
             var baseColor = mat?.BaseColor ?? own?.BaseColor ?? Color.White;
             baseColor = new Color(baseColor.R * mr.Color.R, baseColor.G * mr.Color.G, baseColor.B * mr.Color.B, baseColor.A * mr.Color.A);
             var surface = new SurfaceData(baseColor, mat is { Texture.IsEmpty: false } ? mat.Texture.Id : null, mat?.Tiling ?? Vector2.One,
-                mat?.Metallic ?? own?.Metallic ?? 0, mat?.Roughness ?? own?.Roughness ?? 0.6f, mat?.Emissive ?? Color.Black, mat?.Unlit ?? false);
-            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o) { Bounds = bounds });
+                mat?.Metallic ?? own?.Metallic ?? 0, mat?.Roughness ?? own?.Roughness ?? 0.6f, mat?.Emissive ?? Color.Black, mat?.Unlit ?? false) { Picture = mat is null ? own?.Picture : null };
+            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o) { Bounds = bounds, Pose = pose });
         }
     }
 }

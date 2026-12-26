@@ -23,6 +23,9 @@ public sealed class SoftwareRenderer3D
     /// <summary>Gives the picture of a texture asset, or null when there is none (then the surface is plain, like in the game).</summary>
     public Func<string, SurfacePicture?>? Pictures { get; set; }
 
+    /// <summary>Reads a picture that came with a model, or gives null when it can't be read.</summary>
+    public Func<ModelPicture, SurfacePicture?>? ModelPictures { get; set; }
+
     public void Resize(int width, int height)
     {
         width = Math.Clamp(width, 1, 8192);
@@ -53,9 +56,10 @@ public sealed class SoftwareRenderer3D
             var normalMatrix = Matrix4x4.Transpose(inv);
             var surface = draw.Surface;
             var albedo = SurfaceShading.ToLinear(Highlight?.Invoke(draw) ?? surface.BaseColor);
-            var picture = surface.TextureId is { } id ? Pictures?.Invoke(id) : null;
+            var picture = surface.TextureId is { } id ? Pictures?.Invoke(id) : surface.Picture is { } own ? ModelPictures?.Invoke(own) : null;
             var table = surface.Unlit ? SurfaceShading.Unlit : SurfaceShading.Lit;
             bool flip = draw.World.GetDeterminant() < 0;
+            var (points, normals) = draw.Pose?.Corners() ?? (mesh.Positions, mesh.Normals);
             // Triangles share corners, so each one is lit once.
             if (_corners.Length < mesh.Positions.Length) (_corners, _lit) = (new Vertex[mesh.Positions.Length], new int[mesh.Positions.Length]);
             if (_draw == int.MaxValue) { _draw = 0; Array.Clear(_lit); }
@@ -73,7 +77,7 @@ public sealed class SoftwareRenderer3D
             {
                 if (_lit[index] == _draw) return _corners[index];
                 _lit[index] = _draw;
-                return _corners[index] = MakeVertex(mesh, index, draw.World, mvp, normalMatrix, shading, surface, albedo);
+                return _corners[index] = MakeVertex(points[index], normals[index], mesh.UVs[index], draw.World, mvp, normalMatrix, shading, surface, albedo);
             }
         }
     }
@@ -91,12 +95,11 @@ public sealed class SoftwareRenderer3D
         public Vector2 Uv;
     }
 
-    private static Vertex MakeVertex(Mesh mesh, int index, Matrix4x4 world, Matrix4x4 mvp, Matrix4x4 normalMatrix, SurfaceShading shading, in SurfaceData surface, Vector3 albedo)
+    private static Vertex MakeVertex(Vector3 p, Vector3 normal, Vector2 uv, Matrix4x4 world, Matrix4x4 mvp, Matrix4x4 normalMatrix, SurfaceShading shading, in SurfaceData surface, Vector3 albedo)
     {
-        var p = mesh.Positions[index];
-        var vertex = new Vertex { Clip = Vector4.Transform(new Vector4(p, 1), mvp), Uv = mesh.UVs[index] * surface.Tiling, Pictured = albedo };
+        var vertex = new Vertex { Clip = Vector4.Transform(new Vector4(p, 1), mvp), Uv = uv * surface.Tiling, Pictured = albedo };
         if (surface.Unlit) return vertex;
-        var n = Vector3.TransformNormal(mesh.Normals[index], normalMatrix);
+        var n = Vector3.TransformNormal(normal, normalMatrix);
         n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitY;
         (vertex.Pictured, vertex.Own) = shading.At(surface, albedo, Vector3.Transform(p, world), n);
         return vertex;
