@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.16.0)
+# Known issues and limitations (v0.17.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -106,6 +106,7 @@
 - **3D shapes can't be see-through.** The fade block says so and does nothing there.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
+- **3D projects made with 0.17.0 need 0.17.0.** Older versions don't know the capsule shape or the physics with turning.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status

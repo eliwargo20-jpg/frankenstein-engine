@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0, Frankenstein Engine (2026-12-25)
 
 ### Added
 - **3D physics with turning,** on Jitter2 2.15.1 (MIT). Ramps, stairs and turned walls work. Crates tip over, balls roll, towers stand, and things at rest sleep. Fast things don't pass through thin walls, and lifts take along what stands on them.
