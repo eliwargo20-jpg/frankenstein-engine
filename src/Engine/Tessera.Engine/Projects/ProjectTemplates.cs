@@ -74,6 +74,7 @@ public static partial class ProjectTemplates
                 ["Ship"] = ShipScript, ["Bullet"] = BulletScript, ["Invader"] = InvaderScript,
             }),
         Islands3D,
+        MarbleRun,
     ]);
 
     /// <summary>Finds a template by id (case-insensitive), or null.</summary>

@@ -33,6 +33,27 @@ internal static class BuiltIn3DBlocks
         return null;
     }
 
+    /// <summary>The colliders of an object: friction and bounciness are theirs, also of floors and walls without a body.</summary>
+    private static List<Collider3D> CollidersOf(BlockContext c, BlockValue v)
+    {
+        if (c.Resolve(v) is not { } o) return [];
+        var found = o.Components.OfType<Collider3D>().ToList();
+        if (found.Count == 0) c.WarnOnce("collider3d:" + o.Id, $"'{o.Name}' has no 3D collider, so it has no friction or bounciness. Add a Box, Sphere or Capsule Collider 3D.");
+        return found;
+    }
+
+    /// <summary>Says once why something will not turn.</summary>
+    private static bool CanTurn(BlockContext c, Rigidbody3D body)
+    {
+        if (c.Game?.Physics3D is PhysicsWorld3D) c.WarnOnce("turning", "3D things can't turn by themselves in this project. Turn on \"3D physics\" in the project settings.");
+        else if (body is { BodyType: BodyType3D.Dynamic, CanRotate: false })
+            c.WarnOnce("turning:" + body.GameObject!.Id, $"'{body.GameObject.Name}' may not turn yet. Use \"let bumps turn\" first, or turn on \"Can Rotate\" in its Rigidbody3D.");
+        else return true;
+        return false;
+    }
+
+    private static readonly string[] BodyValues = ["mass", "gravity", "slowing down", "turning drag", "friction", "bounciness"];
+
     private static readonly Dictionary<string, Vector3> Sides = new(StringComparer.OrdinalIgnoreCase)
     {
         ["forward"] = -Vector3.UnitZ, ["back"] = Vector3.UnitZ, ["right"] = Vector3.UnitX, ["left"] = -Vector3.UnitX, ["up"] = Vector3.UnitY, ["down"] = -Vector3.UnitY,
@@ -97,24 +118,54 @@ internal static class BuiltIn3DBlocks
         { Inputs = [Obj("Ball"), Vec("impulse", "0, 5, 0")], Code = "Find({object}).Body3D.AddImpulse({impulse});", Description = "One hit. Heavy bodies get less speed from it.",
           Execute = (c, a) => { if (BodyOf(c, a[0]) is { } b && In(c, a[1]) is var v && Finite(v)) b.AddImpulse(v); } };
         yield return new("motion3d.force", Motion3D, BlockShape.Stack, "apply force {force} to {object}")
-        { Inputs = [Vec("force", "0, 0, -10"), Obj()], Code = "Find({object}).Body3D.AddForce({force});", Description = "Pushes for the next physics step. Use it every frame, for example for wind or a rocket.",
-          Execute = (c, a) => { if (BodyOf(c, a[1]) is { } b && In(c, a[0]) is var v && Finite(v)) b.AddForce(v); } };
+        { Inputs = [Vec("force", "0, 0, -10"), Obj()], Code = "Find({object}).Body3D.AddForce({force});", Description = "Pushes for one frame. Use it every frame, for example in \"forever\" for wind or a rocket; it is as strong on every computer.",
+          Execute = (c, a) => { if (BodyOf(c, a[1]) is { } b && In(c, a[0]) is var v && Finite(v)) b.AddForce(v * c.ForceShare); } };
         yield return new("motion3d.bodyValue", Motion3D, BlockShape.Reporter, "{property} of 3D body {object}")
-        { Inputs = [Pick("property", "mass", "gravity", "slowing down"), Obj()], ReturnType = BlockType.Number, Code = "Find({object}).Body3D.{property}",
-          Evaluate = (c, a) => BlockValue.Number(BodyOf(c, a[1]) is not { } b ? 0 : a[0].AsText().ToLowerInvariant() switch { "gravity" => b.GravityScale, "slowing down" => b.LinearDamping, _ => b.Mass }) };
+        { Inputs = [Pick("property", BodyValues), Obj()], ReturnType = BlockType.Number, Code = "Find({object}).Body3D.{property}",
+          Description = "Friction and bounciness also work for floors and walls without a body.",
+          Evaluate = (c, a) => BlockValue.Number(a[0].AsText().ToLowerInvariant() switch
+          {
+              "friction" => CollidersOf(c, a[1]).FirstOrDefault()?.Friction ?? 0,
+              "bounciness" => CollidersOf(c, a[1]).FirstOrDefault()?.Bounciness ?? 0,
+              "gravity" => BodyOf(c, a[1])?.GravityScale ?? 0,
+              "slowing down" => BodyOf(c, a[1])?.LinearDamping ?? 0,
+              "turning drag" => BodyOf(c, a[1])?.AngularDamping ?? 0,
+              _ => BodyOf(c, a[1])?.Mass ?? 0,
+          }) };
         yield return new("motion3d.setBodyValue", Motion3D, BlockShape.Stack, "set {property} of 3D body {object} to {value}")
-        { Inputs = [Pick("property", "mass", "gravity", "slowing down"), Obj(), Num("value", 1)], Code = "Find({object}).Body3D.{property} = {value};",
-          Description = "Mass in kilograms. Gravity: 1 is normal, 0 floats. Slowing down: the part of its speed that is lost in a second.",
+        { Inputs = [Pick("property", BodyValues), Obj(), Num("value", 1)], Code = "Find({object}).Body3D.{property} = {value};",
+          Description = "Mass in kilograms. Gravity: 1 is normal, 0 floats. Slowing down: the part of its speed that is lost in a second; turning drag does the same to its turning. Friction: 0 is ice, 1 is rubber. Bounciness: 0 to 1. Those two also work for floors and walls without a body.",
           Execute = (c, a) =>
           {
-              if (BodyOf(c, a[1]) is not { } b || !float.IsFinite(F(a[2]))) return;
-              switch (a[0].AsText().ToLowerInvariant())
+              if (!float.IsFinite(F(a[2]))) return;
+              var property = a[0].AsText().ToLowerInvariant();
+              if (property is "friction" or "bounciness")
               {
+                  foreach (var part in CollidersOf(c, a[1]))
+                      if (property == "friction") part.Friction = Math.Clamp(F(a[2]), 0, 1);
+                      else part.Bounciness = Math.Clamp(F(a[2]), 0, 1);
+                  return;
+              }
+              if (BodyOf(c, a[1]) is not { } b) return;
+              switch (property)
+              {
+                  case "turning drag": b.AngularDamping = MathF.Max(0, F(a[2])); break;
                   case "gravity": b.GravityScale = F(a[2]); break;
                   case "slowing down": b.LinearDamping = MathF.Max(0, F(a[2])); break;
                   default: b.Mass = MathF.Max(0.0001f, F(a[2])); break;
               }
           } };
+        yield return new("motion3d.spinOf", Motion3D, BlockShape.Reporter, "turning speed of {object}")
+        { Inputs = [Obj()], ReturnType = BlockType.Vector, Code = "Find({object}).Body3D.AngularVelocity", Description = "How many degrees it turns in one second, around x, y and z.",
+          Evaluate = (c, a) => V(BodyOf(c, a[0])?.AngularVelocity ?? Vector3.Zero) };
+        yield return new("motion3d.setSpinOf", Motion3D, BlockShape.Stack, "set turning speed of {object} to {degrees}")
+        { Inputs = [Obj(), Vec("degrees", "0, 90, 0")], Code = "Find({object}).Body3D.AngularVelocity = {degrees};",
+          Description = "Degrees in one second around x, y and z. 0, 90, 0 is a quarter turn like a carousel. It pushes what is in its way. Good for turning gates when gravity and hits don't move them.",
+          Execute = (c, a) => { if (BodyOf(c, a[0]) is { } b && In(c, a[1]) is var v && Finite(v) && (CanTurn(c, b) || v == Vector3.Zero)) b.AngularVelocity = v; } };
+        yield return new("motion3d.setCanRotate", Motion3D, BlockShape.Stack, "let bumps turn {object} {on}")
+        { Inputs = [Obj(), new("on", BlockType.Boolean, BlockValue.Boolean(true))], Code = "Find({object}).Body3D.CanRotate = {on};",
+          Description = "On: it tips over and rolls, like a crate or a ball. Off: it stays as it is turned now, like a player.",
+          Execute = (c, a) => { if (BodyOf(c, a[0]) is { } b) { b.CanRotate = a[1].AsBool(); if (b.CanRotate) CanTurn(c, b); else if (b.BodyType == BodyType3D.Dynamic) b.AngularVelocity = Vector3.Zero; } } };
         yield return new("motion3d.setPushed", Motion3D, BlockShape.Stack, "let gravity and hits move {object} {on}")
         { Inputs = [Obj(), new("on", BlockType.Boolean, BlockValue.Boolean(true))], Code = "Find({object}).Body3D.BodyType = {on} ? Dynamic : Kinematic;",
           Description = "When off, only its velocity and blocks move it, and it pushes others away. Good for lifts and moving floors.",

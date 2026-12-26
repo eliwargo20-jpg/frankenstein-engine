@@ -43,19 +43,26 @@ public static partial class ProjectTemplates
     private static void Island(Scene scene, string name, float top, float z, float width, float depth) =>
         Solid(scene, name, new Vector3(0, top - 0.5f, z), new Vector3(width, 1, depth), "mat-grass").AddComponent(new BoxCollider3D());
 
-    private static Scene Islands()
+    /// <summary>A camera that looks down a little, the sun and the light of the sky.</summary>
+    private static GameObject Outdoors(Scene scene, Vector3 cameraAt, string background)
     {
-        var scene = new Scene("Main") { Dimension = SceneDimension.ThreeD };
         var camera = scene.CreateObject("Main Camera");
-        camera.Transform!.Position = new Vector3(0, 6, 13);
+        camera.Transform!.Position = cameraAt;
         camera.Transform.Rotation = new Vector3(-30, 0, 0);
-        camera.AddComponent(new Camera { Projection = CameraProjection.Perspective, FieldOfView = 55, BackgroundColor = Color.Parse("#2B4A66") });
+        camera.AddComponent(new Camera { Projection = CameraProjection.Perspective, FieldOfView = 55, BackgroundColor = Color.Parse(background) });
 
         var sun = scene.CreateObject("Sun");
         sun.Transform!.Position = new Vector3(0, 12, 0);
         sun.Transform.Rotation = new Vector3(-55, -30, 0);
         sun.AddComponent(new Light { LightType = LightType.Directional, Color = Color.Parse("#FFF3E0") });
         scene.CreateObject("Sky Light").AddComponent(new Light { LightType = LightType.Ambient, Intensity = 0.5f, CastShadows = false });
+        return camera;
+    }
+
+    private static Scene Islands()
+    {
+        var scene = new Scene("Main") { Dimension = SceneDimension.ThreeD };
+        var camera = Outdoors(scene, new Vector3(0, 6, 13), "#2B4A66");
 
         Island(scene, "Start Island", 0, 0, 12, 12);
         Island(scene, "Middle Island", 0, -13, 10, 10);

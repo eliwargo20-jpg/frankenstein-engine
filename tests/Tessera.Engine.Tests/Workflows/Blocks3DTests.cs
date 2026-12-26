@@ -241,6 +241,66 @@ public class Blocks3DTests
         Assert.Equal(3, h.Get("Me").GetComponent<Rigidbody3D>()!.Velocity.X, 0.06f); // 3 N on 1 kg for a second
     }
 
+    /// <summary>Scripts run once for every picture, physics 60 times in a second. A push has to be the same on every screen.</summary>
+    [Theory, InlineData(30), InlineData(60), InlineData(144), InlineData(240)]
+    public void AForce_IsAsStrong_OnFastAndSlowScreens(int pictures)
+    {
+        using var g = Play("when gameStarts { forever { motion3d.force(vectors.make(3, 0, 0), \"me\") } }", 0, x => Solid(x));
+        g.Frames(pictures * 2, perSecond: pictures);
+        Assert.Equal(6, g.Get("Me").GetComponent<Rigidbody3D>()!.Velocity.X, 0.25f); // 3 N on 1 kg for two seconds
+        using var h = Play("when gameStarts { forever { physics.applyForce(3, 0) } }", 0, x => Solid(x));
+        h.Frames(pictures * 2, perSecond: pictures);
+        Assert.Equal(6, h.Get("Me").GetComponent<Rigidbody3D>()!.Velocity.X, 0.25f);
+    }
+
+    [Fact]
+    public void Friction_Bounciness_AndTurningDrag_AreSetAndRead_AlsoOfAFloorWithoutABody()
+    {
+        using var g = Play(AtStart("""
+            motion3d.setBodyValue("friction", "Floor", 0)
+            motion3d.setBodyValue("bounciness", "me", 3)
+            motion3d.setBodyValue("turning drag", "me", -2)
+            n = motion3d.bodyValue("friction", "Floor")
+            r = vectors.make(motion3d.bodyValue("bounciness", "me"), motion3d.bodyValue("turning drag", "me"), motion3d.bodyValue("friction", "me"))
+            motion3d.setVelocityOf("T", vectors.make(3, 0, 0))
+            """), 60, x =>
+        {
+            Floor(x);
+            Solid(x);
+            Solid(x, "T");
+            x.Scene.FindByName("T")!.GetComponent<Rigidbody3D>()!.GravityScale = 1;
+        });
+        Assert.Equal(0, g.Number("Me", "n"));
+        Near(new(1, 0, 0.4f), R(g)); // 0 to 1, and never less than no drag
+        Assert.Equal(3, g.Get("T").GetComponent<Rigidbody3D>()!.Velocity.X, 0.05f); // the floor is as smooth as ice now
+        Assert.Empty(g.Problems);
+    }
+
+    [Fact]
+    public void TurningSpeed_TurnsWhatMayTurn_AndSaysWhyWhenItCannot()
+    {
+        using var g = Play(AtStart("""
+            motion3d.setPushed("T", false)
+            motion3d.setSpinOf("T", vectors.make(0, 90, 0))
+            motion3d.setSpinOf("me", vectors.make(0, 90, 0))
+            wait(0.5)
+            r = motion3d.spinOf("T")
+            motion3d.setCanRotate("me", true)
+            motion3d.setSpinOf("me", vectors.make(0, 0, 60))
+            """), 60, x => { Solid(x); Solid(x, "T"); });
+        if (Older)
+        {
+            Near(Vector3.Zero, R(g));
+            Assert.Equal(Vector3.Zero, g.Get("T").Transform!.Rotation);
+            Assert.Contains("project settings", Assert.Single(g.Problems));
+            return;
+        }
+        Near(new(0, 90, 0), R(g));
+        Near(new(0, 90, 0), g.Get("T").Transform!.Rotation, 3);
+        Assert.InRange(g.Get("Me").Transform!.Rotation.Z, 25, 31); // half a second at 60, with a little drag
+        Assert.Contains("let bumps turn", Assert.Single(g.Problems)); // before it was allowed to
+    }
+
     [Fact]
     public void Gravity_Slowing_AndMovingPlatforms()
     {

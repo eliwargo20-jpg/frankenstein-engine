@@ -109,9 +109,9 @@ public sealed class GameOnDisk : IDisposable
         return this;
     }
 
-    public GameOnDisk Frames(int count, Action? each = null)
+    public GameOnDisk Frames(int count, Action? each = null, float perSecond = 60)
     {
-        for (int i = 0; i < count; i++) { Run.Update(1f / 60); Keys.NextFrame(); each?.Invoke(); }
+        for (int i = 0; i < count; i++) { Run.Update(1f / perSecond); Keys.NextFrame(); each?.Invoke(); }
         return this;
     }
 

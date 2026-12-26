@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **A second 3D project template, 3D Marble Run.** Roll a marble down ramps, past moving gates and a turnstile, over a gap and ice, and break through a pyramid of crates. Everything is made with blocks.
+- **Blocks for turning in 3D:** "set turning speed", "turning speed of" and "let bumps turn".
+- **Friction, bounciness and turning drag as blocks,** in "set ... of 3D body". Friction and bounciness also work for floors and walls without a body.
+
+### Fixed
+- **"Apply force" and "twist" pushed harder on fast screens,** in 2D and 3D. In "forever", a screen with 144 pictures per second pushed 2.4 times as hard as one with 60, and a game at 30 only half as hard. Now it is the same everywhere. At 60 nothing changes. If you tuned such a game on a faster screen, make its forces bigger.
+
 ## 0.17.0, Frankenstein Engine (2026-12-25)
 
 ### Added

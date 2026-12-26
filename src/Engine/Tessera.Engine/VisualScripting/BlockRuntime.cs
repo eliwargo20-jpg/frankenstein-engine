@@ -132,6 +132,12 @@ public sealed class BlockContext
     public Rigidbody3D? Body3D => Self.GetComponent<Rigidbody3D>();
     public bool Is3D => Self.Scene?.Dimension == SceneDimension.ThreeD;
 
+    /// <summary>
+    /// How much of a physics step this frame is. Scripts run once per frame, but physics in fixed steps, and a step adds up all forces
+    /// it was given. Times this, a force in "forever" pushes equally hard at 30, 60 and 144 frames per second.
+    /// </summary>
+    public float ForceShare => Game?.Time is { FixedDeltaTime: > 0 } t ? t.DeltaTime / t.FixedDeltaTime : 1;
+
     /// <summary>The last ray this script cast, if it hit something, and how far it went.</summary>
     public (RaycastHit3D? Hit, float Distance) Ray { get; private set; }
 

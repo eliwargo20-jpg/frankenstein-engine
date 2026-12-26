@@ -237,10 +237,10 @@ internal static class BuiltInBlocks
               if (Only3D(c) is { } solid) solid.AddImpulse(new Vector3(push, 0)); else c.RequireBody()?.AddImpulse(push);
           } };
         yield return new("physics.applyForce", Physics, BlockShape.Stack, "apply force x {x} y {y}")
-        { Inputs = [Num("x"), Num("y")], Code = "Body.AddForce(new Vector2({x}, {y}));", Description = "A force for the next physics step; use it every frame for continuous pushes.",
+        { Inputs = [Num("x"), Num("y")], Code = "Body.AddForce(new Vector2({x}, {y}));", Description = "A push for one frame. Use it every frame, for example in \"forever\"; it is as strong on every computer.",
           Execute = (c, a) =>
           {
-              var push = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber());
+              var push = new Vector2((float)a[0].AsNumber(), (float)a[1].AsNumber()) * c.ForceShare;
               if (Only3D(c) is { } solid) solid.AddForce(new Vector3(push, 0)); else c.RequireBody()?.AddForce(push);
           } };
         yield return new("physics.setGravity", Physics, BlockShape.Stack, "set gravity scale to {scale}")
@@ -288,8 +288,8 @@ internal static class BuiltInBlocks
         { Inputs = [Num("speed", 90)], Code = "Body.AngularVelocity = {speed};", Description = "Degrees per second, counter-clockwise (negative = clockwise). Dynamic bodies need 'can turn' on.",
           Execute = (c, a) => { if (c.RequireBody() is { } rb) rb.AngularVelocity = (float)a[0].AsNumber(); } };
         yield return new("physics.twist", Physics, BlockShape.Stack, "twist with force {torque}")
-        { Inputs = [Num("torque", 10)], Code = "Body.AddTorque({torque});", Description = "A twisting push for the next physics step (counter-clockwise; negative = clockwise). Needs 'can turn' on.",
-          Execute = (c, a) => c.RequireBody()?.AddTorque((float)a[0].AsNumber()) };
+        { Inputs = [Num("torque", 10)], Code = "Body.AddTorque({torque});", Description = "A twisting push for one frame; use it every frame (counter-clockwise; negative = clockwise). Needs 'can turn' on.",
+          Execute = (c, a) => c.RequireBody()?.AddTorque((float)a[0].AsNumber() * c.ForceShare) };
         yield return new("physics.turnSpeed", Physics, BlockShape.Reporter, "turn speed")
         { ReturnType = BlockType.Number, Code = "Body.AngularVelocity", Evaluate = (c, _) => N(c.Body?.AngularVelocity ?? 0) };
 

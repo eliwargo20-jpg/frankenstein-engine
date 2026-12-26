@@ -102,11 +102,12 @@
 - **Children don't make one body in 3D.** A child's collider moves with its parent, but doesn't add to the parent's shape or weight.
 - **Rays and "what is near" in 3D first check every collider for changes.** With 5,000 colliders a ray takes 0.2 to 0.5 ms, about 1.7 times as long as with the old physics, so hundreds of rays per frame will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), locking the mouse for first-person games, the turning speed of a body, and friction and bounciness (set them in the Inspector).
+- **Not there as blocks for 3D:** animated models and animation states (models have no animations yet), and locking the mouse for first-person games.
 - **3D shapes can't be see-through.** The fade block says so and does nothing there.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
 - **3D projects made with 0.17.0 need 0.17.0.** Older versions don't know the capsule shape or the physics with turning.
+- **Projects with the blocks for turning in 3D need the next version.** That includes the template 3D Marble Run. Version 0.17.0 reports errors for them. The files are not changed.
 - **Sprites in 3D scenes are not drawn.** Each scene is either 2D or 3D.
 
 ## Phase 4 status
