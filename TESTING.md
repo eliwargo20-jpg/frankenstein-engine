@@ -79,7 +79,7 @@ Release, three parts build and run one test project each. The result is a green 
 **Repeat it:** `dotnet run -c Release --project tests/Tessera.Benchmarks`, or only a part: `-- 3D 1000,5000 mixed`. Kinds: `mixed`, `still`, `scripts`, `bodies`, `animated`, `resting`, `search`.
 `keep=<folder>` keeps the projects; `tessera run <folder>/large-3D-1000/Large --frames 150` then prints what drawing costs in a real window.
 
-### 0.22.0 → 2026-12-27
+### 0.22.0 → 0.23.0 (2026-12-27)
 
 Same computer as below, on battery and with other programs open; .NET 10, Release, `TieredCompilation=0`. Old and new were run right after each other. Without drawing, one frame:
 

@@ -1,6 +1,6 @@
 # Status
 
-**This is the one place that says how far Frankenstein Engine is.** 2026-12-27, version 0.22.0 plus the changes under "Not released yet" in [CHANGELOG.md](CHANGELOG.md).
+**This is the one place that says how far Frankenstein Engine is.** 2026-12-27, version 0.23.0.
 Where things are in the code: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md). What doesn't work: [KNOWN_ISSUES.md](KNOWN_ISSUES.md). What comes next: [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md).
 [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md) describes version 0.9.0 and is history.
 

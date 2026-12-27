@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.23.0, Frankenstein Engine (2026-12-27)
 
 ### Changed
 - **2D things that lie still cost much less.** They rest until something touches or changes them. A Rigidbody2D that must never rest has "Can Sleep" to turn off.

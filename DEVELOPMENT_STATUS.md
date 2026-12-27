@@ -1,6 +1,6 @@
 # Where things are in the code
 
-Updated 2026-12-27 · version 0.22.0
+Updated 2026-12-27 · version 0.23.0
 
 **How far each part is stands only in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md).** This file says where things are.
 
