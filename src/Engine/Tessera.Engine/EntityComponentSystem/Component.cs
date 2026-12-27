@@ -29,6 +29,10 @@ public abstract class Component
     /// <summary>The object this component is attached to.</summary>
     public GameObject? GameObject { get; internal set; }
 
+    /// <summary>Which 2D physics callbacks this component has (worked out by the physics world the first time it asks).</summary>
+    internal byte Listens = NotAsked;
+    internal const byte NotAsked = 255;
+
     /// <summary>Registered type name (as used in JSON "type").</summary>
     public string TypeName => this is Scripting.MissingComponent m ? m.OriginalType : ComponentRegistry.Default.GetDescriptor(GetType())?.Name ?? GetType().Name;
 

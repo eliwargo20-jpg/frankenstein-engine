@@ -103,10 +103,13 @@ public partial class MainWindow
         var issues = new IssueList();
         var project = _session!.Project;
         var scene = project.LoadScene(id, issues);
-        Bottom.ShowProblems(issues.Items, issues.HasErrors);
+        if (scene is not null)
+        {
+            WarnAboutDamage(scene);
+            AttachSession(new EditorSession(project, scene));
+        }
+        Bottom.ShowProblems(issues.Items, issues.HasErrors); // attaching empties the list
         if (scene is null) return false;
-        WarnAboutDamage(scene);
-        AttachSession(new EditorSession(project, scene));
         return true;
     }
 

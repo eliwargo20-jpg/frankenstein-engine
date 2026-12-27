@@ -210,6 +210,10 @@ public sealed class GameProject
     public string InternalPath => Path.Combine(RootPath, EngineInfo.InternalFolder);
     public string BackupPath => Path.Combine(InternalPath, "backups");
 
+    /// <summary>Scene files that are in the project but can't be opened, relative to the project. <see cref="RefreshScenes"/> says why.</summary>
+    public IReadOnlyList<string> UnreadableScenes => _unreadableScenes;
+    private readonly List<string> _unreadableScenes = [];
+
     public SceneInfo? FindScene(string? id) => _scenes.FirstOrDefault(s => s.Id == id);
 
     public string FullPath(string relative) => ProjectPaths.ResolveInside(RootPath, relative)
@@ -219,6 +223,7 @@ public sealed class GameProject
     public void RefreshScenes(IssueList issues)
     {
         _scenes.Clear();
+        _unreadableScenes.Clear();
         var dir = Path.Combine(RootPath, ScenesFolder);
         if (!Directory.Exists(dir)) return;
         foreach (var file in Directory.EnumerateFiles(dir, "*" + EngineInfo.SceneExtension, SearchOption.AllDirectories)
@@ -229,16 +234,17 @@ public sealed class GameProject
             var local = new IssueList { CurrentFile = rel };
             JsonObject? root;
             try { root = Json.ParseObject(SafeFile.ReadAllTextLimited(file), local); }
-            catch (IOException ex) { local.Error(IssueCodes.FileUnreadable, ex.Message); root = null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { local.Error(IssueCodes.FileUnreadable, ex.Message); root = null; }
             issues.AddRange(local.Items);
-            if (root is null) continue;
+            if (root is null) { _unreadableScenes.Add(rel); continue; }
             var id = root["id"] is JsonValue v && v.TryGetValue<string>(out var s) && Ids.IsValid(s) ? s : null;
             var name = root["name"] is JsonValue n && n.TryGetValue<string>(out var ns) ? ns : Path.GetFileName(file);
-            if (id is null) continue; // reported in full scene validation
+            if (id is null) { _unreadableScenes.Add(rel); continue; } // reported in full scene validation
             var dup = _scenes.FirstOrDefault(x => x.Id == id);
             if (dup is not null)
             {
                 issues.Error(IssueCodes.DuplicateSceneId, $"Scene id '{id}' is also used by '{dup.RelativePath}'.", "id", "Give each scene a unique id.");
+                _unreadableScenes.Add(rel);
                 continue;
             }
             _scenes.Add(new SceneInfo(id, name, rel));
@@ -268,7 +274,7 @@ public sealed class GameProject
             if (scene is not null) UpdatePrefabCopies(scene, issues);
             return scene;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             issues.Error(IssueCodes.FileUnreadable, ex.Message);
             return null;

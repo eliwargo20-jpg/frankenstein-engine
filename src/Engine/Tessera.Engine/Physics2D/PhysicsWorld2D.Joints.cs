@@ -112,7 +112,7 @@ public sealed partial class PhysicsWorld2D
             }
         }
 
-        var self = _b2Bodies[body.Rb];
+        var self = body.Rec;
         var other = target?.GetComponent<Rigidbody2D>() is { BodyType: not BodyType2D.Static } trb && _b2Bodies.TryGetValue(trb, out var orec)
             ? orec.Id
             : JointGround();
@@ -153,6 +153,7 @@ public sealed partial class PhysicsWorld2D
             rec.Alive = b2Joint_IsValid(rec.Id);
             rec.MotorSpeed = float.NaN;
             if (!rec.Alive) return;
+            b2Joint_WakeBodies(rec.Id);
         }
 
         // Motor speed changes often (blocks set it every frame): change it in place.
@@ -161,12 +162,18 @@ public sealed partial class PhysicsWorld2D
             case HingeJoint2D h when h.MotorSpeed != rec.MotorSpeed:
                 b2RevoluteJoint_SetMotorSpeed(rec.Id, Finite(h.MotorSpeed) * (MathF.PI / 180f));
                 rec.MotorSpeed = h.MotorSpeed;
+                b2Joint_WakeBodies(rec.Id);
                 break;
             case SliderJoint2D s when s.MotorSpeed != rec.MotorSpeed:
                 b2PrismaticJoint_SetMotorSpeed(rec.Id, Finite(s.MotorSpeed));
                 rec.MotorSpeed = s.MotorSpeed;
+                b2Joint_WakeBodies(rec.Id);
                 break;
         }
+
+        bool running = joint is HingeJoint2D { UseMotor: true, MotorSpeed: not 0 } or SliderJoint2D { UseMotor: true, MotorSpeed: not 0 };
+        HoldByJoint(self, running);
+        if (target?.GetComponent<Rigidbody2D>() is { } held && _b2Bodies.TryGetValue(held, out var heldRec)) HoldByJoint(heldRec, running);
     }
 
     private static bool SameBody(B2BodyId a, B2BodyId b) => a.index1 == b.index1 && a.generation == b.generation && a.world0 == b.world0;
@@ -199,7 +206,7 @@ public sealed partial class PhysicsWorld2D
         float angle = body.StartAngle + Finite(axisDegrees) * (MathF.PI / 180f);
         var q = b2MakeRot(angle);
         var xfA = b2Body_GetTransform(other);
-        var xfB = b2Body_GetTransform(_b2Bodies[body.Rb].Id);
+        var xfB = b2Body_GetTransform(body.Rec.Id);
         var worldA = new B2Transform(ToB2(otherWorld), q);
         var worldB = new B2Transform(ToB2(anchorWorld), q);
         rec.FrameA = b2InvMulTransforms(xfA, worldA);
@@ -298,9 +305,11 @@ public sealed partial class PhysicsWorld2D
                 rec.Alive = false;
                 continue;
             }
-            var f = FromB2(b2Joint_GetConstraintForce(rec.Id));
-            float force = f.Length();
-            joint.CurrentForce = float.IsFinite(force) ? force : 0f;
+            if (b2Body_IsAwake(rec.B)) // at rest it keeps pulling as it did
+            {
+                float force = FromB2(b2Joint_GetConstraintForce(rec.Id)).Length();
+                joint.CurrentForce = float.IsFinite(force) ? force : 0f;
+            }
             switch (joint)
             {
                 case HingeJoint2D h:

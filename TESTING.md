@@ -4,7 +4,7 @@
 ```bash
 dotnet test Tessera.sln
 ```
-2086 tests pass on 2026-12-25 (Windows 11, .NET SDK 10.0.405). One is always skipped: it stands for the list `Broken` in
+2273 tests pass on 2026-12-27 (Windows 11, .NET 10). One is always skipped: it stands for the list `Broken` in
 `tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs`, for blocks that are known not to work. The list is empty since 2026-12-25.
 
 | To run | Command |
@@ -22,7 +22,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.
   `Blocks3DTests`: every block for 3D, also as a child of a turned object and with missing objects; one test fails when a 3D block has no test. It runs with both kinds of 3D physics. `CrystalYardTests` plays the
   example with keys and mouse until it is won. `MarbleRunTests` does the same with the marble template, at 30, 60 and 144 pictures per second, and `RobotYardTests` with the animated robot; `GhostHouseTests` plays the first-person template. `ModelColliderTests`: walking in and over models. `FirstPersonTests`: the camera, the blocks for the mouse, and letting go of it. `LargeSceneTests`: see "Performance".
-- `tests/Tessera.Engine.Tests` (1637): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
+- `tests/Tessera.Engine.Tests` (1907): the engine, CLI, scripting, templates (each one is played with scripted input), packages,
   drafts, damaged project files, particle effects, prefabs, asset file actions, and the vector, dictionary and "for each" blocks with a
   small game made only of blocks, and the block debugger (breakpoints, stepping into custom blocks, stopping while paused, running
   scripts, variables, failed blocks, and its text channel to the editor), and 2D physics on Box2D (merging static boxes into
@@ -46,7 +46,7 @@ If a test only fails in the full run, the computer was probably busy: `Perf_2000
   Tweens and loops, sound blocks, edited sounds and fonts (among them 3,000 damaged font files) are in `Phase7/TweenAndLoopTests.cs`, `SoundBlockTests.cs`, `SoundEditTests.cs` and `FontTests.cs`.
   Games with several scenes (variables, fade, restart, broken and unknown scenes, unsaved scenes, file actions) are in `Phase7/SceneChangeTests.cs`; a game that
   goes from a 2D title to a 3D scene and back was run with the real player and checked in screenshots.
-- `tests/Tessera.Editor.Tests` (262, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
+- `tests/Tessera.Editor.Tests` (289, among them three whole games opened or made, saved, reopened and played in `WholeGameTests.cs`, one of them 3D and made from the menus; a drawing changed while it is in a scene; and scenes of 1,000 and 5,000 objects in `LargeSceneEditorTests.cs`): the "make your first game" tutorial followed from start to end in the real window (the mouse only goes where its frames point), the license
   notices naming every shipped library, the real editor views without a screen, with simulated clicks and drags. They cover editing
   and choosing values on blocks, deleting a block, text in the scene view, the block-only editor (no Code workspace or code switch,
   Make a Dictionary, renaming, deleting and showing variables with their menu, dialogs and checkbox, old text drafts coming back as blocks), breakpoints on blocks (through edits, undo and redo), what the game
@@ -76,8 +76,49 @@ Release, three parts build and run one test project each. The result is a green 
 
 ## Performance
 
-**Repeat it:** `dotnet run -c Release --project tests/Tessera.Benchmarks`, or only a part: `-- 3D 1000,5000 mixed`. Kinds: `mixed`, `still`, `scripts`, `bodies`, `animated`.
+**Repeat it:** `dotnet run -c Release --project tests/Tessera.Benchmarks`, or only a part: `-- 3D 1000,5000 mixed`. Kinds: `mixed`, `still`, `scripts`, `bodies`, `animated`, `resting`, `search`.
 `keep=<folder>` keeps the projects; `tessera run <folder>/large-3D-1000/Large --frames 150` then prints what drawing costs in a real window.
+
+### 0.22.0 → 2026-12-27
+
+Same computer as below, on battery and with other programs open; .NET 10, Release, `TieredCompilation=0`. Old and new were run right after each other. Without drawing, one frame:
+
+| Scene | Average | Middle | 95 % below | Processor |
+|---|---|---|---|---|
+| 2D at rest, 1,000 | 8.05 → 1.38 ms | 7.99 → 1.19 ms | 10.34 → 2.05 ms | 7.86 → 1.35 ms |
+| 2D at rest, 5,000 | 45.75 → 13.96 ms | 41.01 → 11.46 ms | 68.60 → 28.21 ms | 44.39 → 13.77 ms |
+| "Nearest" and "within", 100 | 0.53 → 0.21 ms | 0.46 → 0.18 ms | 0.79 → 0.33 ms | 0.52 → 0.21 ms |
+| "Nearest" and "within", 500 | 9.60 → 1.20 ms | 9.12 → 1.09 ms | 12.87 → 1.68 ms | 9.48 → 1.20 ms |
+| "Nearest" and "within", 1,000 | 36.64 → 2.54 ms | 35.69 → 2.28 ms | 44.85 → 3.77 ms | 36.22 → 2.55 ms |
+| "Nearest" and "within", 5,000 | 1,018 → 22.2 ms | 1,016 → 23.1 ms | 1,064 → 28.0 ms | 1,004 → 21.9 ms |
+| 2D mixed, 100 | 0.09 → 0.07 ms | 0.07 → 0.07 ms | 0.11 → 0.10 ms | 0.10 → 0.05 ms |
+| 2D mixed, 500 | 0.68 → 0.32 ms | 0.59 → 0.28 ms | 0.96 → 0.48 ms | 0.68 → 0.31 ms |
+| 2D mixed, 1,000 | 1.46 → 0.63 ms | 1.26 → 0.55 ms | 2.11 → 0.98 ms | 1.41 → 0.68 ms |
+| 2D mixed, 5,000 | 8.53 → 3.64 ms | 8.00 → 3.24 ms | 11.62 → 6.26 ms | 8.33 → 3.59 ms |
+| 3D mixed, 1,000 | 0.98 → 1.12 ms | 0.85 → 0.94 ms | 1.44 → 1.94 ms | 0.99 → 1.09 ms |
+| 3D mixed, 5,000 | 9.31 → 7.67 ms | 8.54 → 6.84 ms | 16.68 → 12.64 ms | 9.11 → 7.71 ms |
+
+Nothing in the 3D mixed scenes was changed, so their differences show how much two runs vary. Loading, saving and memory did not get better; with 5,000 searched objects the grid takes 23 MB more (15 → 38 MB).
+
+**Drawing in 3D, the graphics chip included** (hidden window, middle of the frames, two runs of each):
+
+| Objects that stand still, with shadows | Until everything is handed over | Until the picture is done | Draw calls for the picture |
+|---|---|---|---|
+| 1,000 | 3.8 → 0.8 to 0.9 ms | 6.7 to 6.9 → 3.1 to 3.4 ms | 1,001 → 2 |
+| 5,000 | 19.0 to 19.1 → 5.4 to 5.8 ms | 25.8 to 28.2 → 11.4 to 11.9 ms | 5,001 → 2 |
+
+These scenes have few different shapes, which is the best case. 200 robots, which are made of several parts: 1,644 → 12 draw calls. Pictures of eight projects and templates were the same as before in every pixel; in random scenes with every kind of surface at most 3 of 921,600 pixels differed.
+
+### The real window
+
+On 2026-12-27 the Windows program was operated by a script (through the accessibility interface of Windows, mouse and key messages), with its own settings file:
+projects (create, open, save, close, reopen, import, export a package and a game), objects (add, move, turn, resize, components, duplicate, undo), blocks (add, connect, change, disconnect, delete, run),
+the Draw page (shapes, pixels, layers, import and export of a PNG, into the scene), a 3D scene (floor, box, ball, lights, material, play), four games, projects with a missing picture and damaged files, and
+the program killed with unsaved changes, which came back. What it found is in [PRIORITY_FIXES.md](PRIORITY_FIXES.md). Still by hand: the list at the end of this file.
+
+**Killing saves:** a program that saves a scene of 1,000 objects, the settings and the autosave without a pause was killed 80 times at random moments, 38 times in the middle of a write. No file and no backup was damaged.
+
+### Older measurements
 
 **The scenes** (`tests/Tessera.Benchmarks/LargeScenes.cs`) are the same every time. Of 10 objects 4 stand still, 2 are moved by a component, 2 run a block script,
 1 is animated and 1 is a physics body. Every tenth object is a child. They are saved to disk and loaded again before they are played.
@@ -159,8 +200,8 @@ Each is the middle of nine or ten runs. The window ran with 1,000 objects first,
 generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
 every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.
 
-**The next bottlenecks,** in this order: one draw call for each 3D object; rows for objects that can't be seen in the editor's list; every edit writing the whole scene twice;
-rays that look at every collider; unique names when copying; loading, about 0.1 ms for each object.
+**The next bottlenecks,** in this order: garbage that block scripts make (1 MB per frame with 5,000 scripts); collecting what to draw in 3D (2 to 4 ms with 5,000 objects); 2D bodies that rest, still 12 ms with 5,000;
+removing objects, 0.1 ms each with 5,000; rays that look at every collider; unique names when copying; loading, about 0.1 ms for each object.
 
 **Not measured:** other computers and graphics cards, sound, particle effects together with large scenes, and hours of play.
 

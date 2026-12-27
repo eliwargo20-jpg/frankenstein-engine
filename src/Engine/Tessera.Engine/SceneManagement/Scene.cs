@@ -62,7 +62,16 @@ public sealed class Scene
     private readonly Dictionary<string, int> _copyNumbers = new(StringComparer.Ordinal);
     private bool _indexed;
 
-    internal void ForgetIndex() => _indexed = false;
+    internal void ForgetIndex()
+    {
+        _indexed = false;
+        _nearby?.Forget();
+    }
+
+    private NearbySearch? _nearby;
+
+    /// <summary>Finds objects with a tag near a place.</summary>
+    internal NearbySearch Nearby => _nearby ??= new NearbySearch(this);
 
     private void BuildIndex()
     {
@@ -180,11 +189,12 @@ public sealed class Scene
         {
             _objects.Add(obj);
             if (_indexed) Index(obj);
+            _nearby?.Added(obj);
         }
         else
         {
             _objects.Insert(index, obj);
-            _indexed = false;
+            ForgetIndex();
         }
     }
 
@@ -198,6 +208,7 @@ public sealed class Scene
         _objects.Add(obj);
         Changes++;
         if (_indexed) Index(obj);
+        _nearby?.Added(obj);
         return true;
     }
 
@@ -213,6 +224,7 @@ public sealed class Scene
             _objects.Remove(o);
             _byId.Remove(o.Id);
             Unindex(o);
+            _nearby?.Removed(o);
             o.Scene = null;
         }
         CountRemoval();
@@ -238,6 +250,7 @@ public sealed class Scene
             if (IsSelfOrAncestor(id, newParentId)) throw new InvalidOperationException($"Cannot parent '{obj.Name}' to itself or one of its descendants.");
         }
         obj.ParentId = newParentId;
+        _nearby?.Forget();
         Changes++;
     }
 
@@ -248,7 +261,7 @@ public sealed class Scene
         if (obj is null) return;
         _objects.Remove(obj);
         _objects.Insert(Math.Clamp(newIndex, 0, _objects.Count), obj);
-        _indexed = false;
+        ForgetIndex();
         Changes++;
     }
 

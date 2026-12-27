@@ -32,13 +32,7 @@ internal static class BuiltInObjectBlocks
         { Inputs = [Txt("tag", "Enemy"), Position, Num("distance", 10)], ReturnType = BlockType.Object, Code = "Nearest({tag}, {position}, {distance})",
           Description = "The closest object with this tag, or nothing when none is that close. Check with \"exists?\". " + Tag,
           Evaluate = (c, a) =>
-          {
-              GameObject? best = null;
-              float closest = Reach(a[2]);
-              foreach (var (o, d) in Near(c, a[0].AsText(), BuiltInVectorBlocks.In(c, a[1]), closest))
-                  if (d <= closest) (best, closest) = (o, d);
-              return BlockValue.Object(best);
-          } };
+              BlockValue.Object(c.Scene.Nearby.Nearest(a[0].AsText(), BuiltInVectorBlocks.In(c, a[1]), Reach(a[2]), c.Self)) };
         yield return new("objects.findNear", Objects, BlockShape.Stack, "put every {tag} within {distance} of {position} in {list}")
         { Inputs = [Txt("tag", "Enemy"), Num("distance", 3), Position, List], Code = "{list} = Near({tag}, {position}, {distance});",
           Description = "Fills the list with all objects with this tag that are that close, e.g. everything an explosion reaches. Then use \"for each\". " + Tag,
@@ -46,7 +40,9 @@ internal static class BuiltInObjectBlocks
           {
               if (a[3].AsList() is not { } list) return;
               list.Clear();
-              foreach (var (o, _) in Near(c, a[0].AsText(), BuiltInVectorBlocks.In(c, a[2]), Reach(a[1]))) list.Add(BlockValue.Object(o));
+              var near = new List<GameObject>();
+              c.Scene.Nearby.Within(a[0].AsText(), BuiltInVectorBlocks.In(c, a[2]), Reach(a[1]), c.Self, near);
+              foreach (var o in near) list.Add(BlockValue.Object(o));
           } };
         yield return new("objects.findAll", Objects, BlockShape.Stack, "put every {tag} in {list}")
         { Inputs = [Txt("tag", "Enemy"), List], Code = "{list} = FindAll({tag});",
@@ -118,18 +114,6 @@ internal static class BuiltInObjectBlocks
     }
 
     private static float Reach(BlockValue v) => (float)Math.Clamp(v.AsNumber(), 0, 1e9);
-
-    private static IEnumerable<(GameObject Object, float Distance)> Near(BlockContext c, string tag, Vector3 at, float reach)
-    {
-        var scene = c.Scene;
-        var self = c.Self;
-        foreach (var o in scene.FindByTag(tag))
-        {
-            if (o == self) continue;
-            var d = Vector3.Distance(scene.GetWorldMatrix(o).Translation, at);
-            if (d <= reach && scene.IsActiveInHierarchy(o)) yield return (o, d);
-        }
-    }
 
     /// <summary>The script of an object that has this variable.</summary>
     private static VisualScript? Script(BlockContext c, BlockValue v, string variable)

@@ -1,36 +1,55 @@
-# Development status after the audit
+# Status
 
-**Changed on 2026-12-23:** 3D blocks work, big scenes are quick to undo and play. The rows below are up to date; the evidence is at the top of [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md).
+**This is the one place that says how far Frankenstein Engine is.** 2026-12-27, version 0.22.0 plus the changes under "Not released yet" in [CHANGELOG.md](CHANGELOG.md).
+Where things are in the code: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md). What doesn't work: [KNOWN_ISSUES.md](KNOWN_ISSUES.md). What comes next: [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md).
+[FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md) describes version 0.9.0 and is history.
 
-2026-12-22, version 0.9.0. This follows the evidence in [FUNCTIONALITY_AUDIT.md](FUNCTIONALITY_AUDIT.md) and replaces the phase table that was in
-[DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md). That file still says where each part of the code is.
+| Word | Meaning |
+|---|---|
+| VERIFIED | Seen working: in an automated test of the real code, and where it says "real window", in the Windows program itself on 2026-12-27 |
+| PARTIAL | Works, with the gap that is named |
+| BROKEN | There, but doesn't do what it says |
+| MISSING | Not there |
+| UNVERIFIED | There, but could not be checked here |
 
-"Usable" means that somebody can finish that work without help. It does not mean that every wish of the specification is met.
+All tests on 2026-12-27: 2,273 passed, 0 failed, 1 skipped on purpose (see [TESTING.md](TESTING.md)).
 
-| Phase | Before | Now | Why |
-|---|---|---|---|
-| 0 Architecture | Done | **Done** | Tests run on every push, on .NET 10 |
-| 1 Application shell | Done | **Usable** | Damaged blocks and objects survive a save since F1 was fixed |
-| 2 Block editor | Mostly | **Usable** | No copy and paste. Custom blocks belong to one script |
-| 3 Program runtime | Mostly | **Usable in 2D and 3D** | A 3D game was made with blocks only (F2 fixed) |
-| 4 Scene editor | Mostly | **Usable** | Undo is quick with 1,000 objects; opening them takes about 3 s (F3). No locking |
-| 5 Code mode | Removed | **Removed on purpose** | The text form stays for the command line |
-| 6 2D engine | Mostly | **Usable** | No lights or shaders. Many bodies are slow (F5) |
-| 7 Content tools | Started | **Mostly** | Draw page, animations, effects, UI and prefabs, sounds and own fonts work. No state machines |
-| 8 Debugging | Started | **Partly** | The block debugger works in a real game. The profiler names what each script, effect and moving 3D body costs |
-| 9 Export | Started | **Windows only, usable** | Runs without .NET from the installed editor. A tiny game is 61 MB. Other systems: nothing |
-| 10 Polish | Started | **Started** | One tutorial |
-| 3D (not a phase of its own) | "Done except skeletal animation" | **Small games can be made** | Template, material window, physics with turning. No animated models, mesh shapes for collisions or 3D joints |
+## By area
+
+| Area | State | Evidence, and the gap |
+|---|---|---|
+| Projects: create, open, save, close, reopen, package | VERIFIED, real window | `WorkflowTests`, `ProjectTests`. Not tried on a second computer |
+| Damaged and missing files, crashes, recovery | VERIFIED, real window | `RealWindowFindingsTests`, `InterruptedSaveTests`, `DamagedFilesTests`, `BackupEditorTests`; 80 kills during saves damaged nothing. A real power cut: UNVERIFIED |
+| Scene editor: add, move, turn, resize, components, undo | VERIFIED, real window | `EditorUiTests`, `SelectionTests`. MISSING: locking objects |
+| Blocks: make, connect, change, delete, save, run | VERIFIED, real window | `BlockBehaviourTests`, `CopyPasteTests`. Custom blocks belong to one script |
+| Text code | Removed on purpose | The text form stays for the command line |
+| 2D: pictures, animation, tiles, particles, physics, joints | VERIFIED | `Phase2/`, `Physics2DSleepTests`, `ExportedPlayerTests`. MISSING: lights, shaders |
+| 3D: shapes, models, materials, light, physics, characters, levels | VERIFIED, real window | `Phase5/`, `Workflows/`. MISSING: joints in 3D, more than one picture in a material |
+| Finding a way | PARTIAL | `WalkingTests` and Robot Yard. No jumps, ladders or planning around each other |
+| Draw page | VERIFIED, real window | `DrawingPageTests`. Pen pressure: UNVERIFIED |
+| Animations, effects, sounds, fonts, prefabs, UI designer | VERIFIED | `AnimationEditorTests`, `EffectEditorTests`, `UiDesignerTests` and others. MISSING: animation state machines |
+| Debugger and profiler | VERIFIED | `BlockDebuggerEditorTests`, `FrameProfilerTests` |
+| Export for Windows | VERIFIED, real window | `ExportedPlayerTests`. Not tried on a clean computer. The installer is not signed |
+| Export for Linux, macOS, Android, iOS, consoles | MISSING | |
+| Tutorial and beginner help | PARTIAL | One tutorial (`TutorialTests`) |
+| Gamepad | PARTIAL | Only a simulated one (`MenuTests`). A real one: UNVERIFIED |
+| Plug-ins, docking panels, cloud | MISSING | |
+
+Nothing is known to be BROKEN: the list `Broken` in `BlockBehaviourTests` is empty.
+
+## Example games, opened, played and stopped in the real window on 2026-12-27
+
+| Game | Result |
+|---|---|
+| Crimson Circle with blocks (380 objects) | Runs, ends with code 0; `CrimsonCircleBlocks` tests play it to the end |
+| 3D Robot Yard, 3D Marble Run, 3D Ghost House | Run, end with code 0; `RobotYardTests`, `MarbleRunTests` and `GhostHouseTests` play them until they are won |
 
 ## The specification's acceptance tests
 
 | # | Workflow | State |
 |---|---|---|
-| 1 to 8 | Projects, sprites, movement, collision, variables, messages, copies, block and text form | Pass, collision (4) in 2D and 3D |
-| 9 | Exported game runs on its own | Passes on this computer, also without .NET. Not tried on a clean one |
-| 10 | Damaged project file | Passes. A file that can't be read is kept, and so is a damaged part of a scene, script or prefab |
-| 11 | Many objects, and a profiler | Passes. The editor stays quick while a game with 5,000 objects runs and is measured |
-| 12 | Package opened elsewhere | Passes in another folder. Not tried on a second computer |
-
-## Next milestone
-Step 7 in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md): 3D that can be made. Sounds, tweens, fonts and faster loops (step 6) and the profiler (step 5) are done. Restoring a backup, and deleting and renaming scripts, are done. F1, F2, F3, F7, F9, F10, F11, F12 and F13 of [PRIORITY_FIXES.md](PRIORITY_FIXES.md) are done.
+| 1 to 8 | Projects, sprites, movement, collision, variables, messages, copies, block and text form | VERIFIED |
+| 9 | Exported game runs on its own | VERIFIED here, also without .NET. A clean computer: UNVERIFIED |
+| 10 | Damaged project file | VERIFIED |
+| 11 | Many objects, and a profiler | VERIFIED with 5,000 objects |
+| 12 | Package opened elsewhere | VERIFIED in another folder. A second computer: UNVERIFIED |

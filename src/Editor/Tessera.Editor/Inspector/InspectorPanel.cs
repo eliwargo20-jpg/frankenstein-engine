@@ -541,6 +541,7 @@ public sealed partial class InspectorPanel : UserControl
         {
             var remove = new Button { Classes = { "tool" }, Content = Icons.Make(Icons.Close, 12), Padding = new Thickness(4) };
             ToolTip.SetTip(remove, $"Remove {desc.Name}");
+            AutomationProperties.SetName(remove, $"Remove {desc.Name}");
             remove.Click += (_, _) => s.Execute($"Remove {desc.Name}", () => RemoveAll(comps), structural: true);
             DockPanel.SetDock(remove, Dock.Right);
             header.Children.Add(remove);
@@ -839,6 +840,7 @@ public sealed partial class InspectorPanel : UserControl
                 Text = Shown(i), Watermark = get(i) is null ? "mixed" : null, Classes = { "field" }, Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0),
                 InnerLeftContent = new TextBlock { Text = AxisLabels[i], Foreground = AxisBrushes[i], FontSize = 10, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) },
             };
+            AutomationProperties.SetName(tb, AxisLabels[i]);
             Commit(tb, text =>
             {
                 if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) || !float.IsFinite(f)) { tb.Text = Shown(axis); return; }
@@ -858,6 +860,7 @@ public sealed partial class InspectorPanel : UserControl
         var picker = new ColorView { Color = ToAv(color), IsAlphaVisible = alpha, IsAlphaEnabled = alpha, IsColorPaletteVisible = false, Width = 300 };
         var button = new Button { Content = swatch, Padding = new Thickness(0), Background = Brushes.Transparent, Flyout = new Flyout { Content = picker } };
         ToolTip.SetTip(button, "Pick a color");
+        AutomationProperties.SetName(button, "Pick a color");
         void Apply(TsColor c)
         {
             swatch.Background = new SolidColorBrush(ToAv(c));
@@ -927,6 +930,20 @@ public sealed partial class InspectorPanel : UserControl
         editor.Margin = new Thickness(editor.Margin.Left, 2, editor.Margin.Right, 2);
         grid.Children.Add(l);
         grid.Children.Add(editor);
+        NameFields(editor, label);
         return l;
+    }
+
+    /// <summary>Tells screen readers what the fields of a row are: "Tag", "Position X".</summary>
+    private static void NameFields(Control editor, string label)
+    {
+        if (editor is Panel panel)
+            foreach (var child in panel.Children) NameFields(child, label);
+        else if (editor is TextBox or ComboBox or CheckBox or NumericUpDown or Slider)
+        {
+            var own = AutomationProperties.GetName(editor);
+            if (string.IsNullOrEmpty(own) && editor is not CheckBox { Content: string }) AutomationProperties.SetName(editor, label);
+            else if (AxisLabels.Contains(own)) AutomationProperties.SetName(editor, $"{label} {own}");
+        }
     }
 }

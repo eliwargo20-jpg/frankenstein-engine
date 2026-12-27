@@ -342,7 +342,8 @@
         "continuous": { "type": "boolean", "default": false },
         "canRotate": { "type": "boolean", "default": false, "description": "Let bumps and pushes turn it (crates, balls, wheels). Off: it keeps its rotation." },
         "angularVelocity": { "type": "number", "default": 0, "description": "Turning speed in degrees per second, counter-clockwise." },
-        "angularDamping": { "type": "number", "minimum": 0, "default": 0 }
+        "angularDamping": { "type": "number", "minimum": 0, "default": 0 },
+        "canSleep": { "type": "boolean", "default": true, "description": "Let it rest when it has come to a stop, until something bumps, pushes or moves it." }
       },
       "patternProperties": { "^_": {} },
       "additionalProperties": false

@@ -1,7 +1,8 @@
 # Known issues and limitations (v0.22.0)
 
 ## Phase 1 (application shell)
-- **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **Not every editor window has an automated test.** 289 tests cover the editor; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
+- **What only a person can judge or do** was not checked by the tests of the real window: the picture inside a running game window (its content was checked with `tessera run --screenshot`), sound, a gamepad, pen pressure, and dragging files in from the Explorer.
 - **Panels can't be docked or detached.** They resize, hide and have three layout presets.
 - **Samples need an `examples` folder.** The installer brings one; a folder made with `dotnet publish` alone doesn't, so the section is hidden there.
 - **JetBrains Mono is not bundled.** Without it, code uses Cascadia Mono or Consolas.
@@ -171,7 +172,11 @@
 - **Games exported from a development build or the CLI need the .NET 10 runtime.** Those from the installed editor don't.
 - **An exported game is about 60 MB even when it is tiny** (77 MB with C# scripts, which may use any part of .NET). Most of that is .NET itself. Exports made with the CLI still contain the whole CLI.
 - **An edit in a scene of 5,000 objects still takes 0.1 to 0.2 seconds,** most of it for drawing the panels again. In a scene with damaged parts every edit writes the whole scene, which takes longer.
-- **Every 3D object is its own draw call.** 5,000 objects with a shadow take about 6 ms to draw with integrated graphics. There is no batching or instancing, and shadows are drawn for everything, also for what is outside the picture.
+- **Drawing big 3D scenes:** equal shapes are drawn together, but deciding what to draw takes 2 to 4 ms with 5,000 objects, shadows are drawn for everything, also for what is outside the picture, and see-through shapes are still one draw call each.
+- **Two surfaces at exactly the same depth** may show the other one than in 0.22.0 (3 of 921,600 pixels in a random test scene).
+- **Block scripts make garbage while they run:** about 0.2 KB for each script and frame, so 1 MB per frame with 5,000 scripts.
+- **Removing an object takes about 0.1 ms when there are 5,000.**
+- **Two scenes with the same id:** the second is not opened, and the editor says so when the project opens.
 - **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.
 - **Editor viewport** draws with Avalonia's 2D renderer, not the game's OpenGL renderer. Both use the same `CameraMath`, so layout matches, but texture filtering can differ slightly.
 - **Only one scene is open at a time** in the editor. Switch with the scene menu above the objects. Renaming, copying or deleting a scene asks to save first and can't be undone with Ctrl+Z;

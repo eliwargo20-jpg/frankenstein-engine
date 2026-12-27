@@ -401,11 +401,10 @@ public partial class MainWindow : Window
 
         var sceneId = project.FindScene(project.Settings.StartupScene) is not null ? project.Settings.StartupScene : project.Scenes.FirstOrDefault()?.Id;
         Scene? scene = null;
+        var sceneIssues = new IssueList();
         if (sceneId is not null)
         {
-            var sceneIssues = new IssueList();
             scene = project.LoadScene(sceneId, sceneIssues);
-            Bottom.ShowProblems(issues.Items.Concat(sceneIssues.Items).ToList(), focus: sceneIssues.HasErrors);
         }
         if (scene is null)
         {
@@ -417,6 +416,7 @@ public partial class MainWindow : Window
         if (opened.NewerEngine is { } madeWith)
             Log.Warn("editor", $"This project was last saved with version {madeWith}, and this is {EngineInfo.Version}. Things that are new there stay in the project, but don't work here. Help > Check for Updates gets the new version.");
         AttachSession(new EditorSession(project, scene));
+        Bottom.ShowProblems(issues.Items.Concat(sceneIssues.Items).ToList(), focus: issues.HasErrors || sceneIssues.HasErrors); // attaching empties the list
         _settings.AddRecent(project.ProjectFilePath);
         _showHome = false;
         RefreshRecent();
@@ -424,6 +424,22 @@ public partial class MainWindow : Window
         Log.Info("editor", $"Opened project '{project.Name}' ({project.Scenes.Count} scene(s), {project.Assets.Assets.Count} asset(s)).");
         await OfferRecoveryAsync();
         await OfferDraftsAsync();
+        await TellAboutUnreadableScenesAsync(sceneId is not null && project.FindScene(sceneId) is { } notLoaded && notLoaded.Id != _session?.Scene.Id ? notLoaded.RelativePath : null);
+    }
+
+    /// <summary>A scene that can't be opened must not just be missing: the user would think that the work is gone.</summary>
+    private async Task TellAboutUnreadableScenesAsync(string? notLoaded)
+    {
+        if (_session is not { } session) return;
+        var files = session.Project.UnreadableScenes.Concat(notLoaded is null ? [] : [notLoaded]).Distinct().ToList();
+        if (files.Count == 0) return;
+        Log.Error("editor", $"These scene files can't be opened and were left as they are: {string.Join(", ", files)}. The Problems tab says why. File > Restore a Backup may have an older version.");
+        const string restore = "Restore a Backup…";
+        var one = files.Count == 1;
+        var answer = await Dialogs.Ask(this, one ? "A scene can't be opened" : "Some scenes can't be opened",
+            $"{(one ? "This scene file is damaged" : "These scene files are damaged")}:\n{string.Join("\n", files.Take(5).Select(f => "• " + f))}{(files.Count > 5 ? $"\n• and {files.Count - 5} more" : "")}\n\n"
+            + $"Nothing in {(one ? "it" : "them")} was changed. A backup may have an older version that still works.", restore, "Not Now");
+        if (answer == restore && _session == session) await RestoreBackupAsync(files[0]);
     }
 
     /// <summary>The project is not opened, and the one that was open stays open.</summary>
@@ -456,8 +472,16 @@ public partial class MainWindow : Window
         {
             var issues = new IssueList();
             var recovered = new Serialization.SceneSerializer().Deserialize(File.ReadAllText(candidate.AutosavePath), issues);
-            if (recovered is not null) _session.Project.UpdatePrefabCopies(recovered, issues); // prefabs may have changed since
-            if (recovered is not null) { _session.ReplaceScene(recovered, "Recover autosave"); Log.Info("editor", "Recovered unsaved changes. Save to keep them."); }
+            if (recovered is null)
+            {
+                // The scene that was saved stays open, and the autosave stays where it is.
+                Log.Error("editor", $"The unsaved changes in '{candidate.AutosavePath}' are damaged and can't be read. The scene is as it was last saved.");
+                await Dialogs.Ask(this, "Cannot recover", "The unsaved changes are damaged, so they can't be recovered. You see the scene as it was last saved, and nothing in it was changed.", "OK");
+                return;
+            }
+            _session.Project.UpdatePrefabCopies(recovered, issues); // prefabs may have changed since
+            _session.ReplaceScene(recovered, "Recover autosave");
+            Log.Info("editor", "Recovered unsaved changes. Save to keep them.");
         }
         else if (answer == "Discard") _session.DiscardRecovery();
     }
@@ -576,12 +600,13 @@ public partial class MainWindow : Window
                 if (dim == SceneDimension.ThreeD && camera.Projection == CameraProjection.Orthographic)
                 {
                     camera.Projection = CameraProjection.Perspective;
-                    if (t.Rotation == System.Numerics.Vector3.Zero && t.Position.Y == 0) (t.Position, t.Rotation) = (t.Position + new System.Numerics.Vector3(0, 5, 0), new(-25, 0, 0));
+                    // From the middle it would look past everything that is added there, so it also steps back.
+                    if (t.Rotation == System.Numerics.Vector3.Zero && t.Position.Y == 0) (t.Position, t.Rotation) = (t.Position + new System.Numerics.Vector3(0, 5, t.Position.Z == 0 ? 10 : 0), new(-25, 0, 0));
                 }
                 else if (dim == SceneDimension.TwoD && camera.Projection == CameraProjection.Perspective)
                 {
                     camera.Projection = CameraProjection.Orthographic;
-                    if (t.Rotation == new System.Numerics.Vector3(-25, 0, 0)) (t.Position, t.Rotation) = (t.Position - new System.Numerics.Vector3(0, 5, 0), System.Numerics.Vector3.Zero);
+                    if (t.Rotation == new System.Numerics.Vector3(-25, 0, 0)) (t.Position, t.Rotation) = (t.Position - new System.Numerics.Vector3(0, 5, t.Position.Z == 10 ? 10 : 0), System.Numerics.Vector3.Zero);
                 }
             });
         Workspaces.SelectedItem = TabScene;
@@ -849,7 +874,7 @@ public partial class MainWindow : Window
             _ => "",
         };
         PlayStatus.Foreground = _debug.Paused is not null && state != PlayState.Stopped ? Tokens.Warning : state == PlayState.Playing ? Tokens.Success : state == PlayState.Paused ? Tokens.Warning : Tokens.Muted;
-        StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} objects";
+        StatusRight.Text = $"{_session.Project.Name}  ·  {_session.Project.GetScenePath(_session.Scene)}  ·  {_session.Scene.Objects.Count} {(_session.Scene.Objects.Count == 1 ? "object" : "objects")}";
         if (StatusText.Text is null or "No project open") SetStatus("Ready");
     }
 

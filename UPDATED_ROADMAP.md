@@ -9,7 +9,7 @@ A step is finished when its test is in the repository and it works in a real gam
 |---|---|---|
 | **1. Nothing gets lost** | F1 damaged parts are kept (**done**), F12 newer projects are recognized (**done**), F11 tests run on every push (**done**), F13 .NET 10 (**done**) | A damaged block and object survive a save |
 | **2. Blocks work in 3D** (**done** 2026-12-23) | F2 collision and touch events, physics and camera blocks | The 3D entries in `BlockBehaviourTests` pass, except the turned ramp |
-| **3. Big scenes** | F3 undo, opening and edits (**done**), F8 "nearest", F5 sleeping bodies | Undo under 0.2 s with 1,000 objects; 1,000 boxes at rest cost almost nothing |
+| **3. Big scenes** (**done** 2026-12-27) | F3 undo, opening and edits, F8 "nearest", F5 sleeping bodies, 3D shapes drawn together | Undo under 0.2 s with 1,000 objects; 1,000 boxes at rest cost almost nothing |
 | **4. Everyday comfort** | F10 copy and paste, restoring a backup, deleting and renaming scripts, F9 smaller exports and messages for missing sounds (**all done**) | None of these needs a file manager |
 | **5. A profiler** (**done** 2026-12-25) | What each script, effect and moving 3D body costs; physics as a whole, except in older 3D projects | Acceptance test 11 passes |
 | **6. Sounds, tweens** (**done** 2026-12-25) | Audio tools, glide and tween blocks, own fonts, F7 faster loops | Each used in an example game (Crystal Yard, Crimson Circle with blocks) |

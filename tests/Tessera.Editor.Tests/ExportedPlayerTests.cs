@@ -40,6 +40,20 @@ public sealed class ExportedPlayerTests : IDisposable
         var dependencies = File.ReadAllText(Path.Combine(result.OutputDirectory!, PlayerFiles.PlayerName + ".deps.json"));
         Assert.All(Listed(dependencies), f => Assert.Contains(f, files)); // .NET doesn't start a program with a listed file missing
 
+        // It plays its game also when a shop or a shortcut starts it with words of its own. (The game is damaged, so no window opens.)
+        var manifest = Path.Combine(result.OutputDirectory!, GameLauncher.ManifestFileName);
+        var good = File.ReadAllText(manifest);
+        File.WriteAllText(manifest, "{}");
+        var withWords = new ProcessStartInfo(result.Executable!) { RedirectStandardError = true, UseShellExecute = false, ArgumentList = { "-fullscreen", "something" } };
+        withWords.Environment["DOTNET_ROOT"] = Path.GetFullPath(Path.Combine(Framework, "..", "..", ".."));
+        using (var game = Process.Start(withWords)!)
+        {
+            var words = game.StandardError.ReadToEndAsync();
+            Assert.True(game.WaitForExit(30_000));
+            Assert.Contains("Invalid game.manifest.json", words.Result);
+        }
+        File.WriteAllText(manifest, good);
+
         // Without its game it says so and ends, which shows that it starts with these files.
         File.Delete(Path.Combine(result.OutputDirectory!, GameLauncher.ManifestFileName));
         var start = new ProcessStartInfo(result.Executable!) { RedirectStandardError = true, UseShellExecute = false };

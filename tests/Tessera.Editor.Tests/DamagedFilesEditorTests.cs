@@ -135,7 +135,7 @@ public sealed class DamagedFilesEditorTests : IDisposable
     {
         ShowBlocks();
         Assert.Contains("damaged parts are kept", Blocks.StatusText);
-        Assert.DoesNotContain(" 0 error(s)", Blocks.StatusText);
+        Assert.DoesNotContain(" 0 errors", Blocks.StatusText);
         Assert.Equal(2, Blocks.Current!.AllNodes().Count(n => n.IsDamaged));
 
         var edit = typeof(BlockWorkspace).GetMethod("Edit", Private)!;
@@ -155,7 +155,7 @@ public sealed class DamagedFilesEditorTests : IDisposable
         Run();
         Assert.False(button.IsVisible);
         Assert.DoesNotContain("damaged", Blocks.StatusText);
-        Assert.Contains(" 0 error(s)", Blocks.StatusText);
+        Assert.Contains(" 0 errors", Blocks.StatusText);
         Save();
         Assert.DoesNotContain("333", Script);
         Assert.Contains("111", Script);

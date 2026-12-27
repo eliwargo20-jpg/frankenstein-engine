@@ -85,6 +85,7 @@ public sealed class MaterialWindow : Window
             Child = new DockPanel { Children = { show, _preview } },
         };
         var split = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,320") };
+        _form.Margin = new Thickness(0, 0, 14, 0); // room for the scroll bar, which would cover the numbers
         var scroll = new ScrollViewer { Content = _form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetColumn(scroll, 2);
         split.Children.Add(stage);

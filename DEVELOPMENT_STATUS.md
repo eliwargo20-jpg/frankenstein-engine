@@ -1,8 +1,18 @@
-# Development status
+# Where things are in the code
 
-Updated 2026-12-26 · version 0.22.0 · phases follow the Frankenstein Engine specification.
+Updated 2026-12-27 · version 0.22.0
 
-**The state of every phase is in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md)** since the audit of 2026-12-22. This file says where things are.
+**How far each part is stands only in [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md).** This file says where things are.
+
+## Speed and safe saving (2026-12-27)
+| Part | Location |
+|---|---|
+| 2D bodies at rest | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.Sleep.cs` |
+| Finding near objects | `src/Engine/Tessera.Engine/SceneManagement/NearbySearch.cs` |
+| Drawing equal 3D shapes together | `src/Engine/Tessera.Rendering/Rendering3D/InstanceBatches.cs` |
+| Safe writing, tidying up after a crash | `SafeFile` in `src/Engine/Tessera.Engine/Core/Core.cs` |
+| Messages about scenes that can't be opened | `src/Editor/Tessera.Editor/MainWindow/MainWindow.axaml.cs`, `MainWindow.Backups.cs` |
+| Tests | `Physics2DSleepTests`, `NearbySearchTests`, `DrawingTogetherTests`, `InterruptedSaveTests`, `RealWindowFindingsTests` |
 
 ## Phase 1: where things are
 | Feature | Location |
@@ -239,4 +249,4 @@ Tests: `tests/Tessera.Engine.Tests/Phase6/ParticleEffectTests.cs`, `ParticleSett
 | Tests | `tests/Tessera.Engine.Tests/Workflows/`, `tests/Tessera.Editor.Tests/LargeSceneEditorTests.cs`, `WholeGameTests.cs` |
 
 ## Next milestone
-See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md). Everyday comfort (step 4) is done.
+See [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md).

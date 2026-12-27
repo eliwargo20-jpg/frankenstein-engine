@@ -66,7 +66,7 @@ public static class ProjectLoader
         issues.CurrentFile = Path.GetFileName(file);
         ProjectSettings? settings;
         try { settings = ProjectSettings.Deserialize(SafeFile.ReadAllTextLimited(file), issues); }
-        catch (IOException ex) { issues.Error(IssueCodes.FileUnreadable, ex.Message); settings = null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { issues.Error(IssueCodes.FileUnreadable, ex.Message); settings = null; }
         var madeWith = settings is not null && EngineInfo.IsNewer(settings.EngineVersion) ? settings.EngineVersion : null;
         if (madeWith is not null)
             issues.Warning(IssueCodes.NewerEngine, $"This project was last saved with version {madeWith}, and this is {EngineInfo.Version}. Parts this version doesn't know are kept in the files but don't work.",
@@ -75,6 +75,7 @@ public static class ProjectLoader
         if (settings is null) return new(null, issues) { NewerFiles = newer, NewerEngine = newer.Count > 0 ? NewerEngineOf(file) : null };
 
         var project = new GameProject(root, file, settings);
+        if (createMissingMeta && newer.Count == 0) SafeFile.DeleteLeftovers(root); // the editor opens it, not a game or a check
         project.RefreshScenes(issues);
         project.Assets.Refresh(issues, createMissingMeta && newer.Count == 0);
         return new(project, issues) { NewerFiles = newer, NewerEngine = madeWith };

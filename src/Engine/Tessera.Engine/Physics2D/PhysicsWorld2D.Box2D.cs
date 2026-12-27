@@ -63,6 +63,18 @@ public sealed partial class PhysicsWorld2D
         public bool WallContact, GroundContact;
         public Vector2 OwnVelocity, Carry, StepVelocity, VelocityBefore;
         public Rigidbody2D? GroundKinematic;
+
+        // Resting (see PhysicsWorld2D.Sleep.cs)
+        public bool Resting;         // asleep and unchanged: this step leaves it alone
+        public bool MayRest;         // as last told to Box2D
+        public bool SurfaceChanged;  // friction or bounciness of a shape changed
+        public bool Touching, OnMoving, Grounded;
+        public bool MovingItself;    // a kinematic body that is on its way
+        public long Jointed = -1, Motorized = -1; // the last step a joint (with a running motor) held it
+        public Vector2 GroundNormal;
+        public BodySettings Applied;
+        public float AppliedMass = float.NaN;
+        public readonly List<ContactRecord> Contacts = new(4);
     }
 
     /// <summary>A static box, as last given to Box2D: the outline is rebuilt only when one of these changes.</summary>
@@ -134,7 +146,7 @@ public sealed partial class PhysicsWorld2D
             DestroyOrphanWorlds();
             var def = b2DefaultWorldDef();
             def.gravity = ToB2(Gravity);
-            def.enableSleep = false; // scripts change velocities and remove floors at any time; nothing may stay asleep
+            def.enableSleep = true; // PhysicsWorld2D.Sleep.cs decides who may rest and wakes whatever a script changes
             def.restitutionThreshold = MathF.Max(0, BounceThreshold);
             var id = b2CreateWorld(in def);
             if (!b2World_IsValid(id))
@@ -151,6 +163,7 @@ public sealed partial class PhysicsWorld2D
             _b2Created = true;
             SetUpPreSolve();
             _b2RestitutionThreshold = def.restitutionThreshold;
+            _appliedGravity = Gravity;
         }
         return true;
     }
@@ -172,7 +185,12 @@ public sealed partial class PhysicsWorld2D
 
     private void SyncToBox2D(float dt)
     {
-        b2World_SetGravity(_b2, ToB2(Gravity));
+        if (_appliedGravity != Gravity)
+        {
+            b2World_SetGravity(_b2, ToB2(Gravity));
+            _appliedGravity = Gravity;
+            WakeAll();
+        }
         float threshold = MathF.Max(0, float.IsFinite(BounceThreshold) ? BounceThreshold : 1f);
         if (threshold != _b2RestitutionThreshold)
         {
@@ -194,13 +212,13 @@ public sealed partial class PhysicsWorld2D
             if (sh.Trigger) continue;
             if (sh.Body >= 0)
             {
-                SyncShape(_b2Bodies[_bodies[sh.Body].Rb], s, sh.Offset, sh.LocalAngle);
+                SyncShape(_bodies[sh.Body].Rec, s, sh.Offset, sh.LocalAngle);
             }
             else if (sh.IgnoreBody >= 0)
             {
                 // A collider on a child of a moving body is part of that body, placed in the body's own frame.
                 ref var parent = ref _bodies[sh.IgnoreBody];
-                SyncShape(_b2Bodies[parent.Rb], s, PhysicsGeometry2D.Rotate(sh.Offset - parent.Start, -parent.StartAngle),
+                SyncShape(parent.Rec, s, PhysicsGeometry2D.Rotate(sh.Offset - parent.Start, -parent.StartAngle),
                     sh.LocalAngle - parent.StartAngle);
             }
             else if (sh.Geo == ColliderKind2D.Box && !sh.OneWay)
@@ -219,30 +237,49 @@ public sealed partial class PhysicsWorld2D
                     def.position = ToB2(sh.Offset);
                     rec = new B2BodyRec { Id = b2CreateBody(_b2, in def), Type = B2BodyType.b2_staticBody, LastPos = sh.Offset };
                     _b2Statics[sh.Comp] = rec;
+                    WakeAll();
                 }
                 if (Moved(sh.Offset, rec.LastPos))
                 {
                     b2Body_SetTransform(rec.Id, ToB2(sh.Offset), b2Rot_identity);
                     rec.LastPos = sh.Offset;
+                    WakeAll();
                 }
                 rec.Seen = _stamp;
                 // Circles, capsules, polygons and one-way boxes get a static body of their own, at the shape's centre.
                 SyncShape(rec, s, Vector2.Zero, sh.Circle ? 0 : sh.LocalAngle);
+                if (rec.ShapesChanged || rec.SurfaceChanged) WakeAll();
+                rec.ShapesChanged = rec.SurfaceChanged = false;
             }
         }
 
-        if (!_staticBodyCreated || !SameStaticBoxes()) RebuildStaticGeometry();
+        if (!_staticBodyCreated || !SameStaticBoxes())
+        {
+            RebuildStaticGeometry();
+            WakeAll();
+        }
         foreach (var (link, box) in _staticLinks) link.Index = _staticBoxShapes[box];
         for (int b = 0; b < _bodyCount; b++)
-            if (_bodies[b].Dynamic) PushOutOfStaticBoxes(b);
+            if (_bodies[b].Dynamic && !_bodies[b].Rec.Resting) PushOutOfStaticBoxes(b);
 
         RemoveStale();
         foreach (var rec in _b2Bodies.Values)
         {
-            if (rec.Type != B2BodyType.b2_dynamicBody) continue;
+            if (rec.Resting)
+            {
+                if (!rec.ShapesChanged && !rec.SurfaceChanged) continue;
+                Wake(rec);
+            }
+            rec.SurfaceChanged = false;
+            if (rec.Type != B2BodyType.b2_dynamicBody)
+            {
+                rec.ShapesChanged = false; // no mass to work out; becoming dynamic sets it again
+                continue;
+            }
             // Box2D works out each body's size from its shapes (it needs it to stop fast bodies tunnelling); the mass
             // itself always comes from the Rigidbody2D. A body that turns gets the turning inertia of its shapes, scaled
             // to that mass, and turns about the middle of its shapes.
+            bool newMass = rec.ShapesChanged || rec.Mass != rec.AppliedMass;
             if (rec.ShapesChanged)
             {
                 b2Body_ApplyMassFromShapes(rec.Id);
@@ -252,7 +289,9 @@ public sealed partial class PhysicsWorld2D
                 rec.BaseInertia = md.rotationalInertia;
             }
             rec.ShapesChanged = false;
-            if (!rec.Locked && rec.BaseMass > 0 && float.IsFinite(rec.BaseInertia))
+            rec.AppliedMass = rec.Mass;
+            if (!newMass) { }
+            else if (!rec.Locked && rec.BaseMass > 0 && float.IsFinite(rec.BaseInertia))
                 b2Body_SetMassData(rec.Id, new B2MassData
                 {
                     mass = rec.Mass, center = ToB2(rec.BaseCenter), rotationalInertia = rec.BaseInertia * (rec.Mass / rec.BaseMass),
@@ -279,6 +318,8 @@ public sealed partial class PhysicsWorld2D
             def.rotation = b2MakeRot(body.StartAngle);
             def.motionLocks = new B2MotionLocks { angularZ = locked };
             def.isBullet = body.Continuous;
+            def.sleepThreshold = RestSpeed;
+            def.enableSleep = false; // until SyncRest says otherwise
             rec = new B2BodyRec
             {
                 Id = b2CreateBody(_b2, in def), Type = type, LastPos = body.Start, LastAngle = body.StartAngle,
@@ -292,7 +333,9 @@ public sealed partial class PhysicsWorld2D
             seenLastStep = rec.Seen == _stamp - 1;
         }
         rec.Seen = _stamp;
+        body.Rec = rec;
 
+        bool changed = rec.Type != type || rec.Bullet != body.Continuous || rec.Locked != locked;
         if (rec.Type != type)
         {
             b2Body_SetType(rec.Id, type);
@@ -338,8 +381,10 @@ public sealed partial class PhysicsWorld2D
             if (!body.Dynamic && seenLastStep) spin += turned / dt;
             else teleportAngle = true;
         }
+        if (SyncRest(rec, rb, vel, spin, changed || teleportPosition || teleportAngle)) return;
         if (teleportPosition || teleportAngle)
         {
+            b2Body_WakeTouching(rec.Id); // what lay on it or against it has to notice
             var position = teleportPosition ? ToB2(body.Start) : b2Body_GetPosition(rec.Id);
             var rotation = teleportAngle ? b2MakeRot(body.StartAngle) : b2Body_GetRotation(rec.Id);
             b2Body_SetTransform(rec.Id, position, rotation);
@@ -353,14 +398,12 @@ public sealed partial class PhysicsWorld2D
 
         if (body.Dynamic)
         {
-            float mass = rb.Mass;
-            rec.Mass = mass > 0 && float.IsFinite(mass) ? mass : 1f;
-            float gravityScale = float.IsFinite(rb.GravityScale) ? rb.GravityScale : 0f;
-            b2Body_SetGravityScale(rec.Id, gravityScale);
-            float damping = rb.LinearDamping;
-            b2Body_SetLinearDamping(rec.Id, damping > 0 && float.IsFinite(damping) ? damping : 0f);
-            float angularDamping = rb.AngularDamping;
-            b2Body_SetAngularDamping(rec.Id, angularDamping > 0 && float.IsFinite(angularDamping) ? angularDamping : 0f);
+            var settings = BodySettings.Of(rb);
+            rec.Applied = settings;
+            rec.Mass = settings.Mass;
+            b2Body_SetGravityScale(rec.Id, settings.GravityScale);
+            b2Body_SetLinearDamping(rec.Id, settings.LinearDamping);
+            b2Body_SetAngularDamping(rec.Id, settings.AngularDamping);
             var force = rb.AccumulatedForce;
             if (!PhysicsGeometry2D.IsFinite(force))
                 WarnOnce(rb, $"Rigidbody2D on '{body.Obj.Name}' was given a non-finite force; the force was ignored.");
@@ -400,7 +443,9 @@ public sealed partial class PhysicsWorld2D
             b2Shape_SetRestitution(sr.Id, sh.Bounce);
             if (sr.More is { } more) foreach (var id in more) b2Shape_SetRestitution(id, sh.Bounce);
             sr.Bounce = sh.Bounce;
+            owner.SurfaceChanged = true;
         }
+        if (sr.Friction != sh.Friction) owner.SurfaceChanged = true;
         sr.Friction = sh.Friction;
     }
 
@@ -481,6 +526,11 @@ public sealed partial class PhysicsWorld2D
         {
             if (rec.Seen != _stamp || rec.Type != B2BodyType.b2_dynamicBody || rec.GroundKinematic is not { } ground) continue;
             if (!_b2Bodies.TryGetValue(ground, out var platform) || platform.Seen != _stamp || platform.Type != B2BodyType.b2_kinematicBody) continue;
+            if (rec.Resting)
+            {
+                if (platform.StepVelocity == Vector2.Zero) continue;
+                Wake(rec);
+            }
             rec.Carry = platform.StepVelocity;
             rec.VelocityBefore = rec.OwnVelocity + rec.Carry;
             b2Body_SetLinearVelocity(rec.Id, ToB2(rec.OwnVelocity + rec.Carry));
@@ -525,7 +575,7 @@ public sealed partial class PhysicsWorld2D
             }
         }
         if (push == Vector2.Zero) return;
-        var rec = _b2Bodies[body.Rb];
+        var rec = body.Rec;
         var target = FromB2(b2Body_GetPosition(rec.Id)) + push;
         b2Body_SetTransform(rec.Id, ToB2(target), b2Body_GetRotation(rec.Id));
     }
@@ -690,10 +740,16 @@ public sealed partial class PhysicsWorld2D
 
     private void ReadFromBox2D()
     {
+        RestingBodyCount = 0;
         for (int b = 0; b < _bodyCount; b++)
         {
             ref var body = ref _bodies[b];
-            var rec = _b2Bodies[body.Rb];
+            var rec = body.Rec;
+            bool asleep = !b2Body_IsAwake(rec.Id);
+            body.Rb.IsAsleep = asleep;
+            if (asleep) RestingBodyCount++;
+            if (rec.Resting && asleep) continue; // nothing about it changed
+            rec.Resting = false;
             body.Pos = FromB2(b2Body_GetPosition(rec.Id));
             if (body.Turns)
             {
@@ -728,7 +784,8 @@ public sealed partial class PhysicsWorld2D
         for (int b = 0; b < _bodyCount; b++)
         {
             ref var body = ref _bodies[b];
-            var rec = _b2Bodies[body.Rb];
+            var rec = body.Rec;
+            if (rec.Resting) continue;
             rec.LastPos = body.Pos;
             rec.LastAngle = body.Angle;
         }
@@ -741,7 +798,14 @@ public sealed partial class PhysicsWorld2D
         {
             ref var body = ref _bodies[b];
             if (!body.Dynamic) continue;
-            var rec = _b2Bodies[body.Rb];
+            var rec = body.Rec;
+            if (rec.Resting)
+            {
+                RepeatContacts(rec, ref body);
+                continue;
+            }
+            rec.Contacts.Clear();
+            rec.Touching = rec.OnMoving = false;
             rec.WallContact = false;
             rec.GroundContact = false;
             rec.GroundKinematic = null;
@@ -769,6 +833,8 @@ public sealed partial class PhysicsWorld2D
                 body.Vel = own;
                 body.Rb.Velocity = own;
             }
+            rec.Grounded = body.Grounded;
+            rec.GroundNormal = body.GroundNormal;
         }
     }
 
@@ -803,9 +869,11 @@ public sealed partial class PhysicsWorld2D
 
         // Box2D's manifold was computed before this step's solve. Where are the two now? Moving apart (a jump) means
         // no longer touching; a point that was only speculative but was closed by the solve means touching.
-        var otherActual = otherBody >= 0 ? _b2Bodies[_bodies[otherBody].Rb].StepVelocity : Vector2.Zero;
+        var otherActual = otherBody >= 0 ? _bodies[otherBody].Rec.StepVelocity : Vector2.Zero;
         float separationNow = minSeparation + Vector2.Dot(rec.StepVelocity - otherActual, normal) * _stepDt;
         if (separationNow > TouchSeparation) return;
+        rec.Touching = true;
+        if (otherBody >= 0 && !otherDynamic && _bodies[otherBody].Rec.MovingItself) rec.OnMoving = true;
 
         if (normal.Y > 0.7f)
         {
@@ -826,7 +894,7 @@ public sealed partial class PhysicsWorld2D
             rec.WallContact = true;
         }
         // Relative velocity at the moment of contact (before Box2D stopped them), e.g. for impact sounds or damage.
-        var otherBefore = otherBody >= 0 ? _b2Bodies[_bodies[otherBody].Rb].VelocityBefore : Vector2.Zero;
-        RecordContact(self.Index, other.Index, normal, point, rec.VelocityBefore - otherBefore, trigger: false);
+        var otherBefore = otherBody >= 0 ? _bodies[otherBody].Rec.VelocityBefore : Vector2.Zero;
+        rec.Contacts.Add(RecordContact(self.Index, other.Index, normal, point, rec.VelocityBefore - otherBefore, trigger: false));
     }
 }

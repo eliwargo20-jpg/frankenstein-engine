@@ -1,5 +1,23 @@
 # Changelog
 
+## Not released yet
+
+### Changed
+- **2D things that lie still cost much less.** They rest until something touches or changes them. A Rigidbody2D that must never rest has "Can Sleep" to turn off.
+- **"Nearest" and "every ... within" are much faster** with many objects.
+- **3D scenes with many equal shapes are drawn about twice as fast.**
+- When a scene file is damaged, the editor says so, leaves the file alone and leads to its backups. Before, it opened an empty scene.
+- Switching a 2D scene to 3D moves the camera back, so that it sees what you add.
+- Fields in the Inspector, the searches and the New Project window have names for screen readers.
+
+### Fixed
+- The Problems tab showed how many problems opening a project had found, but not which ones.
+- Restoring a damaged scene opened another scene.
+- Saves that were cut off by a crash left temporary files in the project. They are removed when it is opened again.
+- A damaged autosave was ignored without a word.
+- An exported game didn't start when a shop or shortcut started it with extra words.
+- The scroll bar of the material window covered the numbers.
+
 ## 0.22.0, Frankenstein Engine (2026-12-26)
 
 ### Added

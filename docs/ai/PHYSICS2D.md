@@ -37,12 +37,16 @@ Who turns a body:
 
 ```jsonc
 { "type": "Rigidbody2D", "bodyType": "Dynamic", "mass": 1, "gravityScale": 1, "linearDamping": 0,
-  "velocity": [0, 0], "continuous": false, "canRotate": false, "angularVelocity": 0, "angularDamping": 0 }
+  "velocity": [0, 0], "continuous": false, "canRotate": false, "angularVelocity": 0, "angularDamping": 0, "canSleep": true }
 { "type": "BoxCollider2D", "size": [1, 1], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 { "type": "CircleCollider2D", "radius": 0.5, "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 { "type": "CapsuleCollider2D", "size": [1, 2], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 { "type": "PolygonCollider2D", "points": [[-0.5, -0.5], [0.5, -0.5], [0, 0.5]], "offset": [0, 0], "isTrigger": false, "layer": 0, "friction": 0.2, "bounciness": 0 }
 ```
+
+* **At rest**: a Dynamic body that has been still for half a second sleeps and costs almost nothing. It wakes when something touches it, when what it
+  stands on moves or disappears, and when a block, script or the Inspector changes it. `"canSleep": false` keeps it awake; that is rarely needed.
+  How still and how long is deliberately not a setting, and touching always wakes.
 
 Every collider also has `"oneWay": false` (see [One-way platforms](#one-way-platforms)).
 

@@ -96,6 +96,7 @@ public sealed class GameObject
         component.GameObject = this;
         _components.Add(component);
         if (component is IParentAnchor anchor) Anchor ??= anchor;
+        if (component is IParentAnchor or EntityComponentSystem.Transform) Scene?.ForgetIndex(); // it is somewhere else now
         Scene?.CountChange();
     }
 
@@ -108,6 +109,7 @@ public sealed class GameObject
         if (!_components.Remove(component)) return false;
         component.GameObject = null;
         if (ReferenceEquals(Anchor, component)) Anchor = _components.OfType<IParentAnchor>().FirstOrDefault();
+        if (component is IParentAnchor or EntityComponentSystem.Transform) Scene?.ForgetIndex();
         Scene?.CountRemoval();
         return true;
     }

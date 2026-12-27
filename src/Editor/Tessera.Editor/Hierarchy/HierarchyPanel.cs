@@ -64,6 +64,7 @@ public sealed class HierarchyPanel : UserControl
         header.Children.Add(addButton);
 
         _search.Margin = new Thickness(8, 0, 8, 6);
+        Avalonia.Automation.AutomationProperties.SetName(_search, "Search objects");
         _search.InnerLeftContent = new PathIcon { Data = StreamGeometry.Parse(Icons.Search), Width = 12, Height = 12, Margin = new Thickness(6, 0, 0, 0), Opacity = 0.6 };
         _search.TextChanged += (_, _) => Rebuild();
 

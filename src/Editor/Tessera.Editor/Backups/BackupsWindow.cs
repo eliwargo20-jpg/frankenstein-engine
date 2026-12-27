@@ -21,10 +21,12 @@ public sealed class BackupsWindow : Window
     /// <summary>What the user chose, or null when the window was closed.</summary>
     public (BackupItem Item, BackupCopy Copy)? Chosen { get; private set; }
 
-    public BackupsWindow(GameProject project, IReadOnlyList<BackupItem> items, int unmatched)
+    /// <param name="file">What to select first, relative to the project: a file that is damaged.</param>
+    public BackupsWindow(GameProject project, IReadOnlyList<BackupItem> items, int unmatched, string? file = null)
     {
         _project = project;
         _all = items;
+        _file = file;
         Title = "Restore a Backup";
         Width = 720;
         Height = 520;
@@ -91,6 +93,8 @@ public sealed class BackupsWindow : Window
     private BackupItem? Item => (_items.SelectedItem as Control)?.Tag as BackupItem;
     private BackupCopy? Copy => (_copies.SelectedItem as Control)?.Tag as BackupCopy;
 
+    private readonly string? _file;
+
     private void Fill()
     {
         var query = (_search.Text ?? "").Trim();
@@ -101,7 +105,7 @@ public sealed class BackupsWindow : Window
             var row = Row(item, item.Name, item.Deleted ? item.Kind + ", deleted" : item.Kind);
             ToolTip.SetTip(row, item.Target);
             _items.Items.Add(row);
-            if (ReferenceEquals(item, kept)) _items.SelectedItem = row;
+            if (kept is null ? item.Target == _file && !item.Deleted : ReferenceEquals(item, kept)) _items.SelectedItem = row;
         }
         if (_items.Items.Count == 0) _items.Items.Add(new TextBlock { Text = _all.Count == 0 ? "No older versions yet. They appear here after you save changes or delete something." : "Nothing matches the search.", Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
         if (_items.SelectedItem is null) _items.SelectedIndex = 0;

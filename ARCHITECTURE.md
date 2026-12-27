@@ -194,7 +194,7 @@ The engine-side code has no graphics dependency:
   `SceneManagement/Space3D.cs`, used by the blocks and the 3D components.
 
 `Tessera.Rendering/Rendering3D/SceneRenderer3D` draws the same `RenderQueue3D` with OpenGL. It runs a shadow pass
-(an orthographic light camera fitted to the queue's bounds) and then one forward pass per mesh part, with up to 8
+(an orthographic light camera fitted to the queue's bounds) and then one forward pass in which equal mesh parts are drawn together, with up to 8
 lights. `GameWindowHost` picks the 2D or 3D renderer from the scene's dimension. `GameLauncher.CreateServices` adds a
 `PhysicsWorld3D` for 3D scenes and registers the material and mesh libraries as services.
 
@@ -210,6 +210,9 @@ texture and the editor that it changed. `ProjectFonts` reads each file once. Fon
   lists of components again only then, and has one list for each pass with only the components that do something in it. **Code that changes any of
   this in a new way must call `Scene.CountChange()`**, or the game won't notice.
 - `SceneRunner.ComponentsMs` and `PhysicsMs` say what the last frame cost. F3 in a running game, and the end of `tessera run --frames`, show them with the drawing time.
+- **2D bodies at rest sleep** (`Physics2D/PhysicsWorld2D.Sleep.cs`). Box2D decides when; this file wakes a body for everything Box2D can't see: a new place, speed, mass or gravity, a removed wall. **A new way to change a body must wake it too.**
+- **"Nearest" and "every ... within"** ask `SceneManagement/NearbySearch.cs`. Tags that are asked for often get a grid; a transform that changes reports itself (`Transform`, `GameObject`), so answers are the same as looking at every object.
+- **Equal 3D shapes are drawn together** (`Rendering3D/InstanceBatches.cs`): one draw call for each mesh part and picture, with place, turn and color for each object. See-through shapes are still drawn one by one, the farthest first.
 - `SceneRenderer3D` leaves out what is outside the picture (`BoundingBox.CanBeSeen`). The shadow pass still draws everything, because an object outside the picture can throw a shadow into it.
 - Code that runs for every object in every frame uses `for`, not `foreach`, over `Scene.Objects` and `GameObject.Components`: `foreach` over an interface makes garbage each time.
 - The editor's hierarchy keeps its rows and changes only what differs (`HierarchyPanel.Arrange`). All rows share one menu that is filled when it opens.

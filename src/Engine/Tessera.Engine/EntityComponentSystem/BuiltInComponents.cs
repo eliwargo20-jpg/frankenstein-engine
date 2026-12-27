@@ -10,13 +10,25 @@ namespace Tessera.EntityComponentSystem;
 public sealed class Transform : Component
 {
     [Property("Local position in world units. 2D uses x (right) and y (up); z is depth for 3D.")]
-    public Vector3 Position { get; set; }
+    public Vector3 Position { get => _position; set { _position = value; Tell(); } }
 
     [Property("Local rotation as Euler angles in degrees (x, y, z). 2D rotation uses z (counter-clockwise).")]
-    public Vector3 Rotation { get; set; }
+    public Vector3 Rotation { get => _rotation; set { _rotation = value; Tell(); } }
 
     [Property("Local scale. 1 = original size.")]
-    public Vector3 Scale { get; set; } = Vector3.One;
+    public Vector3 Scale { get => _scale; set { _scale = value; Tell(); } }
+
+    private Vector3 _position, _rotation, _scale = Vector3.One;
+
+    /// <summary>Wants to know, once, when this changes (see <see cref="SceneManagement.NearbySearch"/>). Mostly nobody does.</summary>
+    internal SceneManagement.NearbySearch? Watcher;
+
+    private void Tell()
+    {
+        if (Watcher is not { } watcher) return;
+        Watcher = null;
+        if (GameObject is { } o) watcher.Moved(o);
+    }
 
     /// <summary>Local transform matrix (scale, then rotation Z·Y·X order, then translation). Row-vector convention.</summary>
     public Matrix4x4 LocalMatrix

@@ -283,6 +283,9 @@ public sealed class RenderQueue3D
     /// The see-through parts, in the order to draw them after everything else: from far to near. The parts of one object stay together,
     /// because they are drawn in two rounds: first only how far away they are, then the picture. So one never sees the inside of a faded robot.
     /// </summary>
-    public IEnumerable<IReadOnlyList<MeshDraw>> SeeThrough(Vector3 eye) => Draws.Where(d => d is { SeeThrough: true, InPicture: true })
-        .GroupBy(d => d.Object).Select(g => g.ToList()).OrderByDescending(g => Vector3.DistanceSquared(g[0].Bounds.Center, eye));
+    public IEnumerable<IReadOnlyList<MeshDraw>> SeeThrough(Vector3 eye) => SeeThroughPlaces(eye).Select(g => g.Select(i => Draws[i]).ToList());
+
+    /// <summary>Like <see cref="SeeThrough"/>, with the places in <see cref="Draws"/>.</summary>
+    public IEnumerable<IReadOnlyList<int>> SeeThroughPlaces(Vector3 eye) => Enumerable.Range(0, Draws.Count).Where(i => Draws[i] is { SeeThrough: true, InPicture: true })
+        .GroupBy(i => Draws[i].Object).Select(g => g.ToList()).OrderByDescending(g => Vector3.DistanceSquared(Draws[g[0]].Bounds.Center, eye));
 }

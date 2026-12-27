@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tessera.Engine\Tessera.Engine.csproj" />
+    <InternalsVisibleTo Include="Tessera.Engine.Tests" />
   </ItemGroup>
 </Project>

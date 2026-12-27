@@ -187,6 +187,31 @@ public static class SafeFile
     }
 
     /// <summary>
+    /// Deletes the temporary files that stay behind when the program or the computer stops in the middle of a save. Only where the real file is
+    /// there too (it is whole: a save replaces it in one step), and not in the last <paramref name="minutes"/>, when another program may still be saving.
+    /// Returns how many were deleted.
+    /// </summary>
+    public static int DeleteLeftovers(string folder, double minutes = 10)
+    {
+        int deleted = 0;
+        try
+        {
+            var before = DateTime.UtcNow.AddMinutes(-minutes);
+            foreach (var file in Directory.EnumerateFiles(folder, "*.tmp-*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                int at = file.LastIndexOf(".tmp-", StringComparison.Ordinal);
+                if (at < 0 || file.Length - at != 13 || !file.AsSpan(at + 5).ContainsOnlyHex() || !File.Exists(file[..at]) || File.GetLastWriteTimeUtc(file) > before) continue;
+                try { File.Delete(file); deleted++; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // still in use: next time
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // tidying up must never keep a project from opening
+        return deleted;
+    }
+
+    private static bool ContainsOnlyHex(this ReadOnlySpan<char> text) => text.IndexOfAnyExcept("0123456789abcdef") < 0;
+
+    /// <summary>
     /// Opens a file for reading without getting in the way: it can still be saved, replaced or deleted meanwhile. For everything that reads
     /// in the background. (File.OpenRead and File.ReadAllText make a save at that moment fail.)
     /// </summary>

@@ -19,7 +19,7 @@ public partial class MainWindow
         };
     }
 
-    private async Task RestoreBackupAsync()
+    private async Task RestoreBackupAsync(string? file = null)
     {
         // Restoring reads the project again, so nothing may be unsaved. Asked first, because saving makes a new backup.
         if (_session is null || !await ConfirmDiscardAsync()) return;
@@ -29,7 +29,7 @@ public partial class MainWindow
         var items = await Task.Run(() => ProjectBackups.Find(project, out unmatched));
         SetStatus("");
         if (_session?.Project != project) return;
-        var window = new BackupsWindow(project, items, unmatched);
+        var window = new BackupsWindow(project, items, unmatched, file);
         await window.ShowDialog(this);
         if (window.Chosen is { } chosen) await RestoreAsync(chosen.Item, chosen.Copy);
     }
@@ -40,6 +40,7 @@ public partial class MainWindow
         if (_session is not { } session) return;
         var project = session.Project;
         var open = session.Scene.Id;
+        string? restored = null;
         try
         {
             if (item.IsDrawing)
@@ -51,7 +52,7 @@ public partial class MainWindow
                 if (_drawings.IsDirty) throw new IOException("The drawing could not be saved. It stays open with its changes.");
                 if (item.Deleted) ProjectBackups.Forget(project, copy);
             }
-            else ProjectBackups.Restore(project, item, copy);
+            else restored = ProjectBackups.Restore(project, item, copy);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
@@ -64,7 +65,9 @@ public partial class MainWindow
         {
             session.DiscardRecovery();
             // A restored scene is shown. The scene that is open may be one that was never saved.
-            if (!(item.IsScene && item.Id is { } scene && ShowScene(scene)) && !ShowScene(open) && FirstScene(project) is { } first) ShowScene(first.Id);
+            // One that was damaged has no id in the list, so its file says which one it is.
+            var scene = item.IsScene ? item.Id ?? project.Scenes.FirstOrDefault(s => s.RelativePath == restored)?.Id : null;
+            if (!(scene is not null && ShowScene(scene)) && !ShowScene(open) && FirstScene(project) is { } first) ShowScene(first.Id);
             Bottom.Assets.Refresh(rescan: true); // pictures too
         }
         var done = $"Restored {item.Kind.ToLowerInvariant()} '{item.Name}' from {BackupsWindow.TimeText(copy.SavedUtc, DateTime.Now)}.";

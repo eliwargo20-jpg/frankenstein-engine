@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Silk.NET.OpenGL;
 using Tessera.AssetManagement;
 using Tessera.Debugging;
@@ -9,7 +10,7 @@ using Tessera.SceneManagement;
 namespace Tessera.Rendering.Rendering3D;
 
 /// <summary>
-/// Forward renderer for 3D scenes (OpenGL 3.3): one pass per mesh part with up to 8 lights, "PBR-lite" shading
+/// Forward renderer for 3D scenes (OpenGL 3.3): equal mesh parts are drawn together, with up to 8 lights, "PBR-lite" shading
 /// (Lambert diffuse, GGX specular with Schlick Fresnel from metallic/roughness), base color textures with tiling,
 /// emissive, unlit materials, sRGB-correct lighting, and a 2048² shadow map for the first shadow-casting directional
 /// light (3×3 PCF). Meshes are uploaded once and cached. The points of animated models are moved in the vertex shaders: the bones of
@@ -28,7 +29,8 @@ public sealed unsafe class SceneRenderer3D : IDisposable
     private readonly uint _shadowFbo, _shadowTex;
     private readonly Texture2D _white;
     private readonly Dictionary<string, int> _uniforms = new();
-    private readonly int _shadowMvp, _shadowFirstBone, _shadowBones;
+    private readonly int _shadowLightMatrix, _shadowBones;
+    private readonly InstanceBatches _batches;
     private readonly uint _boneTex;
     private readonly Dictionary<ModelPose, int> _firstBone = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ModelRig, GpuMesh> _rigs = new(ReferenceEqualityComparer.Instance);
@@ -45,8 +47,8 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _white = Texture2D.CreateSolid(gl, 255, 255, 255, 255);
         _program = Link(VertexShader, FragmentShader);
         _shadowProgram = Link(ShadowVertex, ShadowFragment);
-        _shadowMvp = gl.GetUniformLocation(_shadowProgram, "uMvp");
-        _shadowFirstBone = gl.GetUniformLocation(_shadowProgram, "uFirstBone");
+        _shadowLightMatrix = gl.GetUniformLocation(_shadowProgram, "uLightViewProj");
+        _batches = new InstanceBatches(gl);
         _shadowBones = gl.GetUniformLocation(_shadowProgram, "uBones");
         _boneTex = gl.GenTexture();
         gl.BindTexture(TextureTarget.Texture2D, _boneTex);
@@ -100,6 +102,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _queue.Build(scene, _assets, meshes, materials, camera);
         LastDrawCalls = 0; LastTriangles = 0;
         UploadBones();
+        var draws = CollectionsMarshal.AsSpan(_queue.Draws);
 
         // ---- shadow pass
         int shadowLight = ShadowsEnabled ? _queue.Lights.FindIndex(l => l.Type == LightType.Directional && l.CastShadows) : -1;
@@ -117,13 +120,12 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             _gl.PolygonOffset(1.5f, 2f);
             _gl.UseProgram(_shadowProgram);
             _gl.Uniform1(_shadowBones, 2);
-            foreach (var d in _queue.Draws)
-            {
-                if (!d.HasShadow) continue;
-                var mvp = d.World * lightViewProj;
-                _gl.UniformMatrix4(_shadowMvp, 1, false, (float*)&mvp);
-                DrawPart(d, _shadowFirstBone);
-            }
+            _gl.UniformMatrix4(_shadowLightMatrix, 1, false, (float*)&lightViewProj);
+            _batches.Clear();
+            for (int i = 0; i < draws.Length; i++)
+                if (draws[i].HasShadow) _batches.Add(draws[i], i, textured: false, together: true, IsAnimated(draws[i]));
+            _batches.Upload(draws, _firstBone, shadowsOnly: true);
+            foreach (var batch in _batches.All) Draw(batch);
             _gl.Disable(EnableCap.PolygonOffsetFill);
             _gl.CullFace(TriangleFace.Back);
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
@@ -161,44 +163,66 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _gl.ActiveTexture(TextureUnit.Texture1);
         _gl.BindTexture(TextureTarget.Texture2D, _shadowTex);
 
-        foreach (var d in _queue.Draws) if (d is { InPicture: true, SeeThrough: false }) Draw(d);
+        _batches.Clear();
+        bool seeThrough = false;
+        for (int i = 0; i < draws.Length; i++)
+        {
+            ref readonly var d = ref draws[i];
+            if (!d.InPicture || !d.Bounds.CanBeSeen(viewProj)) continue; // it can still throw a shadow into the picture, see above
+            if (d.SeeThrough) seeThrough = true;
+            else _batches.Add(d, i, textured: true, together: true, IsAnimated(d));
+        }
+        int solid = _batches.All.Count;
         // See-through things come last, from far to near, each one mixed with what is behind it.
-        foreach (var thing in _queue.SeeThrough(eye))
+        _things.Clear();
+        if (seeThrough)
+            foreach (var thing in _queue.SeeThroughPlaces(eye))
+            {
+                int first = _batches.All.Count;
+                foreach (var i in thing)
+                    if (_queue.Draws[i].Bounds.CanBeSeen(viewProj)) _batches.Add(_queue.Draws[i], i, textured: true, together: false, IsAnimated(_queue.Draws[i]));
+                if (_batches.All.Count > first) _things.Add((first, _batches.All.Count));
+            }
+        _batches.Upload(draws, _firstBone, shadowsOnly: false);
+
+        for (int i = 0; i < solid; i++) DrawWithTexture(_batches.All[i]);
+        foreach (var (first, end) in _things)
         {
             _gl.ColorMask(false, false, false, false);
-            foreach (var d in thing) Draw(d);
+            for (int i = first; i < end; i++) DrawWithTexture(_batches.All[i]);
             _gl.ColorMask(true, true, true, true);
             _gl.Enable(EnableCap.Blend);
             _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
-            foreach (var d in thing) Draw(d);
+            for (int i = first; i < end; i++) DrawWithTexture(_batches.All[i]);
             _gl.Disable(EnableCap.Blend);
         }
         _gl.Disable(EnableCap.CullFace);
         _gl.ActiveTexture(TextureUnit.Texture0);
+    }
 
-        void Draw(MeshDraw d)
+    private readonly List<(int First, int End)> _things = [];
+
+    private bool IsAnimated(in MeshDraw d) => d.Pose is { } pose && _firstBone.ContainsKey(pose);
+
+    private void DrawWithTexture(InstanceBatches.Batch batch)
+    {
+        var tex = batch.TextureId is not null ? _textures.Get(batch.TextureId) : batch.Picture is { } own ? _textures.Get(own) : null;
+        (tex ?? _white).Bind(0);
+        if (tex is not null)
         {
-            if (!d.Bounds.CanBeSeen(viewProj)) return; // it can still throw a shadow into the picture, see above
-            var world = d.World;
-            Matrix4x4.Invert(world, out var inv);
-            var normalMatrix = Matrix4x4.Transpose(inv);
-            SetMatrix("uModel", world);
-            SetMatrix("uNormalMatrix", normalMatrix);
-            var s = d.Surface;
-            _gl.Uniform4(U("uBaseColor"), s.BaseColor.R, s.BaseColor.G, s.BaseColor.B, s.BaseColor.A);
-            _gl.Uniform3(U("uEmissive"), s.Emissive.R, s.Emissive.G, s.Emissive.B);
-            _gl.Uniform2(U("uTiling"), s.Tiling.X, s.Tiling.Y);
-            _gl.Uniform2(U("uMetalRough"), s.Metallic, Math.Clamp(s.Roughness, 0.04f, 1f));
-            _gl.Uniform1(U("uUnlit"), s.Unlit ? 1 : 0);
-            var tex = s.TextureId is not null ? _textures.Get(s.TextureId) : s.Picture is { } own ? _textures.Get(own) : null;
-            (tex ?? _white).Bind(0);
-            if (tex is not null)
-            {
-                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.Repeat);
-                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.Repeat);
-            }
-            DrawPart(d, U("uFirstBone"));
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.Repeat);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.Repeat);
         }
+        Draw(batch);
+    }
+
+    private void Draw(InstanceBatches.Batch batch)
+    {
+        var gpu = batch.Rig is { } rig ? Upload(batch.Mesh, rig) : Upload(batch.Mesh);
+        _gl.BindVertexArray(gpu.Vao);
+        _batches.Draw(batch);
+        LastDrawCalls++;
+        LastTriangles += batch.Part.Count / 3 * batch.Draws.Count;
     }
 
     /// <summary>Orthographic light camera that covers the bounds of everything drawn.</summary>
@@ -233,17 +257,6 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         fixed (Matrix4x4* p = _bones)
             _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba32f, BonesPerRow * 4, (uint)((count + BonesPerRow - 1) / BonesPerRow), 0, PixelFormat.Rgba, PixelType.Float, p);
         _gl.ActiveTexture(TextureUnit.Texture0);
-    }
-
-    private void DrawPart(MeshDraw d, int firstBoneUniform)
-    {
-        int first = d.Pose is { } pose && _firstBone.TryGetValue(pose, out var f) ? f : -1;
-        _gl.Uniform1(firstBoneUniform, first);
-        var gpu = first >= 0 ? Upload(d.Mesh, d.Pose!.Rig) : Upload(d.Mesh);
-        _gl.BindVertexArray(gpu.Vao);
-        _gl.DrawElements(PrimitiveType.Triangles, (uint)d.Part.Count, DrawElementsType.UnsignedInt, (void*)(d.Part.Start * sizeof(int)));
-        LastDrawCalls++;
-        LastTriangles += d.Part.Count / 3;
     }
 
     private sealed record GpuMesh(uint Vao, uint Vbo, uint Ebo);
@@ -360,32 +373,32 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _gl.DeleteFramebuffer(_shadowFbo);
         _gl.DeleteTexture(_shadowTex);
         _white.Dispose();
+        _batches.Dispose();
     }
 
     /// <summary>For both vertex shaders: what the bones of an animated model do to a point.</summary>
     private const string BoneShader = """
         layout(location = 3) in vec4 aBones;
         layout(location = 4) in vec4 aWeights;
-        uniform int uFirstBone; // -1 = not animated
         uniform sampler2D uBones;
         mat4 bone(float index)
         {
-            int i = uFirstBone + int(index + 0.5);
+            int i = int(iNormalX.w + 0.5) + int(index + 0.5);
             ivec2 at = ivec2((i % 256) * 4, i / 256);
             return mat4(texelFetch(uBones, at, 0), texelFetch(uBones, at + ivec2(1, 0), 0), texelFetch(uBones, at + ivec2(2, 0), 0), texelFetch(uBones, at + ivec2(3, 0), 0));
         }
         mat4 bones()
         {
-            if (uFirstBone < 0) return mat4(1.0);
+            if (iNormalX.w < 0.0) return mat4(1.0);
             return bone(aBones.x) * aWeights.x + bone(aBones.y) * aWeights.y + bone(aBones.z) * aWeights.z + bone(aBones.w) * aWeights.w;
         }
         """;
 
-    private const string ShadowVertex = "#version 330 core\n" + BoneShader + """
+    private const string ShadowVertex = "#version 330 core\n" + InstanceBatches.Shader + BoneShader + """
 
         layout(location = 0) in vec3 aPos;
-        uniform mat4 uMvp;
-        void main() { gl_Position = uMvp * (bones() * vec4(aPos, 1.0)); }
+        uniform mat4 uLightViewProj;
+        void main() { gl_Position = uLightViewProj * iModel * (bones() * vec4(aPos, 1.0)); }
         """;
 
     private const string ShadowFragment = """
@@ -393,16 +406,16 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         void main() { }
         """;
 
-    private const string VertexShader = "#version 330 core\n" + BoneShader + """
+    private const string VertexShader = "#version 330 core\n" + InstanceBatches.Shader + BoneShader + """
 
         layout(location = 0) in vec3 aPos;
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec2 aUv;
-        uniform mat4 uModel;
-        uniform mat4 uNormalMatrix;
         uniform mat4 uViewProj;
         uniform mat4 uLightViewProj;
-        uniform vec2 uTiling;
+        flat out vec4 vBaseColor;
+        flat out vec4 vEmissive;
+        flat out vec2 vMetalRough;
         out vec3 vWorld;
         out vec3 vNormal;
         out vec2 vUv;
@@ -410,17 +423,20 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         void main()
         {
             mat4 pose = bones();
-            vec4 world = uModel * (pose * vec4(aPos, 1.0));
+            vec4 world = iModel * (pose * vec4(aPos, 1.0));
             // Right for bones with different sizes too, like ModelRig.Move.
             vec3 normal = aNormal;
-            if (uFirstBone >= 0)
+            if (iNormalX.w >= 0.0)
             {
                 vec3 x = pose[0].xyz, y = pose[1].xyz, z = pose[2].xyz;
                 normal = normalize(cross(y, z) * aNormal.x + cross(z, x) * aNormal.y + cross(x, y) * aNormal.z) * (dot(x, cross(y, z)) < 0.0 ? -1.0 : 1.0);
             }
             vWorld = world.xyz;
-            vNormal = (uNormalMatrix * vec4(normal, 0.0)).xyz;
-            vUv = aUv * uTiling;
+            vNormal = iNormalX.xyz * normal.x + iNormalY.xyz * normal.y + iNormalZ.xyz * normal.z;
+            vUv = aUv * iSurface.zw;
+            vBaseColor = iBaseColor;
+            vEmissive = iEmissive;
+            vMetalRough = iSurface.xy;
             vLightSpace = uLightViewProj * world;
             gl_Position = uViewProj * world;
         }
@@ -435,10 +451,9 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         out vec4 outColor;
         uniform sampler2D uTexture;
         uniform sampler2DShadow uShadowMap;
-        uniform vec4 uBaseColor;
-        uniform vec3 uEmissive;
-        uniform vec2 uMetalRough;
-        uniform int uUnlit;
+        flat in vec4 vBaseColor;
+        flat in vec4 vEmissive;
+        flat in vec2 vMetalRough;
         uniform vec3 uEye;
         uniform vec3 uAmbient;
         uniform int uLightCount;
@@ -470,12 +485,12 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         void main()
         {
             vec4 tex = texture(uTexture, vUv);
-            vec3 albedo = toLinear(uBaseColor.rgb * tex.rgb);
-            if (uUnlit == 1) { outColor = vec4(pow(albedo, vec3(1.0 / 2.2)), uBaseColor.a); return; }
+            vec3 albedo = toLinear(vBaseColor.rgb * tex.rgb);
+            if (vEmissive.w > 0.5) { outColor = vec4(pow(albedo, vec3(1.0 / 2.2)), vBaseColor.a); return; }
             vec3 n = normalize(vNormal);
             if (!gl_FrontFacing) n = -n;
             vec3 v = normalize(uEye - vWorld);
-            float metallic = uMetalRough.x, rough = uMetalRough.y;
+            float metallic = vMetalRough.x, rough = vMetalRough.y;
             float a = rough * rough;
             vec3 f0 = mix(vec3(0.04), albedo, metallic);
             vec3 ambient = toLinear(uAmbient);
@@ -516,9 +531,9 @@ public sealed unsafe class SceneRenderer3D : IDisposable
                 float sh = (i == uShadowLight) ? shadow(n, l) : 1.0;
                 color += (kd * albedo / 3.14159 + spec) * toLinear(uLightColor[i].rgb) * 3.14159 * ndl * atten * sh;
             }
-            color += toLinear(uEmissive);
+            color += toLinear(vEmissive.rgb);
             color = color / (color + vec3(1.0)) * 1.6; // gentle tone mapping that keeps mid-tones close to the base color
-            outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), uBaseColor.a);
+            outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), vBaseColor.a);
         }
         """;
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -68,6 +69,7 @@ public static class Dialogs
         var w = MakeWindow(title, 420);
         string? result = null;
         var box = new TextBox { Text = initial, Classes = { "field" } };
+        AutomationProperties.SetName(box, label);
         var ok = new Button { Content = "OK", Classes = { "accent" }, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         var cancel = new Button { Content = "Cancel", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Click += (_, _) => { result = box.Text; w.Close(); };
@@ -105,6 +107,8 @@ public static class Dialogs
         var height = new NumericUpDown { Value = 720, Minimum = 64, Maximum = 16384, Increment = 1, FormatString = "0", Width = 130 };
         var location = new TextBox { Text = defaultLocation, Classes = { "field" } };
         var browse = new Button { Content = "Browse…", Margin = new Thickness(6, 0, 0, 0) };
+        foreach (var (field, what) in new (Control, string)[] { (name, "Project name"), (location, "Location"), (template, "Start from"), (width, "Game width in pixels"), (height, "Game height in pixels") })
+            AutomationProperties.SetName(field, what);
         var error = new TextBlock { Foreground = Tokens.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var preview = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap };
         void UpdatePreview() => preview.Text = $"Creates {System.IO.Path.Combine(location.Text ?? "", name.Text ?? "")}";

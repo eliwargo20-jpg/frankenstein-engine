@@ -1,7 +1,7 @@
 # Roadmap
 
 A feature is complete only when it works inside a real game project and has automated tests. The phases are those of the
-Frankenstein Engine specification; [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) says how far each one is.
+Frankenstein Engine specification; [UPDATED_DEVELOPMENT_STATUS.md](UPDATED_DEVELOPMENT_STATUS.md) says how far each one is.
 
 **What comes next is in [UPDATED_ROADMAP.md](UPDATED_ROADMAP.md)** since the audit of 2026-12-22: reliability first. This file keeps the history.
 

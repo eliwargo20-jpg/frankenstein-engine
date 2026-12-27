@@ -50,6 +50,9 @@ public sealed class Rigidbody2D : Component
     [Property("Turning drag: how quickly spinning slows down by itself (0 = never).", Min = 0)]
     public float AngularDamping { get; set; }
 
+    [Property("Let this object rest when it has come to a stop: it costs almost nothing until something bumps, pushes or moves it. Turn off only if it must be worked out in every step.")]
+    public bool CanSleep { get; set; } = true;
+
     // ---- runtime state (not serialized) ------------------------------------------------------------------------
 
     /// <summary>Force accumulated this step (cleared after each physics step).</summary>
@@ -60,6 +63,9 @@ public sealed class Rigidbody2D : Component
 
     /// <summary>True when the body touched a surface whose normal points mostly up during the last step.</summary>
     public bool IsGrounded { get; set; }
+
+    /// <summary>True while the body rests: it lies still, and the simulation skips it until something touches or changes it.</summary>
+    public bool IsAsleep { get; internal set; }
 
     /// <summary>Normal of the ground contact during the last step (zero if not grounded).</summary>
     public Vector2 GroundNormal { get; set; }

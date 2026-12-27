@@ -57,6 +57,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         public bool Grounded;
         public Vector2 GroundNormal;
         public BodyState State;
+        public B2BodyRec Rec;                       // set while the step gives the bodies to Box2D
     }
 
     private struct Shape
@@ -655,6 +656,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         for (int b = 0; b < _bodyCount; b++)
         {
             ref var body = ref _bodies[b];
+            if (body.Rb.IsAsleep && body.Rec.Resting) continue;
             if (body.Dynamic) body.Rb.Velocity = body.Vel;
             var tr = body.Tr;
             var parent = Scene.Find(body.Obj.ParentId);
@@ -750,6 +752,13 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     private void DetectTriggers()
     {
         FollowAttachedShapes();
+        bool any = false;
+        for (int s = 0; s < _shapeCount && !any; s++) any = _shapes[s].Trigger;
+        if (!any)
+        {
+            _allGrid.Clear(CellSize, 0); // the first question about the world (a ray, "what is here?") fills it
+            return;
+        }
         BuildAllGrid();
         for (int s = 0; s < _shapeCount; s++)
         {
@@ -801,7 +810,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         return true;
     }
 
-    private void RecordContact(int sa, int sb, Vector2 normal, Vector2 point, Vector2 relVel, bool trigger)
+    private ContactRecord RecordContact(int sa, int sb, Vector2 normal, Vector2 point, Vector2 relVel, bool trigger)
     {
         ref var a = ref _shapes[sa];
         ref var b = ref _shapes[sb];
@@ -819,6 +828,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
             };
         }
         _current.TryAdd(new PairKey(record.ColA, record.ColB), record);
+        return record;
     }
 
     /// <summary>
@@ -836,9 +846,9 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
     {
         _events.Clear();
         foreach (var kv in _current)
-            _events.Add(new PendingEvent(kv.Value, _previous.ContainsKey(kv.Key) ? EventKind.Stay : EventKind.Enter));
+            if (Heard(kv.Value)) _events.Add(new PendingEvent(kv.Value, _previous.ContainsKey(kv.Key) ? EventKind.Stay : EventKind.Enter));
         foreach (var kv in _previous)
-            if (!_current.ContainsKey(kv.Key)) _events.Add(new PendingEvent(kv.Value, EventKind.Exit));
+            if (Heard(kv.Value) && !_current.ContainsKey(kv.Key)) _events.Add(new PendingEvent(kv.Value, EventKind.Exit));
         if (_events.Count == 0) return;
 
         // Enter first, then Stay, then Exit, each in a deterministic (insertion) order.
@@ -857,6 +867,21 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         _events.Clear();
     }
 
+    /// <summary>True when a component on either object wants to know: most crates and walls have nobody who listens.</summary>
+    private static bool Heard(in ContactRecord contact)
+    {
+        byte need = contact.Trigger ? ListensTrigger : ListensCollision;
+        return Listens(contact.ObjA, need) || Listens(contact.ObjB, need);
+    }
+
+    private static bool Listens(GameObject o, byte need)
+    {
+        var comps = o.Components;
+        for (int i = 0; i < comps.Count; i++)
+            if ((Flags(comps[i]) & need) != 0) return true;
+        return false;
+    }
+
     private void Deliver(GameObject target, GameObject other, Component thisCollider, Component otherCollider,
         Vector2 normal, Vector2 point, Vector2 relVel, bool trigger, EventKind kind)
     {
@@ -865,7 +890,7 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
         _targets.Clear();
         var comps = target.Components;
         for (int i = 0; i < comps.Count; i++)
-            if ((ListenerFlags(comps[i].GetType()) & need) != 0) _targets.Add(comps[i]);
+            if ((Flags(comps[i]) & need) != 0) _targets.Add(comps[i]);
         if (_targets.Count == 0) return;
 
         var info = new Collision2D
@@ -895,6 +920,13 @@ public sealed partial class PhysicsWorld2D : IPhysicsWorld2D, IDisposable
                 Log.Error("physics", $"{comp.TypeName}.{name} on '{target.Name}' threw: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>What the component listens for, remembered on it: asked for every contact in every step.</summary>
+    private static byte Flags(Component c)
+    {
+        if (c.Listens == Component.NotAsked) c.Listens = ListenerFlags(c.GetType());
+        return c.Listens;
     }
 
     private static byte ListenerFlags(Type type) => s_listenerFlags.GetOrAdd(type, static t =>

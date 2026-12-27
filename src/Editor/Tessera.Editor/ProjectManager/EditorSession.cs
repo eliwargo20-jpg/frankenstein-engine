@@ -313,7 +313,8 @@ public sealed class EditorSession
     public void Save()
     {
         var rel = Project.SaveScene(Scene);
-        if (Project.Settings.StartupScene is null || Project.FindScene(Project.Settings.StartupScene) is null)
+        // A damaged start scene stays the start scene: it can still be restored from a backup.
+        if (Project.Settings.StartupScene is null || (Project.FindScene(Project.Settings.StartupScene) is null && Project.UnreadableScenes.Count == 0))
         {
             Project.Settings.StartupScene = Scene.Id;
             Project.SaveSettings();

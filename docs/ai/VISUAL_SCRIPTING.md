@@ -132,7 +132,7 @@ can run on many objects (each object gets its own `object` variables).
 
 ## Many objects, tiles, camera and saving
 
-- **Objects:** `objects.findAll`, `objects.findNear` (nearest first) and `objects.count` work with tags. `objects.getVariable`, `objects.setVariable` and
+- **Objects:** `objects.findAll`, `objects.findNear` (in the order of the scene, not by distance) and `objects.count` work with tags. `objects.getVariable`, `objects.setVariable` and
   `objects.changeVariable` reach the variables of another object, also of a copy that has just been made (`objects.lastCopy`) and of a switched-off one.
   A switched-off object is a handy template: its copies are switched on. `findAll` includes switched-off objects, `count` and `deleteAll` don't.
 - **Tiles:** `tiles.*` read and change a `Tilemap` (columns and rows start at 0; -1 is empty). `tiles.wayTo` is the direction to walk to get around solid

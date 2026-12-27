@@ -813,9 +813,11 @@ public sealed partial class BlockWorkspace : UserControl
         int errors = _problems.Count(p => p.Issue.Severity == IssueSeverity.Error);
         int warnings = _problems.Count - errors;
         _status.Text = !has ? (_session is null ? "" : "No block scripts yet: press New Script.")
-            : $"{_current!.Doc.AllNodes().Count()} blocks · {errors} error(s) · {warnings} warning(s){(HasDamage ? " · damaged parts are kept in the file" : "")}{(_current.Dirty ? " · unsaved" : "")}";
+            : $"{Count(_current!.Doc.AllNodes().Count(), "block")} · {Count(errors, "error")} · {Count(warnings, "warning")}{(HasDamage ? " · damaged parts are kept in the file" : "")}{(_current.Dirty ? " · unsaved" : "")}";
         StateChanged?.Invoke();
     }
+
+    private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 
     public void RefreshSelectionState() => UpdateState();
 
