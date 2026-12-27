@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0, Frankenstein Engine (2026-12-26)
 
 ### Added
 - **Characters find their own way,** in 3D and in 2D games seen from above: around walls, boxes and tiles, over ramps, up small steps, over and under bridges. When a door opens or a box moves, they notice.
