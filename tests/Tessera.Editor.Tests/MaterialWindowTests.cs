@@ -69,6 +69,22 @@ public sealed class MaterialWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void AMaterialCanBeSeeThrough_AndStaysSoWhenItsColorChanges()
+    {
+        var w = Open();
+        Assert.Equal(100, Named<Slider>(w, "Solid").Value);
+        Named<Slider>(w, "Solid").Value = 30;
+        Click(w, "Metal");
+        Assert.Equal(0.3f, w.Material.BaseColor.A, 0.001);
+        Click(w, "Save");
+        Assert.Equal(0.3f, Grass().BaseColor.A, 0.01);
+        w.Close();
+        w = Open();
+        Assert.Equal(30, Math.Round(Named<Slider>(w, "Solid").Value));
+        w.Close();
+    }
+
+    [AvaloniaFact]
     public void PictureRepeatAndUnlit_AreSet_AndWrongNumbersAreRefused()
     {
         File.Copy(MakePng(), _project.FullPath("Assets/tiles.png"), true);

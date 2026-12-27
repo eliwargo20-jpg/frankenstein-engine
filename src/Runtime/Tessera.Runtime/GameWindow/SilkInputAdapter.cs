@@ -110,6 +110,7 @@ public sealed class SilkInputAdapter : IDisposable
     public void OnFocusLost()
     {
         State.ReleaseAll();
+        _mouseWasAt = null;
         // Forget the last polled gamepad values too: otherwise a pad button or stick still held after refocus matches the
         // cache and is never re-reported, so it reads as released until it changes.
         Array.Clear(_padButtons);
@@ -169,7 +170,35 @@ public sealed class SilkInputAdapter : IDisposable
         if (MapMouseButton(button) is { } b) State.SetMouseButton(b, false);
     }
 
-    private void OnMouseMove(IMouse _, Vector2 position) => State.SetMousePosition(position);
+    private Vector2? _mouseWasAt;
+    private bool _holdsPointer;
+
+    private void OnMouseMove(IMouse _, Vector2 position)
+    {
+        if (Script is null && _mouseWasAt is { } before) State.AddMouseMove(position - before); // a scripted run is the same every time
+        _mouseWasAt = position;
+        if (!_holdsPointer) State.SetMousePosition(position);
+    }
+
+    /// <summary>
+    /// Holds the pointer in the window or lets it go, as the game wants it. Call once per frame. For the game, a pointer that is held is in
+    /// the middle of the picture, so a ray through the mouse goes where the player looks.
+    /// </summary>
+    public void HoldPointer(bool hold, Vector2 windowSize)
+    {
+        // A scripted run never takes the mouse away from whoever sits at the computer.
+        if (hold && Script is null) State.SetMousePosition(windowSize / 2);
+        if (hold == _holdsPointer) return;
+        _holdsPointer = hold;
+        _mouseWasAt = null; // the jump to the middle is no movement
+        if (Script is not null) { if (hold) State.SetMousePosition(windowSize / 2); return; }
+        foreach (var m in _mice)
+        {
+            var mode = !hold ? CursorMode.Normal : m.Cursor.IsSupported(CursorMode.Raw) ? CursorMode.Raw : CursorMode.Disabled;
+            if (m.Cursor.CursorMode != mode) m.Cursor.CursorMode = mode;
+        }
+        if (!hold && _mice.Count > 0) State.SetMousePosition(_mice[0].Position);
+    }
     private void OnScroll(IMouse _, ScrollWheel wheel) => State.AddScroll(wheel.Y);
 
     // ---- Gamepads ------------------------------------------------------------------------------------------------

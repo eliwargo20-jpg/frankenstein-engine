@@ -19,7 +19,7 @@ public sealed partial class RigidWorld3D
     private readonly Dictionary<Pair, Touch> _touching = new();
     private readonly List<Part> _triggers = new();
     private readonly List<IDynamicTreeProxy> _found = new();
-    private readonly List<Part> _around = new();
+    private readonly List<(Part Part, RigidBodyShape Shape)> _around = new();
     private readonly List<(Pair Pair, Touch Touch, bool Enter)> _news = new();
     private int _step;
 
@@ -62,16 +62,19 @@ public sealed partial class RigidWorld3D
     private static uint Points(in ContactData data) => (data.UsageMask | data.UsageMask >> 4) & ContactData.MaskContactAll;
     private static bool Touches(in ContactData data) => Points(data) != 0;
 
-    private static bool StandsOnSomething(RigidBody body)
+    private static bool StandsOnSomething(RigidBody body, Rigidbody3D rigid)
     {
+        float flattest = 0.6f;
         foreach (var a in body.Contacts)
         {
             ref var data = ref a.Handle.Data;
             // The normal points from the first body to the second. Whoever just jumped off is not standing any more.
-            if (!Touches(data) || (a.Body2 == body ? data.Normal.Y : -data.Normal.Y) <= 0.6f) continue;
-            if (JVector.Dot(a.Body2.Velocity - a.Body1.Velocity, data.Normal) < 0.5f) return true;
+            var normal = a.Body2 == body ? data.Normal : -data.Normal;
+            if (!Touches(data) || normal.Y <= flattest || JVector.Dot(a.Body2.Velocity - a.Body1.Velocity, data.Normal) >= 0.5f) continue;
+            flattest = normal.Y;
+            (rigid.GroundNormal, rigid.GroundVelocity) = (Vec(normal), Vec((a.Body2 == body ? a.Body1 : a.Body2).Velocity));
         }
-        return false;
+        return flattest > 0.6f;
     }
 
     // ---- began and stopped touching ------------------------------------------------------------------------------
@@ -145,8 +148,10 @@ public sealed partial class RigidWorld3D
         {
             if (p.Trigger) continue;
             var box = p.Shape.WorldBoundingBox;
-            foreach (var other in Around(box))
-                if (other.Item != item && !Together(item, other.Item) && !other.Item.Moves && (other.Item.Type is null || other.Index > p.Index) && Inside(p, other, out var normal, out var point)
+            // The library keeps no box for the one around a model, because only its triangles are in the world.
+            if (p.Triangles is not null) p.Shape.CalculateBoundingBox(item.Orientation, item.Center, out box);
+            foreach (var (other, shape) in Around(box))
+                if (other.Item != item && !Together(item, other.Item) && !other.Item.Moves && (other.Item.Type is null || other.Index > p.Index) && Inside(p, other, shape, out var normal, out var point)
                     && IsNew(p, other, solid: true, out var touch, out bool swapped)) (touch.Normal, touch.Point) = (swapped ? normal : -normal, point);
         }
     }
@@ -167,40 +172,43 @@ public sealed partial class RigidWorld3D
             }
         foreach (var p in _triggers)
         {
-            foreach (var other in Around(p.Bounds)) Check(p, other);
+            foreach (var (other, shape) in Around(p.Bounds)) Check(p, other, shape);
             if (p.Item.Rigid is null) continue;
             foreach (var other in _triggers)
-                if ((other.Item.Rigid is null || other.Index > p.Index) && !JBoundingBox.Disjoint(p.Bounds, other.Bounds)) Check(p, other);
+                if ((other.Item.Rigid is null || other.Index > p.Index) && !JBoundingBox.Disjoint(p.Bounds, other.Bounds)) Check(p, other, other.Shape);
         }
 
-        void Check(Part p, Part other)
+        void Check(Part p, Part other, RigidBodyShape shape)
         {
             if (other.Item == p.Item || (p.Item.Rigid is null && other.Item.Rigid is null) || Together(p.Item, other.Item)) return;
-            if (Inside(p, other, out var normal, out var point) && IsNew(p, other, solid: false, out var touch, out bool swapped))
+            if (Inside(p, other, shape, out var normal, out var point) && IsNew(p, other, solid: false, out var touch, out bool swapped))
                 (touch.Normal, touch.Point) = (swapped ? normal : -normal, point);
         }
     }
 
-    /// <summary>The colliders whose boxes meet this one, always in the same order. The list is used again by the next call.</summary>
-    private List<Part> Around(in JBoundingBox box)
+    /// <summary>
+    /// The colliders whose boxes meet this one, always in the same order. A model comes once for each triangle there.
+    /// The list is used again by the next call.
+    /// </summary>
+    private List<(Part Part, RigidBodyShape Shape)> Around(in JBoundingBox box)
     {
         _found.Clear();
         _world.DynamicTree.Query(_found, box);
         var parts = _around;
         parts.Clear();
-        foreach (var f in _found) if (f is RigidBodyShape s && _partOf.TryGetValue(s.ShapeId, out var p)) parts.Add(p);
-        if (parts.Count > 1) parts.Sort(static (a, b) => a.Index.CompareTo(b.Index));
+        foreach (var f in _found) if (f is RigidBodyShape s && _partOf.TryGetValue(s.ShapeId, out var p)) parts.Add((p, s));
+        if (parts.Count > 1) parts.Sort(static (a, b) => a.Part.Index != b.Part.Index ? a.Part.Index.CompareTo(b.Part.Index) : a.Shape.ShapeId.CompareTo(b.Shape.ShapeId));
         return parts;
     }
 
     /// <summary>True when two colliders overlap. The normal points from <paramref name="a"/> to <paramref name="b"/>.</summary>
-    private static bool Inside(Part a, Part b, out Vector3 normal, out Vector3 point)
+    private static bool Inside(Part a, Part b, RigidBodyShape shapeOfB, out Vector3 normal, out Vector3 point)
     {
         (normal, point) = (Vector3.UnitY, Vector3.Zero);
         JQuaternion qa = a.Item.Orientation, qb = b.Item.Orientation;
         JVector pa = a.Item.Center, pb = b.Item.Center;
-        if (!NarrowPhase.Overlap(a.Shape, b.Shape, qa, qb, pa, pb)) return false;
-        if (NarrowPhase.Collision(a.Shape, b.Shape, qa, qb, pa, pb, out var on, out _, out var n, out _) && IsFinite(Vec(n)) && n.LengthSquared() > 0.5f)
+        if (!NarrowPhase.Overlap(a.Shape, shapeOfB, qa, qb, pa, pb)) return false;
+        if (NarrowPhase.Collision(a.Shape, shapeOfB, qa, qb, pa, pb, out var on, out _, out var n, out _) && IsFinite(Vec(n)) && n.LengthSquared() > 0.5f)
             (normal, point) = (Vec(n), Vec(on));
         else point = Vec(pb);
         return true;
@@ -241,10 +249,10 @@ public sealed partial class RigidWorld3D
         var ball = SupportPrimitives.CreateSphere(radius);
         var box = new JBoundingBox(Vec(center - new Vector3(radius)), Vec(center + new Vector3(radius)));
         var parts = Around(box);
-        if (includeTriggers) parts.AddRange(_order.SelectMany(i => i.Parts).Where(p => p.Trigger));
-        foreach (var p in parts)
+        if (includeTriggers) parts.AddRange(_order.SelectMany(i => i.Parts).Where(p => p.Trigger).Select(p => (p, p.Shape)));
+        foreach (var (p, shape) in parts)
             if (InLayers(p, layerMask) && !result.Contains(p.Item.Object)
-                && NarrowPhase.Overlap(ball, p.Shape, JQuaternion.Identity, p.Item.Orientation, Vec(center), p.Item.Center)) result.Add(p.Item.Object);
+                && NarrowPhase.Overlap(ball, shape, JQuaternion.Identity, p.Item.Orientation, Vec(center), p.Item.Center)) result.Add(p.Item.Object);
         return result;
     }
 }

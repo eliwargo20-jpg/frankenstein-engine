@@ -113,7 +113,7 @@ public sealed class AssetBrowserView : UserControl
     /// <summary>Asks the window to add a copy of this prefab where the Scene view looks.</summary>
     public event Action<Prefab>? PlacePrefabRequested;
     /// <summary>The user wants a 3D model in the scene.</summary>
-    public event Action<AssetEntry, Tessera.Rendering3D.Mesh>? PlaceModelRequested;
+    public event Action<AssetEntry, Tessera.Rendering3D.Mesh, bool>? PlaceModelRequested;
     /// <summary>The user wants to open a clip in the Animation workspace.</summary>
     public event Action<string>? EditAnimationRequested;
     /// <summary>The user wants to change a material.</summary>
@@ -389,7 +389,9 @@ public sealed class AssetBrowserView : UserControl
         if (mesh.Rig is { } rig) AddLine($"Animations: {string.Join(", ", rig.Animations.Take(40).Select(a => $"{a.Name} ({Num(a.Seconds)} s)"))}{(rig.Animations.Count > 40 ? ", …" : "")}");
         else AddLine("It has no animations.", muted: true);
         if (mesh.PartNames.Count > 1) AddLine($"Parts that can be hidden: {string.Join(", ", mesh.PartNames.Take(40))}{(mesh.PartNames.Count > 40 ? ", …" : "")}", muted: true);
-        AddOpen("Place in Scene", mesh.Rig is null ? "Adds an object with this model" : "Adds an object that shows this model and plays its animations", () => PlaceModelRequested?.Invoke(asset, mesh));
+        AddOpen("Place in Scene", mesh.Rig is null ? "Adds an object with this model" : "Adds an object that shows this model and plays its animations", () => PlaceModelRequested?.Invoke(asset, mesh, false));
+        if (mesh.Rig is null)
+            AddOpen("Place as Level", "Adds an object with this model that is solid just as it looks: one can walk through its doors, into its caves and over its hills", () => PlaceModelRequested?.Invoke(asset, mesh, true));
     }
 
     /// <summary>Shows the font as the game draws it.</summary>

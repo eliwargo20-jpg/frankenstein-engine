@@ -139,6 +139,7 @@ public static class ProjectValidator
             Particles.ParticleEmitter2DValidation.Validate(scene, issues, assets, ImageInfo.TryGetSize);
             Particles.ParticleSystem2D.Validate(scene, issues, assets);
             Gameplay.GameplayValidation.Validate(scene, issues);
+            Physics3D.Physics3DValidation.Validate(scene, issues);
             Rendering2D.TextValidation.Validate(scene, issues, assets);
             UI.UiValidation.Validate(scene, issues, assets);
             VisualScripting.ScriptValues.Validate(scene, issues, assets);

@@ -64,7 +64,8 @@ public sealed class UiInput : SceneManagement.ISceneService
         _mouse ??= mouse;
         if (Vector2.DistanceSquared(_mouse.Value, mouse) > 9 || game.Input.WasMousePressed(MouseButton.Left)) (_mouse, _menu.InUse) = (mouse, false);
 
-        var target = Target(layout, Pointer);
+        // A pointer that is held in the middle to look around isn't on anything.
+        var target = game.Input is IMouseLook { IsMouseLocked: true } ? null : Target(layout, Pointer);
         PointedAt = target?.Element;
         // Gone or switched off while it was being used.
         if (layout.Find(Pressed) is not { Visible: true, Enabled: true }) Pressed = null;
@@ -73,6 +74,7 @@ public sealed class UiInput : SceneManagement.ISceneService
         if (game.Input.WasMousePressed(MouseButton.Left))
         {
             Typing = null;
+            if (target is not null) (game.Input as IMouseLook)?.KeepMouseFree();
             Pressed = target is { Enabled: true } ? target.Element : null;
             if (Pressed is { } p) Watch(p, () => p.PointerDown(target!, Pointer, this));
         }

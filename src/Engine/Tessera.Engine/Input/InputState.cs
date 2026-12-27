@@ -19,7 +19,7 @@ namespace Tessera.Input;
 /// </para>
 /// Not thread-safe: report changes and read state on the same (game loop) thread. Allocation free after construction.
 /// </summary>
-public sealed class InputState : IInput
+public sealed class InputState : IInput, IMouseLook
 {
     /// <summary>Number of gamepads tracked (indices 0..MaxGamepads-1). Reports for other indices are ignored.</summary>
     public const int MaxGamepads = 4;
@@ -52,6 +52,7 @@ public sealed class InputState : IInput
     public void SetKey(Key key, bool down)
     {
         if (key == Key.Unknown) return;
+        if (key == Key.Escape && down) _mouseLetGo = true;
         _keys.Set((int)key, down);
     }
 
@@ -72,6 +73,25 @@ public sealed class InputState : IInput
     {
         if (float.IsFinite(position.X) && float.IsFinite(position.Y)) MousePosition = position;
     }
+
+    /// <summary>Adds mouse movement for this frame in pixels (y down). Several reports in one frame are summed.</summary>
+    public void AddMouseMove(Vector2 by)
+    {
+        if (float.IsFinite(by.X) && float.IsFinite(by.Y)) MouseMove += by;
+    }
+
+    // ---- holding the pointer
+
+    private bool _wantsMouse, _mouseLetGo, _clickIsForButton;
+
+    /// <inheritdoc/>
+    public Vector2 MouseMove { get; private set; }
+    /// <inheritdoc/>
+    public bool IsMouseLocked => _wantsMouse && !_mouseLetGo;
+    /// <inheritdoc/>
+    public void LockMouse(bool locked) => (_wantsMouse, _mouseLetGo) = (locked, false);
+    /// <inheritdoc/>
+    public void KeepMouseFree() => _clickIsForButton = true;
 
     /// <summary>Adds scroll wheel movement for this frame (positive = up). Several reports in one frame are summed.</summary>
     public void AddScroll(float delta)
@@ -133,6 +153,9 @@ public sealed class InputState : IInput
     /// </summary>
     public void NextFrame()
     {
+        if (WasMousePressed(MouseButton.Left) && !_clickIsForButton) _mouseLetGo = false;
+        _clickIsForButton = false;
+        MouseMove = Vector2.Zero;
         _keys.NextFrame();
         _mouse.NextFrame();
         for (int i = 0; i < MaxGamepads; i++) _pads[i].NextFrame();

@@ -209,6 +209,29 @@ public sealed class ModelAnimationEditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void AModelWithoutAnimations_CanBePlacedAsALevel()
+    {
+        Button? Level() => _w.Bottom.Assets.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => b.Content as string == "Place as Level");
+        var asset = Session.Project.Assets.Import(TwoParts(4));
+        _w.Bottom.ShowAssets();
+        _w.Bottom.Assets.Refresh(rescan: false);
+        Run();
+        _w.Bottom.Assets.Show("robot-model");
+        Run();
+        Assert.Null(Level()); // a robot is no level
+        _w.Bottom.Assets.Show(asset.Id);
+        Run();
+        Press(Level()!);
+        var o = Session.Selected!;
+        Assert.Equal("Ground", o.Tag);
+        Assert.NotNull(o.GetComponent<Tessera.Physics3D.ModelCollider3D>());
+        Assert.Equal(asset.Id, o.GetComponent<MeshRenderer>()!.Model.Id);
+        Session.Undo();
+        Run();
+        Assert.DoesNotContain(Session.Scene.Objects, x => x.Id == o.Id);
+    }
+
+    [AvaloniaFact]
     public void AGiantModel_IsPlacedInAUsefulSize_AndItsPartsCanBeTickedOff()
     {
         var asset = Session.Project.Assets.Import(TwoParts(155));

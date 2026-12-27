@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 using System.Text.Json.Nodes;
 using Tessera.Core;
 
@@ -248,7 +247,6 @@ internal static class RobotModel
             animations.Add(new JsonObject { ["name"] = name, ["channels"] = channels, ["samplers"] = samplers });
         }
 
-        while (data.Length % 4 != 0) data.WriteByte(0);
         var root = new JsonObject
         {
             ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = EngineInfo.ProductName },
@@ -260,16 +258,8 @@ internal static class RobotModel
                 ["name"] = m.Name,
                 ["pbrMetallicRoughness"] = new JsonObject { ["baseColorFactor"] = List(m.Color.R, m.Color.G, m.Color.B, 1), ["metallicFactor"] = (double)m.Metallic, ["roughnessFactor"] = (double)m.Roughness },
             }).ToArray()),
-            ["animations"] = animations, ["accessors"] = accessors, ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = data.Length }),
+            ["animations"] = animations, ["accessors"] = accessors, ["bufferViews"] = views,
         };
-        var json = Encoding.UTF8.GetBytes(root.ToJsonString());
-        int padded = (json.Length + 3) / 4 * 4;
-        var file = new MemoryStream();
-        var w = new BinaryWriter(file);
-        w.Write(0x46546C67u); w.Write(2u); w.Write((uint)(12 + 8 + padded + 8 + data.Length));
-        w.Write((uint)padded); w.Write(0x4E4F534Au); w.Write(json);
-        for (int i = json.Length; i < padded; i++) w.Write((byte)' ');
-        w.Write((uint)data.Length); w.Write(0x004E4942u); w.Write(data.ToArray());
-        return file.ToArray();
+        return GlbFile.Pack(root, data);
     }
 }

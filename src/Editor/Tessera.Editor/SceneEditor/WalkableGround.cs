@@ -41,6 +41,14 @@ public sealed class WalkableGround
             Hint = $"{o.Name} is pulled down by gravity, so it only walks left and right. To find ways around walls, set the Gravity Scale of its Rigidbody2D to 0.";
             return;
         }
+        if (!flat)
+        {
+            // Models that nobody has drawn yet would be missing.
+            var assets = session.Project.Assets;
+            foreach (var other in scene.Objects)
+                if (other.GetComponent<Tessera.Physics3D.ModelCollider3D>() is not null && other.GetComponent<Tessera.Rendering3D.MeshRenderer>() is { Model.IsEmpty: false } looks)
+                    looks.Refresh(assets, Tessera.Rendering3D.MeshLibrary.Shared(assets));
+        }
         var obstacles = WalkObstacle.Collect(scene, physics.Realistic3D);
         var size = walker.SizeOf(scene, o);
         var from = PathWalker.FeetOf(scene, o);

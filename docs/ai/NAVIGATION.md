@@ -36,12 +36,13 @@ The blocks add it when it is missing. Add it yourself to change its settings and
 
 Colliders that are not triggers, solid tilemaps included, on objects without a body or with a kinematic or static one. Things that physics moves count while
 they lie still, if they may tip over (`canRotate`). Characters never count: walkers don't plan around each other, they bump and look for the way again.
+Models with a `ModelCollider3D` count with every triangle: floors, stairs, ramps and hills up to `maxSlope` are ground, the rest is a wall.
 The scene is looked at four times a second. When something solid has moved, the map is made again.
 
 ## How it works
 
 - `WalkMap` cuts the ground into squares of about 0.4 times the radius, in pieces of 16 x 16 that are only looked at when a search comes near. Levels that are
-  very large for the walker get bigger squares. In 3D a square has a floor for each thing one can stand on, so ways lead over and under bridges.
+  very large for the walker get bigger squares. For a model, only the triangles near a square are looked at. In 3D a square has a floor for each thing one can stand on, so ways lead over and under bridges.
 - With a tilemap in 2D the squares fit into the tiles. A way one tile wide is found when the character is a little narrower than a tile.
 - An opening should be about a fifth wider than the character.
 - The search is A* with a small extra cost beside walls and drops. Corners that aren't needed are left out afterwards. One search looks at 60,000 squares at most.

@@ -128,6 +128,8 @@ Right@0-90; Space@20-24, 60; MouseLeft@30; GamepadA@100-110; GamepadLeftX=-1@120
   `GamepadStart`), `Gamepad<Axis>=<value>` (e.g. `GamepadLeftY=1`, sticks −1..1 with Y up, triggers 0..1), or
   `MouseAt=<x>x<y>` (e.g. `MouseAt=900x200`): the mouse pointer in window pixels from the top-left corner. It stays
   there when the range ends.
+  `MouseMove=<x>x<y>` (e.g. `MouseMove=10x0@30-60`): moves the mouse by so many pixels in every frame, to the right and down, for looking around in
+  first-person games. While a script plays, movements of the real mouse don't count and the real pointer is never locked.
   `Type=<text>` types a text from that frame on, one character per frame (e.g. `Type=hello@30; Enter@40`), for "ask" boxes. The
   text can't contain `;` or `@`.
   Names are case-insensitive. Repeated inputs are merged.

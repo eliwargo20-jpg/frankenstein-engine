@@ -127,6 +127,9 @@ public sealed class Camera : Component
         (_shake, _shakeSeconds, _shakeUntil) = (strength, seconds, now + seconds);
     }
 
+    /// <summary>The object this camera looks out of. The game doesn't draw it for this camera, only its shadow.</summary>
+    public GameObject? Inside { get; internal set; }
+
     /// <summary>How far the picture is moved by shaking right now, in world units.</summary>
     public Vector2 ShakeOffset
     {

@@ -216,7 +216,7 @@ public sealed class PathWalker : Component
         if (self.GetComponent<Rigidbody2D>() is { } flatBody) { flatBody.Velocity = new(velocity.X, velocity.Y); return; }
         if (self.GetComponent<Rigidbody3D>() is { BodyType: BodyType3D.Dynamic } body)
         {
-            float up = body.Velocity.Y;
+            float up = body.AlongSlope(velocity with { Y = body.Velocity.Y });
             if (velocity.LengthSquared() > 0.01f && map?.FloorAt(here + Vector3.Normalize(velocity) * (size.Radius + map.CellSize) + new Vector3(0, 0.02f, 0)) is { Level: true } ahead
                 && ahead.Height - here.Y is > 0.03f and var rise && rise <= StepHeight + 0.02f)
                 up = MathF.Max(up, MathF.Min(4, rise / 0.08f)); // lifts its foot onto the step

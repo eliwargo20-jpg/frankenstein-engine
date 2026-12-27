@@ -46,15 +46,10 @@ internal static class BuiltInTweenBlocks
     private static float F(BlockValue v) => (float)v.AsNumber();
 
     /// <summary>The color of the object's picture, 3D shape or text, to read and to change.</summary>
-    private static (Color Now, Action<Color> Set)? Paint(BlockContext c, bool fade = false)
+    private static (Color Now, Action<Color> Set)? Paint(BlockContext c)
     {
         if (c.Sprite is { } s) return (s.Color, x => s.Color = x);
-        if (c.Mesh is { } m)
-        {
-            if (!fade) return (m.Color, x => m.Color = x);
-            c.WarnOnce("tween-fade", $"'{c.Self.Name}' is a 3D shape. Those can't be see-through, so it can't fade. Use \"hide\" or make it smaller instead.");
-            return null;
-        }
+        if (c.Mesh is { } m) return (m.Color, x => m.Color = x);
         if (c.Text is { } t) return (t.Color, x => t.Color = x);
         c.WarnOnce("tween-color", $"'{c.Self.Name}' has no picture or text, so it can't fade or change its color.");
         return null;
@@ -89,12 +84,12 @@ internal static class BuiltInTweenBlocks
         yield return Block("motion3d.turnBy", Motion3D, "turn by x {x} y {y} z {z} degrees", TweenKind.Rotation, [Num("x"), Num("y", 90), Num("z")], "Turns this object bit by bit.",
             (c, a) => c.Transform is { } t ? Change(t.Rotation, t.Rotation + new Vector3(F(a[0]), F(a[1]), F(a[2])), r => t.Rotation = r) : null);
 
-        yield return Block("graphics.fadeTo", Graphics2D, "fade to opacity {percent} %", TweenKind.Opacity, [Num("percent")], "Fades this object's picture or text in or out. 0 is invisible, 100 is solid.",
+        yield return Block("graphics.fadeTo", Graphics2D, "fade to opacity {percent} %", TweenKind.Opacity, [Num("percent")], "Fades this object's picture, 3D shape or text in or out. 0 is invisible, 100 is solid.",
             (c, a) =>
             {
-                if (Paint(c, fade: true) is not { } p || !double.IsFinite(a[0].AsNumber())) return null;
+                if (Paint(c) is not { } p || !double.IsFinite(a[0].AsNumber())) return null;
                 float from = p.Now.A, to = (float)Math.Clamp(a[0].AsNumber() / 100, 0, 1);
-                return k => { if (Paint(c, fade: true) is { } x) x.Set(x.Now with { A = Math.Clamp(from + (to - from) * k, 0, 1) }); };
+                return k => { if (Paint(c) is { } x) x.Set(x.Now with { A = Math.Clamp(from + (to - from) * k, 0, 1) }); };
             });
         yield return Block("graphics.colorTo", Graphics2D, "change color to {color}", TweenKind.Color, [new("color", BlockType.Text, BlockValue.Text("#FF0000"))],
             "Changes the color of this object's picture, 3D shape or text bit by bit. It keeps its opacity.",

@@ -16,6 +16,8 @@ public enum SimulatedInputKind
     GamepadAxis,
     /// <summary>The mouse pointer at a place in the window ("MouseAt=640x360", pixels from the top-left corner).</summary>
     MousePosition,
+    /// <summary>The mouse moving by so many pixels in every frame, to the right and down ("MouseMove=4x0").</summary>
+    MouseMove,
     /// <summary>Text typed on the keyboard, one character per frame from the start of each range ("Type=hello").</summary>
     Text,
 }
@@ -46,7 +48,7 @@ public sealed class SimulatedInputEntry
     public int Code { get; }
     /// <summary>Axis value while held (axes only; 1 for buttons).</summary>
     public float Value { get; }
-    /// <summary>Where the mouse pointer is while held (<see cref="SimulatedInputKind.MousePosition"/> only).</summary>
+    /// <summary>Where the mouse pointer is while held, or how far it moves in each frame (<see cref="SimulatedInputKind.MousePosition"/> and <see cref="SimulatedInputKind.MouseMove"/> only).</summary>
     public System.Numerics.Vector2 Position { get; internal init; }
     /// <summary>The characters to type (<see cref="SimulatedInputKind.Text"/> only).</summary>
     public string Text { get; internal init; } = "";
@@ -185,20 +187,21 @@ public sealed class SimulatedInputScript
     private static bool TryParseInput(string text, out SimulatedInputKind kind, out int code, out float value, out System.Numerics.Vector2 position, out string canonical, out string? error)
     {
         kind = default; code = 0; value = 1f; position = default; canonical = ""; error = null;
-        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA), Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1), MouseAt=<x>x<y> (e.g. MouseAt=640x360) or Type=<text> (e.g. Type=hello).";
+        const string Help = "Use a key name (e.g. Space, A, Left), MouseLeft/MouseRight/MouseMiddle, Gamepad<Button> (e.g. GamepadA), Gamepad<Axis>=<value> (e.g. GamepadLeftX=-1), MouseAt=<x>x<y> (e.g. MouseAt=640x360), MouseMove=<x>x<y> (e.g. MouseMove=4x0) or Type=<text> (e.g. Type=hello).";
 
-        if (text.StartsWith("MouseAt", StringComparison.OrdinalIgnoreCase))
+        bool moves = text.StartsWith("MouseMove", StringComparison.OrdinalIgnoreCase);
+        if (moves || text.StartsWith("MouseAt", StringComparison.OrdinalIgnoreCase))
         {
-            var parts = text[7..].TrimStart().TrimStart('=').Split('x', 'X');
+            var parts = text[(moves ? 9 : 7)..].TrimStart().TrimStart('=').Split('x', 'X');
             if (parts.Length != 2 || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var px)
                 || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var py) || !float.IsFinite(px) || !float.IsFinite(py))
             {
-                error = $"'{text}' is not a place in the window. Write the pixels from the top-left corner, e.g. 'MouseAt=640x360@0-30'.";
+                error = moves ? $"'{text}' is not a way for the mouse. Write the pixels to the right and down for each frame, e.g. 'MouseMove=4x0@0-30'." : $"'{text}' is not a place in the window. Write the pixels from the top-left corner, e.g. 'MouseAt=640x360@0-30'.";
                 return false;
             }
-            kind = SimulatedInputKind.MousePosition;
+            kind = moves ? SimulatedInputKind.MouseMove : SimulatedInputKind.MousePosition;
             position = new System.Numerics.Vector2(px, py);
-            canonical = string.Create(CultureInfo.InvariantCulture, $"MouseAt={px:0.###}x{py:0.###}");
+            canonical = string.Create(CultureInfo.InvariantCulture, $"{(moves ? "MouseMove" : "MouseAt")}={px:0.###}x{py:0.###}");
             return true;
         }
 
@@ -312,6 +315,7 @@ public sealed class SimulatedInputScript
         {
             var held = e.IsHeldAt(frame);
             if (held && e.Kind == SimulatedInputKind.MousePosition) state.SetMousePosition(e.Position); // every frame: the real mouse may move
+            if (held && e.Kind == SimulatedInputKind.MouseMove) state.AddMouseMove(e.Position);
             if (e.Kind == SimulatedInputKind.Text)
             {
                 foreach (var r in e.Ranges)

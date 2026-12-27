@@ -20,7 +20,7 @@ public sealed class WalkableGroundTests : IDisposable
     private EditorSession Open(string template)
     {
         Directory.CreateDirectory(_dir);
-        var project = ProjectCreator.Create(_dir, "Game", template);
+        var project = ProjectLoader.Open(ProjectCreator.Create(_dir, "Game", template).RootPath).Project!;
         return new EditorSession(project, project.LoadScene(project.Scenes[0].Id, new IssueList())!);
     }
 
@@ -54,6 +54,22 @@ public sealed class WalkableGroundTests : IDisposable
         ground.Update(s);
         Assert.Empty(ground.Lines);
         Assert.Contains("stands in something solid", ground.Hint);
+    }
+
+    [AvaloniaFact]
+    public void InsideAModel_TheRoomsAndHillsAreMarked_ButNotTheWalls()
+    {
+        var s = Open("first-person");
+        var ground = new WalkableGround();
+        s.Select(s.Scene.FindByName("Ghost"));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        ground.Update(s);
+        Console.WriteLine($"house: {clock.ElapsedMilliseconds} ms, {ground.Lines.Count} lines");
+        Assert.Equal("Ghost can walk on the marked ground.", ground.Hint);
+        Assert.True(Marked(ground, 3, -8) && Marked(ground, -3, -8) && Marked(ground, 0, -2.5f) && Marked(ground, 0, 6) && Marked(ground, -13.5f, 4), "rooms, garden and hill");
+        Assert.Contains(ground.Lines, l => l.A.Y > 2);
+        Assert.DoesNotContain(ground.Lines, l => l.A.Y > 2.6f); // not on the roof
+        Assert.DoesNotContain(ground.Lines, l => MathF.Abs(l.A.X) < 0.2f && l.A.Z is > -9 and < -5.5f); // the wall between the back rooms
     }
 
     [AvaloniaFact]

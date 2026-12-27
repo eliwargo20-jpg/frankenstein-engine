@@ -44,14 +44,21 @@ public sealed class SoftwareRenderer3D
         TrianglesDrawn = 0;
         var viewProj = view * projection;
         var shading = new SurfaceShading(queue, cameraPosition);
-        Span<Vertex> poly = stackalloc Vertex[3];
-        Span<Vertex> tmp = stackalloc Vertex[8];
-        foreach (var draw in queue.Draws)
+        foreach (var draw in queue.Draws) if (draw is { InPicture: true, SeeThrough: false }) Draw(draw, Round.Solid, 1);
+        foreach (var thing in queue.SeeThrough(cameraPosition))
         {
+            foreach (var draw in thing) Draw(draw, Round.DepthOnly, 1);
+            foreach (var draw in thing) Draw(draw, Round.SeeThrough, draw.Surface.BaseColor.A);
+        }
+
+        void Draw(MeshDraw draw, Round round, float alpha)
+        {
+            Span<Vertex> poly = stackalloc Vertex[3];
+            Span<Vertex> tmp = stackalloc Vertex[8];
             var mesh = draw.Mesh;
-            if (draw.Part.Count <= 0) continue;
+            if (draw.Part.Count <= 0) return;
             var mvp = draw.World * viewProj;
-            if (!draw.Bounds.IsEmpty && draw.Bounds != default && !draw.Bounds.CanBeSeen(viewProj)) continue;
+            if (!draw.Bounds.IsEmpty && draw.Bounds != default && !draw.Bounds.CanBeSeen(viewProj)) return;
             Matrix4x4.Invert(draw.World, out var inv);
             var normalMatrix = Matrix4x4.Transpose(inv);
             var surface = draw.Surface;
@@ -70,7 +77,7 @@ public sealed class SoftwareRenderer3D
                 if (flip) (i1, i2) = (i2, i1);
                 poly[0] = Corner(i0); poly[1] = Corner(i1); poly[2] = Corner(i2);
                 int count = ClipNear(poly, 3, tmp);
-                for (int k = 1; k + 1 < count; k++) Rasterize(tmp[0], tmp[k], tmp[k + 1], picture, table);
+                for (int k = 1; k + 1 < count; k++) Rasterize(tmp[0], tmp[k], tmp[k + 1], picture, table, round, alpha);
             }
 
             Vertex Corner(int index)
@@ -81,6 +88,8 @@ public sealed class SoftwareRenderer3D
             }
         }
     }
+
+    private enum Round { Solid, DepthOnly, SeeThrough }
 
     private Vertex[] _corners = [];
     /// <summary>The draw in which each corner was lit last.</summary>
@@ -127,7 +136,7 @@ public sealed class SoftwareRenderer3D
         return n;
     }
 
-    private void Rasterize(in Vertex a, in Vertex b, in Vertex c, SurfacePicture? picture, byte[] table)
+    private void Rasterize(in Vertex a, in Vertex b, in Vertex c, SurfacePicture? picture, byte[] table, Round round, float alpha)
     {
         if (a.Clip.W <= 0 || b.Clip.W <= 0 || c.Clip.W <= 0) return;
         Vector3 Screen(Vector4 clip) => new((clip.X / clip.W * 0.5f + 0.5f) * Width, (1 - (clip.Y / clip.W * 0.5f + 0.5f)) * Height, clip.Z / clip.W);
@@ -139,7 +148,7 @@ public sealed class SoftwareRenderer3D
         int minY = Math.Max(0, (int)MathF.Floor(MathF.Min(p0.Y, MathF.Min(p1.Y, p2.Y))));
         int maxY = Math.Min(Height - 1, (int)MathF.Ceiling(MathF.Max(p0.Y, MathF.Max(p1.Y, p2.Y))));
         if (minX > maxX || minY > maxY) return;
-        TrianglesDrawn++;
+        if (round != Round.DepthOnly) TrianglesDrawn++;
         float invArea = 1f / area;
         // Perspective-correct color: interpolate color/w and 1/w.
         float w0 = 1 / a.Clip.W, w1 = 1 / b.Clip.W, w2 = 1 / c.Clip.W;
@@ -159,8 +168,10 @@ public sealed class SoftwareRenderer3D
                 float e2 = 1 - e0 - e1;
                 if (e0 < 0 || e1 < 0 || e2 < 0) continue;
                 float z = e0 * p0.Z + e1 * p1.Z + e2 * p2.Z;
-                if (z < 0 || z > 1 || z >= _depth[row + x]) continue;
-                _depth[row + x] = z;
+                if (z < 0 || z > 1 || (round == Round.SeeThrough ? z > _depth[row + x] : z >= _depth[row + x])) continue;
+                // A bit nearer once it is mixed in: a pixel on the edge of two triangles belongs to both, and must not be mixed twice.
+                _depth[row + x] = round == Round.SeeThrough ? z - 2e-6f : z;
+                if (round == Round.DepthOnly) continue;
                 float iw = e0 * w0 + e1 * w1 + e2 * w2;
                 var col = (c0 * e0 + c1 * e1 + c2 * e2) / iw;
                 if (picture is not null)
@@ -168,7 +179,8 @@ public sealed class SoftwareRenderer3D
                     var uv = (t0 * e0 + t1 * e1 + t2 * e2) / iw;
                     col = col * picture.Sample(uv.X, uv.Y) + (o0 * e0 + o1 * e1 + o2 * e2) / iw;
                 }
-                Pixels[row + x] = SurfaceShading.Screen(table, col);
+                uint on = SurfaceShading.Screen(table, col);
+                Pixels[row + x] = round == Round.Solid ? on : Mix(Pixels[row + x], on, alpha);
             }
         }
     }
@@ -216,6 +228,12 @@ public sealed class SoftwareRenderer3D
             float r = ((dst >> 16) & 0xFF) / 255f, g = ((dst >> 8) & 0xFF) / 255f, bl = (dst & 0xFF) / 255f;
             Pixels[k] = Pack(r + (color.R - r) * alpha, g + (color.G - g) * alpha, bl + (color.B - bl) * alpha);
         }
+    }
+
+    private static uint Mix(uint under, uint over, float alpha)
+    {
+        uint a = (uint)(alpha * 256), b = 256 - a;
+        return 0xFF000000u | ((under & 0xFF00FF) * b + (over & 0xFF00FF) * a >> 8) & 0xFF00FF | ((under & 0xFF00) * b + (over & 0xFF00) * a >> 8) & 0xFF00;
     }
 
     private static uint Pack(float r, float g, float b) =>

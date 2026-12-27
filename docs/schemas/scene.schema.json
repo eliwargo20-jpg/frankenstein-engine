@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "ModelAnimator", "AttachToModel", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "CharacterController3D", "CameraFollow3D", "PathWalker", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
+        "type": { "enum": ["Transform", "SpriteRenderer", "TextRenderer", "UiBar", "UiButton", "UiDialogue", "UiGrid", "UiImage", "UiLabel", "UiPanel", "UiSlider", "UiTextBox", "Camera", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D", "CapsuleCollider2D", "PolygonCollider2D", "HingeJoint2D", "DistanceJoint2D", "FixedJoint2D", "SliderJoint2D", "SpriteAnimator", "Tilemap", "ParticleEmitter2D", "ParticleSystem2D", "PlatformerController2D", "TopDownController2D", "CameraFollow2D", "Parallax2D", "MovingPlatform2D", "VisualScript", "MeshRenderer", "ModelAnimator", "AttachToModel", "Light", "Rigidbody3D", "BoxCollider3D", "SphereCollider3D", "CapsuleCollider3D", "ModelCollider3D", "CharacterController3D", "CameraFollow3D", "FirstPersonCamera", "PathWalker", "AudioSource", "AudioListener"], "description": "Registered component type. Plugins may add more; run 'tessera components --json' for the live list." },
         "id": { "$ref": "#/$defs/id", "description": "Optional; generated on first save if omitted. Unique within the scene." }
       },
       "allOf": [
@@ -115,8 +115,10 @@
         { "if": { "properties": { "type": { "const": "BoxCollider3D" } } }, "then": { "$ref": "#/$defs/BoxCollider3D" } },
         { "if": { "properties": { "type": { "const": "SphereCollider3D" } } }, "then": { "$ref": "#/$defs/SphereCollider3D" } },
         { "if": { "properties": { "type": { "const": "CapsuleCollider3D" } } }, "then": { "$ref": "#/$defs/CapsuleCollider3D" } },
+        { "if": { "properties": { "type": { "const": "ModelCollider3D" } } }, "then": { "$ref": "#/$defs/ModelCollider3D" } },
         { "if": { "properties": { "type": { "const": "CharacterController3D" } } }, "then": { "$ref": "#/$defs/CharacterController3D" } },
         { "if": { "properties": { "type": { "const": "CameraFollow3D" } } }, "then": { "$ref": "#/$defs/CameraFollow3D" } },
+        { "if": { "properties": { "type": { "const": "FirstPersonCamera" } } }, "then": { "$ref": "#/$defs/FirstPersonCamera" } },
         { "if": { "properties": { "type": { "const": "AudioSource" } } }, "then": { "$ref": "#/$defs/AudioSource" } },
         { "if": { "properties": { "type": { "const": "AudioListener" } } }, "then": { "$ref": "#/$defs/AudioListener" } }
       ]
@@ -252,6 +254,20 @@
         "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 },
         "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
       },
+
+    "ModelCollider3D": {
+      "description": "Collides by the real surface of the object's MeshRenderer, for levels. For objects without a body, or with a Kinematic or Static one; otherwise, as a trigger, and without physics.realistic3D it is the box around the model.",
+      "properties": {
+        "type": {}, "id": {},
+        "center": { "$ref": "#/$defs/vector3", "default": [0, 0, 0] },
+        "isTrigger": { "type": "boolean", "default": false },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 },
+        "bounciness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
     },
@@ -282,6 +298,23 @@
         "smoothing": { "type": "number", "minimum": 0, "default": 6 },
         "lookAtTarget": { "type": "boolean", "default": true }
       },
+
+    "FirstPersonCamera": {
+      "description": "Looks out of the eyes of the target. The mouse or the right stick looks around, and the target turns along. Put it on the camera.",
+      "properties": {
+        "type": {}, "id": {},
+        "target": { "$ref": "#/$defs/idOrNull", "default": null },
+        "eyeHeight": { "type": "number", "default": 1.6, "description": "Above the feet of the target." },
+        "mouseSpeed": { "type": "number", "minimum": 0, "maximum": 20, "default": 1 },
+        "stickSpeed": { "type": "number", "minimum": 0, "maximum": 1000, "default": 160, "description": "Degrees per second." },
+        "maxLook": { "type": "number", "minimum": 0, "maximum": 89, "default": 85, "description": "How far one can look up and down, in degrees." },
+        "invertUp": { "type": "boolean", "default": false },
+        "lockMouse": { "type": "boolean", "default": true, "description": "Holds the mouse pointer when the game starts." },
+        "showTarget": { "type": "boolean", "default": false }
+      },
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false
+    },
       "patternProperties": { "^_": {} },
       "additionalProperties": false
     },

@@ -70,6 +70,22 @@ public interface ITextInput
     bool WasTextKeyPressed(Key key);
 }
 
+/// <summary>
+/// The mouse for games that look around with it: how far it moved, and holding the pointer in the window so that it never reaches an edge.
+/// Escape lets go of the pointer, and a click into the game takes it again, so nobody is ever caught in a game.
+/// </summary>
+public interface IMouseLook
+{
+    /// <summary>How far the mouse moved in this frame, in pixels: x to the right, y down.</summary>
+    Vector2 MouseMove { get; }
+    /// <summary>True while the pointer is hidden and held in the middle of the window.</summary>
+    bool IsMouseLocked { get; }
+    /// <summary>Holds the pointer, or lets it go.</summary>
+    void LockMouse(bool locked);
+    /// <summary>Say it in the frame of a click that was meant for a button, so that this click doesn't take the pointer again.</summary>
+    void KeepMouseFree();
+}
+
 /// <summary>Input that reports nothing pressed (edit mode, headless runs).</summary>
 public sealed class NullInput : IInput
 {

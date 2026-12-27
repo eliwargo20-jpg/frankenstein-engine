@@ -104,6 +104,7 @@ can run on many objects (each object gets its own `object` variables).
   - With `"fastLoops": true` in the project file (new projects have it), `logic.repeat`, `logic.repeatUntil` and `lists.forEach` do all turns **at once** when they only work with variables, lists,
     dictionaries, vectors and maths. A `repeatUntil` must also change what it asks for. After 20,000 steps in a frame they go on in the next frame.
 - **Finding a way:** `walking.walkTo` (`place`, `speed`, `then`), `walking.follow` (`object`, `speed`, `distance`), `walking.stop`, `walking.isWalking`, `walking.canReach`, `walking.wayLength`, `walking.whenArrived`, `walking.whenNoWay`. See [NAVIGATION.md](NAVIGATION.md).
+- **First-person games:** `camera.firstPerson` (`object`, `height`), `input.lockMouse` (`what`: `lock` or `free`), `input.mouseLocked`, `input.mouseMove` (`direction`: `right` or `up`). See [3D.md](3D.md).
 - **Changes over time:** `movement.glideTo` (`x`, `y`), `movement.glideToObject` (`object`), `motion3d.glideTo` (`x`, `y`, `z`), `transform.turnBy` and `transform.turnTo` (`degrees`), `motion3d.turnBy`,
   `transform.scaleTo` (`scale`), `graphics.fadeTo` (`percent`) and `graphics.colorTo` (`color`). Each also takes `seconds`, `easing` (`smoothly`, `evenly`, `speeding up`, `slowing down`,
   `past it and back`, `with a bounce`, `like a spring`) and `then` (`and wait` or `and go on`). A new change of the same kind replaces the old one. `movement.stopChanges` ends all; `movement.isChanging` asks.

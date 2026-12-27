@@ -71,6 +71,7 @@ public sealed class GameSession : IDisposable
         (_updates, _fixedSteps, _gameTime) = (UpdateCount, FixedStepCount, GameTime);
         old.Shutdown(goesOn: true);
         var services = old.Services.ForNextScene();
+        (services.Input as Input.IMouseLook)?.LockMouse(false); // the next scene may be a menu
         GameLauncher.CreateWorlds(services, _game.Project, next);
         FreeWorlds(old.Services);
         Runner = new SceneRunner(next, services) { MaxFixedStepsPerFrame = old.MaxFixedStepsPerFrame };

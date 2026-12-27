@@ -18,7 +18,7 @@ namespace Tessera.Input;
 /// </list>
 /// Allocation free per query (except the first warning for an unknown name).
 /// </summary>
-public sealed class ActionInput : IInput, ITextInput
+public sealed class ActionInput : IInput, ITextInput, IMouseLook
 {
     private readonly HashSet<string> _warnedActions = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _warnedAxes = new(StringComparer.OrdinalIgnoreCase);
@@ -84,6 +84,14 @@ public sealed class ActionInput : IInput, ITextInput
     public Vector2 MousePosition => State.MousePosition;
     /// <inheritdoc/>
     public float MouseScroll => State.MouseScroll;
+    /// <inheritdoc/>
+    public Vector2 MouseMove => State.MouseMove;
+    /// <inheritdoc/>
+    public bool IsMouseLocked => State.IsMouseLocked;
+    /// <inheritdoc/>
+    public void LockMouse(bool locked) => State.LockMouse(locked);
+    /// <inheritdoc/>
+    public void KeepMouseFree() => State.KeepMouseFree();
     /// <inheritdoc/>
     public bool IsGamepadButtonDown(GamepadButton button, int gamepad = 0) => State.IsGamepadButtonDown(button, gamepad);
     /// <inheritdoc/>

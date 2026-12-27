@@ -157,6 +157,10 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1714 | Animation clips set but no animation player on the object |
 | TS1715 | `PathWalker` on an object that gravity pulls down in 2D: it only walks left and right |
 | TS1716 | `PathWalker` on an object with a Static Rigidbody2D: it never moves |
+| TS1717 | `ModelCollider3D` on an object without a MeshRenderer: it is a cube of size 1 |
+| TS1718 | `ModelCollider3D` on something that falls, or as a trigger: only the box around the model counts |
+| TS1719 | `FirstPersonCamera` on an object without a Camera |
+| TS1720 | `FirstPersonCamera` and `CameraFollow3D` on one object |
 
 ### Block scripts (`VisualScripts/*.blocks.json`): [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md)
 | Code | Meaning |

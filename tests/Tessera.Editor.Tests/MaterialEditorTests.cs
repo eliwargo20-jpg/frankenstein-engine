@@ -72,7 +72,7 @@ public sealed class MaterialEditorTests : IDisposable
             w.Show();
             Run();
             if (times > 1) return Task.CompletedTask; // only looked at
-            w.GetVisualDescendants().OfType<Slider>().First().Value = 80;
+            w.GetVisualDescendants().OfType<Slider>().Single(s => Avalonia.Automation.AutomationProperties.GetName(s) == "Metal").Value = 80;
             Run();
             Assert.True(w.Save());
             return Task.CompletedTask;

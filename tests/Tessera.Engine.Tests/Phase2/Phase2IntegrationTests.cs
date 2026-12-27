@@ -597,6 +597,14 @@ public class Phase2IntegrationTests
               { "type": "Transform", "id": "sun3d.t", "position": [40, 5, 0], "rotation": [-45, 30, 0] },
               { "type": "Light", "id": "sun3d.l", "lightType": "Spot", "color": "#FFEEDD", "intensity": 1.5, "range": 12, "spotAngle": 60, "castShadows": false },
               { "type": "CameraFollow3D", "id": "sun3d.f", "target": "box3d", "offset": [0, 4, 8], "smoothing": 3, "lookAtTarget": true } ] },
+            { "id": "level3d", "name": "Level 3D", "components": [
+              { "type": "Transform", "id": "level3d.t", "position": [60, 0, 0] },
+              { "type": "MeshRenderer", "id": "level3d.m", "shape": "Cone" },
+              { "type": "ModelCollider3D", "id": "level3d.c", "center": [0, 1, 0], "isTrigger": false, "layer": 2, "friction": 0.1, "bounciness": 0.2 } ] },
+            { "id": "eyes3d", "name": "Eyes 3D", "components": [
+              { "type": "Transform", "id": "eyes3d.t", "position": [60, 3, 0] },
+              { "type": "Camera", "id": "eyes3d.c", "projection": "Perspective", "primary": false },
+              { "type": "FirstPersonCamera", "id": "eyes3d.f", "target": "box3d", "eyeHeight": 1.4, "mouseSpeed": 2, "stickSpeed": 90, "maxLook": 60, "invertUp": true, "lockMouse": false, "showTarget": true } ] },
             { "id": "swing", "name": "Swing", "components": [
               { "type": "Transform", "id": "swing.t", "position": [20, 4, 0], "rotation": [0, 0, 30] },
               { "type": "Rigidbody2D", "id": "swing.rb", "canRotate": true, "angularVelocity": 45, "angularDamping": 0.2 },

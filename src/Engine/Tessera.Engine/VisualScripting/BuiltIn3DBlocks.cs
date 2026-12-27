@@ -102,7 +102,7 @@ internal static class BuiltIn3DBlocks
               var d = In(c, a[0]) with { Y = 0 };
               if (d.LengthSquared() > 1) d = Vector3.Normalize(d);
               d *= F(a[1]);
-              if (Finite(d)) body.Velocity = d with { Y = body.Velocity.Y };
+              if (Finite(d)) body.Walk(d);
           } };
         yield return new("motion3d.walkDirection", Motion3D, BlockShape.Reporter, "walking direction from the keys")
         { ReturnType = BlockType.Vector, Code = "WalkDirection(MoveX, MoveY)",
@@ -237,6 +237,15 @@ internal static class BuiltIn3DBlocks
         yield return new("input.mouseOnScreen", BlockCategories.Input, BlockShape.Reporter, "mouse on the screen")
         { ReturnType = BlockType.Vector, Code = "MouseOnScreen", Description = "From -1, -1 (lower left corner) to 1, 1 (upper right corner). 0, 0 is the middle. Works in 2D and 3D.",
           Evaluate = (c, _) => c.Game?.ScreenSize is { X: > 0, Y: > 0 } size && c.Input.MousePosition is var m ? BlockValue.Vector(m.X / size.X * 2 - 1, 1 - m.Y / size.Y * 2) : BlockValue.Vector(0, 0) };
+        yield return new("input.lockMouse", BlockCategories.Input, BlockShape.Stack, "{what} the mouse pointer")
+        { Inputs = [Pick("what", "lock", "free")], Code = "Input.LockMouse({what});",
+          Description = "Lock hides the pointer and holds it in the middle of the window, so the player can look around without end. Escape always frees it, and a click into the game locks it again. Free it when a menu opens.",
+          Execute = (c, a) => (c.Input as IMouseLook)?.LockMouse(!a[0].AsText().Equals("free", StringComparison.OrdinalIgnoreCase)) };
+        yield return new("input.mouseLocked", BlockCategories.Input, BlockShape.Boolean, "mouse pointer locked?")
+        { ReturnType = BlockType.Boolean, Code = "Input.IsMouseLocked", Description = "False after the player pressed Escape, until the next click into the game.", Evaluate = (c, _) => BlockValue.Boolean(c.Input is IMouseLook { IsMouseLocked: true }) };
+        yield return new("input.mouseMove", BlockCategories.Input, BlockShape.Reporter, "mouse movement {direction}")
+        { Inputs = [Pick("direction", "right", "up")], ReturnType = BlockType.Number, Code = "Input.MouseMove.{direction}", Description = "How far the mouse moved in this frame, in pixels. Less than 0 is to the left or down. Works while the pointer is locked too.",
+          Evaluate = (c, a) => BlockValue.Number(c.Input is not IMouseLook m ? 0 : a[0].AsText().Equals("up", StringComparison.OrdinalIgnoreCase) ? 0 - m.MouseMove.Y : m.MouseMove.X) };
         yield return new("input.gamepadHeld", BlockCategories.Input, BlockShape.Boolean, "gamepad button {button} held?")
         { Inputs = [Pick("button", Enum.GetNames<GamepadButton>())], ReturnType = BlockType.Boolean, Code = "Input.IsGamepadButtonDown(GamepadButton.{button})", Description = "Names as on an Xbox gamepad. Only the first gamepad counts.",
           Evaluate = (c, a) => BlockValue.Boolean(Enum.TryParse<GamepadButton>(a[0].AsText(), true, out var b) && c.Input.IsGamepadButtonDown(b)) };

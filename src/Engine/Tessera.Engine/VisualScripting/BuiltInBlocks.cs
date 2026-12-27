@@ -373,8 +373,14 @@ internal static class BuiltInBlocks
         { Inputs = [Txt("color", "#FFFFFF")], Code = "Sprite.Color = Color.Parse({color});", Description = "\"#RRGGBB\" or \"#RRGGBBAA\". A 3D shape is tinted: its material's color is mixed with this one.",
           Execute = (c, a) => { if (c.Sprite is null && c.Mesh is null) return; if (Color.TryParse(a[0].AsText(), out var col)) { if (c.Sprite is { } s) s.Color = col; if (c.Mesh is { } m) m.Color = col; } else c.WarnOnce("color:" + a[0].AsText(), $"\"{a[0].AsText()}\" is not a color; use \"#RRGGBB\"."); } };
         yield return new("graphics.setOpacity", Graphics2D, BlockShape.Stack, "set opacity to {percent} %")
-        { Inputs = [Num("percent", 100)], Code = "Sprite.Color = Sprite.Color with { A = {percent} / 100f };",
-          Execute = (c, a) => { if (c.Sprite is { } s) s.Color = s.Color with { A = (float)Math.Clamp(a[0].AsNumber() / 100, 0, 1) }; } };
+        { Inputs = [Num("percent", 100)], Code = "Sprite.Color = Sprite.Color with { A = {percent} / 100f };", Description = "0 is invisible, 50 is like colored glass, 100 is solid. Works for a picture and for a 3D shape.",
+          Execute = (c, a) =>
+          {
+              float solid = (float)Math.Clamp(a[0].AsNumber() / 100, 0, 1);
+              if (float.IsNaN(solid)) return;
+              if (c.Sprite is { } s) s.Color = s.Color with { A = solid };
+              if (c.Mesh is { } m) m.Color = m.Color with { A = solid };
+          } };
         yield return new("graphics.setSize", Graphics2D, BlockShape.Stack, "make the picture {width} wide and {height} high")
         { Inputs = [Num("width", 1), Num("height", 1)], Code = "Sprite.Size = new Vector2({width}, {height});", Description = "Stretches this object's picture, in units, e.g. for a laser or a rope. \"Set scale\" keeps the shape instead.",
           Execute = (c, a) => { if (c.Sprite is { } s) s.Size = new Vector2((float)Math.Clamp(a[0].AsNumber(), 0, 1e5), (float)Math.Clamp(a[1].AsNumber(), 0, 1e5)); } };

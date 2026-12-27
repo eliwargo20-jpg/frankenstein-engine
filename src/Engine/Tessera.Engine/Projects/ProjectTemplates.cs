@@ -85,6 +85,7 @@ public static partial class ProjectTemplates
         Islands3D,
         MarbleRun,
         RobotYard,
+        GhostHouse,
     ]);
 
     /// <summary>Finds a template by id (case-insensitive), or null.</summary>

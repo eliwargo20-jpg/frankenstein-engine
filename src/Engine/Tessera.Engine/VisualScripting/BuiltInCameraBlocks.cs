@@ -48,6 +48,7 @@ internal static class BuiltInCameraBlocks
     {
         if (camera.GetComponent<CameraFollow2D>() is { } flat) flat.Target = EntityRef.None;
         if (camera.GetComponent<CameraFollow3D>() is { } deep) deep.Target = EntityRef.None;
+        if (camera.GetComponent<FirstPersonCamera>() is { } eyes) eyes.LookThrough(null);
     }
 
     public static IEnumerable<BlockDefinition> All()
@@ -76,6 +77,7 @@ internal static class BuiltInCameraBlocks
               if (Find(c)?.GameObject is not { } owner || c.Resolve(a[0]) is not { } target) return;
               if (c.Is3D && owner.GetComponent<CameraFollow2D>() is null)
               {
+                  StopFollowing(owner);
                   var distance = Vector3.Distance(c.Scene.GetWorldMatrix(owner).Translation, c.Scene.GetWorldMatrix(target).Translation);
                   var offset = Space3D.Direction(c.Scene, owner, Vector3.UnitZ) * MathF.Max(1, distance); // the object comes to the middle of the picture
                   (owner.GetComponent<CameraFollow3D>() ?? owner.AddComponent(new CameraFollow3D { Offset = offset, LookAtTarget = false })).Target = new EntityRef(target.Id);
@@ -102,6 +104,17 @@ internal static class BuiltInCameraBlocks
               StopFollowing(owner);
               var follow = owner.GetComponent<CameraFollow3D>() ?? owner.AddComponent(new CameraFollow3D());
               (follow.Target, follow.Offset, follow.LookAtTarget) = (new EntityRef(target.Id), BuiltInVectorBlocks.In(c, a[1]), true);
+          } };
+        yield return new("camera.firstPerson", BlockCategories.Camera, BlockShape.Stack, "look through the eyes of {object} at height {height}")
+        { Inputs = [new BlockInput("object", BlockType.Object, BlockValue.Text("Player")), Num("height", 1.6)], Code = "FirstPersonCamera.LookThrough(Find({object}), {height});",
+          Description = "For 3D: a first-person game. The mouse or the right stick looks around, and the object turns along and isn't drawn. The height is counted from its feet. Escape lets go of the mouse, a click takes it again.",
+          Execute = (c, a) =>
+          {
+              if (Find3D(c)?.GameObject is not { } owner || c.Resolve(a[0]) is not { } target) return;
+              StopFollowing(owner);
+              var eyes = owner.GetComponent<FirstPersonCamera>() ?? owner.AddComponent(new FirstPersonCamera());
+              if (double.IsFinite(a[1].AsNumber())) eyes.EyeHeight = (float)a[1].AsNumber();
+              eyes.LookThrough(target);
           } };
         yield return new("camera.lookAt", BlockCategories.Camera, BlockShape.Stack, "make the camera look at {target}")
         { Inputs = [Vec("target", "0, 0, 0")], Code = "Camera.LookAt({target});", Description = "For 3D: turns the camera to a place or an object, once. Use it every frame to keep looking.",

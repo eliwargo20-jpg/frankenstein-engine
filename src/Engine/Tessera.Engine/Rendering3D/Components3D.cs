@@ -74,11 +74,26 @@ public sealed class MeshRenderer : Component
     }
 
     /// <summary>Reads the model again when its file has changed.</summary>
-    internal Mesh? Refresh(AssetDatabase assets, MeshLibrary meshes)
+    public Mesh? Refresh(AssetDatabase assets, MeshLibrary meshes)
     {
         if (Model.IsEmpty) return null;
         _shown = (Model.Id, meshes.Get(assets, Model.Id));
         return _shown.Mesh;
+    }
+
+    private (Mesh? Mesh, float Turn, string? Hidden, Physics3D.ModelSurface? Made) _surface;
+
+    /// <summary>The triangles to collide with. Null when the model isn't there or, in the editor, hasn't been drawn yet.</summary>
+    internal Physics3D.ModelSurface? Surface
+    {
+        get
+        {
+            var mesh = Model.IsEmpty ? MeshPrimitives.Get(Shape) : Shown;
+            if (mesh is null) return null;
+            if (_surface.Mesh != mesh || _surface.Turn != ModelTurn || _surface.Hidden != HiddenParts)
+                _surface = (mesh, ModelTurn, HiddenParts, Physics3D.ModelSurface.From(mesh, this));
+            return _surface.Made;
+        }
     }
 
     /// <summary>The model as it was last drawn or needed. Null when there is none, or in the editor before the scene was drawn.</summary>
@@ -145,6 +160,14 @@ public readonly record struct MeshDraw(Mesh Mesh, SubMesh Part, Matrix4x4 World,
     public BoundingBox Bounds { get; init; }
     /// <summary>How the skeleton stands, for a model that is animated.</summary>
     public ModelPose? Pose { get; init; }
+    /// <summary>Only its shadow is drawn: the player in a first-person game.</summary>
+    public bool ShadowOnly { get; init; }
+    /// <summary>Things behind it can be seen through it.</summary>
+    public bool SeeThrough => Surface.BaseColor.A < 0.999f;
+    /// <summary>False for something that is faded out completely, and for one that only has a shadow.</summary>
+    public bool InPicture => !ShadowOnly && Surface.BaseColor.A > 0.002f;
+    /// <summary>Clear glass has no shadow.</summary>
+    public bool HasShadow => CastShadows && Surface.BaseColor.A >= 0.5f;
     /// <summary>The points of the mesh as they stand now.</summary>
     public Vector3[] Points => Pose?.Corners().Points ?? Mesh.Positions;
 }
@@ -174,8 +197,11 @@ public sealed class RenderQueue3D
     /// <summary>True when the scene has no lights (a default sun and ambient light are added so meshes are visible).</summary>
     public bool UsedDefaultLights { get; private set; }
 
-    public void Build(Scene scene, AssetDatabase? assets, MeshLibrary meshes, MaterialLibrary materials)
+    /// <param name="camera">The camera of the game, if the picture is for it: what it looks out of is not drawn.</param>
+    public void Build(Scene scene, AssetDatabase? assets, MeshLibrary meshes, MaterialLibrary materials, Camera? camera = null)
     {
+        _inside = camera?.Inside;
+        _camera = camera?.GameObject;
         Draws.Clear();
         Lights.Clear();
         Bounds = BoundingBox.Empty;
@@ -230,6 +256,7 @@ public sealed class RenderQueue3D
         var bounds = (pose?.Bounds ?? mesh.Bounds).Transform(world);
         Bounds = Bounds.Include(bounds);
         var mat = materials.Get(mr.Material.Id);
+        bool shadowOnly = _inside is not null && IsPartOfPlayer(scene, o);
         foreach (var part in mesh.SubMeshes)
         {
             if (mr.IsPartHidden(part.Part)) continue;
@@ -238,7 +265,24 @@ public sealed class RenderQueue3D
             baseColor = new Color(baseColor.R * mr.Color.R, baseColor.G * mr.Color.G, baseColor.B * mr.Color.B, baseColor.A * mr.Color.A);
             var surface = new SurfaceData(baseColor, mat is { Texture.IsEmpty: false } ? mat.Texture.Id : null, mat?.Tiling ?? Vector2.One,
                 mat?.Metallic ?? own?.Metallic ?? 0, mat?.Roughness ?? own?.Roughness ?? 0.6f, mat?.Emissive ?? Color.Black, mat?.Unlit ?? false) { Picture = mat is null ? own?.Picture : null };
-            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o) { Bounds = bounds, Pose = pose });
+            Draws.Add(new MeshDraw(mesh, part, world, surface, mr.CastShadows, o) { Bounds = bounds, Pose = pose, ShadowOnly = shadowOnly });
         }
     }
+
+    private GameObject? _inside, _camera;
+
+    /// <summary>The player, and what it wears or has inside. What the camera carries, such as a weapon in the picture, is drawn.</summary>
+    private bool IsPartOfPlayer(Scene scene, GameObject o)
+    {
+        for (GameObject? at = o; at is not null && at != _camera; at = scene.Find(at.ParentId))
+            if (at == _inside) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The see-through parts, in the order to draw them after everything else: from far to near. The parts of one object stay together,
+    /// because they are drawn in two rounds: first only how far away they are, then the picture. So one never sees the inside of a faded robot.
+    /// </summary>
+    public IEnumerable<IReadOnlyList<MeshDraw>> SeeThrough(Vector3 eye) => Draws.Where(d => d is { SeeThrough: true, InPicture: true })
+        .GroupBy(d => d.Object).Select(g => g.ToList()).OrderByDescending(g => Vector3.DistanceSquared(g[0].Bounds.Center, eye));
 }

@@ -151,7 +151,8 @@ public sealed class MaterialWindow : Window
 
         Heading("Surface");
         Field("Color", "The color of the surface. A picture is mixed with it, so choose white to see the picture as it is.",
-            InspectorPanel.ColorEditor(_material.BaseColor, false, c => Change("color", m => m.BaseColor = c), alpha: false));
+            InspectorPanel.ColorEditor(_material.BaseColor, false, c => Change("color", m => m.BaseColor = c with { A = m.BaseColor.A }), alpha: false));
+        Field("Solid", "100 % is solid. Less is see-through: 30 % looks like glass, and 0 % is invisible.", Percent("Solid", Math.Clamp(_material.BaseColor.A, 0, 1), v => m => m.BaseColor = m.BaseColor with { A = v }));
         Field("Picture", "A picture on the surface. Import pictures under Assets.", PictureChoice());
         Field("Repeat across", "How often the picture is repeated from left to right", Count(_material.Tiling.X, "Repeat across", v => m => m.Tiling = new Vector2(v, m.Tiling.Y), "across"));
         Field("Repeat down", "How often the picture is repeated from top to bottom", Count(_material.Tiling.Y, "Repeat down", v => m => m.Tiling = new Vector2(m.Tiling.X, v), "down"));

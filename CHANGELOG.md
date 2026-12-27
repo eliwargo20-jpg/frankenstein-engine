@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **3D levels made of models.** With the new component ModelCollider3D, a model is solid just as it looks: walk through the door of a house, into a cave or over a hill. "Place as Level" in Assets adds a model that way. Characters also find their way through its rooms and over its hills.
+- **First-person games.** The component FirstPersonCamera and the block "look through the eyes of ..." look out of a character's eyes, with the mouse or the right stick of a gamepad.
+- **Blocks for the mouse:** "lock/free the mouse pointer", "mouse pointer locked?" and "mouse movement right/up". Escape always frees the pointer, and a click into the game locks it again.
+- **See-through 3D shapes,** such as glass and ghosts. Set "Solid" in the material window, or use "set opacity" and "fade to opacity", which now work for 3D shapes too.
+- **A fourth 3D project template, 3D Ghost House.** Search a house and two hills for crystals, seen through your own eyes, while a ghost comes after you.
+
+### Changed
+- **3D characters stand still on slopes** they can stand on, and keep to the ground when they walk downhill.
+- 3D models keep see-through materials when their file marks them so. A 3D shape whose color already had a see-through part was drawn solid before, and now shows it.
+- Checking a project warns about model colliders and first-person cameras that can't work.
+
 ## 0.21.0, Frankenstein Engine (2026-12-26)
 
 ### Added

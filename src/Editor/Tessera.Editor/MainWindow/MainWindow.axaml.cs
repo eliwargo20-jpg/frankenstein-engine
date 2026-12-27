@@ -71,7 +71,7 @@ public partial class MainWindow : Window
             Workspaces.SelectedItem = TabScene;
             _session.PlacePrefab(prefab, Viewport.IsVisible && Viewport.Bounds.Width > 0 ? Viewport.ViewCenter : null);
         };
-        Bottom.Assets.PlaceModelRequested += (asset, mesh) =>
+        Bottom.Assets.PlaceModelRequested += (asset, mesh, asLevel) =>
         {
             if (_session is not { } session) return;
             Workspaces.SelectedItem = TabScene;
@@ -85,6 +85,7 @@ public partial class MainWindow : Window
                 // Characters in .glb files look toward +Z, and forward is -Z here.
                 o.AddComponent(new Tessera.Rendering3D.MeshRenderer { Model = new AssetRef(asset.Id), ModelTurn = mesh.Rig is null ? 0 : 180 });
                 if (mesh.Rig is not null) o.AddComponent(new Tessera.Animation.ModelAnimator());
+                if (asLevel) { o.Tag = "Ground"; o.AddComponent(new Tessera.Physics3D.ModelCollider3D()); }
             });
             if (scale != 1) SetStatus($"{name} is {(scale < 1 ? "very big" : "tiny")} in its file, so it was placed at {scale * 100:0.######}% of that size. Change Scale in the Inspector if that is wrong.");
             if (session.Scene.Dimension != SceneDimension.ThreeD) SetStatus($"{name} was added, but it can't be seen: this is a 2D scene. Turn on Advanced Mode and press \"3D\" above the scene.");

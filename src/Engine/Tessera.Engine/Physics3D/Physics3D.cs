@@ -46,6 +46,29 @@ public sealed class Rigidbody3D : Component
 
     /// <summary>True when the body rested on an upward-facing surface during the last step.</summary>
     public bool IsGrounded { get; set; }
+
+    /// <summary>Which way the ground it stands on faces, and how that moves. Only set by the turning physics.</summary>
+    internal Vector3 GroundNormal { get; set; } = Vector3.UnitY;
+    internal Vector3 GroundVelocity { get; set; }
+
+    /// <summary>For how many more steps it counts as somebody who walks, after a block said so. They don't slide down where they can stand.</summary>
+    internal int WalkingSteps { get; set; }
+
+    /// <summary>Moves over the ground, up and down slopes. Falling and jumping go on.</summary>
+    internal void Walk(Vector3 velocity)
+    {
+        WalkingSteps = 8;
+        Velocity = velocity with { Y = AlongSlope(velocity with { Y = Velocity.Y }) };
+    }
+
+    /// <summary>The speed up or down that keeps it on the slope it stands on while it walks this way.</summary>
+    internal float AlongSlope(Vector3 velocity)
+    {
+        if (!IsGrounded || GroundNormal.Y > 0.999f) return velocity.Y;
+        var over = velocity - GroundVelocity;
+        float along = GroundVelocity.Y - (GroundNormal.X * over.X + GroundNormal.Z * over.Z) / GroundNormal.Y;
+        return velocity.Y > along + 1 ? velocity.Y : along; // something throws it up
+    }
     public Vector3 AccumulatedForce { get; private set; }
     /// <summary>Velocity in this step before anything was hit: how fast two bodies really met.</summary>
     internal Vector3 VelocityBeforeHits { get; set; }
@@ -102,6 +125,14 @@ public sealed class CapsuleCollider3D : Collider3D
     [Property("Whole height with the round ends, in local units.", Min = 0.0001)]
     public float Height { get; set; } = 2f;
 }
+
+/// <summary>
+/// Collides by the real surface of the model or shape that the object draws, for levels: houses with doors, caves, hills. Only for things
+/// that stand still or are moved by blocks. Something that falls collides as the box around it.
+/// </summary>
+[ComponentInfo("ModelCollider3D", Category = "Physics 3D",
+    Description = "Collides by the real surface of the object's 3D model or shape, so one can walk through the door of a house, into a cave or over a hill. For things that stand still or are moved by blocks: something that gravity moves, a trigger, and every object in older projects without 'realistic3D' uses the box around the model instead. Animations don't change the shape. Needs a MeshRenderer.")]
+public sealed class ModelCollider3D : Collider3D;
 
 /// <summary>A collision or trigger contact passed to OnCollision*3D / OnTrigger*3D.</summary>
 public sealed class Collision3D
@@ -250,6 +281,12 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
             s.HalfExtents = Vector3.Max(Vector3.Abs(box.Size * scale) * 0.5f, new Vector3(1e-4f));
         else if (s.Collider is CapsuleCollider3D pill)
             s.HalfExtents = Vector3.Max(new Vector3(pill.Radius, MathF.Max(pill.Height / 2, pill.Radius), pill.Radius) * scale, new Vector3(1e-4f));
+        else if (s.Collider is ModelCollider3D)
+        {
+            var around = ModelSurface.Of(s.Object)?.Bounds is { IsEmpty: false } known ? known : new Rendering3D.BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
+            s.Center += around.Center * scale;
+            s.HalfExtents = Vector3.Max(around.Size * scale / 2, new Vector3(1e-4f));
+        }
     }
 
     public void Step(float dt)
@@ -499,7 +536,7 @@ public sealed class PhysicsWorld3D : IPhysicsWorld3D
 
     private Shape? ShapeOf(Collider3D c)
     {
-        if (c.GameObject is not { } o || c is not (BoxCollider3D or SphereCollider3D or CapsuleCollider3D)) return null;
+        if (c.GameObject is not { } o || c is not (BoxCollider3D or SphereCollider3D or CapsuleCollider3D or ModelCollider3D)) return null;
         var s = new Shape { Collider = c, Object = o, Body = o.GetComponent<Rigidbody3D>() };
         Measure(s);
         return s;
@@ -648,6 +685,9 @@ public sealed class CharacterController3D : Component
 
     private bool _jumpQueued;
 
+    /// <summary>True while a <see cref="FirstPersonCamera"/> turns it.</summary>
+    internal bool LookedThrough { get; set; }
+
     public override void OnUpdate(float deltaTime)
     {
         if (Game?.Input is { } input && !string.IsNullOrEmpty(JumpAction) && input.WasActionPressed(JumpAction)) _jumpQueued = true;
@@ -668,11 +708,11 @@ public sealed class CharacterController3D : Component
         float maxChange = Acceleration * dt;
         if (change.Length() > maxChange) change = Vector3.Normalize(change) * maxChange;
         v += change;
-        if (_jumpQueued && body.IsGrounded) v.Y = JumpSpeed;
+        v.Y = _jumpQueued && body.IsGrounded ? JumpSpeed : body.AlongSlope(v);
         _jumpQueued = false;
         body.Velocity = v;
 
-        if (TurnSpeed > 0 && wish.LengthSquared() > 0.01f && self.Transform is { } t)
+        if (TurnSpeed > 0 && !LookedThrough && wish.LengthSquared() > 0.01f && self.Transform is { } t)
         {
             float target = MathF.Atan2(-wish.X, -wish.Z) * 180f / MathF.PI;
             float current = t.Rotation.Y;

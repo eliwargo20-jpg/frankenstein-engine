@@ -16,11 +16,13 @@ public readonly record struct WalkerSize(float Radius, float Height, float Step,
 /// <summary>One solid collider of the scene as the walkable map sees it: floors to walk on in 3D, and things in the way.</summary>
 public sealed class WalkObstacle
 {
-    private enum Kind { Box, Round, Pill, Pieces }
+    private enum Kind { Box, Round, Pill, Pieces, Model, Triangle }
 
     private Kind _kind;
     private Vector3 _center, _x, _y, _z, _half;
     private Vector2[][] _pieces = [];
+    private ModelParts? _parts;
+    private float _tan; // of a triangle: how steep it is
 
     public required GameObject Object { get; init; }
     /// <summary>The upright box around it, in the world.</summary>
@@ -89,6 +91,15 @@ public sealed class WalkObstacle
         var made = new WalkObstacle { Object = o };
         switch (collider)
         {
+            case ModelCollider3D:
+                var surface = ModelSurface.Of(o);
+                var around = surface is { Bounds.IsEmpty: false } ? surface.Bounds : new Rendering3D.BoundingBox(new(-0.5f), new(0.5f));
+                Matrix4x4.Decompose(scene.GetWorldMatrix(o), out var signed, out _, out _);
+                made.Box(center + Vector3.Transform(around.Center * signed, turn), Vector3.Abs(around.Size * scale) / 2, turn);
+                if (!turned || surface is not { TriangleCount: > 0 } || o.GetComponent<Rigidbody3D>() is { BodyType: BodyType3D.Dynamic }) return made;
+                made._kind = Kind.Model;
+                made._parts = new ModelParts(surface, Matrix4x4.CreateTranslation(collider.Center * scale / Nonzero(signed)) * scene.GetWorldMatrix(o));
+                return made;
             case BoxCollider3D b: return made.Box(center, Vector3.Abs(b.Size * scale) / 2, turn);
             case CapsuleCollider3D p:
                 float side = p.Radius * MathF.Max(scale.X, scale.Z);
@@ -127,11 +138,72 @@ public sealed class WalkObstacle
     public bool Same(WalkObstacle other)
     {
         static bool Near(Vector3 a, Vector3 b) => Vector3.DistanceSquared(a, b) < 1e-4f;
-        return Object == other.Object && _kind == other._kind && Near(_center, other._center) && Near(_half, other._half) && Near(_x, other._x) && Near(_y, other._y)
+        return Object == other.Object && _kind == other._kind && _parts?.Surface == other._parts?.Surface && Near(_center, other._center) && Near(_half, other._half) && Near(_x, other._x) && Near(_y, other._y)
             && (_pieces == other._pieces || _pieces.Length == other._pieces.Length && _pieces.Zip(other._pieces).All(p => p.First.AsSpan().SequenceEqual(p.Second)));
     }
 
     // ------------------------------------------------------------------------------------------------- 3D
+
+    private static Vector3 Nonzero(Vector3 v) => new(v.X == 0 ? 1 : v.X, v.Y == 0 ? 1 : v.Y, v.Z == 0 ? 1 : v.Z);
+
+    /// <summary>The parts of it that are near a piece of the ground: the triangles of a model, or the thing itself.</summary>
+    internal IEnumerable<WalkObstacle> Near(Vector2 min, Vector2 max)
+    {
+        if (Max.X < min.X || Max.Z < min.Y || Min.X > max.X || Min.Z > max.Y) return [];
+        return _parts is null ? [this] : _parts.Near(Object, min, max);
+    }
+
+    internal static WalkObstacle Triangle(GameObject o, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var normal = Vector3.Cross(b - a, c - a);
+        float up = MathF.Abs(normal.Y) / MathF.Max(normal.Length(), 1e-12f);
+        return new WalkObstacle
+        {
+            Object = o, _kind = Kind.Triangle, _x = a, _y = b, _z = c, _tan = up > 1e-3f ? MathF.Sqrt(MathF.Max(0, 1 - up * up)) / up : float.PositiveInfinity,
+            Min = Vector3.Min(a, Vector3.Min(b, c)), Max = Vector3.Max(a, Vector3.Max(b, c)),
+        };
+    }
+
+    /// <summary>The height of a triangle over a place, seen from straight above.</summary>
+    private bool HeightOf(float x, float z, out float height)
+    {
+        height = 0;
+        if (float.IsPositiveInfinity(_tan) || x < Min.X - 1e-3f || x > Max.X + 1e-3f || z < Min.Z - 1e-3f || z > Max.Z + 1e-3f) return false;
+        float whole = (_y.X - _x.X) * (_z.Z - _x.Z) - (_z.X - _x.X) * (_y.Z - _x.Z);
+        if (MathF.Abs(whole) < 1e-12f) return false;
+        float b = ((x - _x.X) * (_z.Z - _x.Z) - (_z.X - _x.X) * (z - _x.Z)) / whole, c = ((_y.X - _x.X) * (z - _x.Z) - (x - _x.X) * (_y.Z - _x.Z)) / whole;
+        const float Edge = -1e-4f; // no gap between two triangles
+        if (b < Edge || c < Edge || b + c > 1 - Edge) return false;
+        height = _x.Y + b * (_y.Y - _x.Y) + c * (_z.Y - _x.Y);
+        return true;
+    }
+
+    /// <summary>The lowest and highest point of a triangle within a distance from a place, seen from above.</summary>
+    private bool Reach(float x, float z, float radius, out float low, out float high)
+    {
+        (low, high) = (float.MaxValue, float.MinValue);
+        if (x + radius < Min.X || x - radius > Max.X || z + radius < Min.Z || z - radius > Max.Z) return false;
+        // What is left of the triangle inside a figure with eight sides around the place.
+        Span<Vector3> now = stackalloc Vector3[12], next = stackalloc Vector3[12];
+        (now[0], now[1], now[2]) = (_x, _y, _z);
+        int count = 3;
+        for (int side = 0; side < 8 && count > 0; side++)
+        {
+            float ox = side switch { 0 => 1, 1 => -1, 2 or 3 => 0, 4 or 5 => 0.70710678f, _ => -0.70710678f }, oz = side switch { 0 or 1 => 0, 2 => 1, 3 => -1, 4 or 6 => 0.70710678f, _ => -0.70710678f };
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 a = now[i], b = now[(i + 1) % count];
+                float da = (a.X - x) * ox + (a.Z - z) * oz - radius, db = (b.X - x) * ox + (b.Z - z) * oz - radius;
+                if (da <= 0) next[kept++] = a;
+                if (da < 0 != db < 0 && da != db) next[kept++] = Vector3.Lerp(a, b, da / (da - db));
+            }
+            var swap = now; now = next; next = swap;
+            count = kept;
+        }
+        for (int i = 0; i < count; i++) (low, high) = (MathF.Min(low, now[i].Y), MathF.Max(high, now[i].Y));
+        return count > 0;
+    }
 
     /// <summary>
     /// Where a line straight up at x, z goes through it. <paramref name="tan"/> is the slope of its upper side there; infinite when nobody
@@ -140,6 +212,12 @@ public sealed class WalkObstacle
     internal bool Pierce(float x, float z, out float low, out float high, out float tan)
     {
         (low, high, tan) = (float.MinValue, float.MaxValue, float.PositiveInfinity);
+        if (_kind == Kind.Triangle)
+        {
+            if (!HeightOf(x, z, out low)) return false;
+            (high, tan) = (low, _tan);
+            return true;
+        }
         var d = new Vector3(x, 0, z) - _center;
         if (_kind == Kind.Round)
         {
@@ -160,6 +238,13 @@ public sealed class WalkObstacle
     internal bool Blocks(float x, float z, float radius, float flattest, out float low, out float high)
     {
         (low, high) = (float.MinValue, float.MaxValue);
+        if (_kind == Kind.Triangle)
+        {
+            if (!Reach(x, z, radius, out low, out high)) return false;
+            // A slope that can be walked on rises within the radius, but it is not in the way.
+            if (1 / MathF.Sqrt(1 + _tan * _tan) >= flattest) high -= radius * _tan;
+            return true;
+        }
         var d = new Vector3(x, 0, z) - _center;
         if (_kind == Kind.Round)
         {

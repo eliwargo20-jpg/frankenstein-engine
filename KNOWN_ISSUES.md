@@ -104,13 +104,17 @@
 - **Finding a way has limits.** Characters don't jump, climb ladders or drop from an edge on their way, and they don't plan around each other. Openings should be about a fifth wider than the character. 2D games seen from the side only get left and right. See [docs/ai/NAVIGATION.md](docs/ai/NAVIGATION.md).
 - **Projects with the walking blocks or a PathWalker need 0.21.0.** That includes new projects from the template 3D Robot Yard. Older versions report errors for them. The files are not changed.
 - **Older projects keep the old 3D physics** (upright boxes and balls, nothing turns) until "3D physics" is turned on in the project settings. Things then move a little differently, so play the game afterwards.
-- **3D shapes for collisions are boxes, balls and capsules.** A model collides as one of these, not by its own surface. There are no joints in 3D and no cylinder or cone shapes: a cylinder tips and rolls like the box around it.
-- **A 3D character slides down slopes** when it stands still on one, because it needs friction 0 not to hold on to walls.
+- **Only things that stand still, or are moved by blocks, collide by the surface of their model** (ModelCollider3D). Something that falls uses the box around its model, and so do triggers and older projects without the new 3D physics. Animations don't change the shape. A model can have 200,000 triangles; bigger ones are a box. A level with 100,000 triangles takes one to two seconds longer to start.
+- **There are no joints in 3D and no cylinder or cone shapes:** a cylinder tips and rolls like the box around it, or stands still with a ModelCollider3D.
+- **3D bodies without friction slide down slopes,** except those that walk: with the "walk toward" block, a CharacterController3D or a PathWalker. Nobody can stand on slopes steeper than about 53 degrees.
 - **Children don't make one body in 3D.** A child's collider moves with its parent, but doesn't add to the parent's shape or weight.
 - **Rays and "what is near" in 3D first check every collider for changes.** With 5,000 colliders a ray takes 0.2 to 0.5 ms, about 1.7 times as long as with the old physics, so hundreds of rays per frame will be slow.
 - **Shadows** come from one directional light. The shadow map covers everything drawn, so very large scenes get blurry shadows. Point and spot lights cast none.
-- **Not there as blocks for 3D:** locking the mouse for first-person games.
-- **3D shapes can't be see-through.** The fade block says so and does nothing there.
+- **First-person games:** there are no hands or tools in front of the camera that never touch a wall; attach things to the player and turn on Show Target, or put them inside the camera. The mouse is only locked in a running game window, not in the editor's scene view.
+- **See-through 3D shapes are drawn one after the other, the farthest first.** Where two of them go through each other, one can look wrong. Glass doesn't bend or color light: it has a full shadow, or none when it is less than half solid. See-through dots in a picture are not used in 3D.
+- **A game window can stay white for a while.** Seen once, on 2026-12-26, for some minutes on an AMD laptop on battery, with every game, 0.21.0 included. Games without "wait for the screen" (VSync in the project settings) showed their picture in that time. It went away by itself; the cause is not known.
+- **Thin bright lines in the corners of rooms:** shadows are least exact where two surfaces meet.
+- **Projects with a ModelCollider3D, a FirstPersonCamera or the new mouse blocks need the version after 0.21.0.** That includes new projects from the template 3D Ghost House. Older versions report errors for them. The files are not changed.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
 - **3D projects made with 0.17.0 need 0.17.0.** Older versions don't know the capsule shape or the physics with turning.

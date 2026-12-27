@@ -223,6 +223,7 @@ public sealed class GameWindowHost : IDisposable
         else _session.Update(step); // components read Game.Input
         _stepFrame = false;
         if (_runner != before) _profiler?.SkipFrame(); // loaded another scene
+        HoldPointer();
         _inputAdapter.EndFrame();     // clears pressed/released edges and scroll, advances the script frame
         _debugChannel?.AfterFrame(dt);
         if (_session.Scenes.CloseRequested && !_stopping)
@@ -232,6 +233,10 @@ public sealed class GameWindowHost : IDisposable
             _window.Close();
         }
     }
+
+    /// <summary>The pointer belongs to the game only while it runs: not while it is paused or stopped at a block.</summary>
+    private void HoldPointer(bool atBlock = false) =>
+        _inputAdapter.HoldPointer(_inputState.IsMouseLocked && !atBlock && !_runner.Paused && !_stopping, _runner.Services.ScreenSize);
 
     /// <summary>Runs one command from the editor. Returns false when the game is stopping.</summary>
     private bool HandleCommand(string cmd)
@@ -258,6 +263,7 @@ public sealed class GameWindowHost : IDisposable
         while (_commands.TryDequeue(out var cmd))
             if (!HandleCommand(cmd)) return false;
         if (_stopping || _window.IsClosing) return false;
+        HoldPointer(atBlock: true);
         _window.DoEvents();
         if (_stopping || _window.IsClosing) return false;
         if (_renderer is not null)

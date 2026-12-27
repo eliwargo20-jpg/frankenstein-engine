@@ -126,7 +126,7 @@ public sealed class WalkMap
         var chunk = new Chunk();
         var reach = new Vector2(_radius + _cell);
         Vector2 min = Middle(cu * Side, cv * Side) - reach, max = Middle(cu * Side + Side - 1, cv * Side + Side - 1) + reach;
-        var near = _obstacles.Where(o => Plane(o.Min) is var a && Plane(o.Max) is var b && a.X <= max.X && a.Y <= max.Y && b.X >= min.X && b.Y >= min.Y).ToArray();
+        var near = !_flat ? _obstacles.SelectMany(o => o.Near(min, max)).ToArray() : _obstacles.Where(o => Plane(o.Min) is var a && Plane(o.Max) is var b && a.X <= max.X && a.Y <= max.Y && b.X >= min.X && b.Y >= min.Y).ToArray();
         var floors = new List<(float Height, float Tan, WalkObstacle Of)>();
         for (int v = 0; v < Side; v++)
         for (int u = 0; u < Side; u++)

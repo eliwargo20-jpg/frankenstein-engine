@@ -205,7 +205,11 @@ public static partial class ModelImporter
                 if (parts.Length == 0) continue;
                 if (parts[0] == "newmtl" && parts.Length >= 2) current = string.Join(' ', parts.Skip(1));
                 else if (parts[0] == "Kd" && parts.Length >= 4 && current is not null)
-                    colors[current] = new Color(Math.Clamp(F(parts[1]), 0, 1), Math.Clamp(F(parts[2]), 0, 1), Math.Clamp(F(parts[3]), 0, 1));
+                    colors[current] = new Color(Math.Clamp(F(parts[1]), 0, 1), Math.Clamp(F(parts[2]), 0, 1), Math.Clamp(F(parts[3]), 0, 1), colors.TryGetValue(current, out var before) ? before.A : 1);
+                // "d" is how solid it is, "Tr" how see-through. Some programs write 0 for both, which can't be meant.
+                else if (parts[0] is "d" or "Tr" && parts.Length >= 2 && current is not null && float.TryParse(parts[^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var part)
+                    && (parts[0] == "d" ? part : 1 - part) is > 0 and <= 1 and var solid)
+                    colors[current] = (colors.TryGetValue(current, out var color) ? color : Color.White) with { A = solid };
             }
         }
     }
@@ -398,10 +402,12 @@ public static partial class ModelImporter
                 if (gltfMaterial is { } gm && root["materials"] is JsonArray mats && gm >= 0 && gm < mats.Count && mats[gm] is JsonObject mat)
                 {
                     name = mat["name"]?.GetValue<string>() ?? $"material {gm}";
+                    // Only a material that says so is see-through. Many files have a number there that is meant to be ignored.
+                    bool seeThrough = mat["alphaMode"] is JsonValue mode && mode.TryGetValue<string>(out var how) && how == "BLEND";
                     if (mat["pbrMetallicRoughness"] is JsonObject pbr)
                     {
                         if (pbr["baseColorFactor"] is JsonArray f && f.Count == 4)
-                            color = new Color(LinearToSrgb(f[0]!.GetValue<double>()), LinearToSrgb(f[1]!.GetValue<double>()), LinearToSrgb(f[2]!.GetValue<double>()), (float)f[3]!.GetValue<double>());
+                            color = new Color(LinearToSrgb(f[0]!.GetValue<double>()), LinearToSrgb(f[1]!.GetValue<double>()), LinearToSrgb(f[2]!.GetValue<double>()), seeThrough ? (float)Math.Clamp(f[3]!.GetValue<double>(), 0, 1) : 1);
                         metallic = (float)(pbr["metallicFactor"]?.GetValue<double>() ?? 1.0);
                         roughness = (float)(pbr["roughnessFactor"]?.GetValue<double>() ?? 1.0);
                         if (pbr["baseColorTexture"]?["index"] is JsonValue texture) picture = Picture(texture.GetValue<int>());

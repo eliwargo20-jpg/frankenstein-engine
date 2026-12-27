@@ -97,7 +97,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, aspect, 0.1f, 1000);
         }
         var bg = camera?.BackgroundColor ?? new Core.Color(0.1f, 0.1f, 0.12f);
-        _queue.Build(scene, _assets, meshes, materials);
+        _queue.Build(scene, _assets, meshes, materials, camera);
         LastDrawCalls = 0; LastTriangles = 0;
         UploadBones();
 
@@ -119,7 +119,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             _gl.Uniform1(_shadowBones, 2);
             foreach (var d in _queue.Draws)
             {
-                if (!d.CastShadows) continue;
+                if (!d.HasShadow) continue;
                 var mvp = d.World * lightViewProj;
                 _gl.UniformMatrix4(_shadowMvp, 1, false, (float*)&mvp);
                 DrawPart(d, _shadowFirstBone);
@@ -161,9 +161,24 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         _gl.ActiveTexture(TextureUnit.Texture1);
         _gl.BindTexture(TextureTarget.Texture2D, _shadowTex);
 
-        foreach (var d in _queue.Draws)
+        foreach (var d in _queue.Draws) if (d is { InPicture: true, SeeThrough: false }) Draw(d);
+        // See-through things come last, from far to near, each one mixed with what is behind it.
+        foreach (var thing in _queue.SeeThrough(eye))
         {
-            if (!d.Bounds.CanBeSeen(viewProj)) continue; // it can still throw a shadow into the picture, see above
+            _gl.ColorMask(false, false, false, false);
+            foreach (var d in thing) Draw(d);
+            _gl.ColorMask(true, true, true, true);
+            _gl.Enable(EnableCap.Blend);
+            _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
+            foreach (var d in thing) Draw(d);
+            _gl.Disable(EnableCap.Blend);
+        }
+        _gl.Disable(EnableCap.CullFace);
+        _gl.ActiveTexture(TextureUnit.Texture0);
+
+        void Draw(MeshDraw d)
+        {
+            if (!d.Bounds.CanBeSeen(viewProj)) return; // it can still throw a shadow into the picture, see above
             var world = d.World;
             Matrix4x4.Invert(world, out var inv);
             var normalMatrix = Matrix4x4.Transpose(inv);
@@ -184,8 +199,6 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             }
             DrawPart(d, U("uFirstBone"));
         }
-        _gl.Disable(EnableCap.CullFace);
-        _gl.ActiveTexture(TextureUnit.Texture0);
     }
 
     /// <summary>Orthographic light camera that covers the bounds of everything drawn.</summary>
@@ -458,7 +471,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
         {
             vec4 tex = texture(uTexture, vUv);
             vec3 albedo = toLinear(uBaseColor.rgb * tex.rgb);
-            if (uUnlit == 1) { outColor = vec4(pow(albedo, vec3(1.0 / 2.2)), 1.0); return; }
+            if (uUnlit == 1) { outColor = vec4(pow(albedo, vec3(1.0 / 2.2)), uBaseColor.a); return; }
             vec3 n = normalize(vNormal);
             if (!gl_FrontFacing) n = -n;
             vec3 v = normalize(uEye - vWorld);
@@ -505,7 +518,7 @@ public sealed unsafe class SceneRenderer3D : IDisposable
             }
             color += toLinear(uEmissive);
             color = color / (color + vec3(1.0)) * 1.6; // gentle tone mapping that keeps mid-tones close to the base color
-            outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+            outColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), uBaseColor.a);
         }
         """;
 }

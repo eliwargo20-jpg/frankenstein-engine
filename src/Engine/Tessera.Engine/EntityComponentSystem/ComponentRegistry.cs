@@ -156,8 +156,10 @@ public sealed class ComponentRegistry
         r.Register<Physics3D.BoxCollider3D>();
         r.Register<Physics3D.SphereCollider3D>();
         r.Register<Physics3D.CapsuleCollider3D>();
+        r.Register<Physics3D.ModelCollider3D>();
         r.Register<Physics3D.CharacterController3D>();
         r.Register<Physics3D.CameraFollow3D>();
+        r.Register<Physics3D.FirstPersonCamera>();
         r.Register<Navigation.PathWalker>();
         return r;
     }

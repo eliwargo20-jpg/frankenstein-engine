@@ -17,7 +17,7 @@ Updated 2026-12-26 · version 0.21.0 · phases follow the Frankenstein Engine sp
 | Material window, preview, buttons in Assets and Inspector | `src/Editor/Tessera.Editor/Materials/`, `MainWindow/MainWindow.Materials.cs` |
 | Light and pictures in the editor's 3D view | `src/Engine/Tessera.Engine/Rendering3D/` (`SurfaceShading`, `SoftwareRenderer3D`) |
 
-Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands, 3D marble run (`ProjectTemplates.MarbleRun.cs`), 3D robot yard (`ProjectTemplates.RobotYard.cs`, its model in `RobotModel.cs`). RPG and visual novel templates are not made yet.
+Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D islands, 3D marble run (`ProjectTemplates.MarbleRun.cs`), 3D robot yard (`ProjectTemplates.RobotYard.cs`, its model in `RobotModel.cs`), 3D ghost house (`ProjectTemplates.GhostHouse.cs`, `HouseModel.cs`). RPG and visual novel templates are not made yet.
 
 ## 3D physics (2026-12-25)
 | Part | Location |
@@ -27,6 +27,16 @@ Templates: blank, starter, platformer, top-down, arcade, puzzle, shooter, 3D isl
 | Components, and the physics of older projects | `src/Engine/Tessera.Engine/Physics3D/Physics3D.cs` |
 | The choice between them (`physics.realistic3D`) | `Projects/GameProject.cs`, `GameLauncher.CreateWorlds`, project settings in `MainWindow/Dialogs.cs` |
 | Tests | `tests/Tessera.Engine.Tests/Phase5/RigidWorld3DTests.cs`, `Workflows/Blocks3DTests.cs` (both kinds), `CrystalYardTests.cs`, `MarbleRunTests.cs` |
+
+## 3D levels and first-person games (2026-12-26)
+| Part | Location |
+|---|---|
+| Models that collide by their surface | `src/Engine/Tessera.Engine/Physics3D/` (`ModelSurface.cs`, `RigidWorld3D.Models.cs`) |
+| Finding a way through them | `src/Engine/Tessera.Engine/Navigation/` (`ModelParts.cs`, `WalkObstacle.cs`) |
+| Looking through the player's eyes, holding the mouse | `Physics3D/FirstPersonCamera.cs`, `Input/InputState.cs`, `src/Runtime/Tessera.Runtime/GameWindow/SilkInputAdapter.cs` |
+| See-through shapes | `Rendering3D/Components3D.cs` (order), `SceneRenderer3D.cs` (games), `SoftwareRenderer3D.cs` (editor) |
+| Checks | `Physics3D/Physics3DValidation.cs` |
+| Tests | `Workflows/` (`ModelColliderTests`, `FirstPersonTests`, `GhostHouseTests`), `Phase5/SeeThroughTests.cs`, `WalkableGroundTests`, `MaterialWindowTests` |
 
 ## Animated 3D models (2026-12-26)
 | Part | Location |
