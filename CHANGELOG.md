@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0, Frankenstein Engine (2026-12-26)
 
 ### Added
 - **3D levels made of models.** With the new component ModelCollider3D, a model is solid just as it looks: walk through the door of a house, into a cave or over a hill. "Place as Level" in Assets adds a model that way. Characters also find their way through its rooms and over its hills.

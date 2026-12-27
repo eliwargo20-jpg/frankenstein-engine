@@ -16,7 +16,7 @@ dotnet test Tessera.sln
 **When a test fails:** run it alone with the command for one test. Tests that play a project leave nothing behind, so to look at the game itself, write the project
 to a folder you keep: `dotnet run -c Release --project tests/Tessera.Benchmarks -- 3D 1000 keep=C:\temp\scene` for a large scene, or open one of the `examples`.
 Then `tessera validate <folder>` and `tessera run <folder> --frames 150 --input "W@10-60" --screenshot shot.png` show the same steps every time.
-If a test only fails in the full run, the computer was probably busy: `Perf_2000BulletTriggers` and `ChangingAControlEveryFrame_IsFast` measure time.
+If a test only fails in the full run, the computer was probably busy: `Perf_2000BulletTriggers`, `ChangingAControlEveryFrame_IsFast` and `ABigLevel_StartsQuickly_AndCostsLittleWhilePlaying` measure time.
 
 - `tests/Tessera.Engine.Tests/Workflows` (part of the next line): whole workflows on disk, through the same loader, validator and runner that a game uses. `WorkflowTests`: blocks
   made, edited, saved, reopened and played; missing objects and failing scripts; scenes changed, saved and played in 2D and 3D; changing between a 2D and a 3D scene; replacing a picture.

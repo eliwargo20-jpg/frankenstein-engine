@@ -1,4 +1,4 @@
-# Known issues and limitations (v0.21.0)
+# Known issues and limitations (v0.22.0)
 
 ## Phase 1 (application shell)
 - **Not every editor window has an automated test.** 246 tests drive the real views; the slice, input map and physics windows have none. See [TESTING.md](TESTING.md).
@@ -114,7 +114,7 @@
 - **See-through 3D shapes are drawn one after the other, the farthest first.** Where two of them go through each other, one can look wrong. Glass doesn't bend or color light: it has a full shadow, or none when it is less than half solid. See-through dots in a picture are not used in 3D.
 - **A game window can stay white for a while.** Seen once, on 2026-12-26, for some minutes on an AMD laptop on battery, with every game, 0.21.0 included. Games without "wait for the screen" (VSync in the project settings) showed their picture in that time. It went away by itself; the cause is not known.
 - **Thin bright lines in the corners of rooms:** shadows are least exact where two surfaces meet.
-- **Projects with a ModelCollider3D, a FirstPersonCamera or the new mouse blocks need the version after 0.21.0.** That includes new projects from the template 3D Ghost House. Older versions report errors for them. The files are not changed.
+- **Projects with a ModelCollider3D, a FirstPersonCamera or the new mouse blocks need 0.22.0.** That includes new projects from the template 3D Ghost House. Older versions report errors for them. The files are not changed.
 - **A material has one picture.** There are no pictures for bumps, metal or roughness.
 - **Projects with a hidden 3D shape need 0.16.0.** Older ones don't know the setting.
 - **3D projects made with 0.17.0 need 0.17.0.** Older versions don't know the capsule shape or the physics with turning.
