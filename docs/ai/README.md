@@ -13,6 +13,7 @@ Start with [../../AI_DEVELOPMENT_GUIDE.md](../../AI_DEVELOPMENT_GUIDE.md).
 | [BLOCK_DEBUGGER.md](BLOCK_DEBUGGER.md) | Block debugger: breakpoints, stepping, live variables, the editor–game protocol |
 | [PREFABS.md](PREFABS.md) | Prefabs: reusable objects, copies, overrides, file format |
 | [3D.md](3D.md) | 3D scenes: meshes, models, materials, lights, 3D physics, character controller |
+| [NAVIGATION.md](NAVIGATION.md) | Characters that find their own way: blocks, `PathWalker`, what counts as solid, limits |
 | [CSHARP_SCRIPTING.md](CSHARP_SCRIPTING.md) | C# scripts: components, `[Block]` methods, calling blocks from C#, trust |
 | [CLI.md](CLI.md) | Commands, options, exit codes |
 | [VALIDATION_CODES.md](VALIDATION_CODES.md) | Every validation code and its fix |

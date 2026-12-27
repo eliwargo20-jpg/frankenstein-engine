@@ -158,6 +158,25 @@ public sealed class RobotYardTests : IDisposable
     }
 
     [Fact]
+    public void TheGuard_FindsTheWayAroundABox()
+    {
+        Seconds(0.2);
+        Find("Robot").Transform!.Position = new(8.9f, 0, 2);
+        Find("Guard").Transform!.Position = new(5.1f, 0, 2);
+        float least = 9, side = 0;
+        Seconds(6, () =>
+        {
+            var at = At("Guard");
+            least = MathF.Min(least, Vector2.Distance(new(at.X, at.Z), new(Math.Clamp(at.X, 5.5f, 8.5f), Math.Clamp(at.Z, 0.5f, 3.5f))));
+            side = MathF.Max(side, MathF.Abs(at.Z - 2));
+            return Robot.CurrentClipId == "Fall";
+        });
+        Assert.Equal("Fall", Robot.CurrentClipId);
+        Assert.True(least > 0.33f && side > 1.8f, $"{least} {side}");
+        Assert.Empty(_problems);
+    }
+
+    [Fact]
     public void TheGuard_CatchesTheRobot_WhichFallsOver_AndStartsAgain()
     {
         Seconds(0.5);

@@ -27,6 +27,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private CompiledBlockScript? _program;
     private Animation.IAnimationPlayer? _animator; // set while this script listens to it
     private UI.UiInput? _ui; // the same
+    private Navigation.PathWalker? _walker; // the same
 
     [Property("Id of the block script to run (the \"id\" inside its .blocks.json file).", AssetType = AssetType.VisualScript)]
     public AssetRef Script { get; set; }
@@ -252,6 +253,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             _ui.Changed += OnElementChanged;
             _ui.Submitted += OnElementEntered;
         }
+        ListenToWalker();
         StartAll(IsCopy ? HatEvent.CreatedAsCopy : HatEvent.GameStarts, null, null);
     }
 
@@ -289,6 +291,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         Tweens.StopAll();
         _bus?.Unsubscribe(this); // not through Game: a removed object isn't in the scene any more
         _bus = null;
+        StopListeningToWalker();
         if (_ui is not null)
         {
             _ui.Clicked -= OnElementClicked;
@@ -302,6 +305,30 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
         if (_animator is Animation.ModelAnimator model) model.PartEnded -= OnPartAnimationFinished;
         _animator = null;
     }
+
+    /// <summary>For every script of the object: the first "walk to" gives it a walker when it has none.</summary>
+    internal void WalkerAdded() { foreach (var s in ScriptsHere) s.ListenToWalker(); }
+
+    private void ListenToWalker()
+    {
+        if (_program?.Stacks.Any(s => s.Event is HatEvent.WalkArrived or HatEvent.WalkNoWay) != true) return;
+        StopListeningToWalker();
+        if (GameObject?.GetComponent<Navigation.PathWalker>() is not { } walker) return;
+        _walker = walker;
+        walker.Arrived += OnWalkArrived;
+        walker.FoundNoWay += OnWalkNoWay;
+    }
+
+    private void StopListeningToWalker()
+    {
+        if (_walker is null) return;
+        _walker.Arrived -= OnWalkArrived;
+        _walker.FoundNoWay -= OnWalkNoWay;
+        _walker = null;
+    }
+
+    private void OnWalkArrived() => StartAll(HatEvent.WalkArrived, null, null);
+    private void OnWalkNoWay() => StartAll(HatEvent.WalkNoWay, null, null);
 
     private void OnElementClicked(UI.UiElement e) => StartFor(HatEvent.Clicked, e.GameObject);
     private void OnElementChanged(UI.UiElement e) => StartFor(HatEvent.ElementChanged, e.GameObject);

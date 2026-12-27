@@ -9,6 +9,7 @@ scripting. Add them to objects in a scene file like any other component. Omitted
 | `TopDownController2D` | the player (optionally with `Rigidbody2D`, `gravityScale: 0`) | 8-direction movement, sprite flip, idle/walk clips |
 | `CameraFollow2D` | the camera object | Follows a target with smoothing, dead zone, look-ahead and level bounds |
 | `Parallax2D` | each background layer (a root object) | Moves the layer with a fraction of the camera's movement; optional endless horizontal repeat |
+| `PathWalker` | characters that find their own way, in 3D and in 2D seen from above | Walks around everything solid when blocks say where to go; see [NAVIGATION.md](NAVIGATION.md) |
 | `MovingPlatform2D` | a platform (with `Rigidbody2D` Kinematic + a collider) | Moves between its start and `start + travel`, pausing at each end |
 
 Input names come from `Settings/input.json`. The defaults (`MoveX`, `MoveY`, `Jump`) exist in every new project.
@@ -247,5 +248,7 @@ the JSON path (`objects[i].components[j].property`) and includes a fix.
 | TS1712 | `MovingPlatform2D` has zero `travel` or `speed` | Set non-zero values |
 | TS1713 | Several movement components on one object | Keep one |
 | TS1714 | Controller has clips but no animation player on the object | Add a `SpriteAnimator` |
+| TS1715 | `PathWalker` with a Dynamic 2D body whose `gravityScale` ≠ 0: it only walks left and right | Set `gravityScale: 0` |
+| TS1716 | `PathWalker` with a Static 2D body | Set `bodyType: "Dynamic"` |
 
 At runtime the same problems are logged once per component (category `gameplay`) instead of throwing.

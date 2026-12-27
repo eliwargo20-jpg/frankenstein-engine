@@ -74,7 +74,9 @@ public static partial class ProjectTemplates
         lamp.AddComponent(new MeshRenderer { Shape = PrimitiveShape.Cylinder, Material = new AssetRef("mat-lamp"), CastShadows = false });
         lamp.AddComponent(new Light { LightType = LightType.Point, Color = Color.Parse("#FFD27A"), Intensity = 1.2f, Range = 4, CastShadows = false });
         lamp.AddComponent(new AttachToModel { BodyPart = "Right Hand" });
-        Character("Guard", new(0, 0, -2), Color.Parse("#FF8A7A"), "guard-robot").Tag = "Guard";
+        var guard = Character("Guard", new(0, 0, -2), Color.Parse("#FF8A7A"), "guard-robot");
+        guard.Tag = "Guard";
+        guard.AddComponent(new Navigation.PathWalker { Speed = 1.5f });
         camera.AddComponent(new CameraFollow3D { Target = new EntityRef(robot.Id), Offset = new Vector3(0, 5.5f, 8.5f) });
 
         Vector3[] cells = [new(5, 0.7f, 6.5f), new(-7, 2.7f, -4.5f), new(-5, 0.7f, -9), new(8, 0.7f, -8), new(7, 1.9f, 2)];
@@ -146,31 +148,24 @@ public static partial class ProjectTemplates
 
     private const string GuardRobotScript = """
         {
-          "formatVersion": 1, "id": "guard-robot", "name": "Guard Robot", "description": "Walks from side to side and follows the player who comes close.",
-          "variables": [ { "name": "goal", "default": 0 }, { "name": "side", "default": 3 }, { "name": "speed", "default": 1.5 } ],
-          "functions": [
-            { "name": "choose where to go", "params": [], "position": [620, 40], "body": [
-              { "block": "logic.ifElse", "inputs": { "condition": { "block": "logic.lessThan", "inputs": { "a": { "block": "motion3d.distanceTo", "inputs": { "object": "Robot" } }, "b": 3.5 } } },
-                "branches": {
-                  "then": [
-                    { "block": "variables.set", "inputs": { "variable": "goal", "value": { "block": "vectors.positionOf", "inputs": { "object": "Robot" } } } },
-                    { "block": "variables.set", "inputs": { "variable": "speed", "value": 3 } } ],
-                  "else": [
-                    { "block": "variables.set", "inputs": { "variable": "goal", "value": { "block": "vectors.make", "inputs": { "x": { "var": "side" }, "y": 0, "z": -2 } } } },
-                    { "block": "variables.set", "inputs": { "variable": "speed", "value": 1.5 } },
-                    { "block": "logic.if", "inputs": { "condition": { "block": "logic.lessThan", "inputs": {
-                        "a": { "block": "vectors.distance", "inputs": { "a": { "block": "vectors.myPosition" }, "b": { "var": "goal" } } }, "b": 0.5 } } },
-                      "branches": { "then": [ { "block": "variables.set", "inputs": { "variable": "side", "value": { "block": "math.multiply", "inputs": { "a": { "var": "side" }, "b": -1 } } } } ] } } ] } } ] } ],
+          "formatVersion": 1, "id": "guard-robot", "name": "Guard Robot", "description": "Walks from side to side, and finds the way to the player who comes close.",
+          "variables": [ { "name": "side", "default": 3 } ],
           "scripts": [
             { "id": "watch", "position": [40, 40], "event": { "block": "events.whenGameStarts" }, "body": [
               { "block": "animation.play", "inputs": { "clip": "Walk" } },
               { "block": "logic.forever", "branches": { "body": [
-                { "block": "functions.call", "function": "choose where to go" },
-                { "block": "variables.set", "inputs": { "variable": "goal", "value": { "block": "vectors.make", "inputs": {
-                  "x": { "block": "vectors.part", "inputs": { "part": "x", "vector": { "var": "goal" } } }, "y": { "block": "motion3d.y" }, "z": { "block": "vectors.part", "inputs": { "part": "z", "vector": { "var": "goal" } } } } } } },
-                { "block": "motion3d.lookAt", "inputs": { "object": "me", "target": { "var": "goal" } } },
-                { "block": "motion3d.walk", "inputs": { "direction": { "block": "motion3d.direction", "inputs": { "side": "forward", "object": "me" } }, "speed": { "var": "speed" } } },
-                { "block": "animation.setSpeed", "inputs": { "speed": { "block": "math.divide", "inputs": { "a": { "var": "speed" }, "b": 3 } } } } ] } } ] },
+                { "block": "animation.setSpeed", "inputs": { "speed": 0.5 } },
+                { "block": "walking.walkTo", "inputs": { "place": { "block": "vectors.make", "inputs": { "x": { "var": "side" }, "y": 0, "z": -2 } }, "speed": 1.5, "then": "and go on" } },
+                { "block": "logic.waitUntil", "inputs": { "condition": { "block": "logic.or", "inputs": {
+                    "a": { "block": "logic.lessThan", "inputs": { "a": { "block": "motion3d.distanceTo", "inputs": { "object": "Robot" } }, "b": 4 } },
+                    "b": { "block": "logic.not", "inputs": { "value": { "block": "walking.isWalking" } } } } } } },
+                { "block": "logic.ifElse", "inputs": { "condition": { "block": "walking.isWalking" } },
+                  "branches": {
+                    "then": [
+                      { "block": "animation.setSpeed", "inputs": { "speed": 1 } },
+                      { "block": "walking.follow", "inputs": { "object": "Robot", "speed": 3, "distance": 0 } },
+                      { "block": "logic.waitUntil", "inputs": { "condition": { "block": "logic.greaterThan", "inputs": { "a": { "block": "motion3d.distanceTo", "inputs": { "object": "Robot" } }, "b": 6 } } } } ],
+                    "else": [ { "block": "variables.set", "inputs": { "variable": "side", "value": { "block": "math.multiply", "inputs": { "a": { "var": "side" }, "b": -1 } } } } ] } } ] } } ] },
             { "id": "greet", "position": [330, 420], "event": { "block": "events.whenMessage", "inputs": { "message": "hello" } }, "body": [
               { "block": "logic.if", "inputs": { "condition": { "block": "logic.lessThan", "inputs": { "a": { "block": "motion3d.distanceTo", "inputs": { "object": "Robot" } }, "b": 12 } } },
                 "branches": { "then": [

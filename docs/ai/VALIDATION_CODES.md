@@ -155,6 +155,8 @@ Each subsystem doc has the details. Every issue still carries `file`, `path` and
 | TS1712 | MovingPlatform2D never moves |
 | TS1713 | Several movement components on one object |
 | TS1714 | Animation clips set but no animation player on the object |
+| TS1715 | `PathWalker` on an object that gravity pulls down in 2D: it only walks left and right |
+| TS1716 | `PathWalker` on an object with a Static Rigidbody2D: it never moves |
 
 ### Block scripts (`VisualScripts/*.blocks.json`): [VISUAL_SCRIPTING.md](VISUAL_SCRIPTING.md)
 | Code | Meaning |

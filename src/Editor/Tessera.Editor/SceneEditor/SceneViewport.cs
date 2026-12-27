@@ -59,6 +59,9 @@ public sealed partial class SceneViewport : Control
     private bool _spaceDown;
     private readonly Tessera.Rendering2D.RenderQueue2D _queue = new();
     private readonly SpritePainter _painter = new();
+    /// <summary>Where the selected character can walk.</summary>
+    public WalkableGround Ground { get; } = new();
+    private static readonly IBrush GroundBrush = Tokens.Tint(VisualScripting.BlockCategories.ColorOf(VisualScripting.BlockCategories.Movement), 0.25);
     private readonly HashSet<ParticleSystem2D> _previewed = new();
     private readonly DispatcherTimer _previewTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly System.Diagnostics.Stopwatch _previewClock = new();
@@ -386,6 +389,14 @@ public sealed partial class SceneViewport : Control
 
         BuildQueue(scene);
         _painter.Draw(ctx, _queue.Sprites, ToScreen, _pixelsPerUnit, Bounds.Size, _session.Project);
+        if (scene.Dimension == SceneDimension.TwoD)
+        {
+            Ground.Update(_session);
+            var half = new Vector2(Ground.Width / 2, -Ground.Width / 2);
+            foreach (var (from, to) in Ground.Lines)
+                ctx.FillRectangle(GroundBrush, new Rect(ToScreen(new Vector2(from.X, from.Y) - half), ToScreen(new Vector2(to.X, to.Y) + half)).Intersect(bounds));
+            if (Ground.Hint is { } hint) ctx.DrawText(Text(hint, 11, Tokens.Text), new AvPoint(8, Bounds.Height - 38));
+        }
         // Collider outlines: all of them, or only the selected object's. A gizmo must never break the frame.
         try
         {

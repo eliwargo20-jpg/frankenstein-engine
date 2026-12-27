@@ -59,6 +59,8 @@ public sealed class SceneViewport3D : Control
     private IReadOnlyList<GameObject> _boxBase = [];
     private SceneTool _tool;
 
+    /// <summary>Where the selected character can walk.</summary>
+    public WalkableGround Ground { get; } = new();
     /// <summary>Plays animations of models in this view.</summary>
     public AnimationPreview Preview { get; } = new();
     /// <summary>The place in the middle of the view.</summary>
@@ -237,6 +239,7 @@ public sealed class SceneViewport3D : Control
             var bg = CameraMath.FindMainCamera(scene)?.BackgroundColor ?? Color.FromBytes(0x0A, 0x0A, 0x0A);
             _renderer.Render(_queue, View, Projection, Eye, bg);
             DrawGrid();
+            DrawGround();
             if (_bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h)
             {
                 _bitmap?.Dispose();
@@ -263,6 +266,7 @@ public sealed class SceneViewport3D : Control
         }
         DrawHandles(ctx);
         if (_drag == Drag.Box) ctx.DrawRectangle(BoxBrush, BoxPen, new Rect(_press, _last).Normalize());
+        if (Ground.Hint is { } hint) ctx.DrawText(Text(hint, 11, Tokens.Text), new Point(8, h - 38));
         var info = $"3D view  ·  {_renderer.TrianglesDrawn} triangles  ·  right drag: orbit  ·  middle drag: pan  ·  wheel: zoom  ·  F: frame selection";
         if (_queue.UsedDefaultLights) info += "  ·  no lights in the scene: showing a default sun";
         ctx.DrawText(Text(info, 11, Brushes.White), new Point(8, h - 20));
@@ -304,6 +308,16 @@ public sealed class SceneViewport3D : Control
             _renderer.Line(new Vector3(c.X - extent, 0, c.Z + o), new Vector3(c.X + extent, 0, c.Z + o), vp, MathF.Abs(c.Z + o) < 1e-4f ? xAxis : grid);
             _renderer.Line(new Vector3(c.X + o, 0, c.Z - extent), new Vector3(c.X + o, 0, c.Z + extent), vp, MathF.Abs(c.X + o) < 1e-4f ? zAxis : grid);
         }
+    }
+
+    /// <summary>A net over the ground where the selected character can walk, a little above it so that it shows.</summary>
+    private void DrawGround()
+    {
+        Ground.Update(_session!);
+        var vp = ViewProj;
+        var up = new Vector3(0, 0.02f + _distance * 0.001f, 0);
+        var color = Color.Parse(VisualScripting.BlockCategories.ColorOf(VisualScripting.BlockCategories.Movement)) with { A = 0.7f };
+        foreach (var (a, b) in Ground.Lines) _renderer.Line(a + up, b + up, vp, color);
     }
 
     /// <summary>Draws a world-space line, clipped against the camera's near plane.</summary>

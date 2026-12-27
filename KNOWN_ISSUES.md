@@ -101,6 +101,8 @@
 - **Animations on one body part always play at normal speed.** The animator's Speed only counts for the whole body.
 - **The preview of an animation plays in the scene view.** In very big scenes it shows fewer pictures per second, so that the editor still answers.
 - **Projects that attach things to body parts, hide model parts or play an animation on one body part need 0.20.0.** That includes new projects from the template 3D Robot Yard. Other animated 3D models need 0.19.0. Older versions report errors for them. The files are not changed.
+- **Finding a way has limits.** Characters don't jump, climb ladders or drop from an edge on their way, and they don't plan around each other. Openings should be about a fifth wider than the character. 2D games seen from the side only get left and right. See [docs/ai/NAVIGATION.md](docs/ai/NAVIGATION.md).
+- **Projects with the walking blocks or a PathWalker will need the version after 0.20.0.** That includes new projects from the template 3D Robot Yard. Older versions report errors for them. The files are not changed.
 - **Older projects keep the old 3D physics** (upright boxes and balls, nothing turns) until "3D physics" is turned on in the project settings. Things then move a little differently, so play the game afterwards.
 - **3D shapes for collisions are boxes, balls and capsules.** A model collides as one of these, not by its own surface. There are no joints in 3D and no cylinder or cone shapes: a cylinder tips and rolls like the box around it.
 - **A 3D character slides down slopes** when it stands still on one, because it needs friction 0 not to hold on to walls.

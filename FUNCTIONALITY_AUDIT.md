@@ -96,7 +96,7 @@ Timing and some data-loss checks used throwaway programs that are not in the rep
 | Copy and paste of blocks | VERIFIED since 2026-12-24 | `ClipTests`, `CopyPasteTests`, also between scripts |
 
 **Blocks of the specification that don't exist:** blend animations, controller connected, vibration, remap
-controls, apply shader, lighting, materials, log a warning or error, set a breakpoint from a block, measure performance, and pathfinding outside of tilemaps.
+controls, apply shader, lighting, materials, log a warning or error, set a breakpoint from a block, and measure performance. (Pathfinding outside of tilemaps exists since 2026-12-26.)
 
 ## 3. Draw page (asset editor)
 

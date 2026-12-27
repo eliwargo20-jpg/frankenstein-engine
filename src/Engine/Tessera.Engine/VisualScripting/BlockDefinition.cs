@@ -82,7 +82,7 @@ public enum BlockControl
 /// <summary>Events that start scripts (hat blocks).</summary>
 public enum HatEvent
 {
-    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy, AnimationEvent, AnimationFinished, Clicked, ElementChanged, ElementEntered,
+    None, GameStarts, KeyPressed, ActionPressed, Collision, TriggerEnter, MessageReceived, CreatedAsCopy, AnimationEvent, AnimationFinished, Clicked, ElementChanged, ElementEntered, WalkArrived, WalkNoWay,
 }
 
 /// <summary>

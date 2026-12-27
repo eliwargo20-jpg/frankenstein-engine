@@ -21,6 +21,7 @@ public sealed class BlockLibrary
         foreach (var d in BuiltInBlocksExtra.All()) lib.Register(d);
         foreach (var d in BuiltInSoundBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInTweenBlocks.All()) lib.Register(d);
+        foreach (var d in BuiltInWalkBlocks.All()) lib.Register(d);
         foreach (var d in BuiltIn3DBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInModelBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInListBlocks.All()) lib.Register(d);

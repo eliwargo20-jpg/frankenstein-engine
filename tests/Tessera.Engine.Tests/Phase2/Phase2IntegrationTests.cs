@@ -579,7 +579,8 @@ public class Phase2IntegrationTests
             { "id": "bot", "name": "Bot", "components": [
               { "type": "Transform", "id": "bot.t", "position": [60, 0, 0] },
               { "type": "MeshRenderer", "id": "bot.m", "model": "model-bot", "modelTurn": 180 },
-              { "type": "ModelAnimator", "id": "bot.a", "animation": "Walk", "playOnStart": true, "speed": 1.5, "blendSeconds": 0.3 } ] },
+              { "type": "ModelAnimator", "id": "bot.a", "animation": "Walk", "playOnStart": true, "speed": 1.5, "blendSeconds": 0.3 },
+              { "type": "PathWalker", "id": "bot.w", "speed": 2, "faceDirection": false, "radius": 0.4, "height": 1.6, "stepHeight": 0.2, "maxSlope": 30 } ] },
             { "id": "bot-hat", "name": "Bot Hat", "parent": "bot", "components": [
               { "type": "Transform", "id": "bot-hat.t", "position": [0, 0.5, 0] },
               { "type": "AttachToModel", "id": "bot-hat.a", "bodyPart": "Head" } ] },

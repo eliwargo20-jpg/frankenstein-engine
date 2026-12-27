@@ -41,6 +41,10 @@ public static class GameplayIssueCodes
     public const string ConflictingMovers = "TS1713";
     /// <summary>warning: a controller has animation clips set but the object has no animation player (SpriteAnimator).</summary>
     public const string ClipsWithoutAnimationPlayer = "TS1714";
+    /// <summary>warning: PathWalker with a Dynamic Rigidbody2D whose gravityScale is not 0 (it only walks left and right).</summary>
+    public const string WalkerGravity = "TS1715";
+    /// <summary>warning: PathWalker with a Static Rigidbody2D (it never moves).</summary>
+    public const string WalkerBodyStatic = "TS1716";
 }
 
 /// <summary>
@@ -76,7 +80,7 @@ public static class GameplayValidation
                     case Camera: hasCamera = true; break;
                 }
                 if (comps[j] is IAnimationPlayer) hasAnimPlayer = true;
-                if (comps[j] is PlatformerController2D or TopDownController2D or MovingPlatform2D) movers++;
+                if (comps[j] is PlatformerController2D or TopDownController2D or MovingPlatform2D or Physics3D.CharacterController3D or Navigation.PathWalker) movers++;
             }
 
             for (int j = 0; j < comps.Count; j++)
@@ -108,6 +112,17 @@ public static class GameplayValidation
                                 "Set the Rigidbody2D's \"gravityScale\" to 0 (top-down games have no gravity).");
                         if (!hasAnimPlayer && (!td.IdleClip.IsEmpty || !td.WalkClip.IsEmpty))
                             ClipsWarning(issues, o, "TopDownController2D", path);
+                        break;
+
+                    case Navigation.PathWalker:
+                        if (rb is { BodyType: BodyType2D.Dynamic } && rb.GravityScale != 0)
+                            issues.Warning(GameplayIssueCodes.WalkerGravity,
+                                $"PathWalker on '{o.Name}': the Rigidbody2D has gravityScale {Num(rb.GravityScale)}, so it only walks left and right, without looking for a way.", RbPath(scene, i, rb, "gravityScale"),
+                                "Set the Rigidbody2D's \"gravityScale\" to 0. Finding a way works in 2D games seen from above.");
+                        else if (rb is { BodyType: BodyType2D.Static })
+                            issues.Warning(GameplayIssueCodes.WalkerBodyStatic,
+                                $"PathWalker on '{o.Name}' can't move it, because its Rigidbody2D is Static.", RbPath(scene, i, rb, "bodyType"),
+                                "Set the Rigidbody2D's \"bodyType\" to \"Dynamic\".");
                         break;
 
                     case CameraFollow2D cf:
@@ -169,7 +184,7 @@ public static class GameplayValidation
 
             if (movers > 1)
                 issues.Warning(GameplayIssueCodes.ConflictingMovers,
-                    $"'{o.Name}' has {movers} movement components (PlatformerController2D, TopDownController2D, MovingPlatform2D); they overwrite each other's velocity.", Serialization.JsonPaths.Object(scene, i) + ".components",
+                    $"'{o.Name}' has {movers} movement components (PlatformerController2D, TopDownController2D, MovingPlatform2D, CharacterController3D, PathWalker); they overwrite each other's velocity.", Serialization.JsonPaths.Object(scene, i) + ".components",
                     "Keep only one movement component per object.");
         }
     }

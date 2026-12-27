@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Characters find their own way,** in 3D and in 2D games seen from above: around walls, boxes and tiles, over ramps, up small steps, over and under bridges. When a door opens or a box moves, they notice.
+- **Blocks:** "walk to", "follow", "stop walking", "walking?", "can I walk to ...?", "length of my way to ...", and the events "when I arrive" and "when I find no way".
+- **The scene view marks the ground a character can reach.** Select an object with the new component PathWalker, which also has the settings for its size, steps and slopes.
+- In 3D Robot Yard, the guard chases the robot around the boxes.
+
+### Changed
+- Checking a project warns about walkers that can't work: with gravity in 2D, with a static body, or together with another movement component.
+
 ## 0.20.0, Frankenstein Engine (2026-12-26)
 
 ### Added
