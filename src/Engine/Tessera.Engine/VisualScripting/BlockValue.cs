@@ -29,15 +29,27 @@ public enum BlockType
 /// </summary>
 public readonly struct BlockValue : IEquatable<BlockValue>
 {
-    private readonly double _number;
-    private readonly object? _ref; // string, GameObject, BlockList, BlockDictionary or a boxed Vector3
+    // A vector lies in the value itself (x and y where a number is, z beside the type), because games make thousands of them each second.
+    private readonly long _bits;
+    private readonly object? _ref; // string, GameObject, BlockList or BlockDictionary
+    private readonly float _z;
 
     private BlockValue(BlockType type, double number, object? reference)
     {
         Type = type;
-        _number = number;
+        _bits = BitConverter.DoubleToInt64Bits(number);
         _ref = reference;
     }
+
+    private BlockValue(System.Numerics.Vector3 v)
+    {
+        Type = BlockType.Vector;
+        _bits = (long)BitConverter.SingleToInt32Bits(v.X) << 32 | BitConverter.SingleToUInt32Bits(v.Y);
+        _z = v.Z;
+    }
+
+    private double Raw => BitConverter.Int64BitsToDouble(_bits);
+    private System.Numerics.Vector3 Coordinates => new(BitConverter.Int32BitsToSingle((int)(_bits >> 32)), BitConverter.Int32BitsToSingle((int)_bits), _z);
 
     public BlockType Type { get; }
 
@@ -54,8 +66,7 @@ public readonly struct BlockValue : IEquatable<BlockValue>
 
     public static BlockValue List(BlockList list) => new(BlockType.List, 0, list);
     public static BlockValue Dictionary(BlockDictionary dictionary) => new(BlockType.Dictionary, 0, dictionary);
-    public static BlockValue Vector(System.Numerics.Vector3 v) => new(BlockType.Vector, 0,
-        new System.Numerics.Vector3(Finite(v.X), Finite(v.Y), Finite(v.Z)));
+    public static BlockValue Vector(System.Numerics.Vector3 v) => new(new System.Numerics.Vector3(Finite(v.X), Finite(v.Y), Finite(v.Z)));
     public static BlockValue Vector(double x, double y, double z = 0) => Vector(new System.Numerics.Vector3((float)x, (float)y, (float)z));
 
     private static float Finite(float f) => float.IsFinite(f) ? f : 0;
@@ -66,7 +77,7 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     /// <summary>Numeric view: numbers as-is, text parsed (invariant culture, 0 when not a number), booleans 1/0.</summary>
     public double AsNumber() => Type switch
     {
-        BlockType.Number or BlockType.Boolean => _number,
+        BlockType.Number or BlockType.Boolean => Raw,
         BlockType.Text => double.TryParse((string)_ref!, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : 0,
         _ => 0,
     };
@@ -74,24 +85,24 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     /// <summary>Text view: numbers without trailing zeros ("3", "0.5"), booleans "true"/"false", objects by name.</summary>
     public string AsText() => Type switch
     {
-        BlockType.Number => FormatNumber(_number),
+        BlockType.Number => FormatNumber(Raw),
         BlockType.Text => (string)_ref!,
-        BlockType.Boolean => _number != 0 ? "true" : "false",
+        BlockType.Boolean => Raw != 0 ? "true" : "false",
         BlockType.Object => ((GameObject)_ref!).Name,
         BlockType.List or BlockType.Dictionary => _ref!.ToString()!,
-        BlockType.Vector => FormatVector((System.Numerics.Vector3)_ref!),
+        BlockType.Vector => FormatVector(Coordinates),
         _ => "",
     };
 
     /// <summary>Truth view: non-zero numbers, non-empty text other than "false"/"0", true, and existing objects are true.</summary>
     public bool AsBool() => Type switch
     {
-        BlockType.Number or BlockType.Boolean => _number != 0,
+        BlockType.Number or BlockType.Boolean => Raw != 0,
         BlockType.Text => (string)_ref! is var s && s.Length > 0 && !s.Equals("false", StringComparison.OrdinalIgnoreCase) && s != "0",
         BlockType.Object => true,
         BlockType.List => ((BlockList)_ref!).Count > 0,
         BlockType.Dictionary => ((BlockDictionary)_ref!).Count > 0,
-        BlockType.Vector => (System.Numerics.Vector3)_ref! != System.Numerics.Vector3.Zero,
+        BlockType.Vector => Coordinates != System.Numerics.Vector3.Zero,
         _ => false,
     };
 
@@ -111,7 +122,7 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     {
         switch (Type)
         {
-            case BlockType.Vector: return (System.Numerics.Vector3)_ref!;
+            case BlockType.Vector: return Coordinates;
             case BlockType.Object: return ((GameObject)_ref!).Transform?.Position ?? default;
             case BlockType.Text: return TryParseVector((string)_ref!, out var v) ? v : default;
             default: return default;
@@ -122,11 +133,18 @@ public readonly struct BlockValue : IEquatable<BlockValue>
     public static bool TryParseVector(string text, out System.Numerics.Vector3 vector)
     {
         vector = default;
-        var parts = text.Trim().TrimStart('(').TrimEnd(')').Split(',');
-        if (parts.Length is < 2 or > 3) return false;
-        var v = new float[3];
-        for (int i = 0; i < parts.Length; i++)
-            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || !float.IsFinite(v[i])) return false;
+        var rest = text.AsSpan().Trim().TrimStart('(').TrimEnd(')');
+        Span<float> v = stackalloc float[3];
+        v.Clear();
+        for (int i = 0; ; i++)
+        {
+            int comma = rest.IndexOf(',');
+            if (i == 3 || (i == 0 && comma < 0)) return false; // two or three numbers
+            var part = comma < 0 ? rest : rest[..comma];
+            if (!float.TryParse(part.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || !float.IsFinite(v[i])) return false;
+            if (comma < 0) break;
+            rest = rest[(comma + 1)..];
+        }
         vector = new(v[0], v[1], v[2]);
         return true;
     }
@@ -158,8 +176,8 @@ public readonly struct BlockValue : IEquatable<BlockValue>
         return string.Equals(a.AsText(), b.AsText(), StringComparison.OrdinalIgnoreCase);
     }
 
-    public bool Equals(BlockValue other) => Type == other.Type && _number.Equals(other._number) && Equals(_ref, other._ref);
+    public bool Equals(BlockValue other) => Type == other.Type && (Type == BlockType.Vector ? Coordinates.Equals(other.Coordinates) : Raw.Equals(other.Raw) && Equals(_ref, other._ref));
     public override bool Equals(object? obj) => obj is BlockValue v && Equals(v);
-    public override int GetHashCode() => HashCode.Combine(Type, _number, _ref);
+    public override int GetHashCode() => Type == BlockType.Vector ? HashCode.Combine(Type, Coordinates) : HashCode.Combine(Type, Raw, _ref);
     public override string ToString() => AsText();
 }

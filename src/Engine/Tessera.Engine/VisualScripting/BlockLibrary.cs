@@ -37,7 +37,7 @@ public sealed class BlockLibrary
         foreach (var d in BuiltInCostumeBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInSceneBlocks.All()) lib.Register(d);
         foreach (var d in BuiltInUiBlocks.All()) lib.Register(d);
-        foreach (var d in lib._all) d.Calculates = LoopSpeed.Calculates(d);
+        foreach (var d in lib._all) (d.Calculates, d.LetsGoOfInputs) = (LoopSpeed.Calculates(d), true);
         return lib;
     }
 

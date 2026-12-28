@@ -179,6 +179,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             _context.Thread = thread;
             var savedSteps = _context.Steps;
             _context.Steps = 0;
+            _context.Memory = BlockMemory.Here;
             try { return new CCallExpr(invoke).Eval(_context); }
             catch (Exception ex)
             {
@@ -338,7 +339,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private void StartFor(HatEvent hat, GameObject? target)
     {
         if (_program is null || target is null || GameObject is null) return;
-        foreach (var s in _program.Stacks)
+        foreach (var s in _program.StackList)
             if (s.Event == hat && (s.Argument.Length == 0 ? target == GameObject : s.Argument == target.Name || s.Argument == target.Id)) Start(s, target, restart: true);
     }
 
@@ -355,7 +356,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
             return;
         }
         var at = context.MouseWorld;
-        foreach (var s in _program!.Stacks)
+        foreach (var s in _program!.StackList)
         {
             if (s.Event != HatEvent.Clicked) continue;
             foreach (var o in s.Argument.Length == 0 ? [GameObject] : scene.Objects.Where(o => o.Name == s.Argument || o.Id == s.Argument).ToList())
@@ -382,7 +383,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private void StartAnimationStacks(HatEvent hat, Func<CompiledStack, bool> wanted)
     {
         if (_program is null) return;
-        foreach (var s in _program.Stacks) if (s.Event == hat && wanted(s)) Start(s, null, restart: true);
+        foreach (var s in _program.StackList) if (s.Event == hat && wanted(s)) Start(s, null, restart: true);
     }
 
     private static BlockContact Contact(Collision2D c) => new(new(c.Normal, 0), new(c.Point, 0), new(c.RelativeVelocity, 0));
@@ -407,7 +408,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     {
         if (!Prepare() || _program is null) return;
         bool each = value.Type != BlockType.None && GameObject is { Scene: { } scene } && scene.IsActiveInHierarchy(GameObject);
-        foreach (var s in _program.Stacks)
+        foreach (var s in _program.StackList)
             if (s.Event == HatEvent.MessageReceived && string.Equals(s.Argument, message, StringComparison.OrdinalIgnoreCase))
                 Start(s, null, restart: true, each: each, value: value, sender: sender);
     }
@@ -428,7 +429,7 @@ public sealed class VisualScript : Component, Rendering2D.ISpriteSource2D
     private void StartAll(HatEvent hat, GameObject? other, string? tag, BlockContact? contact = null)
     {
         if (_program is null) return;
-        foreach (var s in _program.Stacks)
+        foreach (var s in _program.StackList)
         {
             if (s.Event != hat) continue;
             if (tag is not null && s.Argument.Length > 0 && !string.Equals(s.Argument, tag, StringComparison.OrdinalIgnoreCase)) continue;

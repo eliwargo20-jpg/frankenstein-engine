@@ -4,7 +4,7 @@
 ```bash
 dotnet test Tessera.sln
 ```
-2273 tests pass on 2026-12-27 (Windows 11, .NET 10). One is always skipped: it stands for the list `Broken` in
+2293 tests pass on 2026-12-27 (Windows 11, .NET 10). One is always skipped: it stands for the list `Broken` in
 `tests/Tessera.Engine.Tests/Audit/BlockBehaviourTests.cs`, for blocks that are known not to work. The list is empty since 2026-12-25.
 
 | To run | Command |
@@ -77,7 +77,28 @@ Release, three parts build and run one test project each. The result is a green 
 ## Performance
 
 **Repeat it:** `dotnet run -c Release --project tests/Tessera.Benchmarks`, or only a part: `-- 3D 1000,5000 mixed`. Kinds: `mixed`, `still`, `scripts`, `bodies`, `animated`, `resting`, `search`.
+`blocks` lists how much memory each block throws away each time it runs, and `game=<folder> input=<scripted input>` does so for each frame of a whole game.
 `keep=<folder>` keeps the projects; `tessera run <folder>/large-3D-1000/Large --frames 150` then prints what drawing costs in a real window.
+
+### Garbage of block scripts, after 0.23.0 (2026-12-27)
+
+Memory that is thrown away in each frame. Old and new were run right after each other, without drawing:
+
+| Scene or game | Garbage per frame | Average frame |
+|---|---|---|
+| 2D, only scripts, 1,000 | 213 → 1 KB | 0.49 → 0.50 ms |
+| 2D, only scripts, 5,000 | 1,061 → 1 KB | 3.74 → 2.69 ms |
+| "Nearest" and "within", 1,000 | 528 → 4 KB | 1.41 → 1.40 ms |
+| 2D mixed, 5,000 | 215 → 3 KB | 2.12 → 2.20 ms |
+| 3D mixed, 5,000 | 517 → 235 KB | 3.62 → 3.62 ms |
+| Crimson Circle, made with blocks | 112 → 102 KB | |
+| Templates first person, character, marble run | 2.6 → 2.2, 4.1 → 3.1, 5.6 → 4.9 KB | |
+
+Only the scene with 5,000 scripts became faster, and that was measured once; the rest is noise. What is left in Crimson Circle comes from placing the screen elements. Where the rest of the 3D garbage comes from was not looked into.
+Of 333 blocks 191 throw nothing away, before it was 52. 35 blocks can't be measured this way.
+
+**The same game as before:** six games (Crimson Circle, Crystal Yard, the platformer and three templates) were played for 1,000 to 2,400 frames with the same keys by 0.23.0 and the new version.
+The place, turn and size of every object and every variable of its scripts were the same in every 20th frame. `ScriptGarbageTests` guards the memory, custom blocks that call themselves or wait, and vectors.
 
 ### 0.22.0 → 0.23.0 (2026-12-27)
 
@@ -200,7 +221,7 @@ Each is the middle of nine or ten runs. The window ran with 1,000 objects first,
 generous time. It also checks that nothing stays in memory after thousands of copies, that saving and loading keeps everything, that the collision grid finds what comparing
 every pair finds, and that culling never hides something visible. `LargeSceneEditorTests` checks that the list stays right through edits, undo and search.
 
-**The next bottlenecks,** in this order: garbage that block scripts make (1 MB per frame with 5,000 scripts); collecting what to draw in 3D (2 to 4 ms with 5,000 objects); 2D bodies that rest, still 12 ms with 5,000;
+**The next bottlenecks,** in this order: placing the screen elements (100 KB of garbage per frame in Crimson Circle); collecting what to draw in 3D (2 to 4 ms with 5,000 objects); 2D bodies that rest, still 12 ms with 5,000;
 removing objects, 0.1 ms each with 5,000; rays that look at every collider; unique names when copying; loading, about 0.1 ms for each object.
 
 **Not measured:** other computers and graphics cards, sound, particle effects together with large scenes, and hours of play.

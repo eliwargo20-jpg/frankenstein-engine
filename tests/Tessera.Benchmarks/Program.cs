@@ -12,6 +12,8 @@ using Tessera.Serialization;
 using Tessera.Validation;
 
 // dotnet run -c Release --project tests/Tessera.Benchmarks [-- 2D|3D] [100,500,1000,5000] [mixed|still|scripts|bodies|animated|resting|search] [keep=<folder>]
+// ... -- blocks: the memory each block throws away
+// ... -- game=<project folder> [input=<scripted input, as for "tessera run">]: the memory a whole game throws away for each frame
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var dimensions = args.Where(a => a is "2D" or "3D").DefaultIfEmpty("").First() is { Length: > 0 } d ? new[] { d } : ["2D", "3D"];
 var sizes = args.FirstOrDefault(a => char.IsDigit(a[0]) && a is not ("2D" or "3D"))?.Split(',').Select(int.Parse).ToArray() ?? [100, 500, 1000, 5000];
@@ -21,6 +23,21 @@ _ = ComponentRegistry.Default;
 var root = new DirectoryInfo(AppContext.BaseDirectory);
 while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "examples"))) root = root.Parent;
 var sheet = Path.Combine(root!.FullName, "examples", "PlatformerDemo");
+
+if (args.Contains("blocks"))
+{
+    var place = Path.Combine(Path.GetTempPath(), "blocks-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(place);
+    try { BlockGarbage.Print(place); }
+    finally { Directory.Delete(place, true); }
+    return;
+}
+
+if (args.FirstOrDefault(a => a.StartsWith("game=", StringComparison.Ordinal)) is { } gameArgument)
+{
+    BlockGarbage.PrintGame(gameArgument[5..], args.FirstOrDefault(a => a.StartsWith("input=", StringComparison.Ordinal))?[6..]);
+    return;
+}
 
 Console.WriteLine($"{what} scenes, {Environment.ProcessorCount} threads, .NET {Environment.Version}, {(IsDebug() ? "DEBUG build: use -c Release" : "Release")}");
 Console.WriteLine("| Scene | Average frame | Median | 95 % below | Slowest | Components | Physics | Collect drawing | Garbage per frame | Load | Save | Memory | Processor |");

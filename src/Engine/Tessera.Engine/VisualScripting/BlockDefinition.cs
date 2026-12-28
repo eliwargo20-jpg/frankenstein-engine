@@ -131,6 +131,9 @@ public sealed class BlockDefinition
     /// <summary>True for built-in blocks that only work with values, so a loop made of them can do its turns at once (see <see cref="LoopSpeed"/>).</summary>
     internal bool Calculates { get; set; }
 
+    /// <summary>True for built-in blocks: none of them keeps its array of inputs after it has run, so the array can be used again.</summary>
+    internal bool LetsGoOfInputs { get; set; }
+
     public bool IsStatement => Shape is BlockShape.Stack or BlockShape.CBlock or BlockShape.Cap;
     public bool IsExpression => Shape is BlockShape.Reporter or BlockShape.Boolean;
 

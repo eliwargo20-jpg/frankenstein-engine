@@ -7,6 +7,7 @@ Updated 2026-12-27 · version 0.23.0
 ## Speed and safe saving (2026-12-27)
 | Part | Location |
 |---|---|
+| Memory that running blocks use again | `BlockMemory.cs` in `src/Engine/Tessera.Engine/VisualScripting/`; tests in `ScriptGarbageTests` |
 | 2D bodies at rest | `src/Engine/Tessera.Engine/Physics2D/PhysicsWorld2D.Sleep.cs` |
 | Finding near objects | `src/Engine/Tessera.Engine/SceneManagement/NearbySearch.cs` |
 | Drawing equal 3D shapes together | `src/Engine/Tessera.Rendering/Rendering3D/InstanceBatches.cs` |

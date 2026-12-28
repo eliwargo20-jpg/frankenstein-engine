@@ -215,6 +215,7 @@ texture and the editor that it changed. `ProjectFonts` reads each file once. Fon
 - **Equal 3D shapes are drawn together** (`Rendering3D/InstanceBatches.cs`): one draw call for each mesh part and picture, with place, turn and color for each object. See-through shapes are still drawn one by one, the farthest first.
 - `SceneRenderer3D` leaves out what is outside the picture (`BoundingBox.CanBeSeen`). The shadow pass still draws everything, because an object outside the picture can throw a shadow into it.
 - Code that runs for every object in every frame uses `for`, not `foreach`, over `Scene.Objects` and `GameObject.Components`: `foreach` over an interface makes garbage each time.
+- **Running blocks give their memory back** (`VisualScripting/BlockMemory.cs`): the inputs of a block, and the parameters and variables of a custom block, are used again. **A built-in block must not keep its array of inputs after it has run**; blocks that others register get an array of their own. A vector lies in the `BlockValue` itself. A statement that doesn't wait needs no iterator (`CStmt.Start`), and a loop uses one for all its turns.
 - The editor's hierarchy keeps its rows and changes only what differs (`HierarchyPanel.Arrange`). All rows share one menu that is filled when it opens.
 
 Measurements and how to repeat them: [TESTING.md](TESTING.md), "Performance".

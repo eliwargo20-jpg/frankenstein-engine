@@ -57,7 +57,8 @@ internal static class BuiltInBlocks
           Execute = (c, a) =>
           {
               if (c.Resolve(a[2]) is not { } o) return;
-              foreach (var s in o.Components.OfType<VisualScript>().ToList()) s.OnMessage(a[0].AsText(), a[1], c.Self);
+              var components = o.Components;
+              for (int i = 0; i < components.Count; i++) if (components[i] is VisualScript s) s.OnMessage(a[0].AsText(), a[1], c.Self);
           } };
         yield return new("events.messageValue", Events, BlockShape.Reporter, "message value")
         { ReturnType = BlockType.Any, Code = "Message.Value", Description = "The value that came with the message that started this script.", Evaluate = (c, _) => c.MessageValue };

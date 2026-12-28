@@ -45,6 +45,10 @@ public sealed class BlockContext
     internal ScriptThread? Thread { get; set; }
     /// <summary>Statements executed by the current thread this frame (runaway-loop guard).</summary>
     internal int Steps;
+    /// <summary>Set each time a script goes on, because that decides on which program thread it runs.</summary>
+    internal BlockMemory Memory = BlockMemory.Here;
+    /// <summary>How long the script waits after a <see cref="WaitSecondsSignal"/>.</summary>
+    internal double WaitSeconds;
 
     private BlockDebugger? _debugger;
     private bool _debuggerLooked;
@@ -83,7 +87,8 @@ public sealed class BlockContext
     {
         get
         {
-            foreach (var c in Self.Components) if (c is IAnimationPlayer p) return p;
+            var components = Self.Components; // no foreach: over an interface it makes garbage each time
+            for (int i = 0; i < components.Count; i++) if (components[i] is IAnimationPlayer p) return p;
             WarnOnce("animator", $"'{Self.Name}' has no SpriteAnimator or ModelAnimator, so animation blocks do nothing.");
             return null;
         }
@@ -244,6 +249,14 @@ public sealed class BlockContext
         if (_warned.Add(key)) Log.Warn("script", $"{Self.Name}: {message}");
     }
 
+    /// <inheritdoc cref="WarnOnce(string, string)"/>
+    public void WarnOnce(string key, [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("", "key")] ref WarningText message)
+    {
+        if (!HasWarned(key)) WarnOnce(key, message.Finish());
+    }
+
+    internal bool HasWarned(string key) => _warned.Contains(key);
+
     // ---- variables -------------------------------------------------------------------------------------------
 
     internal Dictionary<string, BlockValue> Shared(VariableScope scope) => SharedVariables.For(Game).Get(scope);
@@ -371,7 +384,12 @@ public sealed class BlockMessageBus : ISceneService
 
     internal void Broadcast(string message, BlockValue value, GameObject? sender)
     {
-        foreach (var l in _listeners.ToArray()) l.OnMessage(message, value, sender);
+        // A copy, because a script can add and remove listeners.
+        int count = _listeners.Count;
+        var all = System.Buffers.ArrayPool<VisualScript>.Shared.Rent(count);
+        _listeners.CopyTo(all);
+        try { for (int i = 0; i < count; i++) all[i].OnMessage(message, value, sender); }
+        finally { System.Buffers.ArrayPool<VisualScript>.Shared.Return(all, clearArray: true); }
     }
 
     internal static BlockMessageBus For(GameServices? game)
@@ -388,7 +406,17 @@ public sealed class BlockMessageBus : ISceneService
 // =====================================================================================================================
 
 internal sealed class NextFrameSignal { public static readonly NextFrameSignal Instance = new(); }
-internal sealed class WaitSecondsSignal(double seconds) { public readonly double Seconds = seconds; }
+/// <summary>Wait for <see cref="BlockContext.WaitSeconds"/>.</summary>
+internal sealed class WaitSecondsSignal
+{
+    private static readonly WaitSecondsSignal Instance = new();
+    /// <summary>The signal for this many seconds, or for the next frame when there is nothing to wait for.</summary>
+    public static object For(BlockContext c, double seconds)
+    {
+        c.WaitSeconds = seconds;
+        return seconds > 0 ? Instance : NextFrameSignal.Instance;
+    }
+}
 internal sealed class WaitUntilSignal(CExpr condition) { public readonly CExpr Condition = condition; }
 
 /// <summary>Thrown when a script runs too many blocks in one frame without waiting (runaway loop or recursion).</summary>
@@ -457,6 +485,7 @@ internal sealed class ScriptThread
         Begun = true;
         ctx.Thread = this;
         ctx.Steps = 0;
+        ctx.Memory = BlockMemory.Here;
         try
         {
             if (_waitUntil is { } cond)
@@ -475,7 +504,7 @@ internal sealed class ScriptThread
                 switch (top.Current)
                 {
                     case IEnumerator<object?> nested: _stack.Push(nested); continue;
-                    case WaitSecondsSignal w: _waitRemaining = w.Seconds; return true;
+                    case WaitSecondsSignal: _waitRemaining = ctx.WaitSeconds; return true;
                     case WaitUntilSignal u:
                         if (u.Condition.Eval(ctx).AsBool()) continue;
                         _waitUntil = u.Condition;
@@ -530,10 +559,14 @@ internal abstract class CStmt
 
     public abstract void Exec(BlockContext c);
 
-    public virtual IEnumerator<object?> Run(BlockContext c)
+    /// <summary>
+    /// Runs the statement as far as it goes at once. Null when it is finished; otherwise what the script does next: wait for a
+    /// signal, or go through the rest that this returns.
+    /// </summary>
+    public virtual object? Start(BlockContext c)
     {
         Exec(c);
-        yield break;
+        return null;
     }
 
     /// <summary>True when the current thread was stopped or the current custom block is returning.</summary>
@@ -568,14 +601,34 @@ internal sealed class CLiteral(BlockValue value) : CExpr
     public override BlockValue Eval(BlockContext c) => Value;
 }
 
+/// <summary>The inputs of a block for one run.</summary>
+internal static class Inputs
+{
+    public static BlockValue[] Of(BlockContext c, BlockDefinition def, CExpr[] args)
+    {
+        // Another array for each run: a custom block can come back to the same place by calling itself.
+        var values = def.LetsGoOfInputs ? c.Memory.Rent(args.Length) : args.Length == 0 ? [] : new BlockValue[args.Length];
+        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        return values;
+    }
+
+    public static void Done(BlockContext c, BlockDefinition def, BlockValue[] values)
+    {
+        if (def.LetsGoOfInputs) c.Memory.Return(values);
+    }
+}
+
 internal sealed class CCall(BlockDefinition def, CExpr[] args, string path) : CExpr
 {
     public override BlockValue Eval(BlockContext c)
     {
-        // A fresh array per call: custom blocks can re-enter the same node through recursion.
-        var values = args.Length == 0 ? [] : new BlockValue[args.Length];
-        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
-        try { return def.Evaluate!(c, values); }
+        var values = Inputs.Of(c, def, args);
+        try
+        {
+            var result = def.Evaluate!(c, values);
+            Inputs.Done(c, def, values);
+            return result;
+        }
         catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(path, ex); }
     }
 }
@@ -584,15 +637,15 @@ internal sealed class CCall(BlockDefinition def, CExpr[] args, string path) : CE
 internal sealed class CTimed(BlockDefinition def, CExpr[] args, int secondsIndex) : CStmt
 {
     public override void Exec(BlockContext c) { } // never reached: CanYield is true
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
     {
         Count(c);
-        var values = new BlockValue[args.Length];
-        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        var values = Inputs.Of(c, def, args);
         try { def.Execute!(c, values); }
         catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
         var s = values[secondsIndex].AsNumber();
-        yield return s > 0 ? new WaitSecondsSignal(s) : NextFrameSignal.Instance;
+        Inputs.Done(c, def, values);
+        return WaitSecondsSignal.For(c, s);
     }
 }
 
@@ -605,14 +658,14 @@ internal sealed class CWaitWhile(BlockDefinition def, CExpr[] args) : CStmt
     }
 
     public override void Exec(BlockContext c) { } // never reached: CanYield is true
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
     {
         Count(c);
-        var values = new BlockValue[args.Length];
+        var values = new BlockValue[args.Length]; // its own: they are looked at again in every frame until the end
         for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
         try { def.Execute!(c, values); }
         catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
-        yield return new WaitUntilSignal(new Done(def, values));
+        return new WaitUntilSignal(new Done(def, values));
     }
 }
 
@@ -621,10 +674,10 @@ internal sealed class CSimple(BlockDefinition def, CExpr[] args) : CStmt
     public override void Exec(BlockContext c)
     {
         Count(c);
-        var values = args.Length == 0 ? [] : new BlockValue[args.Length];
-        for (int i = 0; i < args.Length; i++) values[i] = args[i].Eval(c);
+        var values = Inputs.Of(c, def, args);
         try { def.Execute!(c, values); }
         catch (Exception ex) when (ex is not BlockBudgetException and not BlockRuntimeException and not DebugStopException) { throw new BlockRuntimeException(Path, ex); }
+        Inputs.Done(c, def, values);
     }
 }
 
@@ -644,16 +697,46 @@ internal sealed class CSeq : CStmt
         }
     }
 
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
     {
-        var debugger = c.Debugger;
-        foreach (var s in Items)
+        if (CanYield) return Run(c);
+        Exec(c);
+        return null;
+    }
+
+    public Turn Run(BlockContext c) => new(this, c);
+
+    /// <summary>One way through the statements, with waiting. A loop uses the same one again for each turn.</summary>
+    internal sealed class Turn(CSeq seq, BlockContext c) : IEnumerator<object?>
+    {
+        private int _next;
+        private bool _waited;
+
+        public object? Current { get; private set; }
+
+        public bool MoveNext()
         {
-            debugger?.Before(c, s);
-            if (s.CanYield) yield return s.Run(c);
-            else s.Exec(c);
-            if (Unwinding(c)) yield break;
+            var debugger = c.Debugger;
+            while (true)
+            {
+                if (_waited && Unwinding(c)) return false;
+                if (_next == seq.Items.Length) return false;
+                var s = seq.Items[_next++];
+                debugger?.Before(c, s);
+                Current = s.Start(c);
+                _waited = true;
+                if (Current is not null) return true;
+            }
         }
+
+        public void Reset()
+        {
+            _next = 0;
+            _waited = false;
+            Current = null;
+        }
+
+        public void Dispose() { }
     }
 }
 
@@ -676,13 +759,10 @@ internal sealed class CIf : CStmt
         else _else?.Exec(c);
     }
 
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
     {
         Count(c);
-        var branch = _cond.Eval(c).AsBool() ? _then : _else;
-        if (branch is null) yield break;
-        if (branch.CanYield) yield return branch.Run(c);
-        else branch.Exec(c);
+        return (_cond.Eval(c).AsBool() ? _then : _else)?.Start(c);
     }
 }
 
@@ -737,15 +817,28 @@ internal sealed class CLoop : CStmt
         }
     }
 
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
+    {
+        if (CanYield) return Run(c);
+        Exec(c);
+        return null;
+    }
+
+    private IEnumerator<object?> Run(BlockContext c)
     {
         Count(c);
+        CSeq.Turn? turn = null;
         double n = _kind == Kind.Times ? Math.Round(_arg!.Eval(c).AsNumber()) : double.PositiveInfinity;
         for (double i = 0; i < n; i++)
         {
             if (_kind == Kind.Until && _arg!.Eval(c).AsBool()) yield break;
             Count(c);
-            if (_body.CanYield) yield return _body.Run(c);
+            if (_body.CanYield)
+            {
+                if (turn is null) turn = _body.Run(c);
+                else turn.Reset();
+                yield return turn;
+            }
             else _body.Exec(c);
             if (Unwinding(c)) yield break;
             if (WaitsAfterTurn(c, _turns)) yield return NextFrameSignal.Instance;
@@ -786,14 +879,27 @@ internal sealed class CForEach : CStmt
         }
     }
 
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
+    {
+        if (CanYield) return Run(c);
+        Exec(c);
+        return null;
+    }
+
+    private IEnumerator<object?> Run(BlockContext c)
     {
         Count(c);
+        CSeq.Turn? turn = null;
         foreach (var item in Items(c))
         {
             Count(c);
             _item.Set(c, item);
-            if (_body.CanYield) yield return _body.Run(c);
+            if (_body.CanYield)
+            {
+                if (turn is null) turn = _body.Run(c);
+                else turn.Reset();
+                yield return turn;
+            }
             else _body.Exec(c);
             if (Unwinding(c)) yield break;
             if (WaitsAfterTurn(c, _turns)) yield return NextFrameSignal.Instance;
@@ -804,20 +910,14 @@ internal sealed class CForEach : CStmt
 internal sealed class CWait(CExpr seconds) : CStmt
 {
     public override void Exec(BlockContext c) { } // never reached: CanYield is true
-    public override IEnumerator<object?> Run(BlockContext c)
-    {
-        var s = seconds.Eval(c).AsNumber();
-        yield return s > 0 ? new WaitSecondsSignal(s) : NextFrameSignal.Instance;
-    }
+    public override object? Start(BlockContext c) => WaitSecondsSignal.For(c, seconds.Eval(c).AsNumber());
 }
 
 internal sealed class CWaitUntil(CExpr condition) : CStmt
 {
+    private readonly WaitUntilSignal _signal = new(condition);
     public override void Exec(BlockContext c) { }
-    public override IEnumerator<object?> Run(BlockContext c)
-    {
-        yield return new WaitUntilSignal(condition);
-    }
+    public override object? Start(BlockContext c) => _signal;
 }
 
 internal sealed class CStop : CStmt
@@ -913,14 +1013,14 @@ internal sealed class CInvoke
         var t = c.Thread ?? throw new InvalidOperationException("Custom blocks need a running script.");
         if (t.Frames.Count >= BlockLimits.MaxCallDepth)
             throw new BlockBudgetException($"Custom blocks called each other more than {BlockLimits.MaxCallDepth} levels deep (endless recursion?).");
-        var f = new Frame(_fn.Slots);
+        var f = c.Memory.RentFrame(_fn.Slots);
         for (int i = 0; i < _args.Length; i++) f.Slots[i] = _args[i].Eval(c); // evaluated in the caller's frame
         for (int i = 0; i < _fn.LocalDefaults.Length; i++) f.Slots[_args.Length + i] = _fn.LocalDefaults[i].Fresh();
         t.Frames.Push(f);
         return f;
     }
 
-    public void Exit(BlockContext c) { if (c.Thread is { } t && t.Frames.Count > 0) t.Frames.Pop(); }
+    public void Exit(BlockContext c) { if (c.Thread is { } t && t.Frames.Count > 0) c.Memory.Return(t.Frames.Pop()); }
 
     public CompiledFunction Function => _fn;
 }
@@ -938,7 +1038,14 @@ internal sealed class CCallStmt : CStmt
         finally { _invoke.Exit(c); }
     }
 
-    public override IEnumerator<object?> Run(BlockContext c)
+    public override object? Start(BlockContext c)
+    {
+        if (CanYield) return Run(c);
+        Exec(c);
+        return null;
+    }
+
+    private IEnumerator<object?> Run(BlockContext c)
     {
         Count(c);
         _invoke.Enter(c);

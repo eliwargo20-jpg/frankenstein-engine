@@ -67,10 +67,10 @@ internal static class BuiltInObjectBlocks
         yield return new("objects.setVariable", Objects, BlockShape.Stack, "set {variable} of {object} to {value}")
         { Inputs = [Txt("variable", "health"), Obj(), new BlockInput("value", BlockType.Any, BlockValue.Number(0))], Code = "Find({object}).Set({variable}, {value});",
           Description = "Changes a variable that belongs to another object. Works at once, also for a copy that was just made.",
-          Execute = (c, a) => Set(c, a[1], a[0].AsText(), _ => a[2]) };
+          Execute = (c, a) => Set(c, a[1], a[0].AsText(), a[2], add: false) };
         yield return new("objects.changeVariable", Objects, BlockShape.Stack, "change {variable} of {object} by {amount}")
         { Inputs = [Txt("variable", "health"), Obj(), Num("amount", -10)], Code = "Find({object}).Change({variable}, {amount});", Description = "Adds to a number that belongs to another object. Below 0 takes away.",
-          Execute = (c, a) => Set(c, a[1], a[0].AsText(), old => BlockValue.Number(old.AsNumber() + a[2].AsNumber())) };
+          Execute = (c, a) => Set(c, a[1], a[0].AsText(), a[2], add: true) };
         yield return new("objects.getList", Objects, BlockShape.Stack, "copy list {variable} of {object} to {list}")
         { Inputs = [Txt("variable", "drops"), Obj(), List], Code = "{list} = Find({object}).GetList({variable});", Description = "Fills the list with the items of a list that belongs to another object.",
           Execute = (c, a) =>
@@ -119,18 +119,20 @@ internal static class BuiltInObjectBlocks
     private static VisualScript? Script(BlockContext c, BlockValue v, string variable)
     {
         if (c.Resolve(v) is not { } o) return null;
-        foreach (var component in o.Components)
-            if (component is VisualScript s && s.Prepare() && s.FindObjectVariable(variable) is not null) return s;
+        var components = o.Components; // no foreach: over an interface it makes garbage each time
+        for (int i = 0; i < components.Count; i++)
+            if (components[i] is VisualScript s && s.Prepare() && s.FindObjectVariable(variable) is not null) return s;
         c.WarnOnce($"variable:{variable}:{o.Tag}", $"'{o.Name}' has no variable '{variable}' of its own.");
         return null;
     }
 
     private static BlockValue Single(BlockValue v) => v.IsContainer ? BlockValue.Text(v.AsText()) : v;
 
-    private static void Set(BlockContext c, BlockValue target, string variable, Func<BlockValue, BlockValue> change)
+    private static void Set(BlockContext c, BlockValue target, string variable, BlockValue value, bool add)
     {
         if (Script(c, target, variable) is not { } s) return;
-        if (!s.SetVariable(variable, change(s.GetVariable(variable))))
+        if (add) value = BlockValue.Number(s.GetVariable(variable).AsNumber() + value.AsNumber());
+        if (!s.SetVariable(variable, value))
             c.WarnOnce("container:" + variable, $"'{variable}' is a list or dictionary, so it can't be set to one value.");
     }
 }

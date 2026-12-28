@@ -175,7 +175,8 @@
 - **An edit in a scene of 5,000 objects still takes 0.1 to 0.2 seconds,** most of it for drawing the panels again. In a scene with damaged parts every edit writes the whole scene, which takes longer.
 - **Drawing big 3D scenes:** equal shapes are drawn together, but deciding what to draw takes 2 to 4 ms with 5,000 objects, shadows are drawn for everything, also for what is outside the picture, and see-through shapes are still one draw call each.
 - **Two surfaces at exactly the same depth** may show the other one than in 0.22.0 (3 of 921,600 pixels in a random test scene).
-- **Block scripts make garbage while they run:** about 0.2 KB for each script and frame, so 1 MB per frame with 5,000 scripts.
+- **Some blocks still make a little garbage each time they run:** those that join text, make something new, and a loop or branch with a "wait" in it when it starts. `Tessera.Benchmarks blocks` lists them.
+- **Games with many screen elements make garbage in every frame,** because all places on the screen are worked out anew: about 100 KB in Crimson Circle, which has most of its menus hidden.
 - **Removing an object takes about 0.1 ms when there are 5,000.**
 - **Two scenes with the same id:** the second is not opened, and the editor says so when the project opens.
 - **Making many copies at once gets slower the more objects there are:** each new name is compared with all others.

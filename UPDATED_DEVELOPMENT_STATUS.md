@@ -12,7 +12,7 @@ Where things are in the code: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md). Wh
 | MISSING | Not there |
 | UNVERIFIED | There, but could not be checked here |
 
-All tests on 2026-12-27: 2,273 passed, 0 failed, 1 skipped on purpose (see [TESTING.md](TESTING.md)).
+All tests on 2026-12-27: 2,293 passed, 0 failed, 1 skipped on purpose (see [TESTING.md](TESTING.md)).
 
 ## By area
 

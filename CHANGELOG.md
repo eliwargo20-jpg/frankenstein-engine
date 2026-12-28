@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+### Changed
+- **Block scripts leave almost no garbage behind while a game runs.** With 5,000 scripts it was 1 MB in every frame, now it is 1 KB, so the game has to clean up its memory far less often. Games play the same as before.
+
 ## 0.23.0, Frankenstein Engine (2026-12-27)
 
 ### Changed
